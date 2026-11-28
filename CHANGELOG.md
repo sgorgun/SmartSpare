@@ -49,6 +49,12 @@ API changes an existing client must follow; each merge until the API expert revi
   supplier or a supplier contact as an application user needs `Procurement.Supplier.Create`, `.Edit` or `.Archive`
   (SS301), and archiving a supplier with open purchase orders or that is the primary supplier of an active part is
   refused (SS501). New endpoints under `/api/v1/procurement/suppliers` (catalogue and contacts).
+- **Catalogue writes checked by the database** (#232): inserting, changing, deleting or archiving a row of
+  `inventory.adjustment_reason`, `catalog.brand`, `catalog.manufacturer`, `catalog.part`, `inventory.warehouse`,
+  `inventory.warehouse_route`, `iam.position`, `iam.position_role`, `iam.employee`, `iam.role`, `iam.role_permission`,
+  `procurement.supplier` or `procurement.supplier_contact` needs the endpoint's permission in the session
+  (`app.user_permissions`), otherwise SS301; a session without an application user is refused too. Only the table owner
+  is exempt. `POST /api/v1/inventory/imports` for the parts catalogue now also needs `Inventory.Part.Create` and `.Edit`.
 
 ### Changed
 

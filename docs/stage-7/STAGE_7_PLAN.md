@@ -561,6 +561,21 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, #232 (before 7k3, product owner, 29 November 2026):**
+- **Database check of catalogue writes:** `platform/0010`.
+  - `util.trg_require_write_permission` takes three arguments: the permission to insert, to change or delete, and to archive. An argument may list alternatives with `|`.
+  - `util.require_any_permission` backs it.
+  - Only the table owner is exempt.
+- **Where it is attached:**
+  - `inventory/0029`: adjustment reasons, brands, manufacturers, parts, warehouses and routes (routes need `Inventory.Warehouse.Edit`).
+  - `identity/0024`: positions, position-role templates (`Organisation.Position.Create` or `.Edit`), employees, roles and role permissions (`Organisation.Role.Edit`).
+  - `procurement/0008`: suppliers and contacts. It replaces the 7k2 trigger and its "no session user" exemption.
+- **Guard:** a T03 assertion lists every table with archive columns that `app_write` or `app_admin` may write without the trigger, and must find none. Its self-test drops one trigger in a savepoint and expects that table to be reported.
+- **Tests:** SQL T03 +17 (197 assertions): one per catalogue, the links, a write without a session user, a permitted write, the guard and its self-test.
+- **Imports:** a parts import writes `catalog.part` as the importing user, so it also needs `Inventory.Part.Create` and `.Edit`. This is documented on the endpoint.
+- **Roles screen:** `PermissionDependencies` (ApiContracts) lists permissions that need others. The roles screen warns on save naming the missing ones and grants nothing; a unit test keeps every default role free of such gaps.
+- **Breaking changes:** SQL, see the CHANGELOG.
+
 **As built, 7k2 (part of #164; ADR 0030 decisions 5 to 7):**
 - **Supplier catalogue:** `procurement.supplier` moves to the shared catalogue mechanism. The archive columns replace `is_active`, and unique and trigram indexes replace the unique constraints. Record history and audit are on.
   - API: `/api/v1/procurement/suppliers` (list, detail, lookup, history, CSV export, template, import; create, change, archive, restore).
@@ -917,7 +932,8 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | #214 | **Hand-ordered migration test.** `AccessMigrationTests` repeated the runner's cross-module order by hand and broke on the next cross-module migration (the part archive steps). | test design | It now applies `DatabaseMigrator.Plan` (catalogue order and `[MigrationDependsOn]`) up to the step it inspects. |
 | #214 | **API documentation drift.** The endpoint table of API_DOCUMENTATION.md had fallen behind (brands, manufacturers, roles, the new parts catalogue were missing or shorthand). | docs | Rewritten with absolute operations; `ApiDocumentationTests` fails when a generated operation is missing from the table or the table names one that does not exist. Breaking API changes go into the CHANGELOG as they merge (until 10 December). |
 | 7j2a | **Code protection gap.** `app_admin` had UPDATE on the whole `inventory.warehouse` table since `inventory/0004`, so an administrator session could change a hub code in the database, which the product owner's rule forbids for everyone. | security | Table-wide UPDATE revoked; `app_write` and `app_admin` get UPDATE on every column but `code` (`inventory/0027`); T03 asserts 42501. |
-| 7k2 | **Permission parity gap.** The Inventory catalogues (adjustment reasons, brands, manufacturers, parts, warehouses, routes) check `Inventory.<Catalogue>.Create/.Edit/.Archive` only in the API; any application login can write the rows past the endpoint. Suppliers check theirs in the database from the start (`trg_supplier_permission`). | security | #232: one platform trigger on every catalogue table, a T03 assertion each. |
+| #232 | **Security fix, the third "API checked, database did not" finding after #186 and #210.** Catalogue endpoints required their Create, Edit and Archive permissions, but the tables accepted the same writes from any application login past the endpoint: the Inventory catalogues (adjustment reasons, brands, manufacturers, parts, warehouses, routes, found in 7k2) and, found by the new guard, Identity's positions, employees and roles with the position-role and role-permission links behind them (rights-bearing). | security | One platform row trigger `util.trg_require_write_permission` (create, change, archive permission per table; only the table owner exempt) on every catalogue table; a T03 assertion per catalogue; a T03 guard (with a self-test) fails when an application role may write a table with archive columns that lacks the trigger, so the next catalogue cannot repeat it. A parts import now also needs the part permissions in the database; the roles screen warns when an import permission lacks them. |
+| #232 | **"No session user, so allowed."** The supplier permission trigger of 7k2 let a session without an application user (`app.user_id` unset) write suppliers and contacts, so any application login could bypass the permission by not setting the session context. | security | Replaced by the platform trigger, which exempts only the table owner; a T03 assertion refuses a write without a session user. |
 | #186 | The account kept emptied copies of the employee's name, e-mail and phone (7e deviation). | privacy | Dropped by a forward-only Reporting migration after the masked audit view moved to the employee. |
 | #188 | A one-statement save outside the command pipeline runs without a transaction, so the session context is never set and the audit row has no user. | audit | Catalogue writes run in an explicit unit-of-work transaction. |
 | #183 | A sign-in that met a concurrent stamp rotation failed with 500. | correctness | The sign-in retries on the fresh row. |
