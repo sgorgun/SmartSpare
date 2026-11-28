@@ -559,6 +559,33 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j is split into two PRs (product owner, 28 November 2026),** each green and merged before the next: **7j1** the warehouse copies in Fleet and Identity, the two events, the two publish jobs and Inventory's projection of Fleet's hub references, with the golden matrix unchanged; **7j2** the warehouse and route catalogues, their permissions, the archive guards, the responsibles screen and the docs. Both belong to #163.
 
+**7j2 is split in two (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes and the warehouses screen with the responsibles panel. Both belong to #163.
+
+**As built, 7j2a (part of #163; plan 14.3 item 9):**
+- **Warehouses on the shared mechanism** under `/api/v1/inventory/warehouses`: list, lookup, detail with `ETag`, create, change, archive, restore, history and CSV.
+  - The aggregate `Domain.Catalog.Warehouse` has the code, name, city, address, central-hub flag and coordinates.
+  - The archive columns replace `is_active` (backfilled, then dropped; no SQL object read it).
+- **Code fixed for everyone:** the new `CatalogDefinition.CodeFixedForEveryone` answers 422 `Catalog.CodeImmutable`, administrators included. In the database, no application role has UPDATE on `code` (column grants; `app_admin`'s table-wide UPDATE was revoked, see 12.1).
+- **Permissions:** `Inventory.Warehouse.Create`, `.Edit` (routes too) and `.Archive` (codes 67–69), held by the Administrator, the Inventory planner and the Superadministrator through `iam.grant_default_permission`. The golden access matrix gains these three rows; no existing entry changed.
+- **Archive guard:** `inventory.warehouse_archive_reasons(id)` lists every reason in the API's words:
+  - the central hub;
+  - stock on hand or reserved;
+  - open transfers from or to it;
+  - kit holds;
+  - open service orders and active machines, from the Fleet hub references (ADR 0029);
+  - responsible employees.
+
+  The API guard and `trg_warehouse_catalogue_guard` both call it, so they refuse for the same reasons (SS501). Open expected receipts join with 7p, when the table exists.
+- **Publication:** every write publishes `WarehouseCatalogChanged` with the real archived flag, so Fleet's and Identity's copies follow.
+- **Detection view:** `inventory.v_archived_hub_in_use` shows archived hubs with open Fleet references (ADR 0029 decision 5); it is expected to be empty.
+- **New warehouse:** until a keeper is assigned, only "any hub" (`Organisation.Scope.AllHubs`) writes at it (`util.require_hub`); a T03 test proves it.
+- **Web client:** the hub pickers read the catalogue list. The warehouses screen is 7j2b.
+- **Tests:**
+  - integration (`WarehouseCatalogTests`): create, change, archive and restore reach both copies; the code is refused in the API and the database; the reasons in the API and the same reasons from the trigger; a keeper cannot create;
+  - SQL: T03 +6 (new warehouse and "any hub", fixed code, archive refused and allowed, detection view), 164 assertions;
+  - test cleanup also drops the test hub's pending outbox events, which would otherwise recreate the copies through the next test's host.
+- **Breaking changes:** the warehouse list and SQL, see the CHANGELOG.
+
 **As built, 7j1c (part of #163; ADR 0029 amendment 2; product owner, 14.3 item 11):**
 - **Employee copy in Inventory** instead of the synchronous call to Identity:
   - `inventory.employee_snapshot` (employee id, code, display name, active, account id), fed by the new `EmployeeDirectoryChanged`. Identity writes it with every employee change: create, edit, leave, restore, account creation, and anonymisation from either the employee or the user page.
@@ -825,6 +852,7 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | #214 | **Guard parity.** The API refused to archive a part with stock, open transfers or kit holds, but the database only with stock. Because documents cannot use archived entries (SS500), a part archived outside the API with an open transfer or a kit hold would make the receipt or the issue fail later. | integrity | `trg_part_catalogue_guard` raises SS501 for all three conditions with every reason in the API's words (`inventory/0021_part_archive_guard_parity.sql`); T03 +2 with a helper that checks the message. Rule: a catalogue's archive guard and its database guard list the same conditions. |
 | #214 | **Hand-ordered migration test.** `AccessMigrationTests` repeated the runner's cross-module order by hand and broke on the next cross-module migration (the part archive steps). | test design | It now applies `DatabaseMigrator.Plan` (catalogue order and `[MigrationDependsOn]`) up to the step it inspects. |
 | #214 | **API documentation drift.** The endpoint table of API_DOCUMENTATION.md had fallen behind (brands, manufacturers, roles, the new parts catalogue were missing or shorthand). | docs | Rewritten with absolute operations; `ApiDocumentationTests` fails when a generated operation is missing from the table or the table names one that does not exist. Breaking API changes go into the CHANGELOG as they merge (until 10 December). |
+| 7j2a | **Code protection gap.** `app_admin` had UPDATE on the whole `inventory.warehouse` table since `inventory/0004`, so an administrator session could change a hub code in the database, which the product owner's rule forbids for everyone. | security | Table-wide UPDATE revoked; `app_write` and `app_admin` get UPDATE on every column but `code` (`inventory/0027`); T03 asserts 42501. |
 | #186 | The account kept emptied copies of the employee's name, e-mail and phone (7e deviation). | privacy | Dropped by a forward-only Reporting migration after the masked audit view moved to the employee. |
 | #188 | A one-statement save outside the command pipeline runs without a transaction, so the session context is never set and the audit row has no user. | audit | Catalogue writes run in an explicit unit-of-work transaction. |
 | #183 | A sign-in that met a concurrent stamp rotation failed with 500. | correctness | The sign-in retries on the fresh row. |

@@ -30,6 +30,13 @@ API changes an existing client must follow; each merge until the API expert revi
   `fleet.service_order` and `fleet.machine` get SS500 for a new service order at a hub that the copy marks archived, or a
   machine created with or moved to such a home hub. `POST /api/v1/fleet/service-orders` answers the same with
   `422 SS500`. No hub can be archived before PR 7j2, so no existing client is affected yet.
+- **The warehouse list is a catalogue** (PR 7j2a). `GET /api/v1/inventory/warehouses` is now the paged list of the shared
+  master-data mechanism: `PagedResponse<WarehouseDto>`, sorted by code, without archived warehouses unless `archived` asks
+  for them, instead of an array of `WarehouseResponse` (removed). The former fields keep their names (`isActive` is
+  `NOT isArchived`); `address`, the coordinates, `isArchived` and `version` are added.
+- **Warehouse archive state and code in SQL:** `inventory.warehouse.is_active` is replaced by `is_archived`, `archived_at`
+  and `archived_by`. No application role may update `code` any more (42501), and archiving a warehouse in use is refused
+  (SS501 with the reasons).
 
 ### Changed
 
