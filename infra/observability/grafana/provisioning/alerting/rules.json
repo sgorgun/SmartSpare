@@ -259,6 +259,55 @@
               }
             }
           ]
+        },
+        {
+          "uid": "ss-archived-hub-in-use",
+          "title": "Archived hub in use",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "warning",
+            "system": "smartspare"
+          },
+          "annotations": {
+            "summary": "{{ $value }} archived warehouse(s) still have open Fleet service orders or active machines (ADR 0029 event-lag window). See inventory.v_archived_hub_in_use: restore the hub, or close or move the Fleet records."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "refId": "A",
+                "expr": "max(max_over_time(smartspare_inventory_archived_hubs_in_use[15m]))",
+                "instant": true
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
         }
       ]
     },

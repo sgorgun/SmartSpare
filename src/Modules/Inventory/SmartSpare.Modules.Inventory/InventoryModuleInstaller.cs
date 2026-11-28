@@ -48,6 +48,8 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         services.AddJob<PartCatalogPublishJob>();
         services.AddJob<Features.Brands.BrandCatalogPublishJob>();
         services.AddJob<Features.Warehouses.WarehouseCatalogPublishJob>();
+        services.AddSingleton<Infrastructure.Monitoring.ArchivedHubMonitor>();
+        services.AddHostedService(sp => sp.GetRequiredService<Infrastructure.Monitoring.ArchivedHubMonitor>());
         services.AddJob<ReservationExpiryJob>();
         services.AddJob<Features.Responsibilities.ResponsibilityPublishJob>();
         InventoryDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), InventoryDbContext.HistorySchema);
