@@ -40,6 +40,10 @@ API changes an existing client must follow; each merge until the API expert revi
 - **Transport routes in SQL** (PR 7j2b): `inventory.warehouse_route` has archive columns; no application role may update its
   pair any more (42501); a route with an open transfer in its direction can be neither changed nor archived (SS501); a new
   transfer on an archived route is refused (SS500, also `422 SS500` from `POST /api/v1/inventory/transfers`).
+- **Supplier prices in SQL** (PR 7k1, ADR 0030): `procurement.supplier_price.valid_during` and its EXCLUDE constraint are
+  replaced by `valid_from` (unique per supplier-part) and a required `currency_code` (ISO 4217, `ref.currency`). Prices
+  are never updated and a price in effect is never deleted (SS503); use `procurement.price_at(supplier_part_id, date)`.
+  A purchase-order line takes a default price only in the order's currency (SS402 otherwise).
 
 ### Changed
 

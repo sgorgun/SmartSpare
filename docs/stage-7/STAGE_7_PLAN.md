@@ -561,6 +561,18 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k1 (part of #164; ADR 0030 decisions 1 and 2):**
+- **Currencies:** `ref.currency` (Platform) holds 10 ISO 4217 currencies. Prices, suppliers and purchase orders reference it.
+- **Price history:** `supplier_price` is append-only, with `valid_from`, `currency_code`, `created_at` and `created_by`. The migration keeps every row (`valid_from = lower(valid_during)`, the currency from the supplier), drops the `daterange` column with its EXCLUDE constraint, and then creates the unique index on `(supplier_part_id, valid_from)`.
+- **Immutable:**
+  - `trg_supplier_price_immutable` refuses every UPDATE, and every DELETE of a price already in effect, with the new code SS503 (409);
+  - a future price may be withdrawn;
+  - `app_write` keeps only INSERT and DELETE.
+- **Price lookup:** `procurement.price_at(supplier_part_id, date)` returns the row with the latest `valid_from` on or before the date. `trg_po_line_validate` (new script) takes the default line price from it, and only in the order's currency; anything else is SS402. A line keeps its own price, so a later price never changes it.
+- **Migration order:** the price migration waits for the Platform currency migration (`[MigrationDependsOn]`).
+- **Tests:** SQL T01 +5 (one price per day, no change, no removal in effect, price at a date, a future price withdrawn, unknown currency), T03 +1 (no UPDATE grant), 172 assertions; the persistence test checks the unique index instead of the EXCLUDE constraint; the v0.6.0 upgrade keeps every price.
+- **Breaking changes:** SQL, see the CHANGELOG.
+
 **As built, 7j2c (closes #163; 7j complete):**
 - **The warehouses screen** (`/inventory/warehouses`, a new Inventory tab) is built on the shared catalogue components:
   - list, search and archive with the reasons;
