@@ -561,6 +561,19 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7j2c (closes #163; 7j complete):**
+- **The warehouses screen** (`/inventory/warehouses`, a new Inventory tab) is built on the shared catalogue components:
+  - list, search and archive with the reasons;
+  - an editor for name, city, address, coordinates and the central-hub flag; the code is fixed after creation;
+  - CSV of warehouses.
+- **For one warehouse, three panels:**
+  - its **transport routes**, leaving and arriving, with open transfers. A route in use has no change or archive action, and a tooltip says why. New routes go only to active warehouses without a route yet; the shared validator runs first, then the server's rules;
+  - the **CSV of routes**;
+  - the **responsible employees** (the shared panel), which is the warehouse responsibles screen.
+- **Validator message:** a missing route destination now reads "Choose the warehouse the route goes to."
+- **Tests (bUnit):** the list marks the central hub; a planner creates a warehouse with the shared validator (coordinates both or none); a keeper gets no editing; a route in use offers no actions; a new route needs a destination.
+- **Breaking changes:** none.
+
 **As built, 7j2b (part of #163; plan 12.2 requirement 4):**
 - **Routes as maintained data.** The domain entity `Domain.Catalog.WarehouseRoute` keeps the pair as its key, because transfers refer to it, and gains the archive columns.
   - `GET /warehouses/{id}/routes` lists the routes leaving and arriving at a warehouse, each with its open transfers.
