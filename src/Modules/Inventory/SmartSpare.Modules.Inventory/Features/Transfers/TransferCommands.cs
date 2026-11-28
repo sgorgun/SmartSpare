@@ -14,6 +14,7 @@ using SmartSpare.Modules.Inventory.Domain;
 using SmartSpare.Modules.Inventory.Domain.Transfers;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 using SmartSpare.SharedKernel;
+using SmartSpare.Modules.Inventory.Domain.Catalog;
 
 namespace SmartSpare.Modules.Inventory.Features.Transfers;
 
@@ -43,12 +44,19 @@ internal sealed class CreateTransferCommandHandler(
         ArgumentNullException.ThrowIfNull(command);
         var request = command.Request;
 
-        var routeExists = await db.Set<WarehouseRoute>().AsNoTracking()
-            .AnyAsync(r => r.FromWarehouseId == request.FromWarehouseId && r.ToWarehouseId == request.ToWarehouseId, cancellationToken)
-            .ConfigureAwait(false);
-        if (!routeExists)
+        var routeArchived = await db.Set<WarehouseRoute>().AsNoTracking()
+            .Where(r => r.FromWarehouseId == request.FromWarehouseId && r.ToWarehouseId == request.ToWarehouseId)
+            .Select(r => (bool?)r.IsArchived)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (routeArchived is null)
         {
             return TransferErrors.NoRoute;
+        }
+
+        // PR 7j2b: an archived route gets no new transfers; trg_transfer_route_not_archived repeats the rule.
+        if (routeArchived.Value)
+        {
+            return SmartSpare.SharedKernel.MasterData.CatalogErrors.Archived("transport route");
         }
 
         var partIds = request.Lines.Select(l => l.PartId).ToArray();
@@ -209,7 +217,7 @@ internal static class TransferCommandEndpoints
             .WithDescription(
                 "Creates a proposed transfer order with 1 to 50 lines, each part once, on an existing route. The number "
                 + "(TR-YYYY-NNNNNN) is assigned by the database. Nothing is reserved until the order is approved. An unknown "
-                + "route gives 422 Inventory.NoRoute; an unknown or deactivated part 422 Inventory.UnknownPart. Returns 201 "
+                + "route gives 422 Inventory.NoRoute, an archived one 422 SS500; an unknown or deactivated part 422 Inventory.UnknownPart. Returns 201 "
                 + "with the order and its Location. Permission Inventory.Transfer.Create.")
             .Accepts<CreateTransferRequest>("application/json")
             .Produces<TransferDetails>(StatusCodes.Status201Created)

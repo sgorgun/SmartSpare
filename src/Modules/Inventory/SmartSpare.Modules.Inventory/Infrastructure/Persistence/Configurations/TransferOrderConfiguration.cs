@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Inventory.Domain.Transfers;
+using SmartSpare.Modules.Inventory.Domain.Catalog;
 
 namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Configurations;
 

@@ -84,10 +84,13 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
             "/api/v1/inventory/stock-adjustments", "/api/v1/inventory/stock/{warehouseId}/{partId}",
             "/api/v1/inventory/stock/{warehouseId}/{partId}/levels", "/api/v1/inventory/transfers", "/api/v1/inventory/transfers/{id}",
             "/api/v1/inventory/transfers/{id}/approve", "/api/v1/inventory/transfers/{id}/cancel",
-            "/api/v1/inventory/transfers/{id}/dispatch", "/api/v1/inventory/transfers/{id}/receive", "/api/v1/inventory/units-of-measure", "/api/v1/inventory/warehouses",
+            "/api/v1/inventory/transfers/{id}/dispatch", "/api/v1/inventory/transfers/{id}/receive", "/api/v1/inventory/units-of-measure",
+            "/api/v1/inventory/warehouse-routes", "/api/v1/inventory/warehouse-routes/csv", "/api/v1/inventory/warehouse-routes/csv/template",
+            "/api/v1/inventory/warehouse-routes/{from}/{to}", "/api/v1/inventory/warehouse-routes/{from}/{to}/archive",
+            "/api/v1/inventory/warehouse-routes/{from}/{to}/restore", "/api/v1/inventory/warehouses",
             "/api/v1/inventory/warehouses/csv", "/api/v1/inventory/warehouses/csv/template", "/api/v1/inventory/warehouses/lookup",
             "/api/v1/inventory/warehouses/{id}", "/api/v1/inventory/warehouses/{id}/archive", "/api/v1/inventory/warehouses/{id}/history",
-            "/api/v1/inventory/warehouses/{id}/responsibles", "/api/v1/inventory/warehouses/{id}/restore",
+            "/api/v1/inventory/warehouses/{id}/responsibles", "/api/v1/inventory/warehouses/{id}/restore", "/api/v1/inventory/warehouses/{id}/routes",
         ]);
 
         foreach (var (path, method, statuses) in new (string, string, string[])[]
@@ -97,6 +100,8 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
             ("/api/v1/inventory/warehouses", "get", ["200", "400", "401", "403"]),
             ("/api/v1/inventory/warehouses", "post", ["201", "400", "401", "403", "409"]),
             ("/api/v1/inventory/warehouses/{id}/archive", "post", ["200", "400", "401", "403", "404", "409"]),
+            ("/api/v1/inventory/warehouse-routes", "post", ["201", "400", "401", "403", "404", "409", "422"]),
+            ("/api/v1/inventory/warehouse-routes/{from}/{to}", "put", ["200", "400", "401", "403", "404", "409"]),
             ("/api/v1/inventory/stock", "get", ["200", "400", "401", "403"]),
             ("/api/v1/inventory/stock/{warehouseId}/{partId}", "get", ["200", "401", "403", "404"]),
             ("/api/v1/inventory/stock/{warehouseId}/{partId}/levels", "put", ["200", "400", "401", "403", "404", "409"]),

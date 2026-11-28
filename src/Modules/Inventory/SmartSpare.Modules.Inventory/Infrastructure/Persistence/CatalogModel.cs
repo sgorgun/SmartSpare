@@ -1,21 +1,7 @@
 namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 
-// Routes: plain data classes (ADR 0013 rule 3). Warehouses (PR 7j2), parts and their analogues (PR 7i1, 7i2) are
+// Plain data classes (ADR 0013 rule 3). Warehouses and routes (PR 7j2), parts and their analogues (PR 7i1, 7i2) are
 // Domain.Catalog aggregates.
-
-/// <summary>Row of <c>inventory.warehouse_route</c>.</summary>
-internal sealed class WarehouseRoute
-{
-    public short FromWarehouseId { get; set; }
-
-    public short ToWarehouseId { get; set; }
-
-    public decimal DistanceKm { get; set; }
-
-    public decimal TransitHours { get; set; }
-
-    public decimal TransportCostEur { get; set; }
-}
 
 /// <summary>Row of <c>inventory.demand_exception</c>.</summary>
 #pragma warning disable S2166 // An exceptional demand (US08), named after its table; not a System.Exception.

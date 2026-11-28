@@ -41,6 +41,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         services.AddScoped<ImportStore>();
         services.AddScoped<ServiceKitStore>();
         services.AddScoped<Features.PartAnalogues.PartAnalogueCsv>();
+        services.AddScoped<Features.WarehouseRoutes.WarehouseRouteCsv>();
         services.AddScoped<Infrastructure.Queries.EmployeeCopy>();
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames>(sp => sp.GetRequiredService<Infrastructure.Queries.EmployeeCopy>());
         services.AddImportRateLimit();
@@ -77,6 +78,8 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         Features.Manufacturers.ManufacturerCatalog.Map(v1);
         Features.Parts.PartCatalog.Map(v1);
         Features.Warehouses.WarehouseCatalog.Map(v1);
+        Features.WarehouseRoutes.WarehouseRouteEndpoints.Map(v1);
+        Features.WarehouseRoutes.WarehouseRouteCsvEndpoints.Map(v1);
         Features.Parts.PartReferenceEndpoints.Map(v1);
         Features.PartAnalogues.PartAnalogueEndpoints.Map(v1);
         Features.PartAnalogues.PartAnalogueCsvEndpoints.Map(v1);

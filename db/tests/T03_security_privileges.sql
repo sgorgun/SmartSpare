@@ -208,6 +208,15 @@ SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.ok((SELECT active_machines = 1 FROM inventory.v_archived_hub_in_use WHERE code = 'TNEW'),
                   'ADR 0029: an archived hub with an open Fleet reference shows in inventory.v_archived_hub_in_use');
 
+-- PR 7j2b: a route's pair never changes, and a route with an open transfer in its direction can be neither changed nor
+-- archived (the demo data has open transfers).
+SELECT pg_temp.expect_error($$UPDATE inventory.warehouse_route SET to_warehouse_id = from_warehouse_id WHERE false$$, '42501',
+                            'PR 7j2b: the pair of a route is fixed (no UPDATE grant on the key columns)');
+SELECT pg_temp.expect_error($$UPDATE inventory.warehouse_route r SET transit_hours = r.transit_hours + 1
+                              WHERE (r.from_warehouse_id, r.to_warehouse_id) = (SELECT t.from_warehouse_id, t.to_warehouse_id FROM inventory.transfer_order t
+                                                                                WHERE t.status IN ('proposed', 'approved', 'dispatched') ORDER BY t.id LIMIT 1)$$,
+                            'SS501', 'PR 7j2b: a route with an open transfer in its direction cannot be changed, in the database too');
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;
