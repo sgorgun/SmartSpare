@@ -209,7 +209,8 @@ internal static class ImportEndpoints
                 + "(still 201): the report lists the row errors. With dryRun=true the same import runs and is rolled back: 200 "
                 + "with the report it would give; its batch is not kept. The same file cannot be imported twice (409 "
                 + "Inventory.ImportDuplicate). At most 10 MB, 50,000 rows and 5 imports a minute. Permission Inventory.Import.Run "
-                + "(administrators and inventory planners).")
+                + "(administrators and inventory planners); a parts import writes the catalogue as the importing user, so the database "
+                + "also requires Inventory.Part.Create and Inventory.Part.Edit (403 SS301 otherwise; #232).")
             .Produces<ImportBatchDetails>(StatusCodes.Status201Created)
             .Produces<ImportBatchDetails>(StatusCodes.Status200OK)
             .ProducesValidationProblem()

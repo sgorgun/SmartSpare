@@ -120,6 +120,13 @@ public sealed class SupplierCatalogTests(IdentityDatabaseFixture database) : IAs
 
         await using var connection = new NpgsqlConnection(database.ApiConnectionString);
         await connection.OpenAsync(Ct);
+        // Even a session holding the archive permission is refused, for the same reasons (#232: no permission, no write).
+        await using (var session = new NpgsqlCommand(
+            "SELECT set_config('app.user_id', '00000000-0000-4000-8000-000000000002', false), set_config('app.user_permissions', 'Procurement.Supplier.Archive', false)", connection))
+        {
+            await session.ExecuteNonQueryAsync(Ct);
+        }
+
         await using var direct = new NpgsqlCommand("UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE id = @id", connection);
         direct.Parameters.AddWithValue("id", created.Id);
         var refused = await Should.ThrowAsync<PostgresException>(() => direct.ExecuteNonQueryAsync(Ct));

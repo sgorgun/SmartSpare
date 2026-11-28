@@ -1737,6 +1737,9 @@
   <data name="Roles.Save" xml:space="preserve">
     <value>Save {0}</value>
   </data>
+  <data name="Roles.MissingDependencies" xml:space="preserve">
+    <value>{0}: {1} needs {2} to work; the database refuses its writes without them. Nothing was granted automatically.</value>
+  </data>
   <data name="Roles.Saved" xml:space="preserve">
     <value>Saved the permissions of {0}.</value>
   </data>

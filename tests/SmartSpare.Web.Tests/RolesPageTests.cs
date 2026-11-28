@@ -116,6 +116,25 @@ public sealed class RolesPageTests : ClientTestContext
     }
 
     [Fact]
+    public void Saving_an_import_permission_without_the_part_permissions_it_needs_warns_and_grants_nothing()
+    {
+        _identity.ClerkPermissions = [Permissions.Inventory.Part.View, Permissions.Inventory.Import.Run];
+        var snackbar = Services.GetRequiredService<ISnackbar>();
+        var page = Roles(AppRoles.Administrator);
+        page.WaitForAssertion(() => page.FindAll("[data-testid=permission-row]").Count.ShouldBe(3));
+
+        page.FindAll("[data-testid=permission-row]")[1].QuerySelectorAll("input[type=checkbox]")[1].Change(true);
+        page.Find("[data-testid=save-role]").Click();
+
+        page.WaitForAssertion(() => snackbar.ShownSnackbars.ShouldContain(s => s.Severity == Severity.Warning));
+        var warning = snackbar.ShownSnackbars.Single(s => s.Severity == Severity.Warning).Message ?? string.Empty;
+        warning.ShouldContain(Permissions.Inventory.Import.Run);
+        warning.ShouldContain($"{Permissions.Inventory.Part.Create}, {Permissions.Inventory.Part.Edit}");
+        _identity.Updates.ShouldHaveSingleItem().Request.Permissions
+            .ShouldBe([Permissions.Inventory.Import.Run, Permissions.Inventory.Part.View, Permissions.Inventory.Stock.View], ignoreOrder: true);
+    }
+
+    [Fact]
     public void A_refused_change_explains_why()
     {
         _identity.NextUpdate = ApiResult.Failure<RoleSummary>(new ProblemInfo(409, "Identity.DutyConflict", null,
@@ -159,6 +178,8 @@ public sealed class FakeRolesClient() : IdentityClient(new HttpClient())
 
     public ApiResult<RoleSummary>? NextUpdate { get; set; }
 
+    public List<string> ClerkPermissions { get; set; } = [Permissions.Inventory.Part.View];
+
     public override Task<ApiResult<List<PermissionDto>>> ListPermissionsAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(ApiResult.Success(new List<PermissionDto>
         {
@@ -171,7 +192,7 @@ public sealed class FakeRolesClient() : IdentityClient(new HttpClient())
         Task.FromResult(ApiResult.Success(new List<RoleSummary>
         {
             new(1, AppRoles.Administrator, "Administrator", null, [Permissions.Inventory.Part.View], true, false, ["SYSTEM_ADMINISTRATOR"], true, true, null, "7"),
-            new(8, "CLERK", "Clerk", null, [Permissions.Inventory.Part.View], false, false, [], false, false, null, "41"),
+            new(8, "CLERK", "Clerk", null, ClerkPermissions, false, false, [], false, false, null, "41"),
             new(4, AppRoles.InventoryPlanner, "Inventory planner", null, [Permissions.Inventory.Part.View], false, false, [], true, false, "v0.7.0", "12"),
         }));
 
