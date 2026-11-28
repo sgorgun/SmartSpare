@@ -96,6 +96,14 @@ internal sealed class SupplierPart
         return changed;
     }
 
+    /// <summary>Stops being the part's primary supplier (the part then has none until another is made primary).</summary>
+    public bool Demote()
+    {
+        var changed = IsPrimary;
+        IsPrimary = false;
+        return changed;
+    }
+
     /// <summary>Archives the part supplier; an archived part supplier is never primary.</summary>
     public bool Archive(DateTimeOffset at, Guid? by)
     {

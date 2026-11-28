@@ -28,6 +28,8 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<Infrastructure.Queries.SupplierContactFunctions>();
         services.AddScoped<Infrastructure.Queries.SupplierPartFunctions>();
+        services.AddScoped<Features.PartSuppliers.PartSupplierCsv>();
+        services.AddScoped<Features.SupplierPrices.SupplierPriceCsv>();
         services.AddScoped<Infrastructure.Queries.EmployeeNames>();
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames>(sp => sp.GetRequiredService<Infrastructure.Queries.EmployeeNames>());
         services.AddCatalogCsvRateLimit();
@@ -45,5 +47,14 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         Features.SupplierContacts.SupplierContactEndpoints.Map(v1);
         Features.PartSuppliers.PartSupplierEndpoints.Map(v1);
         Features.SupplierPrices.SupplierPriceEndpoints.Map(v1);
+        Features.Csv.ProcurementCsv.Map<Features.PartSuppliers.PartSupplierCsv>(v1, "supplier-parts", "part suppliers", "SupplierParts",
+            "Columns supplier_code, brand_code, oem_part_number, moq, pack_size, lead_time_days, primary (supplier_part_number optional). A row creates the "
+            + "part supplier or changes its conditions; primary is authoritative (true makes it the part's primary and demotes the previous one, false demotes "
+            + "it; one primary per part in the file). The export holds the active part suppliers; an import never archives or restores, and an archived part "
+            + "supplier in the file is ARCHIVED.");
+        Features.Csv.ProcurementCsv.Map<Features.SupplierPrices.SupplierPriceCsv>(v1, "supplier-prices", "supplier prices", "SupplierPrices",
+            "Columns supplier_code, brand_code, oem_part_number, valid_from (YYYY-MM-DD), unit_price (currency_code optional: empty is the supplier's). The "
+            + "export holds the whole history. An import only adds prices: a row equal to a stored price is unchanged; a different price on a day that has one "
+            + "is RULE (a price is never changed: correct it with a new price from today), and a new price never starts in the past (RULE).");
     }
 }
