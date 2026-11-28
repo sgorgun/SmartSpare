@@ -53,9 +53,9 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
             INSERT INTO iam.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
             SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
             INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-            SELECT id, code, name, is_central_hub, NOT is_active, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
+            SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
             INSERT INTO iam.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-            SELECT id, code, name, is_central_hub, NOT is_active, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
+            SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
             INSERT INTO inventory.employee_snapshot (employee_id, code, display_name, is_active, account_id, source_occurred_at)
             SELECT e.id, e.code, e.full_name, NOT e.is_archived AND e.anonymised_at IS NULL, u.id, 'epoch'
             FROM iam.employee e LEFT JOIN iam.app_user u ON u.employee_id = e.id ON CONFLICT (employee_id) DO NOTHING;

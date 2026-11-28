@@ -16,7 +16,6 @@ using SmartSpare.Modules.Inventory.Features.GetPart;
 using SmartSpare.Modules.Inventory.Features.Imports;
 using SmartSpare.Modules.Inventory.Features.PartCatalog;
 using SmartSpare.Modules.Inventory.Features.ServiceKits;
-using SmartSpare.Modules.Inventory.Features.ListWarehouses;
 using SmartSpare.Modules.Inventory.Features.Ping;
 using SmartSpare.Modules.Inventory.Features.Stock;
 using SmartSpare.Modules.Inventory.Features.Transfers;
@@ -62,7 +61,6 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         // The versioned business API (ADR 0012), described in the module's OpenAPI document (ADR 0019).
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Inventory");
         GetPartEndpoint.Map(v1);
-        ListWarehousesEndpoint.Map(v1);
         StockOverviewEndpoint.Map(v1);
         GetStockPositionEndpoint.Map(v1);
         ChangeStockLevelsEndpoint.Map(v1);
@@ -76,6 +74,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         Features.Brands.BrandCatalog.Map(v1);
         Features.Manufacturers.ManufacturerCatalog.Map(v1);
         Features.Parts.PartCatalog.Map(v1);
+        Features.Warehouses.WarehouseCatalog.Map(v1);
         Features.Parts.PartReferenceEndpoints.Map(v1);
         Features.PartAnalogues.PartAnalogueEndpoints.Map(v1);
         Features.PartAnalogues.PartAnalogueCsvEndpoints.Map(v1);

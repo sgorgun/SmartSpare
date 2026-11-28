@@ -13,6 +13,9 @@ public static class CatalogErrors
     public static readonly Error CodeFixed = Error.BusinessRule(
         "Catalog.CodeFixed", "The code is fixed after creation, because files and other systems refer to it. Only an administrator can change it.");
 
+    public static readonly Error CodeImmutable = Error.BusinessRule(
+        "Catalog.CodeImmutable", "The code never changes after creation, for administrators too, because files, the demo data and reports refer to it.");
+
     public static readonly Error InvalidPaging = Error.Validation("Catalog.InvalidPaging", "The page starts at 1 and holds 1 to 100 records.");
 
     public static readonly Error BodyRequired = Error.Validation("Catalog.BodyRequired", "Send the record as a JSON body.");

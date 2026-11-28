@@ -83,6 +83,12 @@ public sealed record CatalogDefinition<TRecord, TId, TDto, TWrite>
     /// </summary>
     public Func<TRecord, Expression<Func<TRecord, bool>>>? CodeScope { get; init; }
 
+    /// <summary>
+    /// True when the code never changes, for administrators too (warehouses: files, the demo data and reports refer to hubs
+    /// by code; product owner, 28 November 2026). A changed code is then 422 <c>Catalog.CodeImmutable</c>.
+    /// </summary>
+    public bool CodeFixedForEveryone { get; init; }
+
     /// <summary>False when the catalogue keeps its own <c>GET {route}/{id}</c> (parts: with stock); the others are mapped as usual.</summary>
     public bool MapDetail { get; init; } = true;
 

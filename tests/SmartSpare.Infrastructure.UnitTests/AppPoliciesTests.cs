@@ -66,6 +66,7 @@ public sealed class AppPoliciesTests
         ("7h3: read manufacturers", [.. AppRoles.All], [Permissions.Inventory.Manufacturer.View]),
         ("7h3: manufacturer catalogue", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Inventory.Manufacturer.Create, Permissions.Inventory.Manufacturer.Edit, Permissions.Inventory.Manufacturer.Archive]),
         ("7i1: parts catalogue", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Inventory.Part.Create, Permissions.Inventory.Part.Edit, Permissions.Inventory.Part.Archive]),
+        ("7j2: warehouse catalogue", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Inventory.Warehouse.Create, Permissions.Inventory.Warehouse.Edit, Permissions.Inventory.Warehouse.Archive]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

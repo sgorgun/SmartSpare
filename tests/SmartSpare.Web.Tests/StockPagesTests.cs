@@ -183,8 +183,8 @@ public sealed class FakeStockClient() : InventoryClient(new HttpClient())
         [new ReservationSummary(5521, 11, "firm", null, 412, "TR-2026-000412", null, DateTimeOffset.UtcNow)],
         [new MovementRow(884210, DateTimeOffset.UtcNow, 3, "KLP", 1042, "RE900001", "TRANSFER_OUT", -11, "TR-2026-000412", null)]);
 
-    public override Task<ApiResult<IReadOnlyList<WarehouseResponse>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseResponse>>([]));
+    public override Task<ApiResult<IReadOnlyList<WarehouseDto>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseDto>>([]));
 
     public override Task<ApiResult<PagedResponse<StockRow>>> GetStockAsync(
         short? warehouseId, string? status, string? search, int page, int pageSize, CancellationToken cancellationToken = default)

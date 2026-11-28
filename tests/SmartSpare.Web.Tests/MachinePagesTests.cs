@@ -388,8 +388,8 @@ public sealed class FakeFleetClient() : FleetClient(new HttpClient())
 /// <summary>The hub list of the filters.</summary>
 public sealed class FakeWarehouses() : InventoryClient(new HttpClient())
 {
-    public override Task<ApiResult<IReadOnlyList<WarehouseResponse>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseResponse>>([]));
+    public override Task<ApiResult<IReadOnlyList<WarehouseDto>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseDto>>([]));
 
     /// <summary>The direct-analogue calls of the service order page (PR 7i3), recorded.</summary>
     public List<(IReadOnlyCollection<long> PartIds, short WarehouseId)> AnalogueCalls { get; } = [];

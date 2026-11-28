@@ -115,6 +115,18 @@ public sealed class EndpointTableTests
             // PR 7i3: direct analogues of short parts, read-only.
             "GET /api/v1/inventory/parts/{id:long}/direct-analogues",
             "GET /api/v1/inventory/direct-analogues",
+
+            // PR 7j2: warehouses on the catalogue mechanism (the list keeps GET /warehouses, now paged).
+            "POST /api/v1/inventory/warehouses",
+            "GET /api/v1/inventory/warehouses/lookup",
+            "GET /api/v1/inventory/warehouses/{id:long}",
+            "GET /api/v1/inventory/warehouses/{id:long}/history",
+            "PUT /api/v1/inventory/warehouses/{id:long}",
+            "POST /api/v1/inventory/warehouses/{id:long}/archive",
+            "POST /api/v1/inventory/warehouses/{id:long}/restore",
+            "GET /api/v1/inventory/warehouses/csv/template",
+            "GET /api/v1/inventory/warehouses/csv",
+            "POST /api/v1/inventory/warehouses/csv",
         ], ignoreOrder: true);
 
     [Theory]
@@ -150,6 +162,9 @@ public sealed class EndpointTableTests
     [InlineData("POST /api/v1/inventory/parts", Permissions.Inventory.Part.Create)]
     [InlineData("PUT /api/v1/inventory/parts/{id:long}", Permissions.Inventory.Part.Edit)]
     [InlineData("POST /api/v1/inventory/parts/{id:long}/archive", Permissions.Inventory.Part.Archive)]
+    [InlineData("POST /api/v1/inventory/warehouses", Permissions.Inventory.Warehouse.Create)]
+    [InlineData("PUT /api/v1/inventory/warehouses/{id:long}", Permissions.Inventory.Warehouse.Edit)]
+    [InlineData("POST /api/v1/inventory/warehouses/{id:long}/archive", Permissions.Inventory.Warehouse.Archive)]
     [InlineData("POST /api/v1/inventory/manufacturers", Permissions.Inventory.Manufacturer.Create)]
     [InlineData("POST /api/v1/inventory/manufacturers/{id:long}/archive", Permissions.Inventory.Manufacturer.Archive)]
     [InlineData("PUT /api/v1/inventory/manufacturers/{id:int}/responsibles", Permissions.Inventory.Manufacturer.Edit)]

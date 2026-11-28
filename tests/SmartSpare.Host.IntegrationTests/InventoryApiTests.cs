@@ -108,14 +108,13 @@ public sealed class InventoryApiTests(IdentityDatabaseFixture database) : IAsync
     }
 
     [Fact]
-    public async Task The_warehouses_are_listed_central_hub_first()
+    public async Task The_warehouses_are_a_catalogue_with_one_central_hub()
     {
-        var warehouses = await GetAsync<List<WarehouseResponse>>("/api/v1/inventory/warehouses");
+        var warehouses = (await GetAsync<SmartSpare.ApiContracts.PagedResponse<WarehouseDto>>("/api/v1/inventory/warehouses?pageSize=100")).Items;
 
-        warehouses.Count.ShouldBe(7);
-        warehouses[0].Code.ShouldBe("VLN");
-        warehouses[0].IsCentralHub.ShouldBeTrue();
-        warehouses.Skip(1).Select(w => w.Code).ShouldBe(["KLP", "KNS", "MRJ", "PNV", "SIA", "UTN"]);
+        warehouses.Select(w => w.Code).ShouldBe(["KLP", "KNS", "MRJ", "PNV", "SIA", "UTN", "VLN"]);
+        warehouses.Single(w => w.IsCentralHub).Code.ShouldBe("VLN");
+        warehouses.ShouldAllBe(w => !w.IsArchived && w.Version.Length > 0);
     }
 
     [Theory]

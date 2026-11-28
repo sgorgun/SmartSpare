@@ -54,6 +54,9 @@ public sealed class WarehouseCopyTests(IdentityDatabaseFixture database) : IAsyn
             """
             UPDATE fleet.machine SET home_warehouse_id = (SELECT id FROM inventory.warehouse WHERE code = 'KLP') WHERE home_warehouse_id = @id;
             DELETE FROM inventory.fleet_hub_reference WHERE warehouse_id = @id;
+            -- Events of the test hub still in the outbox would recreate the copies through the next test's host.
+            DELETE FROM inventory.outbox_message WHERE processed_at IS NULL AND type LIKE '%WarehouseCatalogChanged,%'
+                AND payload::text LIKE '%"' || (SELECT code FROM inventory.warehouse WHERE id = @id) || '"%';
             DELETE FROM fleet.warehouse_snapshot WHERE warehouse_id = @id;
             DELETE FROM iam.warehouse_snapshot WHERE warehouse_id = @id;
             DELETE FROM inventory.warehouse WHERE id = @id;

@@ -98,6 +98,11 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
 
             if (!string.Equals(code.Value, record.Code, StringComparison.Ordinal))
             {
+                if (definition.CodeFixedForEveryone)
+                {
+                    return CatalogErrors.CodeImmutable;
+                }
+
                 if (!user.Roles.Contains(AppRoles.Administrator))
                 {
                     return CatalogErrors.CodeFixed;

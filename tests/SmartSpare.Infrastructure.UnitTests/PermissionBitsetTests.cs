@@ -78,6 +78,9 @@ public sealed class PermissionBitsetTests
         [64] = "Inventory.Part.Create",
         [65] = "Inventory.Part.Edit",
         [66] = "Inventory.Part.Archive",
+        [67] = "Inventory.Warehouse.Create",
+        [68] = "Inventory.Warehouse.Edit",
+        [69] = "Inventory.Warehouse.Archive",
     };
 
     [Fact]
