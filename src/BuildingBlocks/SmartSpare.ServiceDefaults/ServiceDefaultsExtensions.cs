@@ -27,6 +27,9 @@ public static class ServiceDefaultsExtensions
     public const string MessagingMeter = "SmartSpare.Messaging";
 
     public const string GatewayMeter = "SmartSpare.Gateway";
+
+    /// <summary>The Inventory module's meter: archived hubs still in use (ArchivedHubMonitor, ADR 0029).</summary>
+    public const string InventoryMeter = "SmartSpare.Inventory";
     private const string LiveTag = "live";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
@@ -62,7 +65,9 @@ public static class ServiceDefaultsExtensions
                 // Outbox and broker metrics of SmartSpare.Infrastructure (OutboxMonitor.MeterName, #31).
                 .AddMeter(MessagingMeter)
                 // The gateway's warm-up failures (WarmupEndpoint.MeterName, ADR 0018 §4).
-                .AddMeter(GatewayMeter))
+                .AddMeter(GatewayMeter)
+                // Archived hubs that still have open Fleet records (inventory.v_archived_hub_in_use, ADR 0029).
+                .AddMeter(InventoryMeter))
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
                 // Npgsql emits a span per database command under this source (ADR 0018): the SQL text with its
