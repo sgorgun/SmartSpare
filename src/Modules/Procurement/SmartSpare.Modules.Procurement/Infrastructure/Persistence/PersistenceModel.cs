@@ -17,30 +17,6 @@ internal enum PoStatus
     Cancelled,
 }
 
-/// <summary>Row of <c>procurement.supplier</c>.</summary>
-internal sealed class Supplier
-{
-    public int Id { get; set; }
-
-    public string Code { get; set; } = null!;
-
-    public string Name { get; set; } = null!;
-
-    public string CountryCode { get; set; } = null!;
-
-    public string? OrderEmail { get; set; }
-
-    public short DefaultLeadTimeDays { get; set; }
-
-    public string CurrencyCode { get; set; } = null!;
-
-    public bool IsActive { get; set; }
-
-    public DateTimeOffset CreatedAt { get; set; }
-
-    public DateTimeOffset UpdatedAt { get; set; }
-}
-
 /// <summary>Row of <c>procurement.supplier_part</c>.</summary>
 internal sealed class SupplierPart
 {

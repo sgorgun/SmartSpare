@@ -75,7 +75,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": true,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": true,
-      "Procurement.Supplier.Edit": true
+      "Procurement.Supplier.Archive": true,
+      "Procurement.Supplier.Create": true,
+      "Procurement.Supplier.Edit": true,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -242,7 +245,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": true,
       "Procurement.PurchaseOrder.Create": true,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -405,7 +411,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": true,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -566,7 +575,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": true,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -729,7 +741,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -892,7 +907,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": true,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1055,7 +1073,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1229,7 +1250,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": true,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1392,7 +1416,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": true,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1553,7 +1580,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": true,
       "Procurement.PurchaseOrder.Create": true,
       "Procurement.PurchaseOrder.Receive": true,
-      "Procurement.Supplier.Edit": true
+      "Procurement.Supplier.Archive": true,
+      "Procurement.Supplier.Create": true,
+      "Procurement.Supplier.Edit": true,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1717,7 +1747,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": false,
       "Procurement.PurchaseOrder.Create": true,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1878,7 +1911,10 @@
       "Procurement.PurchaseOrder.CancelAnyBrand": true,
       "Procurement.PurchaseOrder.Create": false,
       "Procurement.PurchaseOrder.Receive": false,
-      "Procurement.Supplier.Edit": false
+      "Procurement.Supplier.Archive": false,
+      "Procurement.Supplier.Create": false,
+      "Procurement.Supplier.Edit": false,
+      "Procurement.Supplier.View": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {

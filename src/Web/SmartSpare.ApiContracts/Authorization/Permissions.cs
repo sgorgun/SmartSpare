@@ -166,7 +166,10 @@ public static class Permissions
 
         public static class Supplier
         {
+            public const string View = "Procurement.Supplier.View";
+            public const string Create = "Procurement.Supplier.Create";
             public const string Edit = "Procurement.Supplier.Edit";
+            public const string Archive = "Procurement.Supplier.Archive";
         }
     }
 
@@ -259,6 +262,9 @@ public static class Permissions
         P(Inventory.Warehouse.Create, 67, "Add warehouses to the network."),
         P(Inventory.Warehouse.Edit, 68, "Change warehouses and their transport routes."),
         P(Inventory.Warehouse.Archive, 69, "Archive or restore warehouses."),
+        P(Procurement.Supplier.View, 70, "See suppliers and their contact persons."),
+        P(Procurement.Supplier.Create, 71, "Add suppliers (never together with creating purchase orders)."),
+        P(Procurement.Supplier.Archive, 72, "Archive or restore suppliers."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

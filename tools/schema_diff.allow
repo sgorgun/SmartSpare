@@ -444,3 +444,20 @@
 +^NEW\.unit_price := v_price\.unit_price;$
 +^RETURN OLD;$
 +^v_price procurement\.supplier_price;$
+# PR 7k2 (ADR 0030 decisions 5 to 7): procurement.supplier on the shared catalogue mechanism (archive columns replace
+# is_active; unique and trigram indexes instead of the unique constraints; audit, permission and archive guard
+# triggers; the archive reasons function shared by the API and the trigger); supplier contacts as personal data with
+# anonymisation; Procurement's event-fed copies of parts and employees with their write functions.
+-ALTER TABLE ONLY procurement\.supplier ADD CONSTRAINT uq_supplier_(code|name) UNIQUE
+-COMMENT ON (COLUMN procurement\.supplier\.(code|created_at|is_active|updated_at)|TABLE procurement\.supplier) IS
+-CREATE TABLE procurement\.supplier \( (?!.*is_archived)
++CREATE TABLE procurement\.supplier \( .*is_archived
++\bprocurement\.(supplier_contact|part_snapshot|employee_snapshot)\b
++\bprocurement\.(anonymise_supplier_contact|apply_employees|apply_parts|supplier_archive_reasons|trg_supplier_catalogue_guard|trg_supplier_contact_anonymised|trg_supplier_permission)\b
++COMMENT ON (COLUMN procurement\.supplier\.(archived_by|code|is_archived|created_at|updated_at)|TABLE procurement\.supplier) IS
++CREATE INDEX ix_supplier_(code|name)_trgm ON procurement\.supplier
++CREATE UNIQUE INDEX uq_supplier_(code|name) ON procurement\.supplier
++CREATE TRIGGER (trg_audit|trg_supplier_catalogue_guard|trg_supplier_permission) .* ON procurement\.supplier
++^BEGIN (IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := procurement\.supplier_archive_reasons|INSERT INTO procurement\.(employee|part)_snapshot|PERFORM set_config\('app\.reason', 'gdpr:anonymise-supplier-contact'|SELECT count\(\*\) INTO v_count FROM procurement\.purchase_order po)
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Supplier % cannot be archived
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('(%s open purchase order\(s\)|the primary supplier of %s active part)
