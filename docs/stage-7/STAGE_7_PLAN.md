@@ -561,6 +561,25 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k3a (part of #164; ADR 0030 decisions 1 and 3):**
+- **Part suppliers:** `procurement.supplier_part` becomes an aggregate (`SupplierPart`), archived instead of deleted. At most one active primary per part, by the partial unique index `is_preferred AND NOT is_archived`; an archived part supplier is never primary (`ck_supplier_part_archived`).
+  - Read: `GET /suppliers/{id}/parts`, `GET /parts/{partId}/suppliers`, with today's price.
+  - Write: `POST /suppliers/{id}/parts`, `PUT /supplier-parts/{id}`, and `.../primary`, `.../archive`, `.../restore`, with `If-Match`.
+  - Making one primary demotes the previous one in the same transaction.
+- **Database rules,** `procurement/0009`:
+  - `trg_supplier_part_guard` refuses a new or primary part supplier of an archived supplier or part (SS500).
+  - Archiving is refused while open purchase-order lines order the part from the supplier: `procurement.supplier_part_archive_reasons`, shared with the API (SS501).
+  - The write-permission trigger (#232) is on part suppliers and prices (`Procurement.Supplier.Edit`).
+  - Purchase-order lines refuse an archived part supplier (SS500).
+- **Prices:** `GET /supplier-parts/{id}/prices` marks each price past, current or future. `POST .../prices` adds a price; an empty currency means the supplier's. `POST .../prices/{priceId}/withdraw` removes a future price only.
+  - A new price starts today or later (`NewPrice`, and `trg_supplier_price_new` in the database, SS503; the table owner may back-date for the seed and tests).
+  - Never two prices on one day (409); never on an archived part supplier (SS500).
+- **Tests:**
+  - SQL T03 +7 (204 assertions);
+  - `PartSupplierTests` (4 host integration tests);
+  - unit tests of the aggregate and the price rule (62 in the Procurement project).
+- **Breaking changes:** SQL, see the CHANGELOG.
+
 **As built, #232 (before 7k3, product owner, 29 November 2026):**
 - **Database check of catalogue writes:** `platform/0010`.
   - `util.trg_require_write_permission` takes three arguments: the permission to insert, to change or delete, and to archive. An argument may list alternatives with `|`.
@@ -1128,6 +1147,12 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
     - **7k1:** currency reference data, the price history (migration from the `daterange` model, immutability, `price_at`) and the purchase-order line trigger on it.
     - **7k2:** the supplier catalogue with contacts and their anonymisation, permissions, `procurement.part_snapshot`, the archive guard, and supplier responsibles.
     - **7k3:** part suppliers and prices (API, CSV), the primary supplier, the lead-time policy and the copies in Forecasting, and the screens.
+
+    *Split of 7k3 (29 November 2026, after #232):*
+    - **7k3a:** part suppliers and prices through the API, with the database rules.
+    - **7k3b:** CSV of part suppliers and prices.
+    - **7k3c:** the lead-time policy, the events, Forecasting's copies, `ILeadTimes` and the publish job (#85).
+    - **7k3d:** the screens: suppliers with contacts, part suppliers and prices.
 
     *Revised after 7k1 (28 November 2026):* the responsibles pattern lives in Inventory, so Procurement needs an employee copy of its own, both for record history names and for responsibles. **7k2** therefore also builds that copy (ADR 0029 amendment 2), and supplier responsibles move to **7k4**.
     9. **Prices of purchase-order lines (product owner, after 7k1), built in 7o:**

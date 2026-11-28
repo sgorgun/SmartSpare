@@ -55,6 +55,12 @@ API changes an existing client must follow; each merge until the API expert revi
   `procurement.supplier` or `procurement.supplier_contact` needs the endpoint's permission in the session
   (`app.user_permissions`), otherwise SS301; a session without an application user is refused too. Only the table owner
   is exempt. `POST /api/v1/inventory/imports` for the parts catalogue now also needs `Inventory.Part.Create` and `.Edit`.
+- **Part suppliers and prices in SQL** (PR 7k3a, ADR 0030): `procurement.supplier_part` gains `is_archived`,
+  `archived_at` and `archived_by`; `uq_supplier_part_preferred` now covers `is_preferred AND NOT is_archived`, and an
+  archived part supplier is never preferred. A new or preferred part supplier of an archived supplier or part, and a
+  purchase-order line or new price on an archived part supplier, are refused (SS500); archiving a part supplier on open
+  purchase-order lines is refused (SS501); an application user's new price never starts before today (SS503). New
+  endpoints for part suppliers and prices under `/api/v1/procurement`.
 
 ### Changed
 
