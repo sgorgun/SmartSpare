@@ -1,6 +1,6 @@
 # ADR 0030: Supplier prices, currency, contacts and lead times
 
-- Status: Accepted
+- Status: Accepted; amended (re-pricing of purchase-order lines, see the amendment)
 - Date: 2026-11-28
 - Relates to: [STAGE_7_PLAN.md](../stage-7/STAGE_7_PLAN.md) sections 3.4, 5.1, 8 and 14.3 item 13 (PR 7k), [ADR 0025](0025-generic-master-data-mechanism.md), [ADR 0028](0028-permissions-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md)
 
@@ -63,3 +63,12 @@ The V016 table `supplier_price` stores a `daterange` per row with an EXCLUDE con
 - `procurement.trg_po_line_validate` reads `price_at` and the order's currency instead of `valid_during @> current_date`, through a new script. No applied script changes (#152).
 - Forecasting gains two small copies and their consumers. Stage 8 reads lead times locally and never calls Procurement.
 - A new database error code, **SS503** (an immutable record was changed), maps to 409 in `DatabaseErrorMapper`.
+
+## Amendment (product owner, 28 November 2026): prices of purchase-order lines are never refreshed silently
+
+1. **Fixed at creation.** A line's `unit_price` is fixed when the line is created (the price in effect that day, in the order's currency, per decision 1), and nothing changes it implicitly afterwards.
+2. **Warning at approval.** If, by the time of approval, a different price has taken effect for the same supplier, part and currency, the approval shows a warning with both prices, the line's and the one now in effect. The warning does not block the approval.
+3. **Re-pricing only by an explicit user action.** "Refresh prices" re-reads the price in effect for each line of an order that is still editable (draft or pending approval). The action is audited with its reason and the old and new price of each changed line.
+4. **Never silently.** No job, trigger or other action changes a line's price.
+
+PR 7o (purchase orders, #168) builds this: the approval answer carries the price differences, and the refresh is an action of its own.

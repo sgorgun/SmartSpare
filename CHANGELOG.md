@@ -44,6 +44,11 @@ API changes an existing client must follow; each merge until the API expert revi
   replaced by `valid_from` (unique per supplier-part) and a required `currency_code` (ISO 4217, `ref.currency`). Prices
   are never updated and a price in effect is never deleted (SS503); use `procurement.price_at(supplier_part_id, date)`.
   A purchase-order line takes a default price only in the order's currency (SS402 otherwise).
+- **Suppliers in SQL** (PR 7k2, ADR 0030): `procurement.supplier.is_active` is replaced by `is_archived`, `archived_at`
+  and `archived_by`; the unique constraints `uq_supplier_code` and `uq_supplier_name` become unique indexes. Writing a
+  supplier or a supplier contact as an application user needs `Procurement.Supplier.Create`, `.Edit` or `.Archive`
+  (SS301), and archiving a supplier with open purchase orders or that is the primary supplier of an active part is
+  refused (SS501). New endpoints under `/api/v1/procurement/suppliers` (catalogue and contacts).
 
 ### Changed
 
