@@ -530,7 +530,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **7m** (#166) | Service works and kits; Fleet changes 4.3 (plan works, kit view, order works) | L | 7l | parity test and the kit flow unchanged; drafts carry works; T001 kits identical |
 | **7n** (#167) | 4.1: autocomplete in every document; SS500 on archived references in every document write | M | 7m, 7k | each document refuses an archived reference |
 | **7o** (#168) | P1: Procurement domain, PO API with `allowedActions`, four-eyes, brand scope, module-local overview (X14) | L | 7n | role × action matrix; four-eyes in C# and SQL; MOQ/price/currency errors |
-| **7p** (#169) | `PurchaseOrderApproved`/`Cancelled`, `inventory.expected_receipt`, in-transit objects module-local (X13) | M | 7o | in transit from the copy; redelivery no-op |
+| **7p** (#169) | `PurchaseOrderApproved`/`Cancelled`, `inventory.expected_receipt`, in-transit objects module-local (X13); open expected receipts block warehouse archiving (a reason in `inventory.warehouse_archive_reasons`, so the API guard and the trigger both refuse; product owner, 28 November 2026) | M | 7o | in transit from the copy; redelivery no-op; archiving a warehouse with an open expected receipt refused (SS501) in the API and the database |
 | **7q** (#170) | P2: goods receipt document, `post_goods_receipt`, `GoodsReceiptPosted` → `RECEIPT_PO`, transitional function removed, T02 → C# tests, topology round trip; closes #13 | M | 7p | partial and full receipt; over-receipt refused; hub check; no Procurement object writes another schema |
 | **7r** (#171) | Procurement screens (5.4) | L | 7q | bUnit states and actions; phone layout |
 | **7s** (#172) | E2E scenarios A–C at three viewports | M | 7r | green in CI |
@@ -585,6 +585,9 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
   - SQL: T03 +6 (new warehouse and "any hub", fixed code, archive refused and allowed, detection view), 164 assertions;
   - test cleanup also drops the test hub's pending outbox events, which would otherwise recreate the copies through the next test's host.
 - **Breaking changes:** the warehouse list and SQL, see the CHANGELOG.
+- **Follow-ups (14.3 item 12), built right after:**
+  - open expected receipts are a 7p requirement (the 7p row and #169);
+  - the detection view is monitored: `ArchivedHubMonitor` publishes its row count as the gauge `smartspare.inventory.archived_hubs_in_use`, and the Grafana rule `ss-archived-hub-in-use` alerts above zero (ADR 0029 amendment 3, test `ArchivedHubMonitorTests`).
 
 **As built, 7j1c (part of #163; ADR 0029 amendment 2; product owner, 14.3 item 11):**
 - **Employee copy in Inventory** instead of the synchronous call to Identity:
@@ -1029,3 +1032,6 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
     2. **`IWarehouseQueries` and its internal endpoint are removed**, because no production path uses them; their tests move to the current cross-service read. No stage 8 need was found.
     3. **#85** gets `inventory.warehouse-catalog-publish`, `fleet.hub-reference-publish` and `inventory.brand-catalog-publish` as one-time post-deployment steps.
 11. **Synchronous reads between modules (product owner, 28 November 2026), built in 7j1c:** option (b). Inventory keeps an event-fed employee copy instead of calling Identity, because no check there needs a strongly consistent answer. **Rule:** a cross-module read defaults to a copy; a synchronous one needs an ADR change. The ADR 0029 amendment lists every remaining synchronous call between services, and which stores hold personal data in event payloads, for how long and why that is acceptable. Anonymisation redacts the name in Identity's outbox, because that is cheap and safe.
+12. **Follow-ups of 7j2a (product owner, 28 November 2026):**
+    1. Open expected receipts block warehouse archiving. This is recorded in 7p's requirements here and in #169, so it isn't lost before 7p builds the table.
+    2. The view of archived hubs with open Fleet records is observed, not just available. A metric (its row count) feeds a Grafana alert above zero; it was a small change, so it was built at once. ADR 0029 amendment 3 records it as how the accepted event lag is monitored.

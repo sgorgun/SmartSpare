@@ -19,7 +19,7 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 - `smartspare-messaging`: outbox lag and parked events per module, broker queue depth, dead letters and the broker's cumulative publish count. The broker panels fill when the broker metrics job runs: locally, start the `broker-metrics` resource in the Aspire dashboard ([BROKER.md](../../docs/operations/BROKER.md#broker-metrics-job)).
 - `smartspare-free-tier`: active series (Grafana Cloud's `grafanacloud_instance_active_series`, locally Prometheus' head series).
 
-**Alert rules** (ADR 0018 §4, ADR 0023): 7 rules in 3 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
+**Alert rules** (ADR 0018 §4, ADR 0023, ADR 0029): 8 rules in 3 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
 
 | Group | Rule | Condition |
 |---|---|---|
@@ -28,6 +28,7 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 | `smartspare-messaging` | Outbox lag | Oldest pending event older than 5 minutes |
 | | Dead letters | Any dead-lettered message |
 | | Queued messages | > 5,000 for 5 minutes |
+| | Archived hub in use | `smartspare_inventory_archived_hubs_in_use` > 0 in the last 15 minutes: an archived warehouse still has open Fleet records (ADR 0029) |
 | `smartspare-platform` | Active series | > 8,000 for 15 minutes |
 | | Warm-up failed | Any service not ready during a warm-up call |
 
