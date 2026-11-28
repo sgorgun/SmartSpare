@@ -1,0 +1,176 @@
+@page "/inventory/warehouses"
+@attribute [Authorize(Policy = Permissions.Inventory.Warehouse.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject CatalogClient Catalog
+@inject InventoryClient Inventory
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
+
+@* The warehouse network (STAGE_7_PLAN 3.1, PRs 7j2a–7j2c): the catalogue of warehouses, and for one warehouse its
+   transport routes and responsible employees. The code is fixed after creation for everyone; archiving is refused with
+   the reasons while the warehouse is in use. *@
+<PageTitle>@Text["Warehouses.Title"]</PageTitle>
+
+<InventoryTabs />
+<CatalogPage @ref="_page" TItem="WarehouseDto" Route="@Route" Title="@Text["Warehouses.Title"]" Intro="@Text["Warehouses.Intro"]"
+             NewLabel="@Text["Warehouses.New"]" MayEdit="_mayEdit" OnEdit="StartEdit" HasCsv="true"
+             IdOf="w => w.Id" NameOf="w => w.Name" VersionOf="w => w.Version" IsArchivedOf="w => w.IsArchived">
+    <Columns>
+        <PropertyColumn T="WarehouseDto" TProperty="string" Property="w => w.Code" Title="@Text["Warehouses.Code"]" />
+        <PropertyColumn T="WarehouseDto" TProperty="string" Property="w => w.Name" Title="@Text["Warehouses.Name"]" />
+        <PropertyColumn T="WarehouseDto" TProperty="string" Property="w => w.City" Title="@Text["Warehouses.City"]" />
+        <TemplateColumn T="WarehouseDto" Title="@Text["Warehouses.Central"]">
+            <CellTemplate>
+                @if (context.Item.IsCentralHub)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Icon="@Icons.Material.Filled.Hub" data-testid="warehouse-central">@Text["Warehouses.Central"]</MudChip>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <Editor>
+        @if (_form is not null)
+        {
+            <CatalogEditor Title="@(_form.Id is null ? Text["Warehouses.New"] : Text["Warehouses.Edit", _form.Code ?? string.Empty])"
+                           Error="@_formError" Notice="@_notice" Busy="_busy" OnSave="SaveAsync" OnCancel="() => _form = null">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.Code" Label="@Text["Warehouses.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Disabled="_form.Id is not null" HelperText="@Text["Warehouses.CodeHelp"]" data-testid="warehouse-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_form.Name" Label="@Text["Warehouses.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="warehouse-name" />
+                    </MudItem>
+                    <MudItem xs="12" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.City" Label="@Text["Warehouses.City"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="warehouse-city" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_form.Address" Label="@Text["Warehouses.Address"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="warehouse-address" />
+                    </MudItem>
+                    <MudItem xs="6" sm="2">
+                        <MudNumericField T="decimal?" @bind-Value="_form.Latitude" Label="@Text["Warehouses.Latitude"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="warehouse-latitude" />
+                    </MudItem>
+                    <MudItem xs="6" sm="2">
+                        <MudNumericField T="decimal?" @bind-Value="_form.Longitude" Label="@Text["Warehouses.Longitude"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="warehouse-longitude" />
+                    </MudItem>
+                    <MudItem xs="12" sm="2">
+                        <MudCheckBox T="bool" @bind-Value="_form.IsCentralHub" Label="@Text["Warehouses.Central"]" data-testid="warehouse-central-box" />
+                    </MudItem>
+                </MudGrid>
+            </CatalogEditor>
+            @if (_form.Id is { } id)
+            {
+                <WarehouseRoutesPanel WarehouseId="id" WarehouseCode="@(_form.Code ?? string.Empty)" Warehouses="_warehouses" MayEdit="_mayEdit" />
+                <CsvPanel Route="api/v1/inventory/warehouse-routes" MayImport="_mayEdit" />
+                <ResponsiblesPanel Segment="warehouses" Kind="warehouse" RecordId="id" RecordName="@(_form.Name ?? string.Empty)" />
+            }
+        }
+    </Editor>
+</CatalogPage>
+
+@code {
+    private const string Route = "api/v1/inventory/warehouses";
+
+    private CatalogPage<WarehouseDto>? _page;
+    private WarehouseForm? _form;
+    private IReadOnlyList<WarehouseDto> _warehouses = [];
+    private string? _formError;
+    private string? _notice;
+    private bool _busy;
+    private bool _mayEdit;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationState is not null)
+        {
+            _mayEdit = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Inventory.Warehouse.Edit)).Succeeded;
+        }
+    }
+
+    private async Task StartEdit(WarehouseDto? warehouse)
+    {
+        _formError = null;
+        _notice = null;
+        _form = warehouse is null ? new WarehouseForm() : WarehouseForm.From(warehouse);
+        if (warehouse is not null && await Inventory.ListWarehousesAsync() is { IsSuccess: true } all)
+        {
+            _warehouses = all.Value!;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var body = new WarehouseWrite(form.Code ?? string.Empty, form.Name ?? string.Empty, form.City ?? string.Empty, form.Address, form.IsCentralHub,
+            form.Latitude, form.Longitude);
+        var validation = new WarehouseWriteValidator().Validate(body);
+        if (!validation.IsValid)
+        {
+            _formError = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id
+            ? await Catalog.UpdateAsync<WarehouseWrite, WarehouseDto>(Route, id, body, form.Version!)
+            : await Catalog.CreateAsync<WarehouseWrite, WarehouseDto>(Route, body);
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            Snackbar.Add(Text["Warehouses.Saved", result.Value!.Name], Severity.Success);
+            _form = null;
+            await _page!.ReloadAsync();
+            return;
+        }
+
+        // 409 on an edit: someone changed the warehouse since it was read. Show their version and say so; the user decides.
+        if (result.Problem!.Status == 409 && result.Problem.Code != "SS501" && form.Id is { } changedId
+            && await Catalog.GetAsync<WarehouseDto>(Route, changedId) is { IsSuccess: true } current)
+        {
+            _form = WarehouseForm.From(current.Value!);
+            _formError = null;
+            _notice = Text["Catalog.ChangedMeanwhile"];
+            return;
+        }
+
+        _formError = Messages.Describe(result.Problem);
+    }
+
+    private sealed class WarehouseForm
+    {
+        public short? Id { get; init; }
+
+        public string? Code { get; set; }
+
+        public string? Name { get; set; }
+
+        public string? City { get; set; }
+
+        public string? Address { get; set; }
+
+        public bool IsCentralHub { get; set; }
+
+        public decimal? Latitude { get; set; }
+
+        public decimal? Longitude { get; set; }
+
+        public string? Version { get; init; }
+
+        public static WarehouseForm From(WarehouseDto warehouse) => new()
+        {
+            Id = warehouse.Id, Code = warehouse.Code, Name = warehouse.Name, City = warehouse.City, Address = warehouse.Address,
+            IsCentralHub = warehouse.IsCentralHub, Latitude = warehouse.Latitude, Longitude = warehouse.Longitude, Version = warehouse.Version,
+        };
+    }
+}

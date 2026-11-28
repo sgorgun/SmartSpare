@@ -1,0 +1,232 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Inventory
+@inject IStringLocalizer<SharedResource> Text
+@inject InventoryClient Inventory
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+
+@* The transport routes of one warehouse (STAGE_7_PLAN 3.1, PR 7j2c): leaving first, then arriving. The pair of a route
+   never changes; a route with open transfers in its direction can be neither changed nor archived, so its actions are
+   off and say why. The server checks every rule again. *@
+<section aria-labelledby="@_headingId" class="mt-4" data-testid="routes-panel">
+    <MudText Typo="Typo.h6" HtmlTag="h2" id="@_headingId" Class="mb-1">@Text["Routes.Title", WarehouseCode]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["Routes.Intro"]</MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" data-testid="routes-error">@_error</MudAlert>
+    }
+
+    <MudSimpleTable Dense="true" Hover="true" Class="mb-2" data-testid="routes-table">
+        <thead>
+            <tr>
+                <th scope="col">@Text["Routes.From"]</th>
+                <th scope="col">@Text["Routes.To"]</th>
+                <th scope="col">@Text["Routes.Distance"]</th>
+                <th scope="col">@Text["Routes.Transit"]</th>
+                <th scope="col">@Text["Routes.Cost"]</th>
+                <th scope="col">@Text["Routes.OpenTransfers"]</th>
+                <th scope="col">@Text["Routes.Actions"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var route in _routes)
+            {
+                var inUse = route.OpenTransfers > 0;
+                <tr data-testid="route-row">
+                    <td>@route.FromCode</td>
+                    <td>@route.ToCode</td>
+                    <td>@Number(route.DistanceKm) km</td>
+                    <td>@Number(route.TransitHours) h</td>
+                    <td>@route.TransportCostEur.ToString("N2", CultureInfo.CurrentCulture) €</td>
+                    <td>@route.OpenTransfers</td>
+                    <td>
+                        @if (route.IsArchived)
+                        {
+                            <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Archive" data-testid="route-archived">@Text["Routes.Archived"]</MudChip>
+                        }
+
+                        @if (MayEdit)
+                        {
+                            <MudTooltip Text="@(inUse ? Text["Routes.InUse", route.OpenTransfers].Value : string.Empty)">
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="inUse || route.IsArchived" OnClick="() => StartEdit(route)"
+                                           aria-label="@Text["Routes.EditFor", route.FromCode, route.ToCode].Value" data-testid="route-edit">@Text["Routes.Edit"]</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="inUse && !route.IsArchived" OnClick="() => ToggleArchivedAsync(route)"
+                                           data-testid="route-archive">@(route.IsArchived ? Text["Catalog.Restore"] : Text["Catalog.Archive"])</MudButton>
+                            </MudTooltip>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (_routes.Count == 0 && _loaded)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" data-testid="routes-empty">@Text["Routes.None"]</MudText>
+    }
+
+    @if (MayEdit && _form is not null)
+    {
+        <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="route-form">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="3">
+                    @if (_form.Editing)
+                    {
+                        <MudTextField T="string" Value="@($"{WarehouseCode} → {_form.ToCode}")" Label="@Text["Routes.To"]" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="true" />
+                    }
+                    else
+                    {
+                        <MudSelect T="short?" @bind-Value="_form.ToWarehouseId" Label="@Text["Routes.To"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="route-to">
+                            @foreach (var target in Targets)
+                            {
+                                <MudSelectItem T="short?" Value="target.Id">@target.Code — @target.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                </MudItem>
+                <MudItem xs="4" sm="3">
+                    <MudNumericField T="decimal" @bind-Value="_form.DistanceKm" Label="@Text["Routes.Distance"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="route-distance" />
+                </MudItem>
+                <MudItem xs="4" sm="3">
+                    <MudNumericField T="decimal" @bind-Value="_form.TransitHours" Label="@Text["Routes.Transit"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="route-transit" />
+                </MudItem>
+                <MudItem xs="4" sm="3">
+                    <MudNumericField T="decimal" @bind-Value="_form.TransportCostEur" Label="@Text["Routes.Cost"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="route-cost" />
+                </MudItem>
+            </MudGrid>
+            <div class="mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" Class="mr-2 touch-target" data-testid="route-save">@Text["Catalog.Save"]</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="() => _form = null" Class="touch-target">@Text["Catalog.Cancel"]</MudButton>
+            </div>
+        </MudPaper>
+    }
+    else if (MayEdit)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartNew" Class="touch-target" data-testid="route-new">@Text["Routes.New"]</MudButton>
+    }
+</section>
+
+@code {
+    private readonly string _headingId = "routes-" + Guid.NewGuid().ToString("N")[..8];
+    private IReadOnlyList<WarehouseRouteDto> _routes = [];
+    private RouteForm? _form;
+    private string? _error;
+    private bool _busy;
+    private bool _loaded;
+
+    [Parameter, EditorRequired]
+    public short WarehouseId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string WarehouseCode { get; set; } = string.Empty;
+
+    /// <summary>The active warehouses, for the destination of a new route.</summary>
+    [Parameter]
+    public IReadOnlyList<WarehouseDto> Warehouses { get; set; } = [];
+
+    /// <summary>Whether the user may change routes (UX only; the server checks Inventory.Warehouse.Edit).</summary>
+    [Parameter]
+    public bool MayEdit { get; set; }
+
+    private IEnumerable<WarehouseDto> Targets =>
+        Warehouses.Where(w => w.Id != WarehouseId && !w.IsArchived && !_routes.Any(r => r.FromWarehouseId == WarehouseId && r.ToWarehouseId == w.Id));
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await Inventory.ListWarehouseRoutesAsync(WarehouseId);
+        _loaded = true;
+        if (result.IsSuccess)
+        {
+            _routes = result.Value!;
+            _error = null;
+        }
+        else
+        {
+            _error = Messages.Describe(result.Problem!);
+        }
+    }
+
+    private void StartNew()
+    {
+        _error = null;
+        _form = new RouteForm();
+    }
+
+    private void StartEdit(WarehouseRouteDto route)
+    {
+        _error = null;
+        _form = new RouteForm
+        {
+            Editing = true, ToWarehouseId = route.ToWarehouseId, ToCode = route.ToCode, Version = route.Version,
+            DistanceKm = route.DistanceKm, TransitHours = route.TransitHours, TransportCostEur = route.TransportCostEur,
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var change = new WarehouseRouteChange(form.DistanceKm, form.TransitHours, form.TransportCostEur);
+        var validation = form.Editing
+            ? new WarehouseRouteChangeValidator().Validate(change)
+            : new WarehouseRouteCreateValidator().Validate(new WarehouseRouteCreate(WarehouseId, form.ToWarehouseId ?? 0, form.DistanceKm, form.TransitHours, form.TransportCostEur));
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Editing
+            ? await Inventory.ChangeWarehouseRouteAsync(WarehouseId, form.ToWarehouseId!.Value, change, form.Version!)
+            : await Inventory.CreateWarehouseRouteAsync(new WarehouseRouteCreate(WarehouseId, form.ToWarehouseId!.Value, form.DistanceKm, form.TransitHours, form.TransportCostEur));
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        Snackbar.Add(Text["Routes.Saved", result.Value!.FromCode, result.Value.ToCode], Severity.Success);
+        _form = null;
+        await LoadAsync();
+    }
+
+    private async Task ToggleArchivedAsync(WarehouseRouteDto route)
+    {
+        var result = await Inventory.SetWarehouseRouteArchivedAsync(route.FromWarehouseId, route.ToWarehouseId, !route.IsArchived, route.Version);
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _error = null;
+        await LoadAsync();
+    }
+
+    private static string Number(decimal value) => value.ToString("0.#", CultureInfo.CurrentCulture);
+
+    private sealed class RouteForm
+    {
+        public bool Editing { get; init; }
+
+        public short? ToWarehouseId { get; set; }
+
+        public string? ToCode { get; init; }
+
+        public string? Version { get; init; }
+
+        public decimal DistanceKm { get; set; }
+
+        public decimal TransitHours { get; set; }
+
+        public decimal TransportCostEur { get; set; }
+    }
+}

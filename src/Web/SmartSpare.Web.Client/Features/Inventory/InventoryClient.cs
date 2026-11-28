@@ -125,6 +125,38 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
             new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/stock/{warehouseId}/{partId}")),
             cancellationToken);
 
+    // ---- Transport routes (PR 7j2b) ------------------------------------------------------------------------------------
+
+    /// <summary>The routes leaving and arriving at a warehouse, each with its open transfers.</summary>
+    public virtual Task<ApiResult<IReadOnlyList<WarehouseRouteDto>>> ListWarehouseRoutesAsync(short warehouseId, CancellationToken cancellationToken = default) =>
+        SendAsync<IReadOnlyList<WarehouseRouteDto>>(
+            new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/warehouses/{warehouseId}/routes")), cancellationToken);
+
+    public virtual Task<ApiResult<WarehouseRouteDto>> CreateWarehouseRouteAsync(WarehouseRouteCreate request, CancellationToken cancellationToken = default) =>
+        SendAsync<WarehouseRouteDto>(new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/warehouse-routes") { Content = JsonContent.Create(request) }, cancellationToken);
+
+    /// <summary>Changes a route against <paramref name="version"/>, the version the user saw (If-Match).</summary>
+    public virtual Task<ApiResult<WarehouseRouteDto>> ChangeWarehouseRouteAsync(
+        short from, short to, WarehouseRouteChange request, string version, CancellationToken cancellationToken = default)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/warehouse-routes/{from}/{to}"))
+        {
+            Content = JsonContent.Create(request),
+        };
+        message.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
+        return SendAsync<WarehouseRouteDto>(message, cancellationToken);
+    }
+
+    /// <summary>Archives or restores a route against <paramref name="version"/> (If-Match).</summary>
+    public virtual Task<ApiResult<WarehouseRouteDto>> SetWarehouseRouteArchivedAsync(
+        short from, short to, bool archived, string version, CancellationToken cancellationToken = default)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Post, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/warehouse-routes/{from}/{to}/{(archived ? "archive" : "restore")}"));
+        message.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
+        return SendAsync<WarehouseRouteDto>(message, cancellationToken);
+    }
+
     /// <summary>Changes the stock levels against <paramref name="version"/>, the version the user saw (If-Match).</summary>
     public virtual Task<ApiResult<StockRow>> ChangeStockLevelsAsync(
         short warehouseId, long partId, ChangeStockLevelsRequest request, string version, CancellationToken cancellationToken = default)
