@@ -525,7 +525,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **7h** (#161) | C1 brand move, manufacturers, `part.manufacturer_id`, `BrandCatalogChanged` + Fleet snapshot, brand and manufacturer responsibles | M | 7g | schema diff with the move recorded; Fleet machine list shows brands from the snapshot |
 | **7i** (#162) | Parts CRUD (create, edit, archive with guard, `PartCatalogChanged` on every write), part responsibles, analogue rework (C2) with views and the part page tabs; ADR 0027 | L | 7h | SS502 rules incl. a concurrent cycle; snapshots updated on edit; archive guard |
 | **7j** (#163), split into 7j1 and 7j2 (requirements in 12.2, decisions in 14.3 item 9) | Warehouses and routes CRUD; warehouse copies in Fleet and Identity and Inventory's projection of Fleet's hub references (ADR 0029); archive guard incl. the Fleet conditions; warehouse responsibles screen | L | 7i | guard reasons in the API and the database; a renamed hub reaches Fleet's and Identity's copies by event |
-| **7k** (#164) | Suppliers, part suppliers, prices with valid-from, primary, currency, `procurement.part_snapshot`, supplier responsibles, `ISupplierQueries` | L | 7i | one primary; price periods never overlap; CSV round trip |
+| **7k** (#164), split into 7k0–7k3 (requirements in 14.3 item 13, ADR 0030) | Suppliers with contacts, part suppliers, prices as an append-only history with currency, primary supplier, `procurement.part_snapshot`, supplier responsibles, lead times as copies for stage 8 | L | 7i | one primary; past prices immutable; price at a date = latest valid_from; supplier archive guard in API and DB; CSV round trip |
 | **7l** (#165) | Customers (names, masking, anonymisation), machine models, machines CRUD | M | 7h | personal data masked; machine archive guard |
 | **7m** (#166) | Service works and kits; Fleet changes 4.3 (plan works, kit view, order works) | L | 7l | parity test and the kit flow unchanged; drafts carry works; T001 kits identical |
 | **7n** (#167) | 4.1: autocomplete in every document; SS500 on archived references in every document write | M | 7m, 7k | each document refuses an archived reference |
@@ -1064,3 +1064,18 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
 12. **Follow-ups of 7j2a (product owner, 28 November 2026):**
     1. Open expected receipts block warehouse archiving. This is recorded in 7p's requirements here and in #169, so it isn't lost before 7p builds the table.
     2. The view of archived hubs with open Fleet records is observed, not just available. A metric (its row count) feeds a Grafana alert above zero; it was a small change, so it was built at once. ADR 0029 amendment 3 records it as how the accepted event lag is monitored.
+13. **Suppliers, part suppliers and prices (7k), product owner's requirements:**
+    1. Money is numeric only, never floating point. A price carries an ISO 4217 currency. No exchange-rate conversion is in scope, a purchase order has one currency, and the demo data is in EUR.
+    2. The price at a date is the row with the latest `valid_from` on or before that date, unique per part, supplier and `valid_from`. Past rows are immutable: a price change is a new row, so existing purchase orders never change retroactively. The database enforces this.
+    3. At most one primary supplier per part (partial unique index), enforced by the database.
+    4. Lead time for stage 8 is the primary supplier's lead time, else a configurable default, always above 0 (CHECK), exposed through a copy-based query.
+    5. Archiving a supplier is refused while it has open purchase orders or is the primary supplier of an active part (SS501, in the API and the database, from a shared reason function).
+    6. Supplier editing defaults to the Administrator only (decision 2, separation of duties from purchase-order creation). The golden matrix only gains rows.
+    7. Supplier contact persons are personal data and are included in anonymisation.
+    8. The standing rules apply: API docs and breaking changes in the same PR, and an ADR first where the model needs a decision. ADR 0030 records the price model, currency, contacts and lead-time copies.
+
+    **Split:**
+    - **7k0:** ADR 0030 and this record.
+    - **7k1:** currency reference data, the price history (migration from the `daterange` model, immutability, `price_at`) and the purchase-order line trigger on it.
+    - **7k2:** the supplier catalogue with contacts and their anonymisation, permissions, `procurement.part_snapshot`, the archive guard, and supplier responsibles.
+    - **7k3:** part suppliers and prices (API, CSV), the primary supplier, the lead-time policy and the copies in Forecasting, and the screens.
