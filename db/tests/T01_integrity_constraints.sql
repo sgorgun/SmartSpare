@@ -85,11 +85,29 @@ SELECT pg_temp.expect_error(
       WHERE proposed_qty IS NOT NULL AND id = (SELECT min(id) FROM inventory.transfer_order_line WHERE proposed_qty IS NOT NULL)$$,
     'SS300', 'UC01 A2: lines of an approved transfer are frozen');
 
--- EXCLUDE constraint ---------------------------------------------------------------
+-- Price history (ADR 0030) -----------------------------------------------------------
 SELECT pg_temp.expect_error(
-    $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_during, unit_price)
-      SELECT supplier_part_id, daterange(current_date, current_date + 30), 1 FROM procurement.supplier_price LIMIT 1$$,
-    '23P01', 'EXCLUDE: overlapping supplier price periods rejected');
+    $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+      SELECT supplier_part_id, valid_from, 1, currency_code FROM procurement.supplier_price LIMIT 1$$,
+    '23505', 'ADR 0030: one price per supplier-part and valid_from');
+SELECT pg_temp.expect_error(
+    $$UPDATE procurement.supplier_price SET unit_price = unit_price + 1 WHERE id = (SELECT min(id) FROM procurement.supplier_price)$$,
+    'SS503', 'ADR 0030: a price is never changed');
+SELECT pg_temp.expect_error(
+    $$DELETE FROM procurement.supplier_price WHERE id = (SELECT min(id) FROM procurement.supplier_price WHERE valid_from <= current_date)$$,
+    'SS503', 'ADR 0030: a price in effect cannot be removed');
+INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+SELECT supplier_part_id, current_date + 30, 99.99, 'EUR' FROM procurement.supplier_price ORDER BY id LIMIT 1;
+SELECT pg_temp.ok((procurement.price_at((SELECT supplier_part_id FROM procurement.supplier_price ORDER BY id LIMIT 1), current_date + 30)).unit_price = 99.99
+                  AND (procurement.price_at((SELECT supplier_part_id FROM procurement.supplier_price ORDER BY id LIMIT 1), current_date)).unit_price <> 99.99,
+                  'ADR 0030: the price at a date is the row with the latest valid_from on or before it');
+DELETE FROM procurement.supplier_price WHERE valid_from = current_date + 30 AND unit_price = 99.99;
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM procurement.supplier_price WHERE valid_from = current_date + 30 AND unit_price = 99.99),
+                  'ADR 0030: a future price not yet in effect may be withdrawn');
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+      SELECT supplier_part_id, current_date + 60, 1, 'XXX' FROM procurement.supplier_price LIMIT 1$$,
+    '23503', 'ADR 0030: a price carries an ISO 4217 currency of ref.currency');
 
 -- Four-eyes rule as a CHECK -----------------------------------------------------------
 SELECT pg_temp.expect_error(

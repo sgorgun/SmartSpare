@@ -177,6 +177,38 @@ namespace SmartSpare.Infrastructure.Persistence.Platform.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Infrastructure.Persistence.Platform.Currency", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("character(3)")
+                        .HasColumnName("code")
+                        .HasComment("ISO 4217 alphabetic code, e.g. EUR.");
+
+                    b.Property<short>("MinorUnits")
+                        .HasColumnType("smallint")
+                        .HasColumnName("minor_units")
+                        .HasComment("ISO 4217 minor units (decimals), e.g. 2 for EUR.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name")
+                        .HasComment("Display name.");
+
+                    b.HasKey("Code")
+                        .HasName("pk_currency");
+
+                    b.ToTable("currency", "ref", t =>
+                        {
+                            t.HasComment("ISO 4217 currencies that prices and purchase orders may use (ADR 0030); no exchange rates are kept.");
+
+                            t.HasCheckConstraint("ck_currency_code", "code ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_currency_minor_units", "minor_units BETWEEN 0 AND 4");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Infrastructure.Persistence.Platform.DemandClass", b =>
                 {
                     b.Property<string>("Code")

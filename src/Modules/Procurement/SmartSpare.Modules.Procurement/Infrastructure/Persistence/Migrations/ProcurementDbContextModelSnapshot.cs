@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using NpgsqlTypes;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 
 #nullable disable
@@ -593,6 +592,26 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by")
+                        .HasColumnOrder(6)
+                        .HasComment("User who entered the price (iam.app_user).");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .HasColumnOrder(4)
+                        .HasComment("ISO 4217 currency of the price (ref.currency); no conversion.");
+
                     b.Property<long>("SupplierPartId")
                         .HasColumnType("bigint")
                         .HasColumnName("supplier_part_id")
@@ -604,22 +623,24 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnName("unit_price")
                         .HasColumnOrder(3);
 
-                    b.Property<NpgsqlRange<DateOnly>>("ValidDuring")
-                        .HasColumnType("daterange")
-                        .HasColumnName("valid_during")
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from")
                         .HasColumnOrder(2)
-                        .HasComment("Validity period [from, to); open upper bound = valid until further notice.");
+                        .HasComment("First day the price applies; it applies until a row with a later valid_from.");
 
                     b.HasKey("Id")
                         .HasName("pk_supplier_price");
 
+                    b.HasIndex("SupplierPartId", "ValidFrom")
+                        .IsUnique()
+                        .HasDatabaseName("uq_supplier_price_from");
+
                     b.ToTable("supplier_price", "procurement", t =>
                         {
-                            t.HasComment("Supplier purchase price history; non-overlapping validity periods per supplier-part (EXCLUDE USING gist).");
+                            t.HasComment("Supplier purchase price history, append-only: the price at a date is the row with the latest valid_from on or before it (ADR 0030).");
 
                             t.HasCheckConstraint("ck_supplier_price_amount", "(unit_price > (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_supplier_price_range", "((NOT isempty(valid_during)) AND (lower(valid_during) IS NOT NULL))");
                         });
                 });
 

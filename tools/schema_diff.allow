@@ -420,3 +420,27 @@
 +^BEGIN IF TG_OP = 'INSERT' THEN IF EXISTS \(SELECT 1 FROM inventory\.warehouse w WHERE w\.id IN \(NEW\.from_warehouse_id, NEW\.to_warehouse_id\) AND w\.is_archived\)
 +^IF \(NEW\.distance_km, NEW\.transit_hours, NEW\.transport_cost_eur\) IS DISTINCT FROM
 +^IF v_open > 0 THEN RAISE EXCEPTION 'The route cannot be changed while it is in use
+# PR 7k1 (ADR 0030): prices as an append-only history keyed by valid_from instead of the V016 daterange model with its
+# EXCLUDE constraint; ISO 4217 currencies as ref.currency with keys from prices, suppliers and purchase orders;
+# immutability trigger and price_at; the purchase-order line trigger takes the price in the order's currency.
+-ALTER TABLE ONLY procurement\.supplier_price ADD CONSTRAINT ex_supplier_price_no_overlap EXCLUDE
+-COMMENT ON (COLUMN procurement\.supplier_price\.valid_during|TABLE procurement\.supplier_price) IS
+-CREATE TABLE procurement\.supplier_price \( .*valid_during
++CREATE TABLE procurement\.supplier_price \( (?!.*valid_during)
+-GRANT INSERT,DELETE,UPDATE ON TABLE procurement\.supplier_price TO app_write;
++GRANT INSERT,DELETE ON TABLE procurement\.supplier_price TO app_write;
+-^IF NEW\.unit_price IS NULL THEN   -- default price from the price list valid today
+-^IF v_price IS NULL THEN RAISE EXCEPTION 'No valid price of supplier % for part % on %'
+-^NEW\.unit_price := v_price;$
+-^v_price numeric;$
++\bref\.currency\b
++\bprocurement\.(price_at|trg_supplier_price_immutable)\b
++\bfk_(purchase_order|supplier|supplier_price)_currency\b
++COMMENT ON (COLUMN procurement\.supplier_price\.(created_by|currency_code|valid_from)|TABLE procurement\.supplier_price) IS
++\buq_supplier_price_from\b
++^IF NEW\.unit_price IS NULL THEN   -- default price: the price in effect today, in the order's currency
++^IF OLD\.valid_from <= current_date THEN RAISE EXCEPTION 'A price in effect since % cannot be removed
++^IF v_price\.id IS NULL OR v_price\.currency_code <> v_po\.currency_code THEN RAISE EXCEPTION 'No valid price
++^NEW\.unit_price := v_price\.unit_price;$
++^RETURN OLD;$
++^v_price procurement\.supplier_price;$

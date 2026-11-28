@@ -249,14 +249,13 @@ JOIN ref.unit_of_measure u ON u.id = p.uom_id
 CROSS JOIN procurement.supplier s
 WHERE s.code = 'BALTIC-AP' AND p.id % 10 < 3;
 
--- Price history (SCD type 2 style validity ranges): +5 % from 1 January.
-INSERT INTO procurement.supplier_price (supplier_part_id, valid_during, unit_price)
-SELECT sp.id, daterange(:'hist_start'::date, date_trunc('year', current_date)::date),
-       round(p.unit_cost * CASE WHEN sp.is_preferred THEN 0.95 ELSE 0.85 END, 2)
+-- Price history (ADR 0030: append-only rows, the price at a date is the latest valid_from on or before it), in EUR:
+-- +5 % from 1 January.
+INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+SELECT sp.id, :'hist_start'::date, round(p.unit_cost * CASE WHEN sp.is_preferred THEN 0.95 ELSE 0.85 END, 2), 'EUR'
 FROM procurement.supplier_part sp JOIN catalog.part p ON p.id = sp.part_id;
-INSERT INTO procurement.supplier_price (supplier_part_id, valid_during, unit_price)
-SELECT sp.id, daterange(date_trunc('year', current_date)::date, NULL),
-       round(p.unit_cost * CASE WHEN sp.is_preferred THEN 1.00 ELSE 0.90 END, 2)
+INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+SELECT sp.id, date_trunc('year', current_date)::date, round(p.unit_cost * CASE WHEN sp.is_preferred THEN 1.00 ELSE 0.90 END, 2), 'EUR'
 FROM procurement.supplier_part sp JOIN catalog.part p ON p.id = sp.part_id;
 
 -- Analogue link for a "new" SKU without history (US15): RE900001 supersedes an older JD oil filter (ADR 0027).
@@ -932,7 +931,7 @@ FROM (SELECT d.warehouse_id, d.part_id, s.*
         AND NOT EXISTS (SELECT 1 FROM forecast.recommendation r
                         WHERE r.forecast_run_id = :run_now AND r.warehouse_id = d.warehouse_id AND r.part_id = d.part_id)) x
 JOIN procurement.supplier_part sp ON sp.part_id = x.part_id AND sp.is_preferred
-JOIN procurement.supplier_price pr ON pr.supplier_part_id = sp.id AND pr.valid_during @> current_date
+CROSS JOIN LATERAL procurement.price_at(sp.id, current_date) pr
 CROSS JOIN LATERAL (SELECT ceil(greatest(-x.net_position_qty, sp.moq) / sp.pack_size) * sp.pack_size AS qty) q
 WHERE x.net_position_qty < 0
 ORDER BY (-x.net_position_qty * pr.unit_price) DESC

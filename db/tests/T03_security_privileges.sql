@@ -217,6 +217,10 @@ SELECT pg_temp.expect_error($$UPDATE inventory.warehouse_route r SET transit_hou
                                                                                 WHERE t.status IN ('proposed', 'approved', 'dispatched') ORDER BY t.id LIMIT 1)$$,
                             'SS501', 'PR 7j2b: a route with an open transfer in its direction cannot be changed, in the database too');
 
+-- ADR 0030 (PR 7k1): no application role may update a price.
+SELECT pg_temp.ok(NOT has_table_privilege('app_write', 'procurement.supplier_price', 'UPDATE'),
+                  'ADR 0030: app_write holds no UPDATE on supplier prices (append-only history)');
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;

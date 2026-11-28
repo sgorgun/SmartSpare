@@ -20,6 +20,16 @@ internal sealed class UnitOfMeasure
 /// or KEEPER of a warehouse. <see cref="GrantsScope"/> marks the roles that give rights (brand scope, hub access). Seeded
 /// reference data: what a role means is defined by code, not edited.
 /// </summary>
+/// <summary>An ISO 4217 currency a price or a purchase order may use (ADR 0030); no exchange rates.</summary>
+internal sealed class Currency
+{
+    public string Code { get; set; } = null!;
+
+    public string Name { get; set; } = null!;
+
+    public short MinorUnits { get; set; }
+}
+
 internal sealed class AssignmentRole
 {
     public string RecordKind { get; set; } = null!;
