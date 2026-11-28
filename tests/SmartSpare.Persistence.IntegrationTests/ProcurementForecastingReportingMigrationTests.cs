@@ -21,7 +21,7 @@ public sealed class ProcurementMigrationTests(MigratedDatabaseFixture db) : Modu
     }
 
     [Fact]
-    public async Task OverlappingPricePeriods_AreRejectedByTheExcludeConstraint() =>
+    public async Task A_second_price_for_the_same_day_is_rejected_by_the_unique_index() =>
         await Db.InRolledBackTransactionAsync(async (connection, transaction) =>
         {
             await ExecuteAsync(connection, transaction, """
@@ -32,17 +32,17 @@ public sealed class ProcurementMigrationTests(MigratedDatabaseFixture db) : Modu
                 INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('TEST-SUP', 'Probe supplier', 'LT', 7);
                 INSERT INTO procurement.supplier_part (supplier_id, part_id, lead_time_days)
                 SELECT s.id, p.id, 7 FROM procurement.supplier s, catalog.part p WHERE s.code = 'TEST-SUP' AND p.oem_part_number = 'TEST-EXCL';
-                INSERT INTO procurement.supplier_price (supplier_part_id, valid_during, unit_price)
-                SELECT id, daterange(current_date, current_date + 30), 10 FROM procurement.supplier_part;
+                INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+                SELECT id, current_date, 10, 'EUR' FROM procurement.supplier_part;
                 """);
 
             var error = await Should.ThrowAsync<PostgresException>(() => ExecuteAsync(connection, transaction, """
-                INSERT INTO procurement.supplier_price (supplier_part_id, valid_during, unit_price)
-                SELECT id, daterange(current_date + 10, current_date + 40), 11 FROM procurement.supplier_part
+                INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+                SELECT id, current_date, 11, 'EUR' FROM procurement.supplier_part
                 """));
 
-            error.SqlState.ShouldBe(PostgresErrorCodes.ExclusionViolation);
-            error.ConstraintName.ShouldBe("ex_supplier_price_no_overlap");
+            error.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+            error.ConstraintName.ShouldBe("uq_supplier_price_from");
         });
 }
 

@@ -45,6 +45,7 @@ internal sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> opti
 
         ConfigureUnitOfMeasure(modelBuilder.Entity<UnitOfMeasure>());
         ConfigureAssignmentRole(modelBuilder.Entity<AssignmentRole>());
+        ConfigureCurrency(modelBuilder.Entity<Currency>());
         ConfigureMachineType(modelBuilder.Entity<MachineType>());
         ConfigurePartCategory(modelBuilder.Entity<PartCategory>());
         ConfigureOperatingCondition(modelBuilder.Entity<OperatingCondition>());
@@ -70,6 +71,20 @@ internal sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> opti
         e.Property(x => x.Name).HasMaxLength(50).HasComment("Display name.");
         e.Property(x => x.IsFractional).HasDefaultValue(false)
             .HasComment("TRUE if quantities may be fractional (litres of oil); FALSE for pieces.");
+    }
+
+    private static void ConfigureCurrency(EntityTypeBuilder<Currency> e)
+    {
+        e.ToTable("currency", "ref", t =>
+        {
+            t.HasComment("ISO 4217 currencies that prices and purchase orders may use (ADR 0030); no exchange rates are kept.");
+            t.HasCheckConstraint("ck_currency_code", "code ~ '^[A-Z]{3}$'");
+            t.HasCheckConstraint("ck_currency_minor_units", "minor_units BETWEEN 0 AND 4");
+        });
+        e.HasKey(x => x.Code).HasName("pk_currency");
+        e.Property(x => x.Code).HasColumnType("character(3)").HasComment("ISO 4217 alphabetic code, e.g. EUR.");
+        e.Property(x => x.Name).HasMaxLength(60).HasComment("Display name.");
+        e.Property(x => x.MinorUnits).HasComment("ISO 4217 minor units (decimals), e.g. 2 for EUR.");
     }
 
     private static void ConfigureAssignmentRole(EntityTypeBuilder<AssignmentRole> e)
