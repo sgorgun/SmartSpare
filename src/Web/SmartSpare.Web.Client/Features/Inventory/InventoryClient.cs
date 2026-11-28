@@ -90,8 +90,13 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
             },
             cancellationToken);
 
-    public virtual Task<ApiResult<IReadOnlyList<WarehouseResponse>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
-        SendAsync<IReadOnlyList<WarehouseResponse>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/warehouses"), cancellationToken);
+    /// <summary>The active warehouses by code (the warehouse catalogue's first page of 100; a dealer has a handful of hubs).</summary>
+    public virtual async Task<ApiResult<IReadOnlyList<WarehouseDto>>> ListWarehousesAsync(CancellationToken cancellationToken = default)
+    {
+        var page = await SendAsync<PagedResponse<WarehouseDto>>(
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/inventory/warehouses?pageSize={SmartSpare.ApiContracts.MasterData.CatalogLimits.MaxPageSize}"), cancellationToken).ConfigureAwait(false);
+        return page.IsSuccess ? ApiResult.Success<IReadOnlyList<WarehouseDto>>(page.Value!.Items) : ApiResult.Failure<IReadOnlyList<WarehouseDto>>(page.Problem!);
+    }
 
     public virtual Task<ApiResult<PagedResponse<StockRow>>> GetStockAsync(
         short? warehouseId, string? status, string? search, int page, int pageSize, CancellationToken cancellationToken = default)

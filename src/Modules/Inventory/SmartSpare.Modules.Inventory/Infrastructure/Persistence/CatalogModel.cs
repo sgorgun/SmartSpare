@@ -1,31 +1,7 @@
 namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 
-// Warehouses and routes: plain data classes (ADR 0013 rule 3); warehouses and routes are seeded reference
-// data of the module. Parts and their analogues are Domain.Catalog aggregates (PR 7i1, 7i2).
-
-/// <summary>Row of <c>inventory.warehouse</c>.</summary>
-internal sealed class Warehouse
-{
-    public short Id { get; set; }
-
-    public string Code { get; set; } = null!;
-
-    public string Name { get; set; } = null!;
-
-    public string City { get; set; } = null!;
-
-    public string? Address { get; set; }
-
-    public bool IsCentralHub { get; set; }
-
-    public decimal? Latitude { get; set; }
-
-    public decimal? Longitude { get; set; }
-
-    public bool IsActive { get; set; }
-
-    public DateTimeOffset CreatedAt { get; set; }
-}
+// Routes: plain data classes (ADR 0013 rule 3). Warehouses (PR 7j2), parts and their analogues (PR 7i1, 7i2) are
+// Domain.Catalog aggregates.
 
 /// <summary>Row of <c>inventory.warehouse_route</c>.</summary>
 internal sealed class WarehouseRoute

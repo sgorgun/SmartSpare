@@ -386,3 +386,24 @@
 +^ELSE v_employee := NEW\.employee_id; v_kind := NEW\.record_kind; v_role := NEW\.assignment_role;$
 +^v_(kind|role)\s+text;$
 +^v_me\s+uuid := util\.current_app_user\(\);$
+# PR 7j2 (STAGE_7_PLAN 3.1, plan 14.3 item 9): inventory.warehouse on the shared catalogue mechanism. Archive columns
+# replace is_active; unique index and trigram indexes instead of the unique constraint; audit, updated_at and archive
+# guard triggers; INSERT and UPDATE of every column but code (the code is fixed for everyone, app_admin included);
+# the archive reasons function shared by the API and the trigger; the view of archived hubs still in use.
+-ALTER TABLE ONLY inventory\.warehouse ADD CONSTRAINT uq_warehouse_code UNIQUE
+-COMMENT ON COLUMN inventory\.warehouse\.(code|created_at|is_active) IS
+-CREATE TABLE inventory\.warehouse \( (?!.*is_archived)
++CREATE TABLE inventory\.warehouse \( .*is_archived
+-GRANT INSERT,UPDATE ON TABLE inventory\.warehouse TO app_admin;
++\binventory\.(trg_warehouse_catalogue_guard|warehouse_archive_reasons|v_archived_hub_in_use)\b
++^BEGIN IF (EXISTS \(SELECT 1 FROM inventory\.warehouse w WHERE w\.id = p_warehouse_id AND w\.is_central_hub\)|NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := inventory\.warehouse_archive_reasons)
++COMMENT ON COLUMN inventory\.warehouse\.(archived_by|code|is_archived|created_at) IS
++CREATE INDEX ix_warehouse_(code|name)_trgm ON inventory\.warehouse
++CREATE TRIGGER (trg_audit|trg_warehouse_catalogue_guard|trg_warehouse_updated_at) .* ON inventory\.warehouse
++CREATE UNIQUE INDEX uq_warehouse_code ON inventory\.warehouse
++GRANT INSERT ON TABLE inventory\.warehouse TO app_(admin|write);
++GRANT UPDATE\((address|archived_at|archived_by|city|is_archived|is_central_hub|latitude|longitude|name|updated_at)\) ON TABLE inventory\.warehouse TO app_(admin|write);
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Warehouse % cannot be archived: %'
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (active machine\(s\) based here|open service order\(s\)|part\(s\) with stock on hand or reserved)', v_count\);$
++^RETURN v_reasons;$
++^SELECT count\(\*\) INTO v_count FROM inventory\.(stock_balance s WHERE s\.warehouse_id|stock_reservation r WHERE r\.warehouse_id|transfer_order t WHERE \(t\.from_warehouse_id) = p_warehouse_id

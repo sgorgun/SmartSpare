@@ -650,6 +650,135 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", b =>
+                {
+                    b.Property<short>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address")
+                        .HasColumnOrder(4);
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(51);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(52)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("city")
+                        .HasColumnOrder(3);
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Business key, e.g. KLP; fixed for everyone after creation (no UPDATE grant on the column).");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(53)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(50)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: kept on history, cannot be chosen (SS500).");
+
+                    b.Property<bool>("IsCentralHub")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_central_hub")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Flag: central hub.");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasColumnType("numeric(8,5)")
+                        .HasColumnName("latitude")
+                        .HasColumnOrder(6);
+
+                    b.Property<decimal?>("Longitude")
+                        .HasColumnType("numeric(8,5)")
+                        .HasColumnName("longitude")
+                        .HasColumnOrder(7);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(2)
+                        .HasComment("Display name.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(54)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_warehouse");
+
+                    b.HasIndex("IsCentralHub")
+                        .IsUnique()
+                        .HasDatabaseName("uq_warehouse_single_central_hub")
+                        .HasFilter("is_central_hub");
+
+                    b.HasIndex(new[] { "Code" }, "ix_warehouse_code_trgm")
+                        .HasDatabaseName("ix_warehouse_code_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Code" }, "ix_warehouse_code_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Code" }, "ix_warehouse_code_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Name" }, "ix_warehouse_name_trgm")
+                        .HasDatabaseName("ix_warehouse_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "ix_warehouse_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "ix_warehouse_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Code" }, "uq_warehouse_code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_warehouse_code");
+
+                    b.ToTable("warehouse", "inventory", t =>
+                        {
+                            t.HasComment("Regional branch warehouses (Vilnius central hub, Kaunas, Klaipėda, Šiauliai, Panevėžys, Marijampolė, Utena).");
+
+                            t.HasCheckConstraint("ck_warehouse_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_warehouse_code", "((code)::text ~ '^[A-Z]{3,10}$'::text)");
+
+                            t.HasCheckConstraint("ck_warehouse_lat", "((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric))");
+
+                            t.HasCheckConstraint("ck_warehouse_lon", "((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Responsibilities.BrandResponsible", b =>
                 {
                     b.Property<long>("Id")
@@ -2218,98 +2347,6 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.Warehouse", b =>
-                {
-                    b.Property<short>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
-
-                    b.Property<string>("Address")
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("address")
-                        .HasColumnOrder(4);
-
-                    b.Property<string>("City")
-                        .IsRequired()
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("city")
-                        .HasColumnOrder(3);
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("code")
-                        .HasColumnOrder(1)
-                        .HasComment("Business code (natural key).");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasColumnOrder(9)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time the record was created.");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active")
-                        .HasColumnOrder(8)
-                        .HasDefaultValueSql("true")
-                        .HasComment("FALSE = deactivated, kept for history.");
-
-                    b.Property<bool>("IsCentralHub")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_central_hub")
-                        .HasColumnOrder(5)
-                        .HasDefaultValueSql("false")
-                        .HasComment("Flag: central hub.");
-
-                    b.Property<decimal?>("Latitude")
-                        .HasColumnType("numeric(8,5)")
-                        .HasColumnName("latitude")
-                        .HasColumnOrder(6);
-
-                    b.Property<decimal?>("Longitude")
-                        .HasColumnType("numeric(8,5)")
-                        .HasColumnName("longitude")
-                        .HasColumnOrder(7);
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("name")
-                        .HasColumnOrder(2)
-                        .HasComment("Display name.");
-
-                    b.HasKey("Id")
-                        .HasName("pk_warehouse");
-
-                    b.HasAlternateKey("Code")
-                        .HasName("uq_warehouse_code");
-
-                    b.HasIndex("IsCentralHub")
-                        .IsUnique()
-                        .HasDatabaseName("uq_warehouse_single_central_hub")
-                        .HasFilter("is_central_hub");
-
-                    b.ToTable("warehouse", "inventory", t =>
-                        {
-                            t.HasComment("Regional branch warehouses (Vilnius central hub, Kaunas, Klaipėda, Šiauliai, Panevėžys, Marijampolė, Utena).");
-
-                            t.HasCheckConstraint("ck_warehouse_code", "((code)::text ~ '^[A-Z]{3,10}$'::text)");
-
-                            t.HasCheckConstraint("ck_warehouse_lat", "((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric))");
-
-                            t.HasCheckConstraint("ck_warehouse_lon", "((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.WarehouseRoute", b =>
                 {
                     b.Property<short>("FromWarehouseId")
@@ -2466,7 +2503,7 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Responsibilities.WarehouseResponsible", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Inventory.Infrastructure.Persistence.Warehouse", null)
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("WarehouseId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2515,7 +2552,7 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_warehouse_part_part");
 
-                    b.HasOne("SmartSpare.Modules.Inventory.Infrastructure.Persistence.Warehouse", null)
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("WarehouseId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2612,14 +2649,14 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.WarehouseRoute", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Inventory.Infrastructure.Persistence.Warehouse", null)
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("FromWarehouseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_warehouse_route_from");
 
-                    b.HasOne("SmartSpare.Modules.Inventory.Infrastructure.Persistence.Warehouse", null)
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("ToWarehouseId")
                         .OnDelete(DeleteBehavior.Cascade)

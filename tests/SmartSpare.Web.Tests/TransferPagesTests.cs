@@ -153,8 +153,8 @@ public sealed class FakeTransferClient() : InventoryClient(new HttpClient())
         null,
         allowed);
 
-    public override Task<ApiResult<IReadOnlyList<WarehouseResponse>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseResponse>>([]));
+    public override Task<ApiResult<IReadOnlyList<WarehouseDto>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseDto>>([]));
 
     public override Task<ApiResult<PagedResponse<TransferSummary>>> ListTransfersAsync(
         string? status, short? warehouseId, int page, int pageSize, CancellationToken cancellationToken = default) =>

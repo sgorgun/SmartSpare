@@ -114,7 +114,7 @@
         [MaintenanceDueStatuses.Overdue, MaintenanceDueStatuses.DueSoon, MaintenanceDueStatuses.Planned, MaintenanceDueStatuses.Ok];
 
     private MudDataGrid<DueMaintenanceRow>? _grid;
-    private IReadOnlyList<WarehouseResponse> _warehouses = [];
+    private IReadOnlyList<WarehouseDto> _warehouses = [];
     private short? _warehouseId;
     private int _horizon = FleetSearch.DefaultHorizonDays;
     private string? _status;

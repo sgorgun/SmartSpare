@@ -176,7 +176,10 @@ public static class CatalogEndpoints
             .WithName($"Update{d.OperationNoun}")
             .WithSummary($"Changes a {d.Noun}.")
             .WithDescription("Needs If-Match with the version read (missing: 400 Catalog.VersionRequired; stale: 409). The code stays as it is; "
-                             + $"only an administrator may change it (422 Catalog.CodeFixed). {d.Rules}")
+                             + (d.CodeFixedForEveryone
+                                 ? "nobody may change it, administrators included (422 Catalog.CodeImmutable). "
+                                 : "only an administrator may change it (422 Catalog.CodeFixed). ")
+                             + d.Rules)
             .Accepts<TWrite>("application/json")
             .Produces<TDto>()
             .ProducesValidationProblem()
@@ -188,7 +191,7 @@ public static class CatalogEndpoints
             .WithRequestExample(d.WriteExample)
             .WithResponseExample(StatusCodes.Status200OK, d.Example)
             .WithResponseExample(StatusCodes.Status409Conflict, stale)
-            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OpenApiConventions.Problem(CatalogErrors.CodeFixed));
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OpenApiConventions.Problem(d.CodeFixedForEveryone ? CatalogErrors.CodeImmutable : CatalogErrors.CodeFixed));
 
         MapState<TContext, TRecord, TId, TDto, TWrite>(group, d, "archive", (s, key, version, ct) => s.ArchiveAsync(key, version, ct), $"Archive{d.OperationNoun}", $"Archives a {d.Noun}.",
                 $"Needs If-Match. An archived {d.Noun} stays on past documents but cannot be chosen (422 SS500). Refused with the reasons while it is in use (409 SS501). {d.Rules}")

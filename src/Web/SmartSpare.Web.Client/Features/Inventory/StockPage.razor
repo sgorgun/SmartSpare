@@ -87,7 +87,7 @@
     private static readonly int[] PageSizes = [10, StockSearch.DefaultPageSize, 50, StockSearch.MaxPageSize];
 
     private MudDataGrid<StockRow>? _grid;
-    private IReadOnlyList<WarehouseResponse> _warehouses = [];
+    private IReadOnlyList<WarehouseDto> _warehouses = [];
     private short? _warehouseId;
     private string? _status;
     private string? _search;

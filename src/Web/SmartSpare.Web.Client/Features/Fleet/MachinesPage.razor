@@ -115,7 +115,7 @@
         [MaintenanceDueStatuses.Overdue, MaintenanceDueStatuses.DueSoon, MaintenanceDueStatuses.Planned, MaintenanceDueStatuses.Ok];
 
     private MudDataGrid<MachineSummary>? _grid;
-    private IReadOnlyList<WarehouseResponse> _warehouses = [];
+    private IReadOnlyList<WarehouseDto> _warehouses = [];
     private short? _warehouseId;
     private string? _dueStatus;
     private string? _search;

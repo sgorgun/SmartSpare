@@ -37,8 +37,8 @@ public sealed class TopologyTests(TopologyFixture topology)
         using var browser = await SignInAsync("topo.reader");
 
         // smartspare_inventory reads inventory.warehouse, catalog.part and the Platform's ref tables.
-        var warehouses = await browser.GetFromJsonAsync<List<SmartSpare.ApiContracts.Inventory.WarehouseResponse>>(
-            new Uri("/api/v1/inventory/warehouses", UriKind.Relative), Ct);
+        var warehouses = (await browser.GetFromJsonAsync<SmartSpare.ApiContracts.PagedResponse<SmartSpare.ApiContracts.Inventory.WarehouseDto>>(
+            new Uri("/api/v1/inventory/warehouses", UriKind.Relative), Ct))!.Items;
         using var parts = await browser.GetAsync(new Uri("/api/v1/inventory/parts?pageSize=5", UriKind.Relative), Ct);
         using var unknown = await browser.GetAsync(new Uri("/api/v1/inventory/parts/999999999", UriKind.Relative), Ct);
         using var stock = await browser.GetAsync(new Uri("/api/v1/inventory/stock?pageSize=5", UriKind.Relative), Ct);

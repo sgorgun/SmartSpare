@@ -84,6 +84,9 @@ public static class Permissions
         public static class Warehouse
         {
             public const string View = "Inventory.Warehouse.View";
+            public const string Create = "Inventory.Warehouse.Create";
+            public const string Edit = "Inventory.Warehouse.Edit";
+            public const string Archive = "Inventory.Warehouse.Archive";
             public const string ManageAssignments = "Inventory.Warehouse.ManageAssignments";
         }
 
@@ -253,6 +256,9 @@ public static class Permissions
         P(Inventory.Part.Create, 64, "Add parts to the catalogue."),
         P(Inventory.Part.Edit, 65, "Change parts of the catalogue."),
         P(Inventory.Part.Archive, 66, "Archive or restore parts."),
+        P(Inventory.Warehouse.Create, 67, "Add warehouses to the network."),
+        P(Inventory.Warehouse.Edit, 68, "Change warehouses and their transport routes."),
+        P(Inventory.Warehouse.Archive, 69, "Archive or restore warehouses."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

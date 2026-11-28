@@ -183,6 +183,31 @@ SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                           'procurement.v_purchase_order_overview'],
                   'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit view and two TRANSITIONAL views');
 
+-- PR 7j2 (plan 12.2): warehouses on the catalogue mechanism. A new warehouse is writable only with "any hub"
+-- (Organisation.Scope.AllHubs) until a keeper is assigned; the code is fixed for everyone; archiving is refused in the
+-- database for the API's reasons; an archived hub with open Fleet references shows in the detection view.
+RESET ROLE;
+INSERT INTO inventory.warehouse (code, name, city) VALUES ('TNEW', 'T03 new hub', 'Test');
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER of KLP
+SELECT pg_temp.expect_error($$SELECT util.require_hub((SELECT id FROM inventory.warehouse WHERE code = 'TNEW'))$$, 'SS302',
+                            'PR 7j2: a keeper of another hub cannot write at a new warehouse');
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.ok(util.require_hub((SELECT id FROM inventory.warehouse WHERE code = 'TNEW')) = util.current_app_user(),
+                  'PR 7j2: Organisation.Scope.AllHubs writes at a new warehouse before any keeper is assigned');
+SELECT pg_temp.expect_error($$UPDATE inventory.warehouse SET code = 'TNEX' WHERE code = 'TNEW'$$, '42501',
+                            'PR 7j2: the warehouse code is fixed for everyone (no UPDATE grant on the column)');
+SELECT pg_temp.expect_error($$UPDATE inventory.warehouse SET is_archived = true, archived_at = now() WHERE code = 'VLN'$$, 'SS501',
+                            'PR 7j2: the database refuses to archive a warehouse in use (VLN: central hub, stock, transfers)');
+UPDATE inventory.warehouse SET is_archived = true, archived_at = now() WHERE code = 'TNEW';
+SELECT pg_temp.ok((SELECT is_archived FROM inventory.warehouse WHERE code = 'TNEW'), 'PR 7j2: an unused warehouse is archived');
+RESET ROLE;
+INSERT INTO inventory.fleet_hub_reference (record_kind, record_id, warehouse_id, is_open, source_occurred_at)
+SELECT 'machine', -1, id, true, now() FROM inventory.warehouse WHERE code = 'TNEW';
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.ok((SELECT active_machines = 1 FROM inventory.v_archived_hub_in_use WHERE code = 'TNEW'),
+                  'ADR 0029: an archived hub with an open Fleet reference shows in inventory.v_archived_hub_in_use');
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;

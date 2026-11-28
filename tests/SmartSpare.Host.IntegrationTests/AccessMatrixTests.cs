@@ -57,11 +57,11 @@ public sealed class AccessMatrixTests(DemoDatabaseFixture database) : IAsyncLife
     {
         _host = new HostFactory { ConnectionString = database.ApiConnectionString };
         _brands = await database.CodesAsync("SELECT id, code FROM catalog.brand");
-        _hubs = await database.CodesAsync("SELECT id, code FROM inventory.warehouse WHERE is_active");
+        _hubs = await database.CodesAsync("SELECT id, code FROM inventory.warehouse WHERE NOT is_archived");
         _part = await database.ScalarAsync<long>(
             """
             SELECT part_id FROM inventory.warehouse_part
-            GROUP BY part_id HAVING count(*) = (SELECT count(*) FROM inventory.warehouse WHERE is_active)
+            GROUP BY part_id HAVING count(*) = (SELECT count(*) FROM inventory.warehouse WHERE NOT is_archived)
             ORDER BY part_id LIMIT 1
             """);
     }
