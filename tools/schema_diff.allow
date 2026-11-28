@@ -461,3 +461,8 @@
 +^BEGIN (IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := procurement\.supplier_archive_reasons|INSERT INTO procurement\.(employee|part)_snapshot|PERFORM set_config\('app\.reason', 'gdpr:anonymise-supplier-contact'|SELECT count\(\*\) INTO v_count FROM procurement\.purchase_order po)
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Supplier % cannot be archived
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('(%s open purchase order\(s\)|the primary supplier of %s active part)
+# #232: one database check of the catalogue write permissions (platform/0010), attached to every catalogue table of
+# Inventory, Identity and Procurement; procurement/0008 replaces the supplier trigger of 7k2.
++\butil\.(require_any_permission|trg_require_write_permission)\b
++CREATE TRIGGER trg_require_write_permission BEFORE INSERT OR DELETE OR UPDATE ON
++^(IF TG_OP = 'INSERT' THEN|ELSIF TG_OP = 'UPDATE' AND to_jsonb\(NEW\) -> 'is_archived'|ELSE) PERFORM util\.require_any_permission\(TG_ARGV\[[0-2]\]\);

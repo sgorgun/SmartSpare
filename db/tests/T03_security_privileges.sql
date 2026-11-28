@@ -263,6 +263,58 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name
                   'ADR 0030: the audit trail never holds a supplier contact''s personal data');
 SET LOCAL ROLE smartspare_api;
 
+-- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
+-- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
+                            format('#232: a write to %s needs its catalogue permission in the database', t))
+FROM unnest(ARRAY['inventory.adjustment_reason', 'catalog.brand', 'catalog.manufacturer', 'catalog.part', 'inventory.warehouse',
+                  'inventory.warehouse_route', 'procurement.supplier']) AS t;
+SET LOCAL ROLE app_admin;                                -- Identity's administrative writes run as app_admin (#46)
+SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
+                            format('#232: a write to %s needs its permission in the database', t))
+FROM unnest(ARRAY['iam.position', 'iam.employee']) AS t;
+SELECT pg_temp.expect_error($$UPDATE iam.role SET name = name WHERE code = 'WAREHOUSE_KEEPER'$$, 'SS301',
+                            '#232: a write to iam.role needs Organisation.Role.Edit in the database');
+SELECT pg_temp.expect_error($$DELETE FROM iam.role_permission WHERE ctid = (SELECT ctid FROM iam.role_permission LIMIT 1)$$, 'SS301',
+                            '#232: changing a role''s permissions needs Organisation.Role.Edit in the database');
+SELECT pg_temp.expect_error($$DELETE FROM iam.position_role WHERE ctid = (SELECT ctid FROM iam.position_role LIMIT 1)$$, 'SS301',
+                            '#232: changing a position''s role templates needs Organisation.Position.Create or .Edit in the database');
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.expect_error($$UPDATE procurement.supplier_contact SET updated_at = updated_at WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
+                            'SS301', '#232: a write to procurement.supplier_contact needs Procurement.Supplier.Edit in the database');
+SELECT set_config('app.user_id', '', false), set_config('app.user_permissions', '', false);
+SELECT pg_temp.expect_error($$UPDATE procurement.supplier SET updated_at = updated_at WHERE code = 'BALTIC-AP'$$, 'SS301',
+                            '#232: a session without an application user is refused too (no "no session user, so allowed")');
+SELECT pg_temp.act_as('admin.smartspare');
+WITH u AS (UPDATE catalog.brand SET updated_at = updated_at WHERE code = 'CLAAS' RETURNING 1)
+SELECT pg_temp.ok((SELECT count(*) = 1 FROM u),
+                  '#232: the holder of the permission writes the catalogue');
+-- The guard (#232): a table with archive columns that an application role may write must carry the permission trigger,
+-- so the next catalogue cannot repeat the gap. Snapshots and copies are written only by SECURITY DEFINER functions.
+CREATE FUNCTION pg_temp.unchecked_catalogue_tables() RETURNS text
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(string_agg(c.oid::regclass::text, ', ' ORDER BY c.oid::regclass::text), '')
+    FROM pg_class c
+    WHERE c.relkind IN ('r', 'p')
+      AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'is_archived' AND NOT a.attisdropped)
+      AND EXISTS (SELECT 1 FROM unnest(ARRAY['app_write', 'app_admin']) r (role)
+                  WHERE has_table_privilege(r.role, c.oid, 'INSERT') OR has_table_privilege(r.role, c.oid, 'DELETE')
+                     OR has_any_column_privilege(r.role, c.oid, 'UPDATE'))
+      AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
+                      AND t.tgfoid = 'util.trg_require_write_permission'::regproc)
+$$;
+SELECT pg_temp.ok(pg_temp.unchecked_catalogue_tables() = '',
+                  '#232 guard: every catalogue table an application role may write checks the write permission in the database; unchecked: '
+                  || coalesce(nullif(pg_temp.unchecked_catalogue_tables(), ''), 'none'));
+RESET ROLE;
+SAVEPOINT guard_self_test;
+DROP TRIGGER trg_require_write_permission ON catalog.brand;
+SELECT pg_temp.ok(pg_temp.unchecked_catalogue_tables() = 'catalog.brand',
+                  '#232 guard self-test: a catalogue table without the permission trigger is reported');
+ROLLBACK TO SAVEPOINT guard_self_test;
+SET LOCAL ROLE smartspare_api;
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;

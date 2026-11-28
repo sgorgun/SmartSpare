@@ -258,7 +258,18 @@
         }
 
         Snackbar.Add(Text["Roles.Saved", role.Name], Severity.Success);
+        WarnAboutGaps(role.Name, _pending[role.Id]);
         await LoadAsync();
+    }
+
+    // #232: the database checks catalogue writes with the catalogue's permissions, so an import permission without the
+    // create and edit permissions it needs would fail. A warning only: nothing is granted automatically.
+    private void WarnAboutGaps(string roleName, IEnumerable<string> permissions)
+    {
+        foreach (var gap in PermissionDependencies.Gaps(permissions))
+        {
+            Snackbar.Add(Text["Roles.MissingDependencies", roleName, gap.Permission, string.Join(", ", gap.Missing)], Severity.Warning);
+        }
     }
 
     private void StartEdit(RoleSummary role)
@@ -301,6 +312,7 @@
 
         _editing = null;
         Snackbar.Add(Text["Roles.Saved", result.Value!.Name], Severity.Success);
+        WarnAboutGaps(result.Value.Name, request.Permissions);
         await LoadAsync();
     }
 
