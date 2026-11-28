@@ -1869,4 +1869,94 @@
   <data name="Manufacturers.Saved" xml:space="preserve">
     <value>Saved the manufacturer {0}.</value>
   </data>
+  <data name="Inventory.Tab.Warehouses" xml:space="preserve">
+    <value>Warehouses</value>
+  </data>
+  <data name="Warehouses.Title" xml:space="preserve">
+    <value>Warehouses</value>
+  </data>
+  <data name="Warehouses.Intro" xml:space="preserve">
+    <value>The hubs of the dealer network. Open a warehouse for its transport routes and responsible employees. A warehouse in use cannot be archived; the reasons are listed.</value>
+  </data>
+  <data name="Warehouses.New" xml:space="preserve">
+    <value>New warehouse</value>
+  </data>
+  <data name="Warehouses.Edit" xml:space="preserve">
+    <value>Warehouse {0}</value>
+  </data>
+  <data name="Warehouses.Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Warehouses.CodeHelp" xml:space="preserve">
+    <value>3 to 10 letters, e.g. KLP. Fixed after creation, for everyone.</value>
+  </data>
+  <data name="Warehouses.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Warehouses.City" xml:space="preserve">
+    <value>City</value>
+  </data>
+  <data name="Warehouses.Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Warehouses.Latitude" xml:space="preserve">
+    <value>Latitude</value>
+  </data>
+  <data name="Warehouses.Longitude" xml:space="preserve">
+    <value>Longitude</value>
+  </data>
+  <data name="Warehouses.Central" xml:space="preserve">
+    <value>Central hub</value>
+  </data>
+  <data name="Warehouses.Saved" xml:space="preserve">
+    <value>Warehouse {0} saved.</value>
+  </data>
+  <data name="Routes.Title" xml:space="preserve">
+    <value>Transport routes of {0}</value>
+  </data>
+  <data name="Routes.Intro" xml:space="preserve">
+    <value>Each route goes one way; the way back is a route of its own. A route with open transfers in its direction can be neither changed nor archived.</value>
+  </data>
+  <data name="Routes.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Routes.To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="Routes.Distance" xml:space="preserve">
+    <value>Distance, km</value>
+  </data>
+  <data name="Routes.Transit" xml:space="preserve">
+    <value>Transit, h</value>
+  </data>
+  <data name="Routes.Cost" xml:space="preserve">
+    <value>Cost, EUR</value>
+  </data>
+  <data name="Routes.OpenTransfers" xml:space="preserve">
+    <value>Open transfers</value>
+  </data>
+  <data name="Routes.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Routes.Archived" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="Routes.Edit" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Routes.EditFor" xml:space="preserve">
+    <value>Change the route {0} to {1}</value>
+  </data>
+  <data name="Routes.InUse" xml:space="preserve">
+    <value>In use by {0} open transfer(s) in this direction.</value>
+  </data>
+  <data name="Routes.New" xml:space="preserve">
+    <value>New route</value>
+  </data>
+  <data name="Routes.None" xml:space="preserve">
+    <value>No routes yet.</value>
+  </data>
+  <data name="Routes.Saved" xml:space="preserve">
+    <value>Route {0} → {1} saved.</value>
+  </data>
 </root>
