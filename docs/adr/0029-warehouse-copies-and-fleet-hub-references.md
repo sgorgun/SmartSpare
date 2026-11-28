@@ -1,6 +1,6 @@
 # ADR 0029: Warehouse copies and Fleet hub references
 
-- Status: Accepted; amended by PRs 7j1b and 7j1c (see the amendments)
+- Status: Accepted; amended by PRs 7j1b, 7j1c and 7j2a (see the amendments)
 - Date: 2026-11-28
 - Relates to: [STAGE_7_PLAN.md](../stage-7/STAGE_7_PLAN.md) sections 3.1 and 12.2 (PR 7j), [ADR 0003](0003-module-boundaries-and-integration-events.md), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0025](0025-generic-master-data-mechanism.md), [ADR 0026](0026-employee-derived-authorization.md)
 
@@ -45,7 +45,7 @@ Option (b), checking the two Fleet conditions in the API only, was rejected by t
    - **Example:** Inventory archives hub X while no open record is known at it; at the same moment Fleet drafts a service order at X, whose copy does not yet say X is archived.
    - **Window:** the time from one side's commit until the other side applies the event. Over RabbitMQ that is milliseconds; in the single host one outbox dispatcher cycle. It grows while the consuming service is down or scaled to zero, because the outbox keeps the event until it is delivered.
    - **Effect:** an archived hub with an open service order or an active machine. No data is lost: the hub can be restored, and the order can be cancelled or completed.
-   - **Detection:** PR 7j2 adds a view of archived hubs that still have open Fleet references, so the case is visible instead of silent.
+   - **Detection and monitoring:** the view `inventory.v_archived_hub_in_use` lists archived hubs that still have open Fleet references, and an alert fires when it is not empty (amendment 3), so the case is seen instead of silent.
    - Closing the window would need a distributed lock or a synchronous cross-module check in both directions, which ADR 0003 rules out. For seven hubs edited a few times a year, the window is accepted.
 
 ## Consequences
@@ -107,3 +107,10 @@ Option (b), checking the two Fleet conditions in the API only, was rejected by t
    - a pending row is delivered redacted, which is harmless, because the anonymisation's own event is newer and wins in the copy anyway.
 
    What remains is a message that is in flight at that moment or sits in a dead-letter queue. This is accepted: the time is bounded (seconds, or until the dead-letter alert is handled), and only the service's own broker user can read it.
+
+## Amendment 3 (PR 7j2a follow-up, product owner, 28 November 2026): the event-lag window is monitored
+
+A view alone is not observed. The Inventory module's `ArchivedHubMonitor` counts the rows of `inventory.v_archived_hub_in_use` every 5 minutes and publishes the count as the gauge `smartspare.inventory.archived_hubs_in_use` (meter `SmartSpare.Inventory`, exported by ServiceDefaults). The Grafana rule `ss-archived-hub-in-use` (group `smartspare-messaging`, `infra/observability/grafana/provisioning/alerting/rules.json`) alerts when the count is above zero in the last 15 minutes. It goes to the contact points of ADR 0018.
+
+- No data (the Inventory service scaled to zero) counts as OK, as for the other messaging rules. The view is checked again as soon as the service wakes.
+- The operator reads the view to see which hub and how many records are affected. The fix is to restore the hub, or to close or move the Fleet records.
