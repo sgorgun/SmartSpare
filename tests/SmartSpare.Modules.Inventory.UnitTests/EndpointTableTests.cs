@@ -127,6 +127,16 @@ public sealed class EndpointTableTests
             "GET /api/v1/inventory/warehouses/csv/template",
             "GET /api/v1/inventory/warehouses/csv",
             "POST /api/v1/inventory/warehouses/csv",
+
+            // PR 7j2b: transport routes.
+            "GET /api/v1/inventory/warehouses/{id:long}/routes",
+            "POST /api/v1/inventory/warehouse-routes",
+            "PUT /api/v1/inventory/warehouse-routes/{from:int}/{to:int}",
+            "POST /api/v1/inventory/warehouse-routes/{from:int}/{to:int}/archive",
+            "POST /api/v1/inventory/warehouse-routes/{from:int}/{to:int}/restore",
+            "GET /api/v1/inventory/warehouse-routes/csv/template",
+            "GET /api/v1/inventory/warehouse-routes/csv",
+            "POST /api/v1/inventory/warehouse-routes/csv",
         ], ignoreOrder: true);
 
     [Theory]
@@ -165,6 +175,10 @@ public sealed class EndpointTableTests
     [InlineData("POST /api/v1/inventory/warehouses", Permissions.Inventory.Warehouse.Create)]
     [InlineData("PUT /api/v1/inventory/warehouses/{id:long}", Permissions.Inventory.Warehouse.Edit)]
     [InlineData("POST /api/v1/inventory/warehouses/{id:long}/archive", Permissions.Inventory.Warehouse.Archive)]
+    [InlineData("POST /api/v1/inventory/warehouse-routes", Permissions.Inventory.Warehouse.Edit)]
+    [InlineData("PUT /api/v1/inventory/warehouse-routes/{from:int}/{to:int}", Permissions.Inventory.Warehouse.Edit)]
+    [InlineData("POST /api/v1/inventory/warehouse-routes/{from:int}/{to:int}/archive", Permissions.Inventory.Warehouse.Edit)]
+    [InlineData("POST /api/v1/inventory/warehouse-routes/csv", Permissions.Inventory.Warehouse.Edit)]
     [InlineData("POST /api/v1/inventory/manufacturers", Permissions.Inventory.Manufacturer.Create)]
     [InlineData("POST /api/v1/inventory/manufacturers/{id:long}/archive", Permissions.Inventory.Manufacturer.Archive)]
     [InlineData("PUT /api/v1/inventory/manufacturers/{id:int}/responsibles", Permissions.Inventory.Manufacturer.Edit)]

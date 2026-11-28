@@ -47,3 +47,55 @@ public sealed class WarehouseWriteValidator : AbstractValidator<WarehouseWrite>
         RuleFor(w => w).Must(w => w.Latitude is null == w.Longitude is null).WithName("Coordinates").WithMessage("Give both coordinates or none.");
     }
 }
+
+/// <summary>A transport route between two warehouses (PR 7j2b).</summary>
+[Description("A transport route from one warehouse to another, in one direction.")]
+public sealed record WarehouseRouteDto(
+    [property: Description("Warehouse the goods leave from.")] short FromWarehouseId,
+    [property: Description("Its code, for example VLN.")] string FromCode,
+    [property: Description("Warehouse the goods go to.")] short ToWarehouseId,
+    [property: Description("Its code, for example KLP.")] string ToCode,
+    [property: Description("Distance in km.")] decimal DistanceKm,
+    [property: Description("Planned transit time in hours, consolidation included.")] decimal TransitHours,
+    [property: Description("Cost of one shipment in EUR.")] decimal TransportCostEur,
+    [property: Description("Archived routes stay on transfers and history but get no new transfers.")] bool IsArchived,
+    [property: Description("Open transfers (proposed, approved, dispatched) between the same pair in this direction; while above 0 the route can be neither changed nor archived.")] int OpenTransfers,
+    [property: Description("Concurrency version; send it back as If-Match.")] string Version);
+
+/// <summary>Body of creating a route.</summary>
+[Description("A new transport route.")]
+public sealed record WarehouseRouteCreate(
+    [property: Description("Warehouse the goods leave from.")] short FromWarehouseId,
+    [property: Description("Warehouse the goods go to; another warehouse.")] short ToWarehouseId,
+    [property: Description("Distance in km, above 0, at most one decimal.")] decimal DistanceKm,
+    [property: Description("Planned transit time in hours, above 0 and at most 240, at most one decimal.")] decimal TransitHours,
+    [property: Description("Cost of one shipment in EUR, 0 or more, at most two decimals.")] decimal TransportCostEur);
+
+/// <summary>Body of changing a route; the pair never changes.</summary>
+[Description("New distance, transit time and cost of a route.")]
+public sealed record WarehouseRouteChange(
+    [property: Description("Distance in km, above 0, at most one decimal.")] decimal DistanceKm,
+    [property: Description("Planned transit time in hours, above 0 and at most 240, at most one decimal.")] decimal TransitHours,
+    [property: Description("Cost of one shipment in EUR, 0 or more, at most two decimals.")] decimal TransportCostEur);
+
+/// <summary>Rules of <see cref="WarehouseRouteChange"/>, shared by the form and the server.</summary>
+public sealed class WarehouseRouteChangeValidator : AbstractValidator<WarehouseRouteChange>
+{
+    public WarehouseRouteChangeValidator()
+    {
+        RuleFor(r => r.DistanceKm).GreaterThan(0).LessThanOrEqualTo(99_999.9m).PrecisionScale(6, 1, ignoreTrailingZeros: true);
+        RuleFor(r => r.TransitHours).GreaterThan(0).LessThanOrEqualTo(240).PrecisionScale(5, 1, ignoreTrailingZeros: true);
+        RuleFor(r => r.TransportCostEur).GreaterThanOrEqualTo(0).LessThanOrEqualTo(99_999_999.99m).PrecisionScale(10, 2, ignoreTrailingZeros: true);
+    }
+}
+
+/// <summary>Rules of <see cref="WarehouseRouteCreate"/>, shared by the form and the server.</summary>
+public sealed class WarehouseRouteCreateValidator : AbstractValidator<WarehouseRouteCreate>
+{
+    public WarehouseRouteCreateValidator()
+    {
+        RuleFor(r => r.FromWarehouseId).GreaterThan((short)0);
+        RuleFor(r => r.ToWarehouseId).GreaterThan((short)0).NotEqual(r => r.FromWarehouseId).WithMessage("A route connects two different warehouses.");
+        RuleFor(r => new WarehouseRouteChange(r.DistanceKm, r.TransitHours, r.TransportCostEur)).SetValidator(new WarehouseRouteChangeValidator()).OverridePropertyName("Route");
+    }
+}

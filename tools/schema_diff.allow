@@ -407,3 +407,16 @@
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (active machine\(s\) based here|open service order\(s\)|part\(s\) with stock on hand or reserved)', v_count\);$
 +^RETURN v_reasons;$
 +^SELECT count\(\*\) INTO v_count FROM inventory\.(stock_balance s WHERE s\.warehouse_id|stock_reservation r WHERE r\.warehouse_id|transfer_order t WHERE \(t\.from_warehouse_id) = p_warehouse_id
+# PR 7j2b: transport routes as maintained data. Archive columns; audit, updated_at and guard triggers; INSERT and UPDATE
+# of every column but the pair (app_admin's table-wide UPDATE replaced); new transfers refuse an archived route.
+-CREATE TABLE inventory\.warehouse_route \( (?!.*is_archived)
++CREATE TABLE inventory\.warehouse_route \( .*is_archived
+-GRANT INSERT,UPDATE ON TABLE inventory\.warehouse_route TO app_admin;
++\binventory\.(trg_warehouse_route_guard|trg_transfer_route_not_archived)\b
++COMMENT ON COLUMN inventory\.warehouse_route\.(archived_by|is_archived) IS
++CREATE TRIGGER (trg_audit|trg_warehouse_route_updated_at) .* ON inventory\.warehouse_route
++GRANT INSERT ON TABLE inventory\.warehouse_route TO app_(admin|write);
++GRANT UPDATE\((archived_at|archived_by|distance_km|is_archived|transit_hours|transport_cost_eur|updated_at)\) ON TABLE inventory\.warehouse_route TO app_(admin|write);
++^BEGIN IF TG_OP = 'INSERT' THEN IF EXISTS \(SELECT 1 FROM inventory\.warehouse w WHERE w\.id IN \(NEW\.from_warehouse_id, NEW\.to_warehouse_id\) AND w\.is_archived\)
++^IF \(NEW\.distance_km, NEW\.transit_hours, NEW\.transport_cost_eur\) IS DISTINCT FROM
++^IF v_open > 0 THEN RAISE EXCEPTION 'The route cannot be changed while it is in use

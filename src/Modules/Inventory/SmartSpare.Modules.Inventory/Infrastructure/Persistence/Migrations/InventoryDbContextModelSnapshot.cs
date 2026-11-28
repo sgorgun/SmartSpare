@@ -779,6 +779,90 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Catalog.WarehouseRoute", b =>
+                {
+                    b.Property<short>("FromWarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("from_warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to inventory.warehouse.");
+
+                    b.Property<short>("ToWarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("to_warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Reference to inventory.warehouse.");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(6);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(7)
+                        .HasComment("User who archived the route (iam.app_user).");
+
+                    b.Property<decimal>("DistanceKm")
+                        .HasColumnType("numeric(6,1)")
+                        .HasColumnName("distance_km")
+                        .HasColumnOrder(2);
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: kept on transfers and history, no new transfers (SS500).");
+
+                    b.Property<decimal>("TransitHours")
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("transit_hours")
+                        .HasColumnOrder(3)
+                        .HasComment("Planned inter-depot transport time incl. consolidation.");
+
+                    b.Property<decimal>("TransportCostEur")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("transport_cost_eur")
+                        .HasColumnOrder(4)
+                        .HasComment("Cost of one inter-depot shipment (EUR).");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("FromWarehouseId", "ToWarehouseId")
+                        .HasName("pk_warehouse_route");
+
+                    b.HasIndex("ToWarehouseId")
+                        .HasDatabaseName("ix_warehouse_route_to");
+
+                    b.ToTable("warehouse_route", "inventory", t =>
+                        {
+                            t.HasComment("Fixed inter-depot transport matrix (M:N warehouse-warehouse): distance, transit time, cost. Used by the rebalancing engine (US10).");
+
+                            t.HasCheckConstraint("ck_warehouse_route_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_warehouse_route_cost", "(transport_cost_eur >= (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_warehouse_route_distance", "(distance_km > (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_warehouse_route_distinct", "(from_warehouse_id <> to_warehouse_id)");
+
+                            t.HasCheckConstraint("ck_warehouse_route_transit", "((transit_hours > (0)::numeric) AND (transit_hours <= (240)::numeric))");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Responsibilities.BrandResponsible", b =>
                 {
                     b.Property<long>("Id")
@@ -2347,57 +2431,6 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.WarehouseRoute", b =>
-                {
-                    b.Property<short>("FromWarehouseId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("from_warehouse_id")
-                        .HasColumnOrder(0)
-                        .HasComment("Reference to inventory.warehouse.");
-
-                    b.Property<short>("ToWarehouseId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("to_warehouse_id")
-                        .HasColumnOrder(1)
-                        .HasComment("Reference to inventory.warehouse.");
-
-                    b.Property<decimal>("DistanceKm")
-                        .HasColumnType("numeric(6,1)")
-                        .HasColumnName("distance_km")
-                        .HasColumnOrder(2);
-
-                    b.Property<decimal>("TransitHours")
-                        .HasColumnType("numeric(5,1)")
-                        .HasColumnName("transit_hours")
-                        .HasColumnOrder(3)
-                        .HasComment("Planned inter-depot transport time incl. consolidation.");
-
-                    b.Property<decimal>("TransportCostEur")
-                        .HasColumnType("numeric(10,2)")
-                        .HasColumnName("transport_cost_eur")
-                        .HasColumnOrder(4)
-                        .HasComment("Cost of one inter-depot shipment (EUR).");
-
-                    b.HasKey("FromWarehouseId", "ToWarehouseId")
-                        .HasName("pk_warehouse_route");
-
-                    b.HasIndex("ToWarehouseId")
-                        .HasDatabaseName("ix_warehouse_route_to");
-
-                    b.ToTable("warehouse_route", "inventory", t =>
-                        {
-                            t.HasComment("Fixed inter-depot transport matrix (M:N warehouse-warehouse): distance, transit time, cost. Used by the rebalancing engine (US10).");
-
-                            t.HasCheckConstraint("ck_warehouse_route_cost", "(transport_cost_eur >= (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_warehouse_route_distance", "(distance_km > (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_warehouse_route_distinct", "(from_warehouse_id <> to_warehouse_id)");
-
-                            t.HasCheckConstraint("ck_warehouse_route_transit", "((transit_hours > (0)::numeric) AND (transit_hours <= (240)::numeric))");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Catalog.Part", b =>
                 {
                     b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Brand", "Brand")
@@ -2451,6 +2484,23 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_part_analogue_part");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Catalog.WarehouseRoute", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("FromWarehouseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_warehouse_route_from");
+
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("ToWarehouseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_warehouse_route_to");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Responsibilities.BrandResponsible", b =>
@@ -2562,7 +2612,7 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Transfers.TransferOrder", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Inventory.Infrastructure.Persistence.WarehouseRoute", null)
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.WarehouseRoute", null)
                         .WithMany()
                         .HasForeignKey("FromWarehouseId", "ToWarehouseId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -2645,23 +2695,6 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_part_catalog_row_batch");
-                });
-
-            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.WarehouseRoute", b =>
-                {
-                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
-                        .WithMany()
-                        .HasForeignKey("FromWarehouseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_warehouse_route_from");
-
-                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
-                        .WithMany()
-                        .HasForeignKey("ToWarehouseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_warehouse_route_to");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Domain.Transfers.TransferOrder", b =>
