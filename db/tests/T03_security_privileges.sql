@@ -221,6 +221,48 @@ SELECT pg_temp.expect_error($$UPDATE inventory.warehouse_route r SET transit_hou
 SELECT pg_temp.ok(NOT has_table_privilege('app_write', 'procurement.supplier_price', 'UPDATE'),
                   'ADR 0030: app_write holds no UPDATE on supplier prices (append-only history)');
 
+-- PR 7k2 (ADR 0030 decisions 5 to 7): suppliers are maintained only with the supplier permissions (the Administrator by
+-- default), archiving is refused while a supplier is in use, and contact persons are personal data.
+SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER: reads suppliers, maintains none
+SELECT pg_temp.expect_error($$INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-SUP', 'T03 supplier', 'DE', 10)$$,
+                            'SS301', 'ADR 0030: only Procurement.Supplier.Create adds a supplier, in the database too');
+SELECT pg_temp.expect_error($$UPDATE procurement.supplier SET default_lead_time_days = 9 WHERE code = 'BALTIC-AP'$$,
+                            'SS301', 'ADR 0030: only Procurement.Supplier.Edit changes a supplier, in the database too');
+SELECT pg_temp.act_as('admin.smartspare');
+INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-SUP', 'T03 supplier', 'DE', 10);
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE procurement.supplier SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT po.supplier_id FROM procurement.purchase_order po WHERE po.status IN ('draft', 'pending_approval', 'approved') ORDER BY po.id LIMIT 1)$$,
+    'SS501', 'open purchase order(s)', 'ADR 0030: a supplier with open purchase orders cannot be archived, in the database too');
+RESET ROLE;
+UPDATE procurement.supplier_part SET is_preferred = false WHERE part_id = (SELECT min(part_id) FROM procurement.supplier_part);
+INSERT INTO procurement.supplier_part (supplier_id, part_id, supplier_part_number, moq, pack_size, lead_time_days, is_preferred)
+SELECT s.id, sp.part_id, 'T03-' || sp.part_id, sp.moq, sp.pack_size, sp.lead_time_days, true
+FROM procurement.supplier s, procurement.supplier_part sp
+WHERE s.code = 'T03-SUP' AND sp.part_id = (SELECT min(part_id) FROM procurement.supplier_part) LIMIT 1;
+INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at)
+SELECT min(part_id), 'T03', 'T03', 'T03 part', true, now() FROM procurement.supplier_part;
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error_containing($$UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE code = 'T03-SUP'$$,
+    'SS501', 'primary supplier of 1 active part', 'ADR 0030: the primary supplier of an active part cannot be archived, in the database too');
+INSERT INTO procurement.supplier_contact (supplier_id, full_name, email, phone)
+SELECT id, 'T03 Contact', 't03.contact@supplier.example', '+370 600 00000' FROM procurement.supplier WHERE code = 'T03-SUP';
+SELECT procurement.anonymise_supplier_contact((SELECT max(id) FROM procurement.supplier_contact));
+SELECT pg_temp.ok((SELECT full_name = 'Anonymised Contact' AND email IS NULL AND phone IS NULL AND anonymised_at IS NOT NULL
+                   FROM procurement.supplier_contact WHERE id = (SELECT max(id) FROM procurement.supplier_contact)),
+                  'ADR 0030: anonymising a supplier contact erases its personal data and keeps the row');
+SELECT pg_temp.expect_error($$UPDATE procurement.supplier_contact SET full_name = 'Back again' WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
+                            'SS503', 'ADR 0030: an anonymised supplier contact is never changed again');
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error($$SELECT procurement.anonymise_supplier_contact((SELECT max(id) FROM procurement.supplier_contact))$$,
+                            'SS301', 'ADR 0030: anonymising a supplier contact needs Procurement.Supplier.Edit');
+RESET ROLE;
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name = 'procurement.supplier_contact'
+                              AND (a.new_values ?| ARRAY['full_name', 'email', 'phone'] OR a.old_values ?| ARRAY['full_name', 'email', 'phone'])),
+                  'ADR 0030: the audit trail never holds a supplier contact''s personal data');
+SET LOCAL ROLE smartspare_api;
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;

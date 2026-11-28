@@ -133,6 +133,342 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(51);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(52)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Business key, e.g. CLAAS-PL; never changes after creation.");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasColumnType("character(2)")
+                        .HasColumnName("country_code")
+                        .HasColumnOrder(3);
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(53)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("'EUR'::bpchar")
+                        .HasComment("ISO 4217 default currency of the supplier's prices (ref.currency).");
+
+                    b.Property<short>("DefaultLeadTimeDays")
+                        .HasColumnType("smallint")
+                        .HasColumnName("default_lead_time_days")
+                        .HasColumnOrder(5);
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(50)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: kept on history, cannot be chosen (SS500).");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(2)
+                        .HasComment("Display name.");
+
+                    b.Property<string>("OrderEmail")
+                        .HasColumnType("citext")
+                        .HasColumnName("order_email")
+                        .HasColumnOrder(4)
+                        .HasComment("Shared order mailbox of the company (e.g. orders@...), not a personal address.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(54)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier");
+
+                    b.HasIndex(new[] { "Code" }, "ix_supplier_code_trgm")
+                        .HasDatabaseName("ix_supplier_code_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Code" }, "ix_supplier_code_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Code" }, "ix_supplier_code_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Name" }, "ix_supplier_name_trgm")
+                        .HasDatabaseName("ix_supplier_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "ix_supplier_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "ix_supplier_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Code" }, "uq_supplier_code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_supplier_code");
+
+                    b.HasIndex(new[] { "Name" }, "uq_supplier_name")
+                        .IsUnique()
+                        .HasDatabaseName("uq_supplier_name");
+
+                    b.ToTable("supplier", "procurement", t =>
+                        {
+                            t.HasComment("OEM suppliers and distributors. Company data only; their contact persons are personal data in procurement.supplier_contact.");
+
+                            t.HasCheckConstraint("ck_supplier_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_supplier_country", "(country_code ~ '^[A-Z]{2}$'::text)");
+
+                            t.HasCheckConstraint("ck_supplier_currency", "(currency_code ~ '^[A-Z]{3}$'::text)");
+
+                            t.HasCheckConstraint("ck_supplier_email", "((order_email IS NULL) OR (order_email ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'::citext))");
+
+                            t.HasCheckConstraint("ck_supplier_lead_time", "((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierContact", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("AnonymisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anonymised_at")
+                        .HasColumnOrder(7)
+                        .HasComment("Set by procurement.anonymise_supplier_contact (GDPR Art. 17).");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("citext")
+                        .HasColumnName("email")
+                        .HasColumnOrder(4)
+                        .HasComment("PERSONAL DATA (GDPR). Personal business e-mail.");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("full_name")
+                        .HasColumnOrder(2)
+                        .HasComment("PERSONAL DATA (GDPR). Name of the contact person.");
+
+                    b.Property<string>("JobTitle")
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("job_title")
+                        .HasColumnOrder(3)
+                        .HasComment("PERSONAL DATA (GDPR). Job title.");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note")
+                        .HasColumnOrder(6)
+                        .HasComment("PERSONAL DATA (GDPR). Free note about the contact.");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone")
+                        .HasColumnOrder(5)
+                        .HasComment("PERSONAL DATA (GDPR). Phone number.");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Reference to procurement.supplier.");
+
+                    b.Property<DateTimeOffset>("created_at")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("updated_at")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(9)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_contact");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_supplier_contact_supplier");
+
+                    b.ToTable("supplier_contact", "procurement", t =>
+                        {
+                            t.HasComment("Contact persons of suppliers. PERSONAL DATA (GDPR): left out of the audit trail, erased by procurement.anonymise_supplier_contact.");
+
+                            t.HasCheckConstraint("ck_supplier_contact_email", "((email IS NULL) OR (email ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'::citext))");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.EmployeeSnapshot", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Identity employee id (iam.employee.id); no cross-module FK.");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id")
+                        .HasColumnOrder(4)
+                        .HasComment("The employee's account (iam.app_user.id), if any: the actor id of the audit trail.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Employee number.");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display_name")
+                        .HasColumnOrder(2)
+                        .HasComment("Display name; 'Anonymised Employee' after a GDPR erasure.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active")
+                        .HasColumnOrder(3)
+                        .HasComment("FALSE = left or anonymised.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(5)
+                        .HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("EmployeeId")
+                        .HasName("pk_employee_snapshot");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_employee_snapshot_account")
+                        .HasFilter("account_id IS NOT NULL");
+
+                    b.ToTable("employee_snapshot", "procurement", t =>
+                        {
+                            t.HasComment("Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by procurement.apply_employees. Holds a display name (personal data, anonymised with the employee).");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PartSnapshot", b =>
+                {
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory part id (catalog.part.id); no cross-module FK.");
+
+                    b.Property<string>("BrandCode")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("brand_code")
+                        .HasColumnOrder(1)
+                        .HasComment("Brand code, copied as text.");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description")
+                        .HasColumnOrder(3)
+                        .HasComment("Part description.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active")
+                        .HasColumnOrder(4)
+                        .HasComment("FALSE = archived in the catalogue.");
+
+                    b.Property<string>("OemPartNumber")
+                        .IsRequired()
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("oem_part_number")
+                        .HasColumnOrder(2)
+                        .HasComment("OEM part number.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(5)
+                        .HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("PartId")
+                        .HasName("pk_part_snapshot");
+
+                    b.ToTable("part_snapshot", "procurement", t =>
+                        {
+                            t.HasComment("Read-only copy of the Inventory parts, fed by PartCatalogChanged. Written only by procurement.apply_parts.");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", b =>
                 {
                     b.Property<long>("Id")
@@ -383,103 +719,6 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.Supplier", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("code")
-                        .HasColumnOrder(1)
-                        .HasComment("Business code (natural key).");
-
-                    b.Property<string>("CountryCode")
-                        .IsRequired()
-                        .HasColumnType("character(2)")
-                        .HasColumnName("country_code")
-                        .HasColumnOrder(3);
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasColumnOrder(8)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time the record was created.");
-
-                    b.Property<string>("CurrencyCode")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("character(3)")
-                        .HasColumnName("currency_code")
-                        .HasColumnOrder(6)
-                        .HasDefaultValueSql("'EUR'::bpchar");
-
-                    b.Property<short>("DefaultLeadTimeDays")
-                        .HasColumnType("smallint")
-                        .HasColumnName("default_lead_time_days")
-                        .HasColumnOrder(5);
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active")
-                        .HasColumnOrder(7)
-                        .HasDefaultValueSql("true")
-                        .HasComment("FALSE = deactivated, kept for history.");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("name")
-                        .HasColumnOrder(2)
-                        .HasComment("Display name.");
-
-                    b.Property<string>("OrderEmail")
-                        .HasColumnType("citext")
-                        .HasColumnName("order_email")
-                        .HasColumnOrder(4)
-                        .HasComment("Shared order mailbox of the company (e.g. orders@...), not a personal address.");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasColumnOrder(9)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time of the last change (maintained by trigger).");
-
-                    b.HasKey("Id")
-                        .HasName("pk_supplier");
-
-                    b.HasAlternateKey("Code")
-                        .HasName("uq_supplier_code");
-
-                    b.HasAlternateKey("Name")
-                        .HasName("uq_supplier_name");
-
-                    b.ToTable("supplier", "procurement", t =>
-                        {
-                            t.HasComment("OEM suppliers / distributors. Business contact data only (no personal data).");
-
-                            t.HasCheckConstraint("ck_supplier_country", "(country_code ~ '^[A-Z]{2}$'::text)");
-
-                            t.HasCheckConstraint("ck_supplier_currency", "(currency_code ~ '^[A-Z]{3}$'::text)");
-
-                            t.HasCheckConstraint("ck_supplier_email", "((order_email IS NULL) OR (order_email ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'::citext))");
-
-                            t.HasCheckConstraint("ck_supplier_lead_time", "((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPart", b =>
                 {
                     b.Property<long>("Id")
@@ -644,9 +883,19 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierContact", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_contact_supplier");
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Procurement.Infrastructure.Persistence.Supplier", null)
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
                         .WithMany()
                         .HasForeignKey("SupplierId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -666,7 +915,7 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPart", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Procurement.Infrastructure.Persistence.Supplier", null)
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
                         .WithMany()
                         .HasForeignKey("SupplierId")
                         .OnDelete(DeleteBehavior.Restrict)

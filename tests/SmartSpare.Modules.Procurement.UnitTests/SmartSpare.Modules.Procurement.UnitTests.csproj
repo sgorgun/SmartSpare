@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Procurement\SmartSpare.Modules.Procurement\SmartSpare.Modules.Procurement.csproj" />
+  </ItemGroup>
+
+</Project>

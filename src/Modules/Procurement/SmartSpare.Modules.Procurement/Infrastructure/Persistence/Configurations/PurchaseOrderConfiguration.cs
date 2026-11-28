@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SmartSpare.Modules.Procurement.Domain.Suppliers;
 
 namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Configurations;
 

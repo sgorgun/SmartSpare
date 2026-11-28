@@ -64,6 +64,7 @@
     <Project Path="tests/SmartSpare.Modules.Fleet.UnitTests/SmartSpare.Modules.Fleet.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Modules.Inventory.IntegrationTests/SmartSpare.Modules.Inventory.IntegrationTests.csproj" />
     <Project Path="tests/SmartSpare.Modules.Inventory.UnitTests/SmartSpare.Modules.Inventory.UnitTests.csproj" />
+    <Project Path="tests/SmartSpare.Modules.Procurement.UnitTests/SmartSpare.Modules.Procurement.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Persistence.IntegrationTests/SmartSpare.Persistence.IntegrationTests.csproj" />
     <Project Path="tests/SmartSpare.SharedKernel.UnitTests/SmartSpare.SharedKernel.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Topology.Tests/SmartSpare.Topology.Tests.csproj" />

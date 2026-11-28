@@ -14,6 +14,7 @@ public static class DefaultRoles
         Permissions.Inventory.Part.View, Permissions.Inventory.Brand.View, Permissions.Inventory.Manufacturer.View, Permissions.Inventory.Warehouse.View,
         Permissions.Inventory.Stock.View, Permissions.Inventory.Transfer.View, Permissions.Inventory.AdjustmentReason.View,
         Permissions.Fleet.Machine.View, Permissions.Fleet.ServiceOrder.View,
+        Permissions.Procurement.Supplier.View,
     ];
 
     public static IReadOnlyDictionary<string, IReadOnlySet<string>> Bundles { get; } = new Dictionary<string, IReadOnlySet<string>>
@@ -48,6 +49,7 @@ public static class DefaultRoles
             Permissions.Inventory.Part.Create, Permissions.Inventory.Part.Edit, Permissions.Inventory.Part.Archive,
             Permissions.Inventory.Warehouse.Create, Permissions.Inventory.Warehouse.Edit, Permissions.Inventory.Warehouse.Archive,
             Permissions.Procurement.Supplier.Edit,   // stage 7 (PR 7x3): administrators only by default, ADR 0028
+            Permissions.Procurement.Supplier.Create, Permissions.Procurement.Supplier.Archive,   // PR 7k2, ADR 0030 decision 6
         ]),
         [AppRoles.BrandManager] = Set(
         [
