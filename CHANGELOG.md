@@ -37,6 +37,9 @@ API changes an existing client must follow; each merge until the API expert revi
 - **Warehouse archive state and code in SQL:** `inventory.warehouse.is_active` is replaced by `is_archived`, `archived_at`
   and `archived_by`. No application role may update `code` any more (42501), and archiving a warehouse in use is refused
   (SS501 with the reasons).
+- **Transport routes in SQL** (PR 7j2b): `inventory.warehouse_route` has archive columns; no application role may update its
+  pair any more (42501); a route with an open transfer in its direction can be neither changed nor archived (SS501); a new
+  transfer on an archived route is refused (SS500, also `422 SS500` from `POST /api/v1/inventory/transfers`).
 
 ### Changed
 
