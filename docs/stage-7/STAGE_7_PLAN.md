@@ -561,6 +561,17 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k3b (part of #164; ADR 0030 amendment 2):**
+- **Part-supplier CSV:** `/api/v1/procurement/supplier-parts/csv` (template, export, import with dry run), by supplier code, brand and OEM number from Procurement's part copy.
+  - A row creates a part supplier or changes its conditions.
+  - `primary` is authoritative, with at most one primary per part in the file. The import saves twice in one transaction, demotions first and promotions second, so the partial unique index holds at every moment.
+  - The export holds the active part suppliers. An import never archives or restores.
+- **Price CSV:** `/api/v1/procurement/supplier-prices/csv`, with the whole history.
+  - An import only adds prices: equal rows are unchanged; a different price on a stored day and a price starting before today are `RULE` errors.
+- **Shared parts:** both use `ProcurementCsv` (keys, 5 % gate, rolled-back dry run, endpoint mapping) and the catalogue CSV shape, so the shared CSV panel works.
+- **Owner decision (29 November 2026), ADR 0030 amendment 2:** a price in effect is corrected only by a new price from today, and the wrong one stays in history for its period, audited. The 7k3d price screen shows a hint saying so; the CSV error says the same.
+- **Tests:** `ProcurementCsvTests` (3 host integration tests: authoritative primary and the gate, prices only added and the dry run, export imports back unchanged); the endpoint-table unit tests cover the new endpoints.
+
 **As built, 7k3a (part of #164; ADR 0030 decisions 1 and 3):**
 - **Part suppliers:** `procurement.supplier_part` becomes an aggregate (`SupplierPart`), archived instead of deleted. At most one active primary per part, by the partial unique index `is_preferred AND NOT is_archived`; an archived part supplier is never primary (`ck_supplier_part_archived`).
   - Read: `GET /suppliers/{id}/parts`, `GET /parts/{partId}/suppliers`, with today's price.

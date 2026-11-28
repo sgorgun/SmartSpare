@@ -1,6 +1,6 @@
 # ADR 0030: Supplier prices, currency, contacts and lead times
 
-- Status: Accepted; amended (re-pricing of purchase-order lines, see the amendment)
+- Status: Accepted; amended (re-pricing of purchase-order lines; correcting a price in effect, see the amendments)
 - Date: 2026-11-28
 - Relates to: [STAGE_7_PLAN.md](../stage-7/STAGE_7_PLAN.md) sections 3.4, 5.1, 8 and 14.3 item 13 (PR 7k), [ADR 0025](0025-generic-master-data-mechanism.md), [ADR 0028](0028-permissions-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md)
 
@@ -72,3 +72,10 @@ The V016 table `supplier_price` stores a `daterange` per row with an EXCLUDE con
 4. **Never silently.** No job, trigger or other action changes a line's price.
 
 PR 7o (purchase orders, #168) builds this: the approval answer carries the price differences, and the refresh is an action of its own.
+
+## Amendment 2 (product owner, 29 November 2026): a price already in effect is corrected by a new price
+
+1. **Correction is a new price from today.** A wrong price that is already in effect is never edited or removed. The correction is a new price with `valid_from` today, which replaces it from today on.
+2. **The wrong price stays in history for its period.** The days it was in effect keep it, so a purchase-order line created on those days still explains its price. Both rows are audited (`audit.audit_log`, who and when).
+3. **The price screen says so.** Next to the price history, the screen (PR 7k3d) shows a short hint: "A price in effect cannot be changed. To correct it, add a new price from today; the old one stays in the history for the days it applied."
+4. **The CSV import follows the same rule** (PR 7k3b). A different price on a day that already has one is a row error that tells the user to add a new price from today.
