@@ -17,30 +17,6 @@ internal enum PoStatus
     Cancelled,
 }
 
-/// <summary>Row of <c>procurement.supplier_part</c>.</summary>
-internal sealed class SupplierPart
-{
-    public long Id { get; set; }
-
-    public int SupplierId { get; set; }
-
-    public long PartId { get; set; }
-
-    public string? SupplierPartNumber { get; set; }
-
-    public decimal Moq { get; set; }
-
-    public decimal PackSize { get; set; }
-
-    public short LeadTimeDays { get; set; }
-
-    public bool IsPreferred { get; set; }
-
-    public DateTimeOffset CreatedAt { get; set; }
-
-    public DateTimeOffset UpdatedAt { get; set; }
-}
-
 /// <summary>
 /// Row of <c>procurement.supplier_price</c>: one price of an append-only history (ADR 0030). The price at a date is the row
 /// with the latest <see cref="ValidFrom"/> on or before it; rows are never updated.

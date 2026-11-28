@@ -315,6 +315,59 @@ SELECT pg_temp.ok(pg_temp.unchecked_catalogue_tables() = 'catalog.brand',
 ROLLBACK TO SAVEPOINT guard_self_test;
 SET LOCAL ROLE smartspare_api;
 
+-- PR 7k3a (ADR 0030 decisions 1 and 3): part suppliers and prices keep the API's rules in the database.
+SELECT pg_temp.act_as('admin.smartspare');
+INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-ARC', 'T03 archived supplier', 'DE', 10);
+UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE code = 'T03-ARC';
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_part (supplier_id, part_id, moq, pack_size, lead_time_days)
+      SELECT s.id, (SELECT min(part_id) FROM procurement.supplier_part), 1, 1, 10 FROM procurement.supplier s WHERE s.code = 'T03-ARC'$$,
+    'SS500', 'ADR 0030: an archived supplier offers no new part, in the database too');
+RESET ROLE;
+INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at)
+VALUES (-7301, 'T03', 'T03-ARCH', 'T03 archived part', false, now());
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_part (supplier_id, part_id, moq, pack_size, lead_time_days)
+      SELECT id, -7301, 1, 1, 10 FROM procurement.supplier WHERE code = 'BALTIC-AP'$$,
+    'SS500', 'ADR 0030: an archived part gets no new supplier, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE procurement.supplier_part sp SET is_archived = true, archived_at = now(), is_preferred = false
+      WHERE sp.id = (SELECT sp2.id FROM procurement.supplier_part sp2
+                     JOIN procurement.purchase_order po ON po.supplier_id = sp2.supplier_id AND po.status IN ('draft', 'pending_approval', 'approved')
+                     JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id AND l.part_id = sp2.part_id
+                     ORDER BY sp2.id LIMIT 1)$$,
+    'SS501', 'open purchase order(s)', 'ADR 0030: a part supplier on open purchase-order lines cannot be archived, in the database too');
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+      SELECT id, current_date - 1, 9.99, 'EUR' FROM procurement.supplier_part ORDER BY id LIMIT 1$$,
+    'SS503', 'ADR 0030: a new price never starts in the past (the price of a past day never changes)');
+SELECT pg_temp.expect_error(
+    $$UPDATE procurement.supplier_part SET is_preferred = true
+      WHERE id = (SELECT sp.id FROM procurement.supplier_part sp
+                  WHERE NOT sp.is_preferred AND NOT sp.is_archived
+                    AND EXISTS (SELECT 1 FROM procurement.supplier_part o WHERE o.part_id = sp.part_id AND o.is_preferred AND NOT o.is_archived)
+                  ORDER BY sp.id LIMIT 1)$$,
+    '23505', 'ADR 0030: a part has at most one active primary supplier');
+RESET ROLE;
+INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-OFF', 'T03 supplier with an archived offer', 'DE', 10);
+INSERT INTO procurement.supplier_part (supplier_id, part_id, moq, pack_size, lead_time_days, is_archived, archived_at)
+SELECT id, (SELECT min(part_id) FROM procurement.supplier_part), 1, 1, 10, true, now() FROM procurement.supplier WHERE code = 'T03-OFF';
+INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
+SELECT s.id, (SELECT min(id) FROM inventory.warehouse), '00000000-0000-4000-8000-000000000002' FROM procurement.supplier s WHERE s.code = 'T03-OFF';
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity, unit_price)
+      SELECT po.id, sp.part_id, 1, 1 FROM procurement.purchase_order po
+      JOIN procurement.supplier s ON s.id = po.supplier_id AND s.code = 'T03-OFF'
+      JOIN procurement.supplier_part sp ON sp.supplier_id = s.id$$,
+    'SS500', 'ADR 0030: a purchase-order line refuses an archived part supplier');
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+      SELECT sp.id, current_date + 1, 9.99, 'EUR' FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id AND s.code = 'T03-OFF'$$,
+    'SS500', 'ADR 0030: an archived part supplier gets no new price');
+SET LOCAL ROLE smartspare_api;
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;
