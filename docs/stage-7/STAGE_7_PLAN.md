@@ -529,7 +529,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **7l** (#165) | Customers (names, masking, anonymisation), machine models, machines CRUD | M | 7h | personal data masked; machine archive guard |
 | **7m** (#166) | Service works and kits; Fleet changes 4.3 (plan works, kit view, order works) | L | 7l | parity test and the kit flow unchanged; drafts carry works; T001 kits identical |
 | **7n** (#167) | 4.1: autocomplete in every document; SS500 on archived references in every document write | M | 7m, 7k | each document refuses an archived reference |
-| **7o** (#168) | P1: Procurement domain, PO API with `allowedActions`, four-eyes, brand scope, module-local overview (X14) | L | 7n | role × action matrix; four-eyes in C# and SQL; MOQ/price/currency errors |
+| **7o** (#168) | P1: Procurement domain, PO API with `allowedActions`, four-eyes, brand scope, module-local overview (X14); line prices fixed at creation, a warning with both prices at approval when a different price has taken effect, re-pricing only by an audited "refresh prices" action (ADR 0030 amendment) | L | 7n | role × action matrix; four-eyes in C# and SQL; MOQ/price/currency errors; no silent re-pricing |
 | **7p** (#169) | `PurchaseOrderApproved`/`Cancelled`, `inventory.expected_receipt`, in-transit objects module-local (X13); open expected receipts block warehouse archiving (a reason in `inventory.warehouse_archive_reasons`, so the API guard and the trigger both refuse; product owner, 28 November 2026) | M | 7o | in transit from the copy; redelivery no-op; archiving a warehouse with an open expected receipt refused (SS501) in the API and the database |
 | **7q** (#170) | P2: goods receipt document, `post_goods_receipt`, `GoodsReceiptPosted` → `RECEIPT_PO`, transitional function removed, T02 → C# tests, topology round trip; closes #13 | M | 7p | partial and full receipt; over-receipt refused; hub check; no Procurement object writes another schema |
 | **7r** (#171) | Procurement screens (5.4) | L | 7q | bUnit states and actions; phone layout |
@@ -560,6 +560,26 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 **7j is split into two PRs (product owner, 28 November 2026),** each green and merged before the next: **7j1** the warehouse copies in Fleet and Identity, the two events, the two publish jobs and Inventory's projection of Fleet's hub references, with the golden matrix unchanged; **7j2** the warehouse and route catalogues, their permissions, the archive guards, the responsibles screen and the docs. Both belong to #163.
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
+
+**As built, 7k2 (part of #164; ADR 0030 decisions 5 to 7):**
+- **Supplier catalogue:** `procurement.supplier` moves to the shared catalogue mechanism. The archive columns replace `is_active`, and unique and trigram indexes replace the unique constraints. Record history and audit are on.
+  - API: `/api/v1/procurement/suppliers` (list, detail, lookup, history, CSV export, template, import; create, change, archive, restore).
+  - Fields: country, the shared order mailbox, default lead time and an ISO 4217 currency of `ref.currency`. An unknown currency is `422 Database.ForeignKeyViolation`.
+- **Permissions:** `Procurement.Supplier.View` goes to every role. `.Create` and `.Archive` join `.Edit` for the Administrator and Superadministrator only (`identity/0023`, through `iam.grant_default_permission`). The golden access matrix only gains rows. The database checks the same permissions: `procurement.trg_supplier_permission` (SS301, table owner exempt).
+- **Archive guard:** `procurement.supplier_archive_reasons(id)` lists open purchase orders (draft, pending approval, approved) and active parts the supplier is primary for (from `procurement.part_snapshot`). The API and `trg_supplier_catalogue_guard` both use it (409 SS501 with every reason).
+- **Contact persons:** `procurement.supplier_contact` holds personal data.
+  - API: list, add, change (`If-Match`), anonymise.
+  - The audit trigger leaves out the personal columns, and no event carries them.
+  - `procurement.anonymise_supplier_contact` (SECURITY DEFINER, `Procurement.Supplier.Edit`, idempotent) erases them and keeps the row. An anonymised contact is never changed again (422 in the API, SS503 in the database).
+- **Procurement's copies:** `procurement.part_snapshot` (fed by `PartCatalogChanged`) and `procurement.employee_snapshot` (fed by `EmployeeDirectoryChanged`, for history names). Their only write paths are `procurement.apply_parts` / `apply_employees`, newest event wins. The existing publish jobs fill them the first time, so #85 needs no new job. The Procurement deploy workflow now also watches the Inventory and Identity contracts.
+- **Tests:**
+  - SQL T03 +8 (180 assertions);
+  - 5 host integration tests;
+  - a new `SmartSpare.Modules.Procurement.UnitTests` with the aggregates and the endpoint table;
+  - parity, bitset and policy tables extended.
+- **Finding:** the Inventory catalogues check their permissions only in the API (12.1, #232).
+- **Deviation:** supplier responsibles move to 7k4 (they need the employee copy, built here).
+- **Breaking changes:** SQL, see the CHANGELOG.
 
 **As built, 7k1 (part of #164; ADR 0030 decisions 1 and 2):**
 - **Currencies:** `ref.currency` (Platform) holds 10 ISO 4217 currencies. Prices, suppliers and purchase orders reference it.
@@ -897,6 +917,7 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | #214 | **Hand-ordered migration test.** `AccessMigrationTests` repeated the runner's cross-module order by hand and broke on the next cross-module migration (the part archive steps). | test design | It now applies `DatabaseMigrator.Plan` (catalogue order and `[MigrationDependsOn]`) up to the step it inspects. |
 | #214 | **API documentation drift.** The endpoint table of API_DOCUMENTATION.md had fallen behind (brands, manufacturers, roles, the new parts catalogue were missing or shorthand). | docs | Rewritten with absolute operations; `ApiDocumentationTests` fails when a generated operation is missing from the table or the table names one that does not exist. Breaking API changes go into the CHANGELOG as they merge (until 10 December). |
 | 7j2a | **Code protection gap.** `app_admin` had UPDATE on the whole `inventory.warehouse` table since `inventory/0004`, so an administrator session could change a hub code in the database, which the product owner's rule forbids for everyone. | security | Table-wide UPDATE revoked; `app_write` and `app_admin` get UPDATE on every column but `code` (`inventory/0027`); T03 asserts 42501. |
+| 7k2 | **Permission parity gap.** The Inventory catalogues (adjustment reasons, brands, manufacturers, parts, warehouses, routes) check `Inventory.<Catalogue>.Create/.Edit/.Archive` only in the API; any application login can write the rows past the endpoint. Suppliers check theirs in the database from the start (`trg_supplier_permission`). | security | #232: one platform trigger on every catalogue table, a T03 assertion each. |
 | #186 | The account kept emptied copies of the employee's name, e-mail and phone (7e deviation). | privacy | Dropped by a forward-only Reporting migration after the masked audit view moved to the employee. |
 | #188 | A one-statement save outside the command pipeline runs without a transaction, so the session context is never set and the audit row has no user. | audit | Catalogue writes run in an explicit unit-of-work transaction. |
 | #183 | A sign-in that met a concurrent stamp rotation failed with 500. | correctness | The sign-in retries on the fresh row. |
@@ -1091,3 +1112,12 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
     - **7k1:** currency reference data, the price history (migration from the `daterange` model, immutability, `price_at`) and the purchase-order line trigger on it.
     - **7k2:** the supplier catalogue with contacts and their anonymisation, permissions, `procurement.part_snapshot`, the archive guard, and supplier responsibles.
     - **7k3:** part suppliers and prices (API, CSV), the primary supplier, the lead-time policy and the copies in Forecasting, and the screens.
+
+    *Revised after 7k1 (28 November 2026):* the responsibles pattern lives in Inventory, so Procurement needs an employee copy of its own, both for record history names and for responsibles. **7k2** therefore also builds that copy (ADR 0029 amendment 2), and supplier responsibles move to **7k4**.
+    9. **Prices of purchase-order lines (product owner, after 7k1), built in 7o:**
+       - the price is fixed when the line is created;
+       - at approval, a warning with both prices if a different price has since taken effect for that supplier, part and currency;
+       - re-pricing only by an explicit, audited "refresh prices" action;
+       - never silently.
+
+       Recorded in the ADR 0030 amendment.
