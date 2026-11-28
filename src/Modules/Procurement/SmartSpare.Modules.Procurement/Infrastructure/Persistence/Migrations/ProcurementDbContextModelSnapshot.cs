@@ -349,6 +349,133 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierPart", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(11);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(12)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the record was created.");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(10)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: purchase-order lines refer to it; never primary, offered no more (SS500).");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_preferred")
+                        .HasColumnOrder(7)
+                        .HasDefaultValueSql("false")
+                        .HasComment("The part's primary supplier (at most one active per part); its lead time is the part's lead time for stage 8 (ADR 0030).");
+
+                    b.Property<short>("LeadTimeDays")
+                        .HasColumnType("smallint")
+                        .HasColumnName("lead_time_days")
+                        .HasColumnOrder(6)
+                        .HasComment("Supplier lead time for this part (calendar days).");
+
+                    b.Property<decimal>("Moq")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("moq")
+                        .HasColumnOrder(4)
+                        .HasDefaultValueSql("1")
+                        .HasComment("Minimum order quantity; must be a multiple of pack_size.");
+
+                    b.Property<decimal>("PackSize")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("pack_size")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("1")
+                        .HasComment("Packaging increment; ordered quantities must be multiples of it.");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Reference to catalog.part.");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Reference to procurement.supplier.");
+
+                    b.Property<string>("SupplierPartNumber")
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("supplier_part_number")
+                        .HasColumnOrder(3);
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(9)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_part");
+
+                    b.HasAlternateKey("SupplierId", "PartId")
+                        .HasName("uq_supplier_part");
+
+                    b.HasIndex(new[] { "PartId" }, "ix_supplier_part_part")
+                        .HasDatabaseName("ix_supplier_part_part");
+
+                    b.HasIndex(new[] { "PartId" }, "uq_supplier_part_preferred")
+                        .IsUnique()
+                        .HasDatabaseName("uq_supplier_part_preferred")
+                        .HasFilter("is_preferred AND NOT is_archived");
+
+                    b.ToTable("supplier_part", "procurement", t =>
+                        {
+                            t.HasComment("Commercial conditions of a supplier for a part: MOQ, pack size, lead time (US12).");
+
+                            t.HasCheckConstraint("ck_supplier_part_archived", "((NOT is_archived) OR (NOT is_preferred))");
+
+                            t.HasCheckConstraint("ck_supplier_part_lead_time", "((lead_time_days >= 1) AND (lead_time_days <= 365))");
+
+                            t.HasCheckConstraint("ck_supplier_part_moq", "(moq > (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_supplier_part_moq_pack", "(mod(moq, pack_size) = (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_supplier_part_pack", "(pack_size > (0)::numeric)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.EmployeeSnapshot", b =>
                 {
                     b.Property<Guid>("EmployeeId")
@@ -719,107 +846,6 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPart", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasColumnOrder(8)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time the record was created.");
-
-                    b.Property<bool>("IsPreferred")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_preferred")
-                        .HasColumnOrder(7)
-                        .HasDefaultValueSql("false")
-                        .HasComment("Preferred supplier used for automatic PO drafts (max. one per part).");
-
-                    b.Property<short>("LeadTimeDays")
-                        .HasColumnType("smallint")
-                        .HasColumnName("lead_time_days")
-                        .HasColumnOrder(6)
-                        .HasComment("Supplier lead time for this part (calendar days).");
-
-                    b.Property<decimal>("Moq")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("numeric(12,3)")
-                        .HasColumnName("moq")
-                        .HasColumnOrder(4)
-                        .HasDefaultValueSql("1")
-                        .HasComment("Minimum order quantity; must be a multiple of pack_size.");
-
-                    b.Property<decimal>("PackSize")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("numeric(12,3)")
-                        .HasColumnName("pack_size")
-                        .HasColumnOrder(5)
-                        .HasDefaultValueSql("1")
-                        .HasComment("Packaging increment; ordered quantities must be multiples of it.");
-
-                    b.Property<long>("PartId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("part_id")
-                        .HasColumnOrder(2)
-                        .HasComment("Reference to catalog.part.");
-
-                    b.Property<int>("SupplierId")
-                        .HasColumnType("integer")
-                        .HasColumnName("supplier_id")
-                        .HasColumnOrder(1)
-                        .HasComment("Reference to procurement.supplier.");
-
-                    b.Property<string>("SupplierPartNumber")
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("supplier_part_number")
-                        .HasColumnOrder(3);
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasColumnOrder(9)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time of the last change (maintained by trigger).");
-
-                    b.HasKey("Id")
-                        .HasName("pk_supplier_part");
-
-                    b.HasAlternateKey("SupplierId", "PartId")
-                        .HasName("uq_supplier_part");
-
-                    b.HasIndex(new[] { "PartId" }, "ix_supplier_part_part")
-                        .HasDatabaseName("ix_supplier_part_part");
-
-                    b.HasIndex(new[] { "PartId" }, "uq_supplier_part_preferred")
-                        .IsUnique()
-                        .HasDatabaseName("uq_supplier_part_preferred")
-                        .HasFilter("is_preferred");
-
-                    b.ToTable("supplier_part", "procurement", t =>
-                        {
-                            t.HasComment("Commercial conditions of a supplier for a part: MOQ, pack size, lead time (US12).");
-
-                            t.HasCheckConstraint("ck_supplier_part_lead_time", "((lead_time_days >= 1) AND (lead_time_days <= 365))");
-
-                            t.HasCheckConstraint("ck_supplier_part_moq", "(moq > (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_supplier_part_moq_pack", "(mod(moq, pack_size) = (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_supplier_part_pack", "(pack_size > (0)::numeric)");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPrice", b =>
                 {
                     b.Property<long>("Id")
@@ -893,6 +919,16 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_supplier_contact_supplier");
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierPart", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_part_supplier");
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", b =>
                 {
                     b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
@@ -913,19 +949,9 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_purchase_order_line_order");
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPart", b =>
-                {
-                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
-                        .WithMany()
-                        .HasForeignKey("SupplierId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_supplier_part_supplier");
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPrice", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPart", null)
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierPart", null)
                         .WithMany()
                         .HasForeignKey("SupplierPartId")
                         .OnDelete(DeleteBehavior.Cascade)

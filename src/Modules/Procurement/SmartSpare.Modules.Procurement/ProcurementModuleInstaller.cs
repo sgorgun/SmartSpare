@@ -27,6 +27,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         services.AddHandlersFromAssembly(assembly);
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<Infrastructure.Queries.SupplierContactFunctions>();
+        services.AddScoped<Infrastructure.Queries.SupplierPartFunctions>();
         services.AddScoped<Infrastructure.Queries.EmployeeNames>();
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames>(sp => sp.GetRequiredService<Infrastructure.Queries.EmployeeNames>());
         services.AddCatalogCsvRateLimit();
@@ -42,5 +43,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Procurement");
         Features.Suppliers.SupplierCatalog.Map(v1);
         Features.SupplierContacts.SupplierContactEndpoints.Map(v1);
+        Features.PartSuppliers.PartSupplierEndpoints.Map(v1);
+        Features.SupplierPrices.SupplierPriceEndpoints.Map(v1);
     }
 }

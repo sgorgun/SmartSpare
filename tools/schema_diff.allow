@@ -466,3 +466,18 @@
 +\butil\.(require_any_permission|trg_require_write_permission)\b
 +CREATE TRIGGER trg_require_write_permission BEFORE INSERT OR DELETE OR UPDATE ON
 +^(IF TG_OP = 'INSERT' THEN|ELSIF TG_OP = 'UPDATE' AND to_jsonb\(NEW\) -> 'is_archived'|ELSE) PERFORM util\.require_any_permission\(TG_ARGV\[[0-2]\]\);
+# PR 7k3a (ADR 0030 decisions 1 and 3): part suppliers archived instead of deleted with one active primary per part;
+# guard, archive reasons and new-price triggers; the purchase-order line trigger refuses an archived part supplier.
+-COMMENT ON COLUMN procurement\.supplier_part\.is_preferred IS
+-CREATE TABLE procurement\.supplier_part \( (?!.*is_archived)
+-CREATE UNIQUE INDEX uq_supplier_part_preferred ON procurement\.supplier_part USING btree \(part_id\) WHERE is_preferred;
++CREATE TABLE procurement\.supplier_part \( .*is_archived
++CREATE UNIQUE INDEX uq_supplier_part_preferred ON procurement\.supplier_part USING btree \(part_id\) WHERE \(is_preferred AND \(NOT is_archived\)\);
++COMMENT ON COLUMN procurement\.supplier_part\.(archived_by|is_archived|is_preferred) IS
++\bprocurement\.(supplier_part_archive_reasons|trg_supplier_part_guard|trg_supplier_price_new)\b
++^BEGIN (IF TG_OP = 'INSERT' OR \(NEW\.is_preferred AND NOT OLD\.is_preferred\)|SELECT count\(DISTINCT po\.id\) INTO v_count FROM procurement\.supplier_part sp)
++^IF NEW\.valid_from < current_date AND NOT pg_has_role
++^IF TG_OP = 'UPDATE' AND NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := procurement\.supplier_part_archive_reasons
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Part supplier % cannot be archived
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('ordered on %s open purchase order\(s\)'
++^IF v_sp\.is_archived THEN RAISE EXCEPTION 'Supplier % no longer offers part % \(archived\)'
