@@ -559,7 +559,23 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j is split into two PRs (product owner, 28 November 2026),** each green and merged before the next: **7j1** the warehouse copies in Fleet and Identity, the two events, the two publish jobs and Inventory's projection of Fleet's hub references, with the golden matrix unchanged; **7j2** the warehouse and route catalogues, their permissions, the archive guards, the responsibles screen and the docs. Both belong to #163.
 
-**7j2 is split in two (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes and the warehouses screen with the responsibles panel. Both belong to #163.
+**7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
+
+**As built, 7j2b (part of #163; plan 12.2 requirement 4):**
+- **Routes as maintained data.** The domain entity `Domain.Catalog.WarehouseRoute` keeps the pair as its key, because transfers refer to it, and gains the archive columns.
+  - `GET /warehouses/{id}/routes` lists the routes leaving and arriving at a warehouse, each with its open transfers.
+  - Under `/warehouse-routes`: create, change (distance, transit time, cost), archive and restore with `If-Match`, and CSV by code pair (template, export, import with a rolled-back dry run).
+  - Writes need `Inventory.Warehouse.Edit`.
+- **Rules, in the API and in `trg_warehouse_route_guard`:**
+  - the pair never changes (no UPDATE grant on the key columns; `app_admin`'s table-wide UPDATE replaced);
+  - a route needs two active warehouses (SS500);
+  - while an open transfer (proposed, approved, dispatched) runs between the same pair in the route's direction, the route can be neither changed nor archived (SS501).
+- **An archived route gets no new transfers:** 422 SS500 from the transfer command, and `trg_transfer_route_not_archived` in the database.
+- **Tests:**
+  - integration: the route lifecycle, an archived route refusing a transfer, the refusals (second route, archived warehouse, keeper, pair), the CSV dry run and import; on the demo data, a route with an open transfer is refused in the API;
+  - unit: `WarehouseTests` (warehouse and route rules);
+  - SQL: T03 +2 (fixed pair, route in use), 166 assertions.
+- **Breaking changes:** SQL only, see the CHANGELOG.
 
 **As built, 7j2a (part of #163; plan 14.3 item 9):**
 - **Warehouses on the shared mechanism** under `/api/v1/inventory/warehouses`: list, lookup, detail with `ETag`, create, change, archive, restore, history and CSV.
