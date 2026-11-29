@@ -239,7 +239,7 @@ public sealed class FleetMigrationTests(MigratedDatabaseFixture db) : ModuleMigr
         await Db.InRolledBackTransactionAsync(async (connection, transaction) =>
         {
             await ExecuteAsync(connection, transaction, """
-                INSERT INTO fleet.customer (customer_code, region_warehouse_id) SELECT 'CUST-999001', id FROM inventory.warehouse WHERE code = 'PNV';
+                INSERT INTO fleet.customer (customer_code, region_warehouse_id, name) SELECT 'CUST-999001', id, 'Probe Farm' FROM inventory.warehouse WHERE code = 'PNV';
                 INSERT INTO fleet.machine_model (brand_id, machine_type_id, model_name)
                 SELECT (SELECT min(id) FROM catalog.brand), (SELECT min(id) FROM ref.machine_type), 'Probe 1000';
                 INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, home_warehouse_id, manufacture_year)

@@ -92,6 +92,22 @@ public sealed record CatalogDefinition<TRecord, TId, TDto, TWrite>
     /// <summary>False when the catalogue keeps its own <c>GET {route}/{id}</c> (parts: with stock); the others are mapped as usual.</summary>
     public bool MapDetail { get; init; } = true;
 
+    /// <summary>
+    /// The permission to see the catalogue's personal data (customers' names, STAGE_7_PLAN 14.5); none: it holds none.
+    /// Without it, every record that leaves the catalogue (list, detail, CSV export) goes through <see cref="Mask"/> and
+    /// every lookup entry through <see cref="MaskLookup"/>; search matches the code only and sorting by name sorts by code,
+    /// so a masked name cannot be found out; and every write that sets the name (create, update, import) is refused
+    /// (403 <c>Catalog.PersonalDataRequired</c>), because a masked name sent back would overwrite the real one. Archive and
+    /// restore stay allowed. The database checks the same permission.
+    /// </summary>
+    public string? PersonalDataPermission { get; init; }
+
+    /// <summary>The record as a caller without <see cref="PersonalDataPermission"/> sees it.</summary>
+    public Func<TDto, TDto>? Mask { get; init; }
+
+    /// <summary>The lookup entry as a caller without <see cref="PersonalDataPermission"/> sees it.</summary>
+    public Func<CatalogLookupItem, CatalogLookupItem>? MaskLookup { get; init; }
+
     /// <summary>CSV template, export and import (STAGE_7_PLAN 2.6); none: the catalogue has no CSV endpoints.</summary>
     public CatalogCsv<TDto, TWrite>? Csv { get; init; }
 

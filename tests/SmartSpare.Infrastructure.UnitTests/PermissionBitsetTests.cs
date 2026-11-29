@@ -84,6 +84,12 @@ public sealed class PermissionBitsetTests
         [70] = "Procurement.Supplier.View",
         [71] = "Procurement.Supplier.Create",
         [72] = "Procurement.Supplier.Archive",
+        [73] = "Fleet.Customer.View",
+        [74] = "Fleet.Customer.Create",
+        [75] = "Fleet.Customer.Edit",
+        [76] = "Fleet.Customer.Archive",
+        [77] = "Fleet.Customer.ViewPersonalData",
+        [78] = "Fleet.Customer.Anonymise",
     };
 
     [Fact]

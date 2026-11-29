@@ -13,6 +13,11 @@ public static class PermissionDependencies
     {
         // A parts import inserts and updates catalog.part as the importing user.
         [Permissions.Inventory.Import.Run] = [Permissions.Inventory.Part.Create, Permissions.Inventory.Part.Edit],
+
+        // A customer's name is personal data: whoever writes a customer must see the real name, or a masked one would be
+        // saved over it (plan 14.5). The API and the database refuse such a write.
+        [Permissions.Fleet.Customer.Create] = [Permissions.Fleet.Customer.ViewPersonalData],
+        [Permissions.Fleet.Customer.Edit] = [Permissions.Fleet.Customer.ViewPersonalData],
     };
 
     /// <summary>The permissions of <paramref name="held"/> that lack something they need, each with what is missing.</summary>

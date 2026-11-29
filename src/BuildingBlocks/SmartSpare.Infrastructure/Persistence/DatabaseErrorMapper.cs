@@ -44,6 +44,7 @@ public static class DatabaseErrorMapper
             "SS501" => ErrorType.Conflict,                                        // archiving refused while in use (ADR 0025)
             "SS502" => ErrorType.BusinessRule,                                    // part analogue rules (ADR 0027)
             "SS503" => ErrorType.Conflict,                                        // an immutable record changed (prices, ADR 0030)
+            "SS504" => ErrorType.BusinessRule,                                    // a personal-data rule (only a person is anonymised, plan 14.5)
             _ => null,
         };
         if (businessType is { } type)

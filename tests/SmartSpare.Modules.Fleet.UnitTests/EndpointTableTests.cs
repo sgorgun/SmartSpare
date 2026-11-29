@@ -18,7 +18,7 @@ public sealed class EndpointTableTests
     public static TheoryData<string> VersionedRoutes => [.. Endpoints.Select(Describe)];
 
     [Fact]
-    public void The_api_of_stage_6_is_mapped() =>
+    public void The_api_is_mapped() =>
         Endpoints.Select(Describe).ShouldBe(
         [
             "GET /api/v1/fleet/machines",
@@ -34,6 +34,20 @@ public sealed class EndpointTableTests
             "POST /api/v1/fleet/service-orders/{id:long}/complete",
             "PUT /api/v1/fleet/service-orders/{id:long}/lines",
             "POST /api/v1/fleet/service-orders/{id:long}/cancel",
+
+            // PR 7l1b: the customer catalogue (ADR 0025) and its anonymisation.
+            "GET /api/v1/fleet/customers",
+            "GET /api/v1/fleet/customers/lookup",
+            "GET /api/v1/fleet/customers/{id:long}",
+            "GET /api/v1/fleet/customers/{id:long}/history",
+            "POST /api/v1/fleet/customers",
+            "PUT /api/v1/fleet/customers/{id:long}",
+            "POST /api/v1/fleet/customers/{id:long}/archive",
+            "POST /api/v1/fleet/customers/{id:long}/restore",
+            "GET /api/v1/fleet/customers/csv/template",
+            "GET /api/v1/fleet/customers/csv",
+            "POST /api/v1/fleet/customers/csv",
+            "POST /api/v1/fleet/customers/{id:long}/anonymise",
         ], ignoreOrder: true);
 
     [Theory]
@@ -48,6 +62,11 @@ public sealed class EndpointTableTests
         var expected = route switch
         {
             _ when route.StartsWith("GET /api/v1/fleet/service-orders", StringComparison.Ordinal) => Permissions.Fleet.ServiceOrder.View,
+            _ when route.StartsWith("GET /api/v1/fleet/customers", StringComparison.Ordinal) => Permissions.Fleet.Customer.View,
+            "POST /api/v1/fleet/customers" => Permissions.Fleet.Customer.Create,
+            "PUT /api/v1/fleet/customers/{id:long}" or "POST /api/v1/fleet/customers/csv" => Permissions.Fleet.Customer.Edit,
+            "POST /api/v1/fleet/customers/{id:long}/archive" or "POST /api/v1/fleet/customers/{id:long}/restore" => Permissions.Fleet.Customer.Archive,
+            "POST /api/v1/fleet/customers/{id:long}/anonymise" => Permissions.Fleet.Customer.Anonymise,
             _ when route.StartsWith("GET ", StringComparison.Ordinal) => Permissions.Fleet.Machine.View,
             "POST /api/v1/fleet/service-orders" => Permissions.Fleet.ServiceOrder.Create,
             "POST /api/v1/fleet/service-orders/{id:long}/cancel" => Permissions.Fleet.ServiceOrder.Cancel,
@@ -63,7 +82,22 @@ public sealed class EndpointTableTests
 
     [Fact]
     public void Every_default_role_may_read_the_fleet() =>
-        AppRoles.All.ShouldAllBe(r => DefaultRoles.Bundles[r].Contains(Permissions.Fleet.Machine.View) && DefaultRoles.Bundles[r].Contains(Permissions.Fleet.ServiceOrder.View));
+        AppRoles.All.ShouldAllBe(r => DefaultRoles.Bundles[r].Contains(Permissions.Fleet.Machine.View) && DefaultRoles.Bundles[r].Contains(Permissions.Fleet.ServiceOrder.View)
+                                      && DefaultRoles.Bundles[r].Contains(Permissions.Fleet.Customer.View));
+
+    /// <summary>Plan 14.5: service engineers and administrators maintain customers and see their names; only the administrator anonymises.</summary>
+    [Fact]
+    public void Customers_are_maintained_by_service_engineers_and_administrators_and_anonymised_by_administrators()
+    {
+        string[] maintain = [Permissions.Fleet.Customer.Create, Permissions.Fleet.Customer.Edit, Permissions.Fleet.Customer.Archive, Permissions.Fleet.Customer.ViewPersonalData];
+
+        AppRoles.All.Where(r => maintain.All(p => DefaultRoles.Bundles[r].Contains(p))).Order(StringComparer.Ordinal)
+            .ShouldBe([AppRoles.Administrator, AppRoles.ServiceEngineer]);
+        AppRoles.All.Where(r => DefaultRoles.Bundles[r].Contains(Permissions.Fleet.Customer.Anonymise)).ShouldBe([AppRoles.Administrator]);
+        PermissionDependencies.Gaps(DefaultRoles.Bundles[AppRoles.ServiceEngineer]).ShouldBeEmpty("whoever writes a customer sees the real name");
+        PermissionDependencies.Gaps([Permissions.Fleet.Customer.View, Permissions.Fleet.Customer.Edit])
+            .ShouldHaveSingleItem().Missing.ShouldBe([Permissions.Fleet.Customer.ViewPersonalData]);
+    }
 
     private static string Describe(RouteEndpoint endpoint) =>
         $"{endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single()} {endpoint.RoutePattern.RawText}";

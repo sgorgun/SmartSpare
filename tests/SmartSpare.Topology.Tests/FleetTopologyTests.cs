@@ -96,8 +96,8 @@ public sealed class FleetTopologyTests(TopologyFixture topology)
                 SELECT plan.id, parts.id, CASE WHEN parts.oem_part_number LIKE '%-OIL' THEN 30 ELSE 1 END FROM plan, parts
                 RETURNING maintenance_plan_id),
             customer AS (
-                INSERT INTO fleet.customer (customer_code, region_warehouse_id)
-                SELECT 'CUST-' || lpad((floor(random() * 1000000))::int::text, 6, '0'), w.id FROM inventory.warehouse w WHERE w.code = 'KLP'
+                INSERT INTO fleet.customer (customer_code, region_warehouse_id, name)
+                SELECT 'CUST-' || lpad((floor(random() * 1000000))::int::text, 6, '0'), w.id, 'Topology Farm' FROM inventory.warehouse w WHERE w.code = 'KLP'
                 RETURNING id, region_warehouse_id),
             machine AS (
                 INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, home_warehouse_id, manufacture_year)

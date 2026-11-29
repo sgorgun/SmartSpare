@@ -131,6 +131,20 @@ public static class Permissions
 
     public static class Fleet
     {
+        /// <summary>
+        /// Customers (STAGE_7_PLAN 3.5 and 14.5). Their names are personal data: without <see cref="ViewPersonalData"/> every
+        /// name is masked, and writing one needs it too.
+        /// </summary>
+        public static class Customer
+        {
+            public const string View = "Fleet.Customer.View";
+            public const string Create = "Fleet.Customer.Create";
+            public const string Edit = "Fleet.Customer.Edit";
+            public const string Archive = "Fleet.Customer.Archive";
+            public const string ViewPersonalData = "Fleet.Customer.ViewPersonalData";
+            public const string Anonymise = "Fleet.Customer.Anonymise";
+        }
+
         public static class Machine
         {
             public const string View = "Fleet.Machine.View";
@@ -265,6 +279,12 @@ public static class Permissions
         P(Procurement.Supplier.View, 70, "See suppliers and their contact persons."),
         P(Procurement.Supplier.Create, 71, "Add suppliers (never together with creating purchase orders)."),
         P(Procurement.Supplier.Archive, 72, "Archive or restore suppliers."),
+        P(Fleet.Customer.View, 73, "See customers (names masked without the personal-data permission)."),
+        P(Fleet.Customer.Create, 74, "Add customers (with the personal-data permission)."),
+        P(Fleet.Customer.Edit, 75, "Change customers (with the personal-data permission)."),
+        P(Fleet.Customer.Archive, 76, "Archive or restore customers."),
+        P(Fleet.Customer.ViewPersonalData, 77, "See customers' names unmasked (personal data)."),
+        P(Fleet.Customer.Anonymise, 78, "Erase a customer's personal data (GDPR)."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

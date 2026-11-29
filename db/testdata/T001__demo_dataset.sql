@@ -437,10 +437,18 @@ ORDER BY x.occurred_at;
 -- ---------------------------------------------------------------------------
 -- 7. Fleet: customers (pseudonymised), models, OEM plans + kits, machines, readings
 -- ---------------------------------------------------------------------------
-INSERT INTO fleet.customer (customer_code, erp_ref_hash, region_warehouse_id, farm_size_ha)
+-- Fictional names (PR 7l1b): every third customer is a private farmer (personal data, masked in the API without
+-- Fleet.Customer.ViewPersonalData), the others are farm companies.
+INSERT INTO fleet.customer (customer_code, erp_ref_hash, region_warehouse_id, farm_size_ha, name, kind)
 SELECT 'CUST-' || lpad(g::text, 6, '0'), util.pseudonymise('ERP-CUST-' || g),
        w.ids[1 + floor(random() * array_length(w.ids, 1))::int],
-       round((50 + random() * 3000)::numeric, 1)
+       round((50 + random() * 3000)::numeric, 1),
+       CASE WHEN g % 3 = 0
+            THEN (ARRAY['Jonas', 'Petras', 'Antanas', 'Ona', 'Rūta', 'Mindaugas', 'Laima', 'Kęstutis'])[1 + (g / 3) % 8] || ' '
+                 || (ARRAY['Kazlauskas', 'Petrauskas', 'Jankauskas', 'Stankevičius', 'Vasiliauskas', 'Žukauskas', 'Butkus'])[1 + (g / 24) % 7]
+            ELSE (ARRAY['Žalioji Lanka', 'Derlingas Laukas', 'Agro Vilnis', 'Nemuno Slėnis', 'Saulėtekis', 'Aukso Varpa'])[1 + g % 6]
+                 || ' ' || g || ' ŽŪB' END,
+       CASE WHEN g % 3 = 0 THEN 'individual' ELSE 'company' END
 FROM generate_series(1, 250) g
 CROSS JOIN (SELECT array_agg(id ORDER BY id) AS ids FROM inventory.warehouse) w
 ORDER BY g;

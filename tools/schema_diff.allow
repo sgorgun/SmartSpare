@@ -495,3 +495,26 @@
 # Security fix (STAGE_7_PLAN 12.1): app_read reads the employee copies and the supplier contacts without their
 # personal columns (column grants), and supplier contacts masked through a view, as employees.
 +\bprocurement\.v_supplier_contact_masked\b
+# PR 7l1b (STAGE_7_PLAN 3.5 and 14.5): fleet.customer on the shared catalogue mechanism (name, kind, anonymised_at and
+# archive columns replace is_active; trigram indexes; audit without the name, updated_at, permission, personal-data,
+# regional-hub and archive guard triggers); the name is personal data: column grants without it for app_read, the
+# masked view fleet.v_customer, the anonymisation function.
+-COMMENT ON (COLUMN fleet\.customer\.(erp_ref_hash|is_active)|TABLE fleet\.customer) IS
+-CREATE TABLE fleet\.customer \( (?!.*is_archived)
++CREATE TABLE fleet\.customer \( .*is_archived
+-GRANT (INSERT|SELECT|UPDATE\(is_active\)) ON TABLE fleet\.customer TO app_(read|write);
++GRANT [A-Z,]+(\([a-z_]+\))? ON TABLE fleet\.customer TO app_(read|write);
++COMMENT ON (COLUMN fleet\.customer\.(anonymised_at|archived_by|customer_code|erp_ref_hash|is_archived|kind|name|updated_at)|TABLE fleet\.customer) IS
++\bfleet\.(v_customer|anonymise_customer|customer_archive_reasons|sees_customer_personal_data|trg_customer_catalogue_guard|trg_customer_personal_data|trg_customer_region_hub_not_archived)\b
++CREATE INDEX ix_customer_(code|name)_trgm ON fleet\.customer
++CREATE TRIGGER (trg_audit|trg_customer_[a-z_]+|trg_require_write_permission) .* ON fleet\.customer
++^BEGIN (IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := fleet\.customer_archive_reasons|PERFORM set_config\('app\.reason', 'gdpr:anonymise-customer'|SELECT count\(\*\) INTO v_count FROM fleet\.machine m WHERE m\.customer_id)
++ADD CONSTRAINT ck_customer_(archived|kind|name) CHECK
++\btrg_customer_region_hub_not_archived\b
++^IF NOT FOUND AND NOT EXISTS \(SELECT 1 FROM fleet\.customer WHERE id = p_customer_id\)
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Customer % cannot be archived
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s active machine\(s\)'
++^UPDATE fleet\.customer SET name = 'Anonymised Customer'
++^BEGIN SELECT kind INTO v_kind FROM fleet\.customer WHERE id = p_customer_id;$
++^IF v_kind = 'company' THEN RAISE EXCEPTION 'Customer % is a company
++^PERFORM set_config\('app\.reason', 'gdpr:anonymise-customer', true\);$

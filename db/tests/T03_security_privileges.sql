@@ -281,13 +281,56 @@ SELECT pg_temp.ok((SELECT full_name_masked = 'T. C***' AND email_masked = 't***@
                   'app_read: supplier contacts masked (name, e-mail, phone)');
 SET LOCAL ROLE smartspare_api;
 
+-- PR 7l1b (STAGE_7_PLAN 14.5): a customer's name is personal data; the database refuses what the API refuses.
+-- CUST-000003 is the private farmer "Petras Kazlauskas" of T001. The reporting login sets no session user.
+SELECT set_config('app.user_id', '', false), set_config('app.user_permissions', '', false);
+SET LOCAL ROLE smartspare_reporting;
+SELECT pg_temp.expect_error($$SELECT name FROM fleet.customer LIMIT 1$$, '42501', 'Plan 14.5: app_read cannot read a customer''s name');
+SELECT pg_temp.ok((SELECT name = 'P. K***' AND name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),
+                  'Plan 14.5: fleet.v_customer masks the name for a session without Fleet.Customer.ViewPersonalData');
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('mantas.petrauskas');
+SELECT pg_temp.ok((SELECT name = 'Petras Kazlauskas' AND NOT name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),
+                  'Plan 14.5: a service engineer sees the name unmasked');
+SELECT pg_temp.expect_error($$SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000003'))$$, 'SS301',
+                            'Plan 14.5: anonymising a customer needs Fleet.Customer.Anonymise');
+SELECT set_config('app.user_permissions', 'Fleet.Customer.View,Fleet.Customer.Edit', false);
+SELECT pg_temp.expect_error($$UPDATE fleet.customer SET farm_size_ha = farm_size_ha WHERE customer_code = 'CUST-000003'$$, 'SS301',
+                            'Plan 14.5: changing a customer needs Fleet.Customer.ViewPersonalData too, so a masked name is never written back');
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error($$UPDATE fleet.customer SET customer_code = 'CUST-999999' WHERE customer_code = 'CUST-000003'$$, '42501',
+                            'PR 7l1b: the customer code never changes, for administrators too');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE fleet.customer SET is_archived = true, archived_at = now() WHERE id = (SELECT customer_id FROM fleet.machine WHERE status = 'active' LIMIT 1)$$,
+    'SS501', 'active machine', 'PR 7l1b: a customer with active machines cannot be archived, in the database too');
+RESET ROLE;
+INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
+VALUES (-7303, 'T03A', 'T03 archived hub', false, true, now());
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error($$UPDATE fleet.customer SET region_warehouse_id = -7303 WHERE customer_code = 'CUST-000003'$$, 'SS500',
+                            'ADR 0029: a customer cannot move to an archived regional hub');
+SELECT pg_temp.expect_error($$SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000001'))$$, 'SS504',
+                            'Plan section 6: only a private farmer is anonymised; a company''s name is not personal data');
+SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000003'));
+SELECT pg_temp.ok((SELECT name = 'Anonymised Customer' AND erp_ref_hash IS NULL AND anonymised_at IS NOT NULL
+                   FROM fleet.customer WHERE customer_code = 'CUST-000003'),
+                  'Plan 14.5: anonymising a customer erases the name and the ERP reference and keeps the row');
+SELECT pg_temp.expect_error($$UPDATE fleet.customer SET name = 'Back again' WHERE customer_code = 'CUST-000003'$$, 'SS503',
+                            'Plan 14.5: an anonymised customer is never changed again');
+RESET ROLE;
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name = 'fleet.customer'
+                              AND (a.new_values ?| ARRAY['name', 'erp_ref_hash'] OR a.old_values ?| ARRAY['name', 'erp_ref_hash'])),
+                  'Plan 14.5: the audit trail never holds a customer''s name or ERP reference');
+SET LOCAL ROLE smartspare_api;
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its catalogue permission in the database', t))
 FROM unnest(ARRAY['inventory.adjustment_reason', 'catalog.brand', 'catalog.manufacturer', 'catalog.part', 'inventory.warehouse',
-                  'inventory.warehouse_route', 'procurement.supplier']) AS t;
+                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer']) AS t;
 SET LOCAL ROLE app_admin;                                -- Identity's administrative writes run as app_admin (#46)
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its permission in the database', t))

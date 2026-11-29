@@ -28,6 +28,7 @@ public sealed class DatabaseErrorMapperTests
     [InlineData("SS501", ErrorType.Conflict)]
     [InlineData("SS502", ErrorType.BusinessRule)]
     [InlineData("SS503", ErrorType.Conflict)]
+    [InlineData("SS504", ErrorType.BusinessRule)]
     public void BusinessRuleStates_KeepTheirCodeAndMessage(string sqlState, ErrorType expected)
     {
         var error = DatabaseErrorMapper.ToError(Pg(sqlState, "Insufficient stock of part 7"));

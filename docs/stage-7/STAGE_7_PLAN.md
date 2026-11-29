@@ -569,6 +569,33 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no feature PR mixes in a refactoring.
 
+**As built, 7l1b (part of #165; STAGE_7_PLAN 3.5 and 14.5; ADR 0025 amendment of 29 November 2026):**
+- **Catalogue:** `fleet.customer` on the shared mechanism.
+  - The code stays in `customer_code` (CUST-NNNNNN), which views, reports and the demo data use, and never changes, for administrators too.
+  - `name`, `kind` (company | individual) and `anonymised_at` are added; the archive columns replace `is_active`. Existing rows were named after their code.
+  - An archived regional hub is refused (SS500, Fleet's warehouse copy). Archiving a customer with active machines is refused by `fleet.customer_archive_reasons`, in the API and the trigger (SS501).
+  - CSV template, export and import (the hub by id).
+- **Permissions (14.5):** `Fleet.Customer.View` (every role), `.Create`, `.Edit`, `.Archive` and `.ViewPersonalData` (service engineers, administrators), `.Anonymise` (administrators). The Superadministrator holds all six. Granted through `iam.grant_default_permission`; the golden access matrix only gained rows (72). The roles screen warns when Create or Edit lacks ViewPersonalData.
+- **Masking in the mechanism (ADR 0025 amendment):** a definition names its personal-data permission and its masks. Without the permission:
+  - every record and lookup entry is masked (`J. P***`, the rule of `util.mask_name`), the CSV export too;
+  - search ignores the name, and sorting by name sorts by code;
+  - create, update and import are refused (403 `Catalog.PersonalDataRequired`), so a masked name is never written back; archive and restore stay allowed.
+- **Database twins:**
+  - `app_read` reads every column but `name` and `erp_ref_hash`;
+  - `fleet.v_customer` masks the name for a session without the permission;
+  - the trigger `trg_customer_personal_data` refuses a write without it (SS301) and any change to an anonymised customer but archiving (SS503);
+  - `util.trg_require_write_permission` checks the catalogue permissions.
+- **Anonymisation:** `POST /customers/{id}/anonymise` and `fleet.anonymise_customer` (`Fleet.Customer.Anonymise`, idempotent) erase the name and the ERP hash; the row, code, machines and history stay.
+  - As section 6 says, only a private farmer is anonymised. A company is refused: 422 `Fleet.CustomerNotIndividual` in the API, `SS504` (new, a personal-data rule) in the database.
+  - The audit trail leaves out the name and the ERP hash, and no event carries them, so nothing else holds them.
+- **Tests:**
+  - SQL T03 +13 (229 assertions);
+  - `CustomerCatalogTests` (8 host integration tests: masking in detail, list, lookup and export; no search by name; writes refused without the personal-data permission; anonymisation leaves the name in no audit row or outbox; a company is not anonymised; the archive guard; the archived hub; the Superadministrator through "every permission");
+  - `CustomerTests` (domain rules, mask parity with `util.mask_name`, the catalogue's write mapping);
+  - the Fleet endpoint table.
+- **Documentation:** the generated data dictionary, DDL and diagrams still describe the pseudonymised customer of V016; 7u (#174) regenerates them.
+- **Coverage:** 73.1 % → 73.4 % (6,201 of 8,445 lines; gate 71 %).
+
 **As built, 7l1a (part of #165; ADR 0029 amendment 2):**
 - **Copy:** `fleet.employee_snapshot` (employee id, code, display name, active, account id) follows Inventory's and Procurement's.
   - It is fed by `EmployeeDirectoryChanged` through the consumer `fleet.employee-snapshot` and filled the first time by `identity.employee-publish`.
