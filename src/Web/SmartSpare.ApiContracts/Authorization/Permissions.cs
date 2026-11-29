@@ -162,6 +162,15 @@ public static class Permissions
             public const string Archive = "Fleet.MachineModel.Archive";
         }
 
+        /// <summary>Service works (STAGE_7_PLAN 3.5, PR 7m1): operation code, name, norm hours, applicable model or brand and standard kit.</summary>
+        public static class ServiceWork
+        {
+            public const string View = "Fleet.ServiceWork.View";
+            public const string Create = "Fleet.ServiceWork.Create";
+            public const string Edit = "Fleet.ServiceWork.Edit";
+            public const string Archive = "Fleet.ServiceWork.Archive";
+        }
+
         public static class EngineHours
         {
             public const string Record = "Fleet.EngineHours.Record";
@@ -308,6 +317,10 @@ public static class Permissions
         P(Fleet.Machine.Edit, 84, "Change customer machines and set them active or inactive."),
         P(Fleet.Machine.Archive, 85, "Decommission (archive) or restore customer machines."),
         P(Procurement.Supplier.ViewPersonalData, 86, "See supplier contact persons unmasked (personal data)."),
+        P(Fleet.ServiceWork.View, 87, "See service works and their standard kits."),
+        P(Fleet.ServiceWork.Create, 88, "Add service works."),
+        P(Fleet.ServiceWork.Edit, 89, "Change service works and their standard kits."),
+        P(Fleet.ServiceWork.Archive, 90, "Archive or restore service works."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

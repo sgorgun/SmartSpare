@@ -579,3 +579,17 @@
 +(COMMENT ON|CREATE) FUNCTION util\.mask_(email|name|phone)\(
 +\bprocurement\.trg_contact_personal_data\b
 +CREATE TRIGGER trg_contact_personal_data .* ON procurement\.supplier_contact
+
+# PR 7m1 (STAGE_7_PLAN 3.5 and 4.3): fleet.service_work and its standard kit fleet.service_work_part, new catalogue tables
+# of the shared mechanism (operation code, norm hours, model or brand, archive columns; the kit is owned by the work and
+# references Fleet's part copy). Audit, updated_at, permission, archived-reference, active-part and archive triggers; the
+# archive reasons function shared by the API and the trigger; service works become a reason not to archive a model.
++\bfleet\.service_work(_part)?\b(?!_)
++\bfleet\.(service_work_archive_reasons|trg_service_work_catalogue_guard|trg_service_work_part_active|trg_service_work_references_active)\b
++^BEGIN IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := fleet\.service_work_archive_reasons
++^BEGIN IF NEW\.model_id IS NOT NULL AND \(TG_OP = 'INSERT' OR NEW\.model_id IS DISTINCT FROM OLD\.model_id\) THEN SELECT m\.code INTO v_code FROM fleet\.machine_model m
++^IF FOUND THEN RAISE EXCEPTION 'The part % is not active and cannot join a standard kit'
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Service work % cannot be archived
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s active service work\(s\)'
++^RETURN '\{\}'::text\[\];$
++^SELECT count\(\*\) INTO v_count FROM fleet\.service_work w WHERE w\.model_id = p_model_id

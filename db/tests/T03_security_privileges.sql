@@ -387,13 +387,36 @@ SELECT pg_temp.expect_error_containing(
       WHERE id = (SELECT machine_id FROM fleet.service_order WHERE status IN ('draft', 'parts_reserved', 'in_progress') LIMIT 1)$$,
     'SS501', 'open service order', 'ADR 0025 amendment: a machine with open service orders cannot be decommissioned, in the database too');
 
+-- PR 7m1: service works keep the API's rules in the database.
+RESET ROLE;
+INSERT INTO fleet.machine_model (brand_id, machine_type_id, model_name, is_archived, archived_at)
+SELECT b.id, (SELECT min(id) FROM ref.machine_type), 'Axion T03 old', true, now() FROM catalog.brand b WHERE b.code = 'CLAAS';
+INSERT INTO fleet.part_snapshot (part_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at)
+VALUES (-7305, 'CLAAS', 'T03-INACTIVE', 'T03 inactive part', 'PCS', false, now());
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+INSERT INTO fleet.service_work (code, name, norm_hours, model_id) SELECT 'T03-WORK', 'T03 work', 1.00, id FROM fleet.machine_model WHERE model_name = 'Axion T03';
+SELECT pg_temp.expect_error($$UPDATE fleet.service_work SET model_id = (SELECT id FROM fleet.machine_model WHERE model_name = 'Axion T03 old') WHERE code = 'T03-WORK'$$,
+                            'SS500', 'PR 7m1: an archived machine model cannot be chosen for a service work, in the database too');
+SELECT pg_temp.expect_error($$UPDATE fleet.service_work SET model_id = NULL, brand_id = -7304 WHERE code = 'T03-WORK'$$,
+                            'SS500', 'PR 7m1: an archived brand cannot be chosen for a service work, in the database too');
+SELECT pg_temp.expect_error($$INSERT INTO fleet.service_work_part (service_work_id, part_id, quantity) SELECT id, -7305, 1 FROM fleet.service_work WHERE code = 'T03-WORK'$$,
+                            'SS500', 'PR 7m1: an inactive part cannot join a standard kit, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE fleet.machine_model SET is_archived = true, archived_at = now() WHERE model_name = 'Axion T03'$$,
+    'SS501', 'active service work', 'PR 7m1: a machine model with active service works cannot be archived, in the database too');
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error($$UPDATE fleet.service_work_part SET quantity = quantity WHERE ctid = (SELECT ctid FROM fleet.service_work_part LIMIT 1)$$, 'SS301',
+                            'PR 7m1: a change to a standard kit needs Fleet.ServiceWork.Edit in the database');
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its catalogue permission in the database', t))
 FROM unnest(ARRAY['inventory.adjustment_reason', 'catalog.brand', 'catalog.manufacturer', 'catalog.part', 'inventory.warehouse',
-                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer', 'fleet.machine_model', 'fleet.machine']) AS t;
+                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer', 'fleet.machine_model', 'fleet.machine',
+                  'fleet.service_work']) AS t;
 SET LOCAL ROLE app_admin;                                -- Identity's administrative writes run as app_admin (#46)
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its permission in the database', t))

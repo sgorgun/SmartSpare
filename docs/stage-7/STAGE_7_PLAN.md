@@ -569,6 +569,17 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no feature PR mixes in a refactoring.
 
+**7m is split in three (30 November 2026),** as the large PRs before it, each green and merged before the next; all belong to #166:
+- **7m1:** the service work catalogue: `fleet.service_work` and its standard kit `fleet.service_work_part`, the four `Fleet.ServiceWork` permissions, the archive guard, service works as a reason not to archive a machine model, the API with CSV and history, and two demo works;
+- **7m2:** plans and orders carry works (4.3 items 1–3 and 5): `fleet.maintenance_plan_work`, the data migration after which `fleet.maintenance_plan_part` is a view with the same kits, `fleet.service_order_work` written by `create_service_order_draft`, works and norm hours on the plans and orders endpoints, T001 kits identical, the due-calculation parity test and the kit flow unchanged;
+- **7m3:** repairs from works (4.3 item 4, `serviceWorkIds`) and the screens: the service work catalogue with its kit, and works on plans and orders.
+
+**As built, 7m1 (part of #166; STAGE_7_PLAN 3.5; ADR 0025 amendment of 30 November 2026):**
+- **Catalogue:** operation code (`^[A-Z0-9-]{2,20}$`), name, norm hours (0 < h ≤ 999.99), one model or one brand or neither (any machine), and the standard kit, written in full with the work (an owned collection; a part that stays keeps its row). The CSV names the model and brand by code and the kit as `BRAND/OEM-NUMBER*QUANTITY` entries.
+- **Permissions:** `Fleet.ServiceWork.View` for every role; `.Create`, `.Edit`, `.Archive` for service engineers and administrators (the former `ManageFleetData`), granted through `iam.grant_default_permission`; the golden access matrix only gained rows.
+- **Database twins:** `util.trg_require_write_permission` on both tables (the kit under Create or Edit), an archived model or brand and an inactive part refused (SS500), `fleet.service_work_archive_reasons` shared by the API guard and the trigger (empty until 7m2 adds the plans), and `fleet.machine_model_archive_reasons` now also lists active service works. T03 +6 (250 SQL assertions).
+- **Demo data:** a pre-season inspection for any machine and a CLAAS engine oil change with its kit; the endpoint smoke test covers the new paths.
+
 **Machine archive and status (product owner, 29 November 2026, before 7l2):** archiving a machine is decommissioning.
 - Archiving sets status `decommissioned` and restoring sets `active`, in the same write. A CHECK keeps `is_archived = (status = 'decommissioned')`.
 - `inactive` stays, because agricultural machines are seasonal and idle is not decommissioned. The user sets `inactive` separately.
@@ -1377,7 +1388,7 @@ Identity policy part 2 is the next lever, and 7l3's bUnit tests do not count tow
 
 **Open questions:** none.
 
-*Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Identity policy part 2 moves the employee and account rules into `OrganisationPolicy` (as built above). Next: 7m.
+*Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Identity policy part 2 (#259) moved the employee and account rules into `OrganisationPolicy`. 7m is split in three (7m1 the service work catalogue, 7m2 plans and orders carry works, 7m3 repairs from works and the screens); 7m1 is built.
 
 ## 13. Exit criteria, risk, dates and the cut order
 

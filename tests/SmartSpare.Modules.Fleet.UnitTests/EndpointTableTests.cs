@@ -76,6 +76,19 @@ public sealed class EndpointTableTests
             // PR 7l3a: read-only reference data for the machine model and machine editors.
             "GET /api/v1/fleet/machine-types",
             "GET /api/v1/fleet/operating-conditions",
+
+            // PR 7m1: the service work catalogue.
+            "GET /api/v1/fleet/service-works",
+            "GET /api/v1/fleet/service-works/lookup",
+            "GET /api/v1/fleet/service-works/{id:long}",
+            "GET /api/v1/fleet/service-works/{id:long}/history",
+            "POST /api/v1/fleet/service-works",
+            "PUT /api/v1/fleet/service-works/{id:long}",
+            "POST /api/v1/fleet/service-works/{id:long}/archive",
+            "POST /api/v1/fleet/service-works/{id:long}/restore",
+            "GET /api/v1/fleet/service-works/csv/template",
+            "GET /api/v1/fleet/service-works/csv",
+            "POST /api/v1/fleet/service-works/csv",
         ], ignoreOrder: true);
 
     [Theory]
@@ -93,6 +106,10 @@ public sealed class EndpointTableTests
             _ when route.StartsWith("GET /api/v1/fleet/customers", StringComparison.Ordinal) => Permissions.Fleet.Customer.View,
             _ when route.StartsWith("GET /api/v1/fleet/machine-models", StringComparison.Ordinal) => Permissions.Fleet.MachineModel.View,
             "GET /api/v1/fleet/machine-types" or "GET /api/v1/fleet/operating-conditions" => Permissions.Fleet.MachineModel.View,
+            _ when route.StartsWith("GET /api/v1/fleet/service-works", StringComparison.Ordinal) => Permissions.Fleet.ServiceWork.View,
+            "POST /api/v1/fleet/service-works" => Permissions.Fleet.ServiceWork.Create,
+            "PUT /api/v1/fleet/service-works/{id:long}" or "POST /api/v1/fleet/service-works/csv" => Permissions.Fleet.ServiceWork.Edit,
+            "POST /api/v1/fleet/service-works/{id:long}/archive" or "POST /api/v1/fleet/service-works/{id:long}/restore" => Permissions.Fleet.ServiceWork.Archive,
             "POST /api/v1/fleet/machine-models" => Permissions.Fleet.MachineModel.Create,
             "PUT /api/v1/fleet/machine-models/{id:long}" or "POST /api/v1/fleet/machine-models/csv" => Permissions.Fleet.MachineModel.Edit,
             "POST /api/v1/fleet/machine-models/{id:long}/archive" or "POST /api/v1/fleet/machine-models/{id:long}/restore" => Permissions.Fleet.MachineModel.Archive,

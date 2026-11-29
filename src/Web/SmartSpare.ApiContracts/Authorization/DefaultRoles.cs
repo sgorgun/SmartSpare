@@ -17,15 +17,17 @@ public static class DefaultRoles
         Permissions.Procurement.Supplier.View,
         Permissions.Fleet.Customer.View,   // PR 7l1b: names stay masked without Fleet.Customer.ViewPersonalData
         Permissions.Fleet.MachineModel.View,   // PR 7l2a
+        Permissions.Fleet.ServiceWork.View,   // PR 7m1
     ];
 
-    /// <summary>Fleet master data (STAGE_7_PLAN 3.5 and 14.5; customers PR 7l1b, machine models PR 7l2a): service engineers and administrators.</summary>
+    /// <summary>Fleet master data (STAGE_7_PLAN 3.5 and 14.5; customers PR 7l1b, machine models PR 7l2a, machines PR 7l2b, service works PR 7m1): service engineers and administrators.</summary>
     private static readonly string[] MaintainFleetData =
     [
         Permissions.Fleet.Customer.Create, Permissions.Fleet.Customer.Edit, Permissions.Fleet.Customer.Archive,
         Permissions.Fleet.Customer.ViewPersonalData,
         Permissions.Fleet.MachineModel.Create, Permissions.Fleet.MachineModel.Edit, Permissions.Fleet.MachineModel.Archive,   // PR 7l2a
         Permissions.Fleet.Machine.Create, Permissions.Fleet.Machine.Edit, Permissions.Fleet.Machine.Archive,   // PR 7l2b
+        Permissions.Fleet.ServiceWork.Create, Permissions.Fleet.ServiceWork.Edit, Permissions.Fleet.ServiceWork.Archive,   // PR 7m1
     ];
 
     public static IReadOnlyDictionary<string, IReadOnlySet<string>> Bundles { get; } = new Dictionary<string, IReadOnlySet<string>>

@@ -57,6 +57,7 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         Features.Customers.CustomerCatalog.Map(v1);
         Features.MachineModels.MachineModelCatalog.Map(v1);
         MachineCatalog.Map(v1);
+        Features.ServiceWorks.ServiceWorkCatalog.Map(v1);
         Features.ReferenceData.ReferenceDataEndpoints.Map(v1);
     }
 }
