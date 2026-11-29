@@ -61,6 +61,11 @@ API changes an existing client must follow; each merge until the API expert revi
   purchase-order line or new price on an archived part supplier, are refused (SS500); archiving a part supplier on open
   purchase-order lines is refused (SS501); an application user's new price never starts before today (SS503). New
   endpoints for part suppliers and prices under `/api/v1/procurement`.
+- **Personal data hidden from `app_read` in SQL** (security fix after PR 7l1a, STAGE_7_PLAN 12.1): the reporting role
+  can no longer read `display_name` of `inventory.employee_snapshot`, `procurement.employee_snapshot` and
+  `fleet.employee_snapshot`, nor the name, job title, e-mail, phone and note of `procurement.supplier_contact` (42501).
+  `app_ml` lost its own grant on the two older copies. Supplier contacts are readable masked through the new
+  `procurement.v_supplier_contact_masked`. The application logins read everything as before.
 
 ### Changed
 

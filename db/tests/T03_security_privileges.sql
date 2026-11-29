@@ -265,6 +265,22 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name
                   'ADR 0030: the audit trail never holds a supplier contact''s personal data');
 SET LOCAL ROLE smartspare_api;
 
+-- Security fix (STAGE_7_PLAN 12.1): app_read (reporting) reads no personal data in the module copies or the supplier
+-- contacts, only masked through a view, as for employees.
+SELECT pg_temp.act_as('admin.smartspare');
+INSERT INTO procurement.supplier_contact (supplier_id, full_name, email, phone)
+SELECT id, 'Tina Contact', 'tina.contact@supplier.example', '+370 600 00042' FROM procurement.supplier WHERE code = 'T03-SUP';
+SET LOCAL ROLE smartspare_reporting;
+SELECT pg_temp.expect_error(format($$SELECT display_name FROM %s LIMIT 1$$, t), '42501',
+                            format('app_read: cannot read the employee''s display name in %s', t))
+FROM unnest(ARRAY['inventory.employee_snapshot', 'procurement.employee_snapshot', 'fleet.employee_snapshot']) AS t;
+SELECT pg_temp.expect_error($$SELECT full_name, email, phone FROM procurement.supplier_contact LIMIT 1$$, '42501',
+                            'app_read: cannot read a supplier contact''s personal data');
+SELECT pg_temp.ok((SELECT full_name_masked = 'T. C***' AND email_masked = 't***@s***.example' AND phone_masked = '+370 *** **042'
+                   FROM procurement.v_supplier_contact_masked WHERE id = (SELECT max(c.id) FROM procurement.v_supplier_contact_masked c)),
+                  'app_read: supplier contacts masked (name, e-mail, phone)');
+SET LOCAL ROLE smartspare_api;
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
