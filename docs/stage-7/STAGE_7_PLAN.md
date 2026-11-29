@@ -1287,7 +1287,7 @@ Total 7.25 PR-days; critical path 7l → 7m → 7n → 7o → 7p → 7q → 7r �
 
 **Next: 7l (#165)**, from a fresh session. Superseded by 12.5 (handoff after the 7l API).
 
-### 12.5 Status and next steps (handoff after the 7l API, 29 November 2026)
+### 12.5 Status and next steps (handoff after the 7l API, 29 November 2026; superseded by 12.6)
 
 **Done.** Each PR was merged on green CI and logged on #153:
 
@@ -1326,6 +1326,48 @@ The rest of 12.4 is unchanged (7n–7w; trigger: 7q merged by the end of 3 Decem
 Identity policy part 2 (about +150 lines) is the next lever. Every PR and log entry reports the figure.
 
 **Open question, settled (product owner, 29 November 2026):** one masking rule for the whole system (14.7), built in **7l1c** before 7l3.
+
+### 12.6 Status and next steps (handoff after masking and the smoke test, 29 November 2026)
+
+**Done since 12.5.** Each PR was merged on green CI and logged on #153:
+
+| Step | PR | What | Issue |
+|---|---|---|---|
+| Integrity fix | #251 | Kit-hold expiry and release lock stock balances first, so they no longer deadlock with completions (12.1) | — |
+| 7l1c | #252 | One masking rule (14.7); contact persons masked behind `Procurement.Supplier.ViewPersonalData`; customer CSV by hub code; contact list 500 fixed (12.1) | part of #165 |
+| Follow-up | #253 | Colleagues named in record history again (14.7 item 6); `EndpointSmokeTests` over every documented GET, which found the parts history 500 (12.1) | — |
+
+The product owner accepted #251, #252 and #253. No PR is open, and nothing is half-done.
+
+**Quality:**
+- Unit coverage of business logic: 73.9 % (6,485 of 8,765 lines), gate 71.
+- Database rules: 244 SQL assertions + concurrency test.
+- Golden access matrix: only gained rows.
+- `EndpointSmokeTests` runs green in CI.
+
+**Next, in order (each from a fresh session):**
+1. **7l3** (#165, closes it): the customer, machine model and machine screens, plus read-only `GET /api/v1/fleet/machine-types` and `GET /api/v1/fleet/operating-conditions`. Document the lookups as usual and add them to `EndpointSmokeTests` if they take parameters. The screens must show:
+   - **masking:** the API's value with `nameMasked`, the code always visible, a note on why; create, edit and import hidden without the permission; anonymise for administrators, individuals only;
+   - **fleet label:** `displayName` everywhere a machine is listed; the label field in the editor; the duplicate-label conflict explained;
+   - **inactive flag:** active or inactive in the editor; decommission is the archive action and restore gives active; an "inactive" badge with an icon on the machine list and the due list; open-order reasons shown when archiving is refused;
+   - **editable machine card:** `MachineDetails.record` gives the values and the version for If-Match; VIN, engine hours and name are read-only; a stale version prompts a reload.
+   - Also: the generic catalogue page for machine models (brand and machine-type pickers); history panels (fallback cut 1); bUnit tests.
+2. **Identity policy, part 2** (12.3): employees and accounts as pure decisions in `OrganisationPolicy`, as its own refactoring PR; golden access matrix unchanged.
+3. **7m** (#166): service works; it adds the service-works reason to `fleet.machine_model_archive_reasons`.
+
+The rest of 12.4 is unchanged: 7n–7w, 7q merged by the end of 3 December, no cut.
+
+**Coverage ratchet (12.3):**
+
+| Point | Target | Gate |
+|---|---|---|
+| Now | 73.9 % | 71 |
+| End of stage 7 (7w) | ≥ 75 % (about 100 lines more) | 74 |
+| 15 December freeze | ≥ 78 % | 77 |
+
+Identity policy part 2 is the next lever, and 7l3's bUnit tests do not count towards business logic.
+
+**Open questions:** none.
 
 ## 13. Exit criteria, risk, dates and the cut order
 
