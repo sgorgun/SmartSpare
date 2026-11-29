@@ -133,10 +133,27 @@ coverage_report() {
 }
 
 # The gate: unit tests only (the test step's files, one level below TestResults), business logic at least
-# COVERAGE_THRESHOLD (70 %; goal 80 % by stage 9, #63). A pull request that lowers it by more than 2 points says why.
+# COVERAGE_THRESHOLD (#63). It only goes up, one point below each reached milestone of the coverage plan (product owner,
+# 29 November 2026; STAGE_7_PLAN 12.3): 71 after 7k3c1, 74 at the end of stage 7, 77 at the 15 December freeze.
+# A pull request that lowers coverage by more than 2 points says why.
 step_coverage() {
-  coverage_report coverage "Unit-test coverage of business logic (gate ${COVERAGE_THRESHOLD:-70} %)" \
-    "$RESULTS/*/coverage.cobertura.xml" "$BUSINESS_ASSEMBLIES" "$BUSINESS_FILES" "${COVERAGE_THRESHOLD:-70}"
+  local status=0
+  coverage_report coverage "Unit-test coverage of business logic (gate ${COVERAGE_THRESHOLD:-71} %)" \
+    "$RESULTS/*/coverage.cobertura.xml" "$BUSINESS_ASSEMBLIES" "$BUSINESS_FILES" "${COVERAGE_THRESHOLD:-71}" || status=$?
+  database_rules_line
+  return "$status"
+}
+
+# The rules that live in SQL (triggers, functions, grants) are not in the .NET figure; the SQL suite checks them. Printed
+# next to the gate so the coverage figure is not read alone. The count is the one tools/verify_database.sh requires.
+database_rules_line() {
+  local count
+  count="$(sed -n 's/^EXPECTED_ASSERTIONS=//p' "$ROOT/tools/verify_database.sh")"
+  local line="Database rules: $count SQL assertions + concurrency test (not in the .NET figure; CI database step, tools/check.sh database)"
+  echo "-- $line"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    echo "$line" >>"$GITHUB_STEP_SUMMARY"
+  fi
 }
 
 # Report only: unit tests over all code, data access included.
