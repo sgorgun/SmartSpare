@@ -1,0 +1,173 @@
+@page "/fleet/machine-models"
+@attribute [Authorize(Policy = Permissions.Fleet.MachineModel.View)]
+@using SmartSpare.ApiContracts.Fleet
+@using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject CatalogClient Catalog
+@inject FleetClient Fleet
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
+
+@* The machine model catalogue (STAGE_7_PLAN 3.5, PR 7l3a) on the shared catalogue components: the brand comes from
+   Inventory's brand catalogue, the machine type from the reference data. *@
+<PageTitle>@Text["MachineModels.Title"]</PageTitle>
+
+<FleetTabs />
+<CatalogPage @ref="_page" TItem="MachineModelDto" Route="@Route" Title="@Text["MachineModels.Title"]" Intro="@Text["MachineModels.Intro"]"
+             NewLabel="@Text["MachineModels.New"]" MayEdit="_mayEdit" OnEdit="StartEdit" HasCsv="true"
+             IdOf="m => m.Id" NameOf="m => m.Name" VersionOf="m => m.Version" IsArchivedOf="m => m.IsArchived">
+    <Columns>
+        <PropertyColumn T="MachineModelDto" TProperty="string" Property="m => m.Code" Title="@Text["MachineModels.Code"]" />
+        <PropertyColumn T="MachineModelDto" TProperty="string" Property="m => m.Name" Title="@Text["MachineModels.Name"]" />
+        <PropertyColumn T="MachineModelDto" TProperty="string" Property="m => BrandOf(m.BrandId)" Title="@Text["MachineModels.Brand"]" />
+        <PropertyColumn T="MachineModelDto" TProperty="string" Property="m => TypeOf(m.MachineTypeId)" Title="@Text["MachineModels.Type"]" />
+    </Columns>
+    <Editor>
+        @if (_form is not null)
+        {
+            <CatalogEditor Title="@(_form.Id is null ? Text["MachineModels.New"] : Text["MachineModels.Edit", _form.Code ?? string.Empty])"
+                           Error="@_formError" Notice="@_notice" Busy="_busy" OnSave="SaveAsync" OnCancel="() => _form = null">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.Code" Label="@Text["MachineModels.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Disabled="_form.Id is not null" HelperText="@Text["MachineModels.CodeHelp"]" data-testid="machine-model-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="9">
+                        <MudTextField T="string" @bind-Value="_form.Name" Label="@Text["MachineModels.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      HelperText="@Text["MachineModels.NameHelp"]" data-testid="machine-model-name" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <CatalogAutocomplete Route="api/v1/inventory/brands" Label="@Text["MachineModels.Brand"]" @bind-Value="_form.Brand"
+                                             HelperText="@Text["MachineModels.BrandHelp"]" Required="true" TestId="machine-model-brand" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="short" @bind-Value="_form.MachineTypeId" Label="@Text["MachineModels.Type"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   Required="true" data-testid="machine-model-type">
+                            @foreach (var type in _types)
+                            {
+                                <MudSelectItem T="short" Value="type.Id">@type.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                </MudGrid>
+            </CatalogEditor>
+        }
+    </Editor>
+</CatalogPage>
+
+@code {
+    private const string Route = "api/v1/fleet/machine-models";
+
+    private CatalogPage<MachineModelDto>? _page;
+    private MachineModelForm? _form;
+    private string? _formError;
+    private string? _notice;
+    private bool _busy;
+    private bool _mayEdit;
+    private IReadOnlyList<MachineTypeDto> _types = [];
+    private Dictionary<short, BrandDto> _brands = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        var types = await Fleet.ListMachineTypesAsync();
+        _types = types.IsSuccess ? types.Value! : [];
+        _brands = await FleetNames.BrandsAsync(Catalog);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationState is not null)
+        {
+            _mayEdit = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Fleet.MachineModel.Edit)).Succeeded;
+        }
+    }
+
+    private string BrandOf(short id) => _brands.TryGetValue(id, out var brand) ? brand.Name : FleetNames.Unknown(id);
+
+    private string TypeOf(short id) => _types.FirstOrDefault(t => t.Id == id)?.Name ?? FleetNames.Unknown(id);
+
+    private void StartEdit(MachineModelDto? model)
+    {
+        _formError = null;
+        _notice = null;
+        _form = model is null ? new MachineModelForm() : MachineModelForm.From(model, _brands);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var body = new MachineModelWrite(form.Code ?? string.Empty, form.Name ?? string.Empty, (short)(form.Brand?.Id ?? 0), form.MachineTypeId);
+        var validation = new MachineModelWriteValidator().Validate(body);
+        if (!validation.IsValid)
+        {
+            _formError = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id
+            ? await Catalog.UpdateAsync<MachineModelWrite, MachineModelDto>(Route, id, body, form.Version!)
+            : await Catalog.CreateAsync<MachineModelWrite, MachineModelDto>(Route, body);
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            Snackbar.Add(Text["MachineModels.Saved", result.Value!.Name], Severity.Success);
+            _form = null;
+            await _page!.ReloadAsync();
+            return;
+        }
+
+        // Someone changed the model since it was read: show their version and say so; the user decides.
+        if (FleetNames.IsStale(result.Problem!) && form.Id is { } changedId && await Catalog.GetAsync<MachineModelDto>(Route, changedId) is { IsSuccess: true } current)
+        {
+            _form = MachineModelForm.From(current.Value!, _brands);
+            _formError = null;
+            _notice = Text["Catalog.ChangedMeanwhile"];
+            return;
+        }
+
+        _formError = result.Problem!.Code == "Database.UniqueViolation" ? Text["MachineModels.NameTaken"] : Messages.Describe(result.Problem);
+    }
+
+    private sealed class MachineModelForm
+    {
+        public int? Id { get; init; }
+
+        public string? Code { get; set; }
+
+        public string? Name { get; set; }
+
+        public CatalogLookupItem? Brand { get; set; }
+
+        public short MachineTypeId { get; set; }
+
+        public string? Version { get; init; }
+
+        public static MachineModelForm From(MachineModelDto model, IReadOnlyDictionary<short, BrandDto> brands) => new()
+        {
+            Id = model.Id,
+            Code = model.Code,
+            Name = model.Name,
+            Brand = brands.TryGetValue(model.BrandId, out var brand)
+                ? new CatalogLookupItem(brand.Id, brand.Code, brand.Name, null)
+                : new CatalogLookupItem(model.BrandId, FleetNames.Unknown(model.BrandId), FleetNames.Unknown(model.BrandId), null),
+            MachineTypeId = model.MachineTypeId,
+            Version = model.Version,
+        };
+    }
+}

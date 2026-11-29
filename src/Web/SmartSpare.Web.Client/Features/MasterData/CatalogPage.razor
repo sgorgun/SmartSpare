@@ -17,6 +17,7 @@
 {
     <MudText Typo="Typo.body2" Class="mb-3">@Intro</MudText>
 }
+@Header
 
 <div class="d-flex flex-wrap align-center mb-3">
     <MudTextField T="string" @bind-Value="_search" Label="@Text["Catalog.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -50,11 +51,12 @@
         <TemplateColumn Title="" CellClass="text-right">
             <CellTemplate>
                 <div class="d-flex flex-wrap justify-end align-center">
-                    @if (MayEdit && !IsArchivedOf(context.Item))
+                    @if (MayEdit && !IsArchivedOf(context.Item) && (CanEditOf?.Invoke(context.Item) ?? true))
                     {
                         <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => OnEdit.InvokeAsync(context.Item)" Class="touch-target" data-testid="catalog-edit">@Text["Catalog.Edit"]</MudButton>
                     }
-                    @if (MayEdit)
+                    @RowActions?.Invoke(context.Item)
+                    @if (MayArchive ?? MayEdit)
                     {
                         <ArchiveAction Route="@Route" Id="IdOf(context.Item)" Name="@NameOf(context.Item)" Version="@VersionOf(context.Item)"
                                        IsArchived="IsArchivedOf(context.Item)" OnChanged="ReloadAsync" />
@@ -105,6 +107,22 @@
     /// <summary>Whether the user may change the catalogue (UX only; the server checks the policy).</summary>
     [Parameter]
     public bool MayEdit { get; set; }
+
+    /// <summary>Whether the user may archive and restore; defaults to <see cref="MayEdit"/> (UX only; the server checks the policy).</summary>
+    [Parameter]
+    public bool? MayArchive { get; set; }
+
+    /// <summary>Whether a row may be edited at all (e.g. not after anonymisation); every row by default.</summary>
+    [Parameter]
+    public Func<TItem, bool>? CanEditOf { get; set; }
+
+    /// <summary>Content under the intro, e.g. a note on masked personal data.</summary>
+    [Parameter]
+    public RenderFragment? Header { get; set; }
+
+    /// <summary>Extra actions of a row, shown before Archive (e.g. anonymise).</summary>
+    [Parameter]
+    public RenderFragment<TItem>? RowActions { get; set; }
 
     /// <summary>Edit a record, or create one (default).</summary>
     [Parameter]

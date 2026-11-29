@@ -1,0 +1,250 @@
+@page "/fleet/customers"
+@attribute [Authorize(Policy = Permissions.Fleet.Customer.View)]
+@using SmartSpare.ApiContracts.Fleet
+@using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject CatalogClient Catalog
+@inject FleetClient Fleet
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
+
+@* The customer catalogue (STAGE_7_PLAN 3.5, 14.5 and 14.7, PR 7l3a). A private farmer's name is personal data: the page
+   shows exactly what the API returns (masked to code and initials without the permission) and never unmasks anything
+   itself. Writing a customer needs the permission too, so a masked name is never sent back; anonymising is for private
+   farmers only. *@
+<PageTitle>@Text["Customers.Title"]</PageTitle>
+
+<FleetTabs />
+<CatalogPage @ref="_page" TItem="CustomerDto" Route="@Route" Title="@Text["Customers.Title"]" Intro="@Text["Customers.Intro"]"
+             NewLabel="@Text["Customers.New"]" MayEdit="_mayEdit" MayArchive="_mayArchive" OnEdit="StartEdit" HasCsv="true"
+             CanEditOf="c => c.AnonymisedAt is null"
+             IdOf="c => c.Id" NameOf="c => c.Name" VersionOf="c => c.Version" IsArchivedOf="c => c.IsArchived">
+    <Header>
+        @if (!_mayViewPersonalData)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Icon="@Icons.Material.Filled.VisibilityOff" Class="mb-3" data-testid="customers-masked-note">
+                @Text["Customers.MaskedNote"]
+            </MudAlert>
+        }
+        @if (_confirm is { } pending)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3" role="alert" data-testid="customer-anonymise-confirm">
+                @Text["Customers.ConfirmAnonymise", pending.Code]
+                <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Class="ml-2 touch-target" Disabled="_busy"
+                           OnClick="() => AnonymiseAsync(pending)" data-testid="customer-anonymise-yes">@Text["Customers.Anonymise"]</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Text" Class="touch-target" Disabled="_busy" OnClick="() => _confirm = null">@Text["Catalog.Cancel"]</MudButton>
+            </MudAlert>
+        }
+    </Header>
+    <Columns>
+        <PropertyColumn T="CustomerDto" TProperty="string" Property="c => c.Code" Title="@Text["Customers.Code"]" />
+        <TemplateColumn T="CustomerDto" Title="@Text["Customers.Name"]">
+            <CellTemplate>
+                <span data-testid="customer-name">@context.Item.Name</span>
+                @if (context.Item.NameMasked)
+                {
+                    <MudTooltip Text="@Text["Customers.MaskedNote"]">
+                        <MudIcon Icon="@Icons.Material.Filled.VisibilityOff" Size="Size.Small" Class="ml-1" aria-label="@Text["Customers.MaskedNote"]"
+                                 role="img" data-testid="customer-name-masked" />
+                    </MudTooltip>
+                }
+                @if (context.Item.AnonymisedAt is not null)
+                {
+                    <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.PersonOff" Class="ml-1" data-testid="customer-anonymised">@Text["Customers.Anonymised"]</MudChip>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn T="CustomerDto" TProperty="string" Property="c => KindName(c.Kind)" Title="@Text["Customers.Kind"]" />
+        <PropertyColumn T="CustomerDto" TProperty="string" Property="c => HubOf(c.RegionWarehouseId)" Title="@Text["Customers.Hub"]" />
+        <PropertyColumn T="CustomerDto" TProperty="string" Property="c => FarmSize(c.FarmSizeHa)" Title="@Text["Customers.FarmSize"]" />
+    </Columns>
+    <RowActions>
+        @if (_mayAnonymise && context.Kind == CustomerKinds.Individual && context.AnonymisedAt is null)
+        {
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _confirm = context" Class="touch-target"
+                       data-testid="customer-anonymise">@Text["Customers.Anonymise"]</MudButton>
+        }
+    </RowActions>
+    <Editor>
+        @if (_form is not null)
+        {
+            <CatalogEditor Title="@(_form.Id is null ? Text["Customers.New"] : Text["Customers.Edit", _form.Code ?? string.Empty])"
+                           Error="@_formError" Notice="@_notice" Busy="_busy" OnSave="SaveAsync" OnCancel="() => _form = null">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="4">
+                        <MudTextField T="string" @bind-Value="_form.Code" Label="@Text["Customers.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Disabled="_form.Id is not null" HelperText="@Text["Customers.CodeHelp"]" data-testid="customer-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="8">
+                        <MudTextField T="string" @bind-Value="_form.Name" Label="@Text["Customers.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      HelperText="@Text["Customers.NameHelp"]" data-testid="customer-name-input" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudSelect T="string" @bind-Value="_form.Kind" Label="@Text["Customers.Kind"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   Required="true" data-testid="customer-kind">
+                            @foreach (var kind in CustomerKinds.All)
+                            {
+                                <MudSelectItem T="string" Value="kind">@KindName(kind)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <CatalogAutocomplete Route="api/v1/inventory/warehouses" Label="@Text["Customers.Hub"]" @bind-Value="_form.Hub"
+                                             HelperText="@Text["Customers.HubHelp"]" Required="true" TestId="customer-hub" />
+                    </MudItem>
+                    <MudItem xs="12" sm="3">
+                        <MudNumericField T="decimal?" @bind-Value="_form.FarmSizeHa" Label="@Text["Customers.FarmSize"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         Min="0.1m" HideSpinButtons="true" data-testid="customer-farm-size" />
+                    </MudItem>
+                </MudGrid>
+            </CatalogEditor>
+        }
+    </Editor>
+</CatalogPage>
+
+@code {
+    private const string Route = "api/v1/fleet/customers";
+
+    private CatalogPage<CustomerDto>? _page;
+    private CustomerForm? _form;
+    private CustomerDto? _confirm;
+    private string? _formError;
+    private string? _notice;
+    private bool _busy;
+    private bool _mayEdit;
+    private bool _mayArchive;
+    private bool _mayAnonymise;
+    private bool _mayViewPersonalData;
+    private Dictionary<short, WarehouseDto> _hubs = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (RendererInfo.IsInteractive)
+        {
+            _hubs = await FleetNames.WarehousesAsync(Catalog);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationState is null)
+        {
+            return;
+        }
+
+        var user = (await AuthenticationState).User;
+        _mayViewPersonalData = (await Authorization.AuthorizeAsync(user, Permissions.Fleet.Customer.ViewPersonalData)).Succeeded;
+
+        // Creating, changing and importing need the personal-data permission as well (14.5): a masked name is never written back.
+        _mayEdit = _mayViewPersonalData && (await Authorization.AuthorizeAsync(user, Permissions.Fleet.Customer.Edit)).Succeeded;
+        _mayArchive = (await Authorization.AuthorizeAsync(user, Permissions.Fleet.Customer.Archive)).Succeeded;
+        _mayAnonymise = (await Authorization.AuthorizeAsync(user, Permissions.Fleet.Customer.Anonymise)).Succeeded;
+    }
+
+    private string KindName(string kind) => kind == CustomerKinds.Individual ? Text["Customers.Kind.Individual"] : Text["Customers.Kind.Company"];
+
+    private string HubOf(short id) => _hubs.TryGetValue(id, out var hub) ? hub.Code : FleetNames.Unknown(id);
+
+    private static string FarmSize(decimal? hectares) =>
+        hectares is { } value ? value.ToString("#,0.#", System.Globalization.CultureInfo.CurrentCulture) + " ha" : string.Empty;
+
+    private void StartEdit(CustomerDto? customer)
+    {
+        _formError = null;
+        _notice = null;
+        _confirm = null;
+        _form = customer is null ? new CustomerForm() : CustomerForm.From(customer, _hubs);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var body = new CustomerWrite(form.Code ?? string.Empty, form.Name ?? string.Empty, form.Kind, (short)(form.Hub?.Id ?? 0), form.FarmSizeHa);
+        var validation = new CustomerWriteValidator().Validate(body);
+        if (!validation.IsValid)
+        {
+            _formError = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id
+            ? await Catalog.UpdateAsync<CustomerWrite, CustomerDto>(Route, id, body, form.Version!)
+            : await Catalog.CreateAsync<CustomerWrite, CustomerDto>(Route, body);
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            Snackbar.Add(Text["Customers.Saved", result.Value!.Code], Severity.Success);
+            _form = null;
+            await _page!.ReloadAsync();
+            return;
+        }
+
+        // Someone changed the customer since it was read: show their version and say so; the user decides.
+        if (FleetNames.IsStale(result.Problem!) && form.Id is { } changedId && await Catalog.GetAsync<CustomerDto>(Route, changedId) is { IsSuccess: true } current)
+        {
+            _form = CustomerForm.From(current.Value!, _hubs);
+            _formError = null;
+            _notice = Text["Catalog.ChangedMeanwhile"];
+            return;
+        }
+
+        _formError = Messages.Describe(result.Problem!);
+    }
+
+    private async Task AnonymiseAsync(CustomerDto customer)
+    {
+        _busy = true;
+        var result = await Fleet.AnonymiseCustomerAsync(customer.Id);
+        _busy = false;
+        _confirm = null;
+        if (!result.IsSuccess)
+        {
+            Snackbar.Add(Messages.Describe(result.Problem!), Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(Text["Customers.AnonymisedDone", customer.Code], Severity.Success);
+        await _page!.ReloadAsync();
+    }
+
+    private sealed class CustomerForm
+    {
+        public long? Id { get; init; }
+
+        public string? Code { get; set; }
+
+        public string? Name { get; set; }
+
+        public string Kind { get; set; } = CustomerKinds.Company;
+
+        public CatalogLookupItem? Hub { get; set; }
+
+        public decimal? FarmSizeHa { get; set; }
+
+        public string? Version { get; init; }
+
+        public static CustomerForm From(CustomerDto customer, IReadOnlyDictionary<short, WarehouseDto> hubs) => new()
+        {
+            Id = customer.Id,
+            Code = customer.Code,
+            Name = customer.Name,
+            Kind = customer.Kind,
+            Hub = hubs.TryGetValue(customer.RegionWarehouseId, out var hub)
+                ? new CatalogLookupItem(hub.Id, hub.Code, hub.Name, null)
+                : new CatalogLookupItem(customer.RegionWarehouseId, FleetNames.Unknown(customer.RegionWarehouseId), FleetNames.Unknown(customer.RegionWarehouseId), null),
+            FarmSizeHa = customer.FarmSizeHa,
+            Version = customer.Version,
+        };
+    }
+}

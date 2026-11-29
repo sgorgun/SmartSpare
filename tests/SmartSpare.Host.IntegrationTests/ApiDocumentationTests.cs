@@ -186,6 +186,8 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
             ("/api/v1/fleet/machines/{id}/readings", "get", ["200", "400", "401", "403", "404"]),
             ("/api/v1/fleet/maintenance/due", "get", ["200", "400", "401", "403"]),
             ("/api/v1/fleet/maintenance-plans", "get", ["200", "401", "403"]),
+            ("/api/v1/fleet/machine-types", "get", ["200", "401", "403"]),
+            ("/api/v1/fleet/operating-conditions", "get", ["200", "401", "403"]),
             ("/api/v1/fleet/machines/{id}/readings", "post", ["201", "200", "400", "401", "403", "404", "409", "422"]),
             ("/api/v1/fleet/service-orders", "get", ["200", "400", "401", "403"]),
             ("/api/v1/fleet/service-orders/{id}", "get", ["200", "401", "403", "404"]),

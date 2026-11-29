@@ -2181,4 +2181,109 @@
   <data name="LeadTime.Saved" xml:space="preserve">
     <value>The default lead time is now {0} days.</value>
   </data>
+  <data name="Fleet.Tab.Customers" xml:space="preserve">
+    <value>Customers</value>
+  </data>
+  <data name="Fleet.Tab.MachineModels" xml:space="preserve">
+    <value>Machine models</value>
+  </data>
+  <data name="Customers.Title" xml:space="preserve">
+    <value>Customers</value>
+  </data>
+  <data name="Customers.Intro" xml:space="preserve">
+    <value>Farm companies and private farmers who own the machines. A customer with active machines cannot be archived. Codes never change.</value>
+  </data>
+  <data name="Customers.New" xml:space="preserve">
+    <value>New customer</value>
+  </data>
+  <data name="Customers.Edit" xml:space="preserve">
+    <value>Edit customer {0}</value>
+  </data>
+  <data name="Customers.Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Customers.CodeHelp" xml:space="preserve">
+    <value>CUST- and six digits, e.g. CUST-000007. Never changes.</value>
+  </data>
+  <data name="Customers.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Customers.NameHelp" xml:space="preserve">
+    <value>Name of the farm or the farmer. A private farmer's name is personal data.</value>
+  </data>
+  <data name="Customers.Kind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="Customers.Kind.Company" xml:space="preserve">
+    <value>Company</value>
+  </data>
+  <data name="Customers.Kind.Individual" xml:space="preserve">
+    <value>Private farmer</value>
+  </data>
+  <data name="Customers.Hub" xml:space="preserve">
+    <value>Regional hub</value>
+  </data>
+  <data name="Customers.HubHelp" xml:space="preserve">
+    <value>The hub that serves the customer.</value>
+  </data>
+  <data name="Customers.FarmSize" xml:space="preserve">
+    <value>Farm size (ha)</value>
+  </data>
+  <data name="Customers.MaskedNote" xml:space="preserve">
+    <value>Name hidden: private customer's personal data. Viewing it requires the 'View customer personal data' permission.</value>
+  </data>
+  <data name="Customers.Anonymised" xml:space="preserve">
+    <value>Anonymised</value>
+  </data>
+  <data name="Customers.Anonymise" xml:space="preserve">
+    <value>Anonymise</value>
+  </data>
+  <data name="Customers.ConfirmAnonymise" xml:space="preserve">
+    <value>Erase the personal data of {0} for good? The name becomes 'Anonymised Customer'; the code, machines and history stay. This cannot be undone.</value>
+  </data>
+  <data name="Customers.AnonymisedDone" xml:space="preserve">
+    <value>Erased the personal data of {0}.</value>
+  </data>
+  <data name="Customers.Saved" xml:space="preserve">
+    <value>Saved the customer {0}.</value>
+  </data>
+  <data name="MachineModels.Title" xml:space="preserve">
+    <value>Machine models</value>
+  </data>
+  <data name="MachineModels.Intro" xml:space="preserve">
+    <value>Models of agricultural machines, by brand and machine type. A model with machines that are not decommissioned cannot be archived.</value>
+  </data>
+  <data name="MachineModels.New" xml:space="preserve">
+    <value>New machine model</value>
+  </data>
+  <data name="MachineModels.Edit" xml:space="preserve">
+    <value>Edit machine model {0}</value>
+  </data>
+  <data name="MachineModels.Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="MachineModels.CodeHelp" xml:space="preserve">
+    <value>2 to 20 letters, digits or hyphens, e.g. CL-LEX-8900.</value>
+  </data>
+  <data name="MachineModels.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="MachineModels.NameHelp" xml:space="preserve">
+    <value>Up to 80 characters, unique per brand. Machines are named after their model and year.</value>
+  </data>
+  <data name="MachineModels.Brand" xml:space="preserve">
+    <value>Brand</value>
+  </data>
+  <data name="MachineModels.BrandHelp" xml:space="preserve">
+    <value>Only active brands can be chosen.</value>
+  </data>
+  <data name="MachineModels.Type" xml:space="preserve">
+    <value>Machine type</value>
+  </data>
+  <data name="MachineModels.NameTaken" xml:space="preserve">
+    <value>This brand already has a model with that name.</value>
+  </data>
+  <data name="MachineModels.Saved" xml:space="preserve">
+    <value>Saved the machine model {0}.</value>
+  </data>
 </root>
