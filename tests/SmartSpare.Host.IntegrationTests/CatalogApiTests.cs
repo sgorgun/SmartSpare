@@ -150,7 +150,7 @@ public sealed class CatalogApiTests(IdentityDatabaseFixture database) : IAsyncLi
 
         history.TotalCount.ShouldBe(3);
         history.Items.Select(e => e.Action).ShouldBe(["archived", "changed", "created"], "newest first");
-        history.Items.ShouldAllBe(e => e.Actor == "T. U.", "the employee behind the account, as initials (one masking rule)");
+        history.Items.ShouldAllBe(e => e.Actor == "Test U.", "the colleague behind the account, first name and initial (plan 14.7)");
         history.Items[1].Changes.ShouldHaveSingleItem().ShouldBe(new RecordChange("Name", "Broken seal", "Broken seal at receipt"));
         history.Items[2].Changes.ShouldContain(new RecordChange("Direction", null, AdjustmentDirections.Out));
 

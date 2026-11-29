@@ -9,13 +9,14 @@ namespace SmartSpare.Infrastructure;
 /// <summary>Pieces of the master-data mechanism (ADR 0025) that need no database.</summary>
 public sealed class MasterDataTests
 {
-    /// <summary>The one masking rule (STAGE_7_PLAN 14.7): the history names people by their initials, never the full first name.</summary>
+    /// <summary>Plan 14.7: the history names colleagues by first name and initial; an anonymised employee stays anonymised.</summary>
     [Theory]
-    [InlineData("Rasa Kazlauskienė", "R. K.")]
-    [InlineData("Tomas Jonas Radzevičius", "T. J. R.")]
-    [InlineData("  Jonas   Balčiūnas  ", "J. B.")]
-    [InlineData("Admin", "A.")]
-    public void The_history_names_people_by_their_initials(string fullName, string shortName) =>
+    [InlineData("Rasa Kazlauskienė", "Rasa K.")]
+    [InlineData("  Jonas   Balčiūnas  ", "Jonas B.")]
+    [InlineData("Tomas Jonas Radzevičius", "Tomas R.")]
+    [InlineData("Admin", "Admin")]
+    [InlineData("Anonymised Employee", "Anonymised Employee")]
+    public void The_history_names_colleagues_by_first_name_and_initial(string fullName, string shortName) =>
         RecordHistory.ShortName(fullName).ShouldBe(shortName);
 
     [Fact]
