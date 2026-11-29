@@ -17,8 +17,8 @@ public interface IActorNames
 
 /// <summary>
 /// One page of a catalogue record's change history in plain words (ADR 0025, STAGE_7_PLAN 2.5), read through
-/// <c>audit.record_history</c> in the module's connection: who (initials, the one masking rule of
-/// <see cref="SharedKernel.PersonalData"/>), what (each changed field, old → new) and when.
+/// <c>audit.record_history</c> in the module's connection: who (the colleague by first name and initial), what (each
+/// changed field, old → new) and when.
 /// </summary>
 public static class RecordHistory
 {
@@ -50,11 +50,30 @@ public static class RecordHistory
         return new PagedResponse<RecordHistoryEntry>(entries, page, pageSize, rows.Count == 0 ? 0 : (int)rows[0].TotalCount);
     }
 
-    /// <summary>"Rasa Kazlauskienė" → "R. K.": the one masking rule (STAGE_7_PLAN 14.7), never the full first name.</summary>
+    /// <summary>The display name of an anonymised employee in the employee copies (Identity's anonymisation).</summary>
+    public const string AnonymisedEmployee = "Anonymised Employee";
+
+    /// <summary>
+    /// "Rasa Kazlauskienė" → "Rasa K." (the form the history panel shows). The history identifies which colleague did what,
+    /// the employer's legitimate interest, so colleagues are not masked (product owner, 29 November 2026, plan 14.7); the
+    /// masking rule protects external people, and the reporting role sees initials in its views. An anonymised employee
+    /// stays "Anonymised Employee".
+    /// </summary>
     public static string ShortName(string fullName)
     {
         ArgumentNullException.ThrowIfNull(fullName);
-        return SharedKernel.PersonalData.MaskName(fullName) ?? fullName;
+        if (string.Equals(fullName.Trim(), AnonymisedEmployee, StringComparison.Ordinal))
+        {
+            return AnonymisedEmployee;
+        }
+
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => fullName,
+            1 => parts[0],
+            _ => $"{parts[0]} {char.ToUpper(parts[^1][0], CultureInfo.InvariantCulture)}.",
+        };
     }
 
     private static string ActionOf(HistoryRow row)
