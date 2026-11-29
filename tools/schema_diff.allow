@@ -540,3 +540,28 @@
 +ADD CONSTRAINT ck_machine_model_(archived|code) CHECK
 -ALTER TABLE ONLY fleet\.machine_model ADD CONSTRAINT uq_machine_model_brand_name UNIQUE
 +CREATE UNIQUE INDEX uq_machine_model_brand_name ON fleet\.machine_model
+# PR 7l2b (STAGE_7_PLAN 3.5, ADR 0025 amendment): fleet.machine on the shared catalogue mechanism (name derived from the
+# model and the year, fleet label unique per customer, archive columns with archived = decommissioned; name, archive
+# status, guard, permission and reference triggers); an inactive machine behaves as an active one (readings, due
+# maintenance, the card view), and a customer counts every machine in service.
+-COMMENT ON (COLUMN fleet\.machine\.status|TABLE fleet\.machine) IS
+-CREATE TABLE fleet\.machine \( (?!.*is_archived)
++CREATE TABLE fleet\.machine \( .*is_archived
+-CREATE FUNCTION fleet\.fn_maintenance_due\(
++CREATE FUNCTION fleet\.fn_maintenance_due\(.*status <> 'decommissioned'
+-IF v_status <> 'active' THEN RAISE EXCEPTION 'Machine % is not active
++IF v_status = 'decommissioned' THEN RAISE EXCEPTION 'Machine % is decommissioned'
++COMMENT ON (COLUMN fleet\.machine\.(archived_by|fleet_label|is_archived|name|status)|TABLE fleet\.machine) IS
++\bfleet\.(machine_archive_reasons|trg_machine_archive_status|trg_machine_catalogue_guard|trg_machine_model_renamed|trg_machine_name|trg_machine_references_not_archived)\b
++\btrg_machine_model_renamed\b
++CREATE INDEX ix_machine_name_trgm ON fleet\.machine
++CREATE UNIQUE INDEX uq_machine_customer_fleet_label ON fleet\.machine
++CREATE TRIGGER (trg_machine_[a-z_]+|trg_require_write_permission) .* ON fleet\.machine\b
++GRANT UPDATE\([a-z_]+\) ON TABLE fleet\.machine TO app_write;
++^BEGIN (IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := fleet\.machine_archive_reasons|IF TG_OP = 'INSERT' OR NEW\.model_id IS DISTINCT FROM OLD\.model_id THEN SELECT code INTO v_code FROM fleet\.machine_model|SELECT count\(\*\) INTO v_count FROM fleet\.service_order so WHERE so\.machine_id = p_machine_id)
++^ELSIF OLD\.is_archived AND NOT NEW\.is_archived THEN NEW\.status := 'active'
++^IF FOUND THEN RAISE EXCEPTION 'The (customer|machine model) % is archived and cannot be chosen'
++^IF TG_OP = 'INSERT' OR NEW\.customer_id IS DISTINCT FROM OLD\.customer_id THEN SELECT customer_code INTO v_code FROM fleet\.customer
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Machine % cannot be decommissioned
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (machine\(s\) in service|open service order\(s\))'
++ADD CONSTRAINT ck_machine_(archived|archived_decommissioned|fleet_label) CHECK

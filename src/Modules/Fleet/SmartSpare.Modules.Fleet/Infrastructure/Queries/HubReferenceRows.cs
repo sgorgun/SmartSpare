@@ -11,7 +11,7 @@ internal static class HubReferenceRows
     {
         var rows = await db.Database.SqlQueryRaw<Row>(
                 """
-                SELECT 'machine' AS record_kind, m.id AS record_id, m.home_warehouse_id AS warehouse_id, m.status = 'active' AS is_open
+                SELECT 'machine' AS record_kind, m.id AS record_id, m.home_warehouse_id AS warehouse_id, m.status <> 'decommissioned' AS is_open
                 FROM fleet.machine m
                 UNION ALL
                 SELECT 'service_order', o.id, o.warehouse_id, o.status IN ('draft', 'parts_reserved', 'in_progress')

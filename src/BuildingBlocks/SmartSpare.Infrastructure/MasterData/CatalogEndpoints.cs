@@ -39,25 +39,29 @@ public static class CatalogEndpoints
         var stale = OpenApiConventions.Problem(Error.Conflict("Database.ConcurrencyConflict", "The record was changed by someone else. Reload it and try again."));
 
         // The collection routes go on the module's builder: a group's empty pattern would end in a slash.
-        module.MapGet(d.Route, async (
-                HttpContext http, CancellationToken cancellationToken,
-                [Description("Text contained in the code or the name.")] string? search = null,
-                [Description("true lists archived records instead of active ones.")] bool archived = false,
-                [Description("code (default), -code, name or -name.")] string? sort = null,
-                [Description("Page number, from 1.")] int page = 1,
-                [Description("Records per page, 1 to 100.")] int pageSize = 25) =>
-                (await Service<TContext, TRecord, TId, TDto, TWrite>(http, d).ListAsync(search?[..Math.Min(search.Length, CatalogLimits.MaxSearchLength)], archived, sort, page, pageSize, cancellationToken)
-                    .ConfigureAwait(false)).ToHttpResult())
-            .WithTags(d.Tag)
-            .RequireAuthorization(d.ViewPermission)
-            .WithName($"List{d.OperationNoun}s")
-            .WithSummary($"Lists {d.Noun}s.")
-            .WithDescription($"Active (or archived) {d.Noun}s whose code or name contains the search text, sorted and paged. {d.Rules}")
-            .Produces<PagedResponse<TDto>>()
-            .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<TDto>([d.Example], 1, 25, 1));
+        // A catalogue with a richer list of its own (machines: with the next service) keeps it at this route.
+        if (d.MapList)
+        {
+            module.MapGet(d.Route, async (
+                    HttpContext http, CancellationToken cancellationToken,
+                    [Description("Text contained in the code or the name.")] string? search = null,
+                    [Description("true lists archived records instead of active ones.")] bool archived = false,
+                    [Description("code (default), -code, name or -name.")] string? sort = null,
+                    [Description("Page number, from 1.")] int page = 1,
+                    [Description("Records per page, 1 to 100.")] int pageSize = 25) =>
+                    (await Service<TContext, TRecord, TId, TDto, TWrite>(http, d).ListAsync(search?[..Math.Min(search.Length, CatalogLimits.MaxSearchLength)], archived, sort, page, pageSize, cancellationToken)
+                        .ConfigureAwait(false)).ToHttpResult())
+                .WithTags(d.Tag)
+                .RequireAuthorization(d.ViewPermission)
+                .WithName($"List{d.OperationNoun}s")
+                .WithSummary($"Lists {d.Noun}s.")
+                .WithDescription($"Active (or archived) {d.Noun}s whose code or name contains the search text, sorted and paged. {d.Rules}")
+                .Produces<PagedResponse<TDto>>()
+                .ProducesValidationProblem()
+                .ProducesProblem(StatusCodes.Status401Unauthorized)
+                .ProducesProblem(StatusCodes.Status403Forbidden)
+                .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<TDto>([d.Example], 1, 25, 1));
+        }
 
         group.MapGet("/lookup", async (
                 HttpContext http, CancellationToken cancellationToken,

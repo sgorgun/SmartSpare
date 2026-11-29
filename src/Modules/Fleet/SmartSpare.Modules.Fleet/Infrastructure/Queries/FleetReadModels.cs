@@ -20,7 +20,7 @@ internal static class MachineRows
         """
         SELECT m.id, m.vin, mm.model_name, coalesce(b.code, mm.brand_id::text) AS brand_code, t.code AS machine_type, c.customer_code,
                m.home_warehouse_id, m.current_engine_hours, m.engine_hours_read_at, m.status::text AS machine_status,
-               m.manufacture_year, m.commissioned_on, oc.code AS operating_condition, oc.interval_factor
+               m.manufacture_year, m.commissioned_on, oc.code AS operating_condition, oc.interval_factor, m.name, m.fleet_label
         FROM fleet.machine m
         JOIN fleet.machine_model mm ON mm.id = m.model_id
         LEFT JOIN fleet.brand_snapshot b ON b.brand_id = mm.brand_id
@@ -30,11 +30,13 @@ internal static class MachineRows
         WHERE (@id IS NULL OR m.id = @id)
           AND (@warehouse IS NULL OR m.home_warehouse_id = @warehouse)
           AND (@status IS NULL OR m.status::text = @status)
-          AND (@pattern IS NULL OR m.vin ILIKE @pattern)
+          AND (NOT @in_service OR m.status <> 'decommissioned')
+          AND (@pattern IS NULL OR m.vin ILIKE @pattern OR m.name ILIKE @pattern OR m.fleet_label ILIKE @pattern)
         ORDER BY m.vin
         """;
 
-    public sealed record Filter(long? Id = null, short? WarehouseId = null, string? Status = null, string? Search = null);
+    /// <summary>The machines to read; <paramref name="InServiceOnly"/> leaves decommissioned ones out (the due list).</summary>
+    public sealed record Filter(long? Id = null, short? WarehouseId = null, string? Status = null, string? Search = null, bool InServiceOnly = false);
 
     public static async Task<IReadOnlyList<Row>> LoadAsync(FleetDbContext db, Filter filter, CancellationToken cancellationToken) =>
         await db.Database.SqlQueryRaw<Row>(
@@ -42,6 +44,7 @@ internal static class MachineRows
                 new NpgsqlParameter("id", NpgsqlDbType.Bigint) { Value = (object?)filter.Id ?? DBNull.Value },
                 new NpgsqlParameter("warehouse", NpgsqlDbType.Smallint) { Value = (object?)filter.WarehouseId ?? DBNull.Value },
                 new NpgsqlParameter("status", NpgsqlDbType.Text) { Value = (object?)filter.Status ?? DBNull.Value },
+                new NpgsqlParameter<bool>("in_service", filter.InServiceOnly),
                 new NpgsqlParameter("pattern", NpgsqlDbType.Text) { Value = Pattern(filter.Search) ?? (object)DBNull.Value })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -66,7 +69,9 @@ internal static class MachineRows
         short ManufactureYear,
         DateOnly? CommissionedOn,
         string OperatingCondition,
-        decimal IntervalFactor);
+        decimal IntervalFactor,
+        string Name,
+        string? FleetLabel);
 }
 
 /// <summary>Computes the due calculation of every plan of the given machines and maps it to the API.</summary>
@@ -102,7 +107,7 @@ internal sealed class FleetDueReader(FleetDbContext db, TimeProvider time)
 
     public static MachineSummary Summary(MachineRows.Row m, Func<short, string> warehouseCode, MaintenancePlanDue? next) => new(
         m.Id, m.Vin, m.ModelName, m.BrandCode, m.MachineType, m.CustomerCode, m.HomeWarehouseId, warehouseCode(m.HomeWarehouseId),
-        m.CurrentEngineHours, m.EngineHoursReadAt, m.MachineStatus, next);
+        m.CurrentEngineHours, m.EngineHoursReadAt, m.MachineStatus, next, m.FleetLabel ?? m.Name, m.FleetLabel);
 }
 
 internal sealed class ListMachinesQueryHandler(FleetDbContext db, FleetDueReader due) : IQueryHandler<ListMachinesQuery, PagedResponse<MachineSummary>>
@@ -147,12 +152,14 @@ internal sealed class GetMachineQueryHandler(FleetDbContext db, FleetDueReader d
         var code = await due.WarehouseCodesAsync(cancellationToken).ConfigureAwait(false);
         var readings = await Readings.PageAsync(db, machine.Id, 1, RecentReadings, cancellationToken).ConfigureAwait(false);
         var usage = plans.Count > 0 ? UsageRate.From(plans[0].Input.Input.Readings).HoursPerDay : null;
+        var record = await db.Set<Domain.Machines.Machine>().AsNoTracking().Where(m => m.Id == machine.Id)
+            .Select(Features.Machines.MachineCatalog.Definition.Projection).SingleAsync(cancellationToken).ConfigureAwait(false);
 
         return new MachineDetails(
             FleetDueReader.Summary(machine, code, plans.Count > 0 ? plans[0].Due : null),
             machine.ManufactureYear, machine.CommissionedOn, machine.OperatingCondition, machine.IntervalFactor,
             usage is null ? null : decimal.Round(usage.Value, 2, MidpointRounding.AwayFromZero),
-            [.. plans.Select(p => p.Due)], readings);
+            [.. plans.Select(p => p.Due)], readings, record);
     }
 }
 
@@ -209,7 +216,8 @@ internal sealed class DueMaintenanceQueryHandler(FleetDbContext db, FleetDueRead
     public async Task<Result<PagedResponse<DueMaintenanceRow>>> Handle(DueMaintenanceQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var machines = (await MachineRows.LoadAsync(db, new MachineRows.Filter(null, query.WarehouseId, "active"), cancellationToken).ConfigureAwait(false))
+        // Inactive machines stay on the list, flagged (ADR 0025 amendment of 29 November 2026); decommissioned ones do not.
+        var machines = (await MachineRows.LoadAsync(db, new MachineRows.Filter(null, query.WarehouseId, InServiceOnly: true), cancellationToken).ConfigureAwait(false))
             .ToDictionary(m => m.Id);
         var plans = await due.PlansAsync(null, query.WarehouseId, query.HorizonDays, cancellationToken).ConfigureAwait(false);
         var code = await due.WarehouseCodesAsync(cancellationToken).ConfigureAwait(false);
@@ -223,7 +231,8 @@ internal sealed class DueMaintenanceQueryHandler(FleetDbContext db, FleetDueRead
                     {
                         var m = machines[p.Input.MachineId];
                         return new DueMaintenanceRow(m.Id, m.Vin, m.ModelName, m.BrandCode, m.CustomerCode, m.HomeWarehouseId,
-                            code(m.HomeWarehouseId), m.CurrentEngineHours, p.Due, archived.Contains(m.HomeWarehouseId));
+                            code(m.HomeWarehouseId), m.CurrentEngineHours, p.Due, archived.Contains(m.HomeWarehouseId),
+                            m.MachineStatus == MachineStatuses.Inactive);
                     }),
                 r => r.Due)
             .ThenBy(r => r.Vin, StringComparer.Ordinal)

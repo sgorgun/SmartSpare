@@ -576,7 +576,36 @@ The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no
 - Calendar maintenance is still computed for an inactive machine, and the due list flags it "inactive".
 - Decommissioning is refused while open service orders exist.
 - Recorded in the ADR 0025 amendment with 7l2b.
-- A machine's name (model and year) is set by the API, never sent by the client (the recommended option; the product owner left it open).
+- A machine's name (model and year) is derived, never sent by the client. An optional editable **fleet label** (e.g. "Combine #2", "JD-3"), unique per customer when set, is shown instead when set, and search covers both (product owner, 29 November 2026).
+- An inactive machine behaves exactly as an active one: readings draft orders as usual and manual orders are allowed; only the due-list flag differs. Kit holds expire after 7 days, so idle machines cannot tie up stock for long (product owner, 29 November 2026).
+
+**As built, 7l2b (part of #165; STAGE_7_PLAN 3.5; ADR 0025 amendment of 29 November 2026):**
+- **Catalogue:** `fleet.machine` on the shared mechanism beside the machine list and card, which stay (new definition hooks `MapList` and `SearchFilter`).
+  - Lookup, history, register, change, decommission, restore and CSV are under `/api/v1/fleet/machines`.
+  - The VIN is the code and never changes.
+  - The name (model and year) is set by a trigger and refreshed when a model is renamed.
+  - The optional `fleet_label` is unique per customer. The list shows `displayName` and searches the VIN, the name and the label.
+  - The card carries the editable `record` with its version.
+- **Archive = decommissioned:** a trigger sets the status on archive (`decommissioned`) and on restore (`active`); `ck_machine_archived_decommissioned` keeps the two together. The user sets active or inactive in the write.
+- **Inactive = active with a flag:**
+  - the reading trigger refuses only a decommissioned machine (SS102);
+  - `fn_maintenance_due` (so drafting), the due inputs and the card view cover inactive machines;
+  - service orders are refused only for a decommissioned machine;
+  - the due list keeps inactive machines with `machineInactive`;
+  - the customer's archive guard and Inventory's hub references count every machine in service.
+- **Database twins:**
+  - the write permissions;
+  - an archived model or customer is refused (SS500; the archived home hub since 7j1);
+  - `fleet.machine_archive_reasons` (open service orders) is called by the API guard and the trigger (SS501);
+  - no application role may update `vin` or `name`.
+  - Every write publishes the machine's `HubReferencesChanged` (open unless decommissioned).
+- **Permissions:** `Fleet.Machine.Create`, `.Edit` and `.Archive` (service engineers and administrators). The golden matrix gained 36 rows and lost none.
+- **Tests:**
+  - SQL T03 +9 (242 assertions);
+  - `MachineCatalogTests` (3 host integration tests: derived name, label search and uniqueness; an inactive machine's reading drafts and the due list flags it; decommission, restore and the open-order guard);
+  - `MachineRecordTests` and `MachineTests` (an inactive machine accepts readings);
+  - the Fleet endpoint table.
+- **Coverage:** 73.6 % → 73.9 % (6,461 of 8,734 lines; gate 71 %).
 
 **As built, 7l2a (part of #165; STAGE_7_PLAN 3.5):**
 - **Catalogue:** `fleet.machine_model` on the shared mechanism, at `/api/v1/fleet/machine-models`.

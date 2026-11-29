@@ -148,6 +148,9 @@ public static class Permissions
         public static class Machine
         {
             public const string View = "Fleet.Machine.View";
+            public const string Create = "Fleet.Machine.Create";
+            public const string Edit = "Fleet.Machine.Edit";
+            public const string Archive = "Fleet.Machine.Archive";
         }
 
         /// <summary>Machine models (STAGE_7_PLAN 3.5): code, name, brand and machine type.</summary>
@@ -298,6 +301,9 @@ public static class Permissions
         P(Fleet.MachineModel.Create, 80, "Add machine models."),
         P(Fleet.MachineModel.Edit, 81, "Change machine models."),
         P(Fleet.MachineModel.Archive, 82, "Archive or restore machine models."),
+        P(Fleet.Machine.Create, 83, "Register customer machines."),
+        P(Fleet.Machine.Edit, 84, "Change customer machines and set them active or inactive."),
+        P(Fleet.Machine.Archive, 85, "Decommission (archive) or restore customer machines."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

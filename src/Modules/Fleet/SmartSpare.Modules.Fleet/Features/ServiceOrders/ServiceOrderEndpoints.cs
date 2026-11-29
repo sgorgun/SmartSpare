@@ -66,7 +66,7 @@ internal sealed class CreateServiceOrderCommandHandler(
             return FleetErrors.MachineNotFound;
         }
 
-        if (!machine.IsActive)
+        if (!machine.InService)   // an inactive machine takes orders too (ADR 0025 amendment)
         {
             return FleetErrors.MachineNotActive;
         }

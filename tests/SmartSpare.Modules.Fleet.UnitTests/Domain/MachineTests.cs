@@ -61,9 +61,18 @@ public sealed class MachineTests
     }
 
     [Fact]
-    public void A_reading_of_an_inactive_machine_is_refused_with_SS102()
+    public void A_reading_of_a_decommissioned_machine_is_refused_with_SS102()
     {
         Lexion(MachineStatus.Decommissioned).CheckReading(512, Now, null, Now).Error.Code.ShouldBe("SS102");
+    }
+
+    /// <summary>ADR 0025 amendment (29 November 2026): an idle machine takes readings as an active one.</summary>
+    [Fact]
+    public void A_reading_of_an_inactive_machine_is_accepted()
+    {
+        Lexion(MachineStatus.Inactive).CheckReading(512, Now, null, Now).IsSuccess.ShouldBeTrue();
+        Lexion(MachineStatus.Inactive).InService.ShouldBeTrue();
+        Lexion(MachineStatus.Decommissioned).InService.ShouldBeFalse();
     }
 
     [Theory]

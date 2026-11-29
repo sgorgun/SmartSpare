@@ -61,6 +61,17 @@ public sealed class EndpointTableTests
             "GET /api/v1/fleet/machine-models/csv/template",
             "GET /api/v1/fleet/machine-models/csv",
             "POST /api/v1/fleet/machine-models/csv",
+
+            // PR 7l2b: the machine catalogue beside the machine list and card.
+            "GET /api/v1/fleet/machines/lookup",
+            "GET /api/v1/fleet/machines/{id:long}/history",
+            "POST /api/v1/fleet/machines",
+            "PUT /api/v1/fleet/machines/{id:long}",
+            "POST /api/v1/fleet/machines/{id:long}/archive",
+            "POST /api/v1/fleet/machines/{id:long}/restore",
+            "GET /api/v1/fleet/machines/csv/template",
+            "GET /api/v1/fleet/machines/csv",
+            "POST /api/v1/fleet/machines/csv",
         ], ignoreOrder: true);
 
     [Theory]
@@ -80,6 +91,9 @@ public sealed class EndpointTableTests
             "POST /api/v1/fleet/machine-models" => Permissions.Fleet.MachineModel.Create,
             "PUT /api/v1/fleet/machine-models/{id:long}" or "POST /api/v1/fleet/machine-models/csv" => Permissions.Fleet.MachineModel.Edit,
             "POST /api/v1/fleet/machine-models/{id:long}/archive" or "POST /api/v1/fleet/machine-models/{id:long}/restore" => Permissions.Fleet.MachineModel.Archive,
+            "POST /api/v1/fleet/machines" => Permissions.Fleet.Machine.Create,
+            "PUT /api/v1/fleet/machines/{id:long}" or "POST /api/v1/fleet/machines/csv" => Permissions.Fleet.Machine.Edit,
+            "POST /api/v1/fleet/machines/{id:long}/archive" or "POST /api/v1/fleet/machines/{id:long}/restore" => Permissions.Fleet.Machine.Archive,
             "POST /api/v1/fleet/customers" => Permissions.Fleet.Customer.Create,
             "PUT /api/v1/fleet/customers/{id:long}" or "POST /api/v1/fleet/customers/csv" => Permissions.Fleet.Customer.Edit,
             "POST /api/v1/fleet/customers/{id:long}/archive" or "POST /api/v1/fleet/customers/{id:long}/restore" => Permissions.Fleet.Customer.Archive,

@@ -92,6 +92,15 @@ public sealed record CatalogDefinition<TRecord, TId, TDto, TWrite>
     /// <summary>False when the catalogue keeps its own <c>GET {route}/{id}</c> (parts: with stock); the others are mapped as usual.</summary>
     public bool MapDetail { get; init; } = true;
 
+    /// <summary>False when the catalogue keeps its own <c>GET {route}</c> list (machines: with the next service); the others are mapped as usual.</summary>
+    public bool MapList { get; init; } = true;
+
+    /// <summary>
+    /// What a search text matches, given the LIKE pattern, when more than the code and the name (machines: the fleet label
+    /// too). None: the code and the name. Not used for a caller who sees personal data masked (code only).
+    /// </summary>
+    public Func<string, Expression<Func<TRecord, bool>>>? SearchFilter { get; init; }
+
     /// <summary>
     /// The permission to see the catalogue's personal data (customers' names, STAGE_7_PLAN 14.5); none: it holds none.
     /// Without it, every record that leaves the catalogue (list, detail, CSV export) goes through <see cref="Mask"/> and

@@ -209,7 +209,7 @@ public sealed class CustomerCatalogTests(DemoDatabaseFixture database) : IAsyncL
         archive.StatusCode.ShouldBe(HttpStatusCode.Conflict, await archive.Content.ReadAsStringAsync(Ct));
         var body = await archive.Content.ReadAsStringAsync(Ct);
         (await Problem.ReadAsync(archive)).Code.ShouldBe("SS501");
-        body.ShouldContain("1 active machine(s)");
+        body.ShouldContain("1 machine(s) in service");
     }
 
     [Fact]
