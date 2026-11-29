@@ -473,6 +473,118 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Machines.MachineModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(6);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(7)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<short>("BrandId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("brand_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Inventory brand id (catalog.brand.id); no cross-module FK, the name comes from fleet.brand_snapshot.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(4)
+                        .HasComment("Business key, e.g. CL-LEX-8900; fixed after creation except for an administrator.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: kept on machines, cannot be chosen (SS500).");
+
+                    b.Property<short>("MachineTypeId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("machine_type_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Reference to ref.machine_type.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("model_name")
+                        .HasColumnOrder(3)
+                        .HasComment("Model name, e.g. Lexion 8900; unique per brand.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(9)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_machine_model");
+
+                    b.HasIndex("MachineTypeId")
+                        .HasDatabaseName("ix_machine_model_type");
+
+                    b.HasIndex(new[] { "Code" }, "ix_machine_model_code_trgm")
+                        .HasDatabaseName("ix_machine_model_code_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Code" }, "ix_machine_model_code_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Code" }, "ix_machine_model_code_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Name" }, "ix_machine_model_name_trgm")
+                        .HasDatabaseName("ix_machine_model_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "ix_machine_model_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "ix_machine_model_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "BrandId", "Name" }, "uq_machine_model_brand_name")
+                        .IsUnique()
+                        .HasDatabaseName("uq_machine_model_brand_name");
+
+                    b.HasIndex(new[] { "Code" }, "uq_machine_model_code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_machine_model_code");
+
+                    b.ToTable("machine_model", "fleet", t =>
+                        {
+                            t.HasComment("Machine model, e.g. CLAAS Lexion 8900 (code CL-LEX-8900); a catalogue of the shared master-data mechanism.");
+
+                            t.HasCheckConstraint("ck_machine_model_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_machine_model_code", "((code)::text ~ '^[A-Z0-9-]{2,20}$'::text)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.MaintenancePlan", b =>
                 {
                     b.Property<int>("Id")
@@ -887,50 +999,6 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.MachineModel", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<short>("BrandId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("brand_id")
-                        .HasColumnOrder(1)
-                        .HasComment("Inventory brand id (catalog.brand.id); no cross-module FK, the name comes from fleet.brand_snapshot.");
-
-                    b.Property<short>("MachineTypeId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("machine_type_id")
-                        .HasColumnOrder(2)
-                        .HasComment("Reference to ref.machine_type.");
-
-                    b.Property<string>("ModelName")
-                        .IsRequired()
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("model_name")
-                        .HasColumnOrder(3);
-
-                    b.HasKey("Id")
-                        .HasName("pk_machine_model");
-
-                    b.HasAlternateKey("BrandId", "ModelName")
-                        .HasName("uq_machine_model_brand_name");
-
-                    b.HasIndex("MachineTypeId")
-                        .HasDatabaseName("ix_machine_model_type");
-
-                    b.ToTable("machine_model", "fleet", t =>
-                        {
-                            t.HasComment("Machine model, e.g. Claas Lexion 8700, John Deere 6R 150.");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.PartSnapshot", b =>
                 {
                     b.Property<long>("PartId")
@@ -1105,7 +1173,7 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_machine_customer");
 
-                    b.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.MachineModel", null)
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Machines.MachineModel", null)
                         .WithMany()
                         .HasForeignKey("ModelId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1120,9 +1188,19 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_machine_condition");
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Machines.MachineModel", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.RefMachineType", null)
+                        .WithMany()
+                        .HasForeignKey("MachineTypeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_machine_model_type");
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.MaintenancePlan", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.MachineModel", null)
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Machines.MachineModel", null)
                         .WithMany()
                         .HasForeignKey("ModelId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1164,16 +1242,6 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_service_order_line_order");
-                });
-
-            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.MachineModel", b =>
-                {
-                    b.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.RefMachineType", null)
-                        .WithMany()
-                        .HasForeignKey("MachineTypeId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("fk_machine_model_type");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.MaintenancePlan", b =>

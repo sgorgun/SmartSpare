@@ -564,10 +564,35 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 **7l is split in four (29 November 2026),** as the large PRs before it, each green and merged before the next; all belong to #165:
 - **7l1a:** Fleet's employee copy, for the names in the history of Fleet's catalogues (ADR 0029 amendment 2 foresaw it);
 - **7l1b:** customers: names, kinds, the two personal-data permissions, masking, anonymisation (14.5);
-- **7l2:** machine models and machines, with the API side of the archived home hub (7j1);
+- **7l2:** machine models and machines, with the API side of the archived home hub (7j1); split again into **7l2a** machine models and **7l2b** machines (29 November 2026);
 - **7l3:** the three screens.
 
 The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no feature PR mixes in a refactoring.
+
+**Machine archive and status (product owner, 29 November 2026, before 7l2):** archiving a machine is decommissioning.
+- Archiving sets status `decommissioned` and restoring sets `active`, in the same write. A CHECK keeps `is_archived = (status = 'decommissioned')`.
+- `inactive` stays, because agricultural machines are seasonal and idle is not decommissioned. The user sets `inactive` separately.
+- An inactive machine still accepts engine-hours readings.
+- Calendar maintenance is still computed for an inactive machine, and the due list flags it "inactive".
+- Decommissioning is refused while open service orders exist.
+- Recorded in the ADR 0025 amendment with 7l2b.
+- A machine's name (model and year) is set by the API, never sent by the client (the recommended option; the product owner left it open).
+
+**As built, 7l2a (part of #165; STAGE_7_PLAN 3.5):**
+- **Catalogue:** `fleet.machine_model` on the shared mechanism, at `/api/v1/fleet/machine-models`.
+  - The name stays in `model_name`. The new `code` (e.g. CL-LEX-8700) is backfilled from the brand code and the model name, as is the code of a SQL insert that gives none, so the demo data and test setups need no change. T001 gives its models real codes.
+  - The brand and name pair is a unique index, so a model can be renamed or move brand.
+- **Permissions:** `Fleet.MachineModel.View` (every role), `.Create`, `.Edit` and `.Archive` (service engineers and administrators; the former "ManageFleetData"). Granted through `iam.grant_default_permission`; the golden matrix gained 48 rows and lost none.
+- **Database twins:**
+  - the catalogue write permissions (`util.trg_require_write_permission`);
+  - an archived brand in Fleet's brand copy is refused (SS500);
+  - `fleet.machine_model_archive_reasons` (machines that are not decommissioned; service works join in 7m) is called by the API guard and the trigger (SS501).
+- **Tests:**
+  - SQL T03 +4 (233 assertions);
+  - `MachineModelCatalogTests` (3 host integration tests);
+  - `MachineModelTests` (domain rules and the write mapping);
+  - the Fleet endpoint table.
+- **Coverage:** 73.4 % → 73.6 % (6,297 of 8,552 lines; gate 71 %).
 
 **As built, 7l1b (part of #165; STAGE_7_PLAN 3.5 and 14.5; ADR 0025 amendment of 29 November 2026):**
 - **Catalogue:** `fleet.customer` on the shared mechanism.
@@ -1068,6 +1093,7 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | #232 | **Security fix, the third "API checked, database did not" finding after #186 and #210.** Catalogue endpoints required their Create, Edit and Archive permissions, but the tables accepted the same writes from any application login past the endpoint: the Inventory catalogues (adjustment reasons, brands, manufacturers, parts, warehouses, routes, found in 7k2) and, found by the new guard, Identity's positions, employees and roles with the position-role and role-permission links behind them (rights-bearing). | security | One platform row trigger `util.trg_require_write_permission` (create, change, archive permission per table; only the table owner exempt) on every catalogue table; a T03 assertion per catalogue; a T03 guard (with a self-test) fails when an application role may write a table with archive columns that lacks the trigger, so the next catalogue cannot repeat it. A parts import now also needs the part permissions in the database; the roles screen warns when an import permission lacks them. |
 | #232 | **"No session user, so allowed."** The supplier permission trigger of 7k2 let a session without an application user (`app.user_id` unset) write suppliers and contacts, so any application login could bypass the permission by not setting the session context. | security | Replaced by the platform trigger, which exempts only the table owner; a T03 assertion refuses a write without a session user. |
 | fix after 7l1a | **Security fix, personal data readable by the reporting role.** "app_read: business data yes, personal data only masked" held for `iam.employee`, but the employee copies of Inventory (7j1c), Procurement (7k2) and Fleet (7l1a) granted `app_read` the whole table, display names included, and so did the supplier contacts (7k2) with name, job title, e-mail, phone and note. The privilege self-check listed only iam's columns and counted only table-wide grants, so it pushed modules towards granting everything. Found while designing customer masking (14.5). | security | Column grants without the personal columns for `app_read`; the logins that host each module read the whole rows through `app_write`; `procurement.v_supplier_contact_masked`; the self-check accepts column grants and lists every module's personal-data columns, `fleet.customer.name` included before 7l1b adds it; T03 +5. |
+| 7l2a | **Collation order.** The Superadministrator's permission list came back in the database collation's order, the other roles' in ordinal order. `PermissionCatalogueTests` compared in ordinal order. The first permission names that the two orders sort differently (`Fleet.Machine.View`, `Fleet.MachineModel.*`) broke it. | test design | `RolePermissionReader` orders every list ordinally in memory, and the test compares in ordinal order. |
 | #186 | The account kept emptied copies of the employee's name, e-mail and phone (7e deviation). | privacy | Dropped by a forward-only Reporting migration after the masked audit view moved to the employee. |
 | #188 | A one-statement save outside the command pipeline runs without a transaction, so the session context is never set and the audit row has no user. | audit | Catalogue writes run in an explicit unit-of-work transaction. |
 | #183 | A sign-in that met a concurrent stamp rotation failed with 500. | correctness | The sign-in retries on the fresh row. |

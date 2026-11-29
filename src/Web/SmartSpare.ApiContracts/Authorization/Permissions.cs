@@ -150,6 +150,15 @@ public static class Permissions
             public const string View = "Fleet.Machine.View";
         }
 
+        /// <summary>Machine models (STAGE_7_PLAN 3.5): code, name, brand and machine type.</summary>
+        public static class MachineModel
+        {
+            public const string View = "Fleet.MachineModel.View";
+            public const string Create = "Fleet.MachineModel.Create";
+            public const string Edit = "Fleet.MachineModel.Edit";
+            public const string Archive = "Fleet.MachineModel.Archive";
+        }
+
         public static class EngineHours
         {
             public const string Record = "Fleet.EngineHours.Record";
@@ -285,6 +294,10 @@ public static class Permissions
         P(Fleet.Customer.Archive, 76, "Archive or restore customers."),
         P(Fleet.Customer.ViewPersonalData, 77, "See customers' names unmasked (personal data)."),
         P(Fleet.Customer.Anonymise, 78, "Erase a customer's personal data (GDPR)."),
+        P(Fleet.MachineModel.View, 79, "See machine models."),
+        P(Fleet.MachineModel.Create, 80, "Add machine models."),
+        P(Fleet.MachineModel.Edit, 81, "Change machine models."),
+        P(Fleet.MachineModel.Archive, 82, "Archive or restore machine models."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

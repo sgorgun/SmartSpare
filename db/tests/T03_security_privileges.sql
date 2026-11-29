@@ -324,13 +324,29 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name
                   'Plan 14.5: the audit trail never holds a customer''s name or ERP reference');
 SET LOCAL ROLE smartspare_api;
 
+-- PR 7l2a: machine models keep the API's rules in the database.
+RESET ROLE;
+INSERT INTO fleet.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at) VALUES (-7304, 'T03B', 'T03 archived brand', true, now());
+INSERT INTO fleet.machine_model (brand_id, machine_type_id, model_name) SELECT b.id, (SELECT min(id) FROM ref.machine_type), 'Axion T03'
+FROM catalog.brand b WHERE b.code = 'CLAAS';
+SELECT pg_temp.ok((SELECT code = 'CLAAS-AXION-T03' FROM fleet.machine_model WHERE model_name = 'Axion T03'),
+                  'PR 7l2a: a SQL writer that gives no code gets one from the brand and the model name');
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error($$UPDATE fleet.machine_model SET brand_id = -7304 WHERE model_name = 'Axion T03'$$, 'SS500',
+                            'PR 7l2a: an archived brand cannot be chosen for a machine model, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE fleet.machine_model SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT model_id FROM fleet.machine WHERE status <> 'decommissioned' LIMIT 1)$$,
+    'SS501', 'machine(s) in use', 'PR 7l2a: a machine model that machines use cannot be archived, in the database too');
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its catalogue permission in the database', t))
 FROM unnest(ARRAY['inventory.adjustment_reason', 'catalog.brand', 'catalog.manufacturer', 'catalog.part', 'inventory.warehouse',
-                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer']) AS t;
+                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer', 'fleet.machine_model']) AS t;
 SET LOCAL ROLE app_admin;                                -- Identity's administrative writes run as app_admin (#46)
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its permission in the database', t))

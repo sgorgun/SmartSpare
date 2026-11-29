@@ -55,5 +55,6 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         RecordReadingEndpoint.Map(v1);
         ServiceOrderEndpoints.Map(v1);
         Features.Customers.CustomerCatalog.Map(v1);
+        Features.MachineModels.MachineModelCatalog.Map(v1);
     }
 }
