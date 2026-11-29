@@ -561,6 +561,18 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k3d (part of #164; ADR 0030 decisions 1, 3, 4 and 7, amendment 2):**
+- **Screens:**
+  - `/procurement/suppliers` on the shared catalogue components (list, archive, history, CSV). Every role reads; only a supplier maintainer gets the editing.
+  - Editing a supplier shows its contact persons (anonymising asks first; an anonymised contact cannot be edited) and the parts it offers: conditions, today's price, the primary chip, "Make primary", archive and restore, and archived part suppliers on request.
+  - Each part supplier opens its price history (past, current, future), with the correction hint from ADR 0030 amendment 2, "add price" from today, and "withdraw" for a future price only.
+  - `/procurement` shows the default lead time (editable by a maintainer, read-only otherwise) and says that purchase orders come later in stage 7.
+  - A typed `ProcurementClient`; `ProcurementTabs`. Every form uses the shared validators of `ApiContracts`.
+- **Tests:**
+  - `ProcurementPagesTests` (9 bUnit tests);
+  - the coverage slice of 12.3: `CatalogDefinitionTests` (an exported row reads back exactly as the definition's write example; same values update nothing; the template row imports) for brands, manufacturers, warehouses, adjustment reasons and suppliers, and `ContractValidatorTests` (18) for the shared validators of responsibles, analogues, employees and roles.
+- **Coverage:** 72.1 % → 73.1 % (gate 71 %). The catalogue definitions gave less than the planned +120, because most of their uncovered lines are archive-guard and publish functions that need the database, which is orchestration. The shared validators made up part of the gap. 7k4 (the Identity policy) carries the rest towards 75 %.
+
 **As built, 7k3c2 (part of #164; ADR 0030 decision 4):**
 - **Default lead time:** `procurement.lead_time_policy`, one row (CHECK `id = 1`), starting at 30 days. The `LeadTimePolicy` aggregate, `GET`/`PUT /api/v1/procurement/lead-time-policy` with `If-Match`. Audited; the write-permission trigger requires `Procurement.Supplier.Edit`.
 - **Events** (`Procurement.Contracts`):
