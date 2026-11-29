@@ -56,8 +56,18 @@
 <MudDataGrid @ref="_grid" T="DueMaintenanceRow" ServerData="LoadAsync" RowsPerPage="FleetSearch.DefaultPageSize" Hover="true" Dense="true"
              Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" SortMode="SortMode.None" Filterable="false" data-testid="due-grid">
     <Columns>
-        <TemplateColumn Title="@Text["Machines.Vin"]">
-            <CellTemplate><MudLink Href="@MachineHref(context.Item.MachineId)">@context.Item.Vin</MudLink></CellTemplate>
+        <TemplateColumn Title="@Text["Machines.Machine"]">
+            <CellTemplate>
+                <div class="d-flex align-center flex-wrap">
+                    <MudLink Href="@MachineHref(context.Item.MachineId)" Class="mr-2" data-testid="due-machine">@(string.IsNullOrEmpty(context.Item.DisplayName) ? context.Item.Vin : context.Item.DisplayName)</MudLink>
+                    @if (context.Item.MachineInactive)
+                    {
+                        @* Inactive machines stay on the list with their maintenance (ADR 0025 amendment), flagged. *@
+                        <MachineStatusChip Status="@MachineStatuses.Inactive" />
+                    }
+                </div>
+                <MudText Typo="Typo.caption">@context.Item.Vin</MudText>
+            </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="@Text["Machines.Model"]">
             <CellTemplate>@context.Item.BrandCode @context.Item.ModelName</CellTemplate>

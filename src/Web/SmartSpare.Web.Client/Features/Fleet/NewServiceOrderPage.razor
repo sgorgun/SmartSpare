@@ -20,7 +20,7 @@
 <MudPaper Outlined="true" Class="pa-4 mb-3" Style="max-width: 760px">
     @* 1. The machine: prefilled from the due list or the card, otherwise found by part of its VIN. *@
     <MudAutocomplete T="MachineSummary" Value="_machineSummary" ValueChanged="MachineChangedAsync" SearchFunc="SearchMachinesAsync"
-                     ToStringFunc="@(m => m is null ? string.Empty : $"{m.Vin} · {m.BrandCode} {m.ModelName}")" Label="@Text["NewOrder.Machine"]"
+                     ToStringFunc="@(m => m is null ? string.Empty : $"{m.Vin} · {m.DisplayName}")" Label="@Text["NewOrder.Machine"]"
                      Variant="Variant.Outlined" DebounceInterval="300" MinCharacters="2" ResetValueOnEmptyText="true" InputMode="InputMode.search"
                      data-testid="new-machine" />
 
@@ -143,7 +143,7 @@
 
     private async Task<IEnumerable<MachineSummary>> SearchMachinesAsync(string? text, CancellationToken cancellationToken)
     {
-        var result = await Fleet.ListMachinesAsync(text, null, null, 1, 10, cancellationToken);
+        var result = await Fleet.ListMachinesAsync(text, null, null, null, 1, 10, cancellationToken);
         return result.IsSuccess ? result.Value!.Items : [];
     }
 

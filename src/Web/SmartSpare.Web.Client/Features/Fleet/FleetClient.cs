@@ -10,7 +10,7 @@ namespace SmartSpare.Web.Client.Features.Fleet;
 public class FleetClient(HttpClient http) : ApiClientBase(http)
 {
     public virtual Task<ApiResult<PagedResponse<MachineSummary>>> ListMachinesAsync(
-        string? search, short? warehouseId, string? dueStatus, int page, int pageSize, CancellationToken cancellationToken = default)
+        string? search, short? warehouseId, string? status, string? dueStatus, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         var query = string.Create(CultureInfo.InvariantCulture, $"page={page}&pageSize={pageSize}");
         if (!string.IsNullOrWhiteSpace(search))
@@ -21,6 +21,11 @@ public class FleetClient(HttpClient http) : ApiClientBase(http)
         if (warehouseId is { } warehouse)
         {
             query += string.Create(CultureInfo.InvariantCulture, $"&warehouseId={warehouse}");
+        }
+
+        if (!string.IsNullOrEmpty(status))
+        {
+            query += "&status=" + Uri.EscapeDataString(status);
         }
 
         if (!string.IsNullOrEmpty(dueStatus))

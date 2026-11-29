@@ -102,6 +102,7 @@ public sealed class FleetReadApiTests(IdentityDatabaseFixture database) : IAsync
         var dueSoon = await MachineAsync(model, "E", (-100, 270), (-1, 470));
         await MachineAsync(model, "F", (-100, 10), (-1, 100));
         var overdue = await MachineAsync(model, "G", (-100, 300), (-1, 510));
+        await database.ExecuteAsync("UPDATE fleet.machine SET fleet_label = 'Tractor #2' WHERE id = @m", ("m", dueSoon));
 
         var page = await GetAsync<PagedResponse<DueMaintenanceRow>>("/api/v1/fleet/maintenance/due?pageSize=100");
         var mine = page.Items.Where(r => r.Vin.StartsWith(_tag, StringComparison.Ordinal)).ToList();
@@ -110,6 +111,8 @@ public sealed class FleetReadApiTests(IdentityDatabaseFixture database) : IAsync
             [(overdue, MaintenanceDueStatuses.Overdue), (dueSoon, MaintenanceDueStatuses.DueSoon)]);
         mine[1].Due.ProjectedDueDate.ShouldBe(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(14)));   // 30 h at 2 h/day after yesterday's reading
         mine[1].WarehouseCode.ShouldBe("KLP");
+        mine[1].DisplayName.ShouldBe("Tractor #2", "the fleet label when set (PR 7l3b)");
+        mine[0].DisplayName.ShouldBe($"Model {_tag} (2022)", "otherwise the model and year");
 
         var ok = await GetAsync<PagedResponse<DueMaintenanceRow>>("/api/v1/fleet/maintenance/due?status=ok&pageSize=100");
         ok.Items.Count(r => r.Vin.StartsWith(_tag, StringComparison.Ordinal)).ShouldBe(4, "F twice, E and G their transmission plan");

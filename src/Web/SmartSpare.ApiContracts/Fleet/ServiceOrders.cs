@@ -66,7 +66,8 @@ public sealed record ServiceOrderSummary(
     [property: Description("One of KitStatuses.")] string KitStatus,
     [property: Description("Engine-hour threshold of a planned service; null for a repair.")] decimal? DueEngineHours,
     [property: Description("Time the order was drafted.")] DateTimeOffset CreatedAt,
-    [property: Description("Time the order was completed, if it was.")] DateTimeOffset? CompletedAt);
+    [property: Description("Time the order was completed, if it was.")] DateTimeOffset? CompletedAt,
+    [property: Description("What to show for the machine: its fleet label if set, otherwise the model and year (PR 7l3b).")] string MachineDisplayName = "");
 
 /// <summary>One part of a service order.</summary>
 [Description("One part of a service order: required, held at the hub, issued and still missing.")]

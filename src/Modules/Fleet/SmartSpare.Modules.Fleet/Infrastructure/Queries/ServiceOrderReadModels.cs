@@ -17,7 +17,7 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
 {
     private const string ListSql =
         """
-        SELECT so.id, so.number, so.machine_id, m.vin, mm.model_name, mp.name AS plan_name, so.warehouse_id, so.status::text AS status,
+        SELECT so.id, so.number, so.machine_id, m.vin, mm.model_name, coalesce(m.fleet_label, m.name) AS machine_display_name, mp.name AS plan_name, so.warehouse_id, so.status::text AS status,
                so.due_engine_hours, so.created_at, so.completed_at, so.kit_reserved_at,
                (SELECT count(*)::int FROM fleet.service_order_line l WHERE l.service_order_id = so.id) AS line_count,
                (SELECT count(*)::int FROM fleet.service_order_line l WHERE l.service_order_id = so.id AND l.qty_required - l.qty_issued - l.qty_reserved > 0) AS short_lines,
@@ -84,6 +84,7 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
         long MachineId,
         string Vin,
         string ModelName,
+        string MachineDisplayName,
         string? PlanName,
         short WarehouseId,
         string Status,
@@ -98,7 +99,7 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
         public ServiceOrderSummary ToSummary(Func<short, string> warehouseCode) => new(
             Id, Number, MachineId, Vin, ModelName, PlanName, WarehouseId, warehouseCode(WarehouseId), ServiceOrderMapping.ApiStatus(Status),
             ServiceOrderMapping.KitStatusName(ServiceOrderMapping.KitOf(Status, KitReservedAt, LineCount, ShortLines, HeldLines)),
-            DueEngineHours, CreatedAt, CompletedAt);
+            DueEngineHours, CreatedAt, CompletedAt, MachineDisplayName);
     }
 }
 

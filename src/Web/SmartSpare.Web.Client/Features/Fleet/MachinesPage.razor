@@ -9,21 +9,44 @@
 @inject InventoryClient Inventory
 @inject ProblemMessages Messages
 @inject NavigationManager Navigation
+@inject IAuthorizationService Authorization
 
 <PageTitle>@Text["Machines.Title"]</PageTitle>
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Fleet"]</MudText>
 <FleetTabs />
 
-<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Machines.Title"]</MudText>
+<div class="d-flex align-center flex-wrap mb-2">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-auto">@Text["Machines.Title"]</MudText>
+    @if (_mayCreate && !_registering)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _registering = true"
+                   Class="touch-target" data-testid="machine-register">@Text["Machines.Register"]</MudButton>
+    }
+</div>
+
+@if (_registering)
+{
+    <MachineEditor OnSaved="Registered" OnCancel="() => _registering = false" />
+}
 
 <MudGrid Spacing="2" Class="mb-2">
-    <MudItem xs="12" sm="6" md="6">
+    <MudItem xs="12" sm="6" md="4">
         @* UC02 step 1: the engineer types part of the VIN from the machine plate. *@
         <MudTextField T="string" @bind-Value="_search" Label="@Text["Machines.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true"
                       DebounceInterval="400" OnDebounceIntervalElapsed="SearchAsync" OnClearButtonClick="ClearAsync"
                       MaxLength="FleetSearch.MaxSearchLength" InputMode="InputMode.search" data-testid="machines-search" />
+    </MudItem>
+    <MudItem xs="6" sm="3" md="2">
+        <MudSelect T="string" Value="_status" ValueChanged="StatusChangedAsync" Label="@Text["Machines.Status"]" Variant="Variant.Outlined"
+                   Dense="true" data-testid="machines-status">
+            <MudSelectItem T="string" Value="@(null)">@Text["Machines.AllStatuses"]</MudSelectItem>
+            @foreach (var status in Statuses)
+            {
+                <MudSelectItem T="string" Value="status">@Text["MachineStatus." + status]</MudSelectItem>
+            }
+        </MudSelect>
     </MudItem>
     <MudItem xs="6" sm="3" md="3">
         <MudSelect T="short?" Value="_warehouseId" ValueChanged="WarehouseChangedAsync" Label="@Text["Stock.Hub"]" Variant="Variant.Outlined"
@@ -57,7 +80,15 @@
              Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" SortMode="SortMode.None" Filterable="false"
              RowClick="OpenRow" RowStyle="cursor: pointer" data-testid="machines-grid">
     <Columns>
-        <PropertyColumn Property="m => m.Vin" Title="@Text["Machines.Vin"]" />
+        <TemplateColumn Title="@Text["Machines.Machine"]">
+            <CellTemplate>
+                <div class="d-flex align-center flex-wrap">
+                    <span class="mr-2" data-testid="machine-row-name"><b>@(string.IsNullOrEmpty(context.Item.DisplayName) ? context.Item.ModelName : context.Item.DisplayName)</b></span>
+                    <MachineStatusChip Status="@context.Item.MachineStatus" />
+                </div>
+                <MudText Typo="Typo.caption">@context.Item.Vin</MudText>
+            </CellTemplate>
+        </TemplateColumn>
         <TemplateColumn Title="@Text["Machines.Model"]">
             <CellTemplate>@context.Item.BrandCode @context.Item.ModelName</CellTemplate>
         </TemplateColumn>
@@ -118,11 +149,24 @@
     private IReadOnlyList<WarehouseDto> _warehouses = [];
     private short? _warehouseId;
     private string? _dueStatus;
+    private string? _status;
+    private bool _mayCreate;
+    private bool _registering;
+
+    private static readonly string[] Statuses = [MachineStatuses.Active, MachineStatuses.Inactive, MachineStatuses.Decommissioned];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
     private string? _search;
     private string? _error;
 
     protected override async Task OnInitializedAsync()
     {
+        if (AuthenticationState is not null)
+        {
+            _mayCreate = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Fleet.Machine.Create)).Succeeded;
+        }
+
         // Prerendering has no session cookie to call the API with; the page loads once WebAssembly runs.
         if (!RendererInfo.IsInteractive)
         {
@@ -144,7 +188,7 @@
             return new GridData<MachineSummary> { Items = [], TotalItems = 0 };
         }
 
-        var result = await Fleet.ListMachinesAsync(_search, _warehouseId, _dueStatus, state.Page + 1, state.PageSize, cancellationToken);
+        var result = await Fleet.ListMachinesAsync(_search, _warehouseId, _status, _dueStatus, state.Page + 1, state.PageSize, cancellationToken);
         SetError(result.IsSuccess ? null : Messages.Describe(result.Problem!));
         return result.IsSuccess
             ? new GridData<MachineSummary> { Items = result.Value!.Items, TotalItems = result.Value.TotalCount }
@@ -165,6 +209,19 @@
     {
         _warehouseId = warehouseId;
         await ReloadAsync();
+    }
+
+    private async Task StatusChangedAsync(string? status)
+    {
+        _status = status;
+        await ReloadAsync();
+    }
+
+    /// <summary>A registered machine opens on its card, where its plans and readings start.</summary>
+    private void Registered(MachineDto machine)
+    {
+        _registering = false;
+        Navigation.NavigateTo(MachineHref(machine.Id));
     }
 
     private async Task DueStatusChangedAsync(string? status)

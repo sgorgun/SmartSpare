@@ -37,7 +37,7 @@ else
         <span data-testid="order-kit" role="status" aria-live="polite"><KitStatusChip Status="@order.KitStatus" /></span>
     </div>
     <MudText Class="mb-1">
-        <MudLink Href="@MachineHref(order.MachineId)">@order.Vin</MudLink> · @order.ModelName · @(order.PlanName ?? Text["Orders.Repair"].Value)
+        <MudLink Href="@MachineHref(order.MachineId)">@(string.IsNullOrEmpty(order.MachineDisplayName) ? order.ModelName : order.MachineDisplayName)</MudLink> · @order.Vin · @(order.PlanName ?? Text["Orders.Repair"].Value)
         @if (order.DueEngineHours is { } due)
         {
             <span> · @Text["Order.DueAt", Hours(due)]</span>
