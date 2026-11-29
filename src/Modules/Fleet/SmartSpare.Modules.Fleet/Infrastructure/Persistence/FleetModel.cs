@@ -1,19 +1,7 @@
 namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence;
 
-// Data without behaviour (ADR 0013 rule 3): machine models are OEM reference data and stay a plain class until PR 7l2;
-// the aggregates, customers among them (PR 7l1b), live in Domain/.
-
-/// <summary>Row of <c>fleet.machine_model</c>.</summary>
-internal sealed class MachineModel
-{
-    public int Id { get; set; }
-
-    public short BrandId { get; set; }
-
-    public short MachineTypeId { get; set; }
-
-    public string ModelName { get; set; } = null!;
-}
+// Data without behaviour (ADR 0013 rule 3): the read-only copies of other modules' data. The aggregates and catalogue
+// records (customers PR 7l1b, machine models PR 7l2a) live in Domain/.
 
 /// <summary>
 /// Row of <c>fleet.part_snapshot</c>: Fleet's read-only copy of an Inventory part (MODULE_MAPPING 2.3, STAGE_6_PLAN 5.2),

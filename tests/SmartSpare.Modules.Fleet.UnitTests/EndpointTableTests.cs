@@ -48,6 +48,19 @@ public sealed class EndpointTableTests
             "GET /api/v1/fleet/customers/csv",
             "POST /api/v1/fleet/customers/csv",
             "POST /api/v1/fleet/customers/{id:long}/anonymise",
+
+            // PR 7l2a: the machine model catalogue.
+            "GET /api/v1/fleet/machine-models",
+            "GET /api/v1/fleet/machine-models/lookup",
+            "GET /api/v1/fleet/machine-models/{id:long}",
+            "GET /api/v1/fleet/machine-models/{id:long}/history",
+            "POST /api/v1/fleet/machine-models",
+            "PUT /api/v1/fleet/machine-models/{id:long}",
+            "POST /api/v1/fleet/machine-models/{id:long}/archive",
+            "POST /api/v1/fleet/machine-models/{id:long}/restore",
+            "GET /api/v1/fleet/machine-models/csv/template",
+            "GET /api/v1/fleet/machine-models/csv",
+            "POST /api/v1/fleet/machine-models/csv",
         ], ignoreOrder: true);
 
     [Theory]
@@ -63,6 +76,10 @@ public sealed class EndpointTableTests
         {
             _ when route.StartsWith("GET /api/v1/fleet/service-orders", StringComparison.Ordinal) => Permissions.Fleet.ServiceOrder.View,
             _ when route.StartsWith("GET /api/v1/fleet/customers", StringComparison.Ordinal) => Permissions.Fleet.Customer.View,
+            _ when route.StartsWith("GET /api/v1/fleet/machine-models", StringComparison.Ordinal) => Permissions.Fleet.MachineModel.View,
+            "POST /api/v1/fleet/machine-models" => Permissions.Fleet.MachineModel.Create,
+            "PUT /api/v1/fleet/machine-models/{id:long}" or "POST /api/v1/fleet/machine-models/csv" => Permissions.Fleet.MachineModel.Edit,
+            "POST /api/v1/fleet/machine-models/{id:long}/archive" or "POST /api/v1/fleet/machine-models/{id:long}/restore" => Permissions.Fleet.MachineModel.Archive,
             "POST /api/v1/fleet/customers" => Permissions.Fleet.Customer.Create,
             "PUT /api/v1/fleet/customers/{id:long}" or "POST /api/v1/fleet/customers/csv" => Permissions.Fleet.Customer.Edit,
             "POST /api/v1/fleet/customers/{id:long}/archive" or "POST /api/v1/fleet/customers/{id:long}/restore" => Permissions.Fleet.Customer.Archive,

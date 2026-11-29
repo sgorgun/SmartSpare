@@ -19,8 +19,10 @@ internal sealed class RolePermissionReader(IdentityDbContext db) : IRolePermissi
             .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(r => r.Permission).Order(StringComparer.Ordinal)], StringComparer.Ordinal);
 
         // The Superadministrator holds every permission of the catalogue, including any added after its seed (ADR 0028).
-        map[AppRoles.Superadministrator] = await db.Set<PermissionDefinition>().AsNoTracking().OrderBy(p => p.Code).Select(p => p.Code)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // Ordered in memory, ordinally like every other role: the database collation orders "Fleet.Machine.View" and
+        // "Fleet.MachineModel.View" the other way round.
+        var every = await db.Set<PermissionDefinition>().AsNoTracking().Select(p => p.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
+        map[AppRoles.Superadministrator] = [.. every.Order(StringComparer.Ordinal)];
         return map;
     }
 }

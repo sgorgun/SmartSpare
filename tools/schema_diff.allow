@@ -518,3 +518,25 @@
 +^BEGIN SELECT kind INTO v_kind FROM fleet\.customer WHERE id = p_customer_id;$
 +^IF v_kind = 'company' THEN RAISE EXCEPTION 'Customer % is a company
 +^PERFORM set_config\('app\.reason', 'gdpr:anonymise-customer', true\);$
+# PR 7l2a (STAGE_7_PLAN 3.5): fleet.machine_model on the shared catalogue mechanism (code with a derived default for SQL
+# writers, archive columns, trigram and unique indexes; audit, updated_at, permission, archived-brand and archive guard
+# triggers; the archive reasons function shared by the API and the trigger).
+-COMMENT ON TABLE fleet\.machine_model IS
+-CREATE TABLE fleet\.machine_model \( (?!.*is_archived)
++CREATE TABLE fleet\.machine_model \( .*is_archived
++COMMENT ON (COLUMN fleet\.machine_model\.(archived_by|code|is_archived|model_name|updated_at)|TABLE fleet\.machine_model) IS
++\bfleet\.(machine_model_archive_reasons|machine_model_default_code|trg_machine_model_brand_not_archived|trg_machine_model_catalogue_guard|trg_machine_model_default_code)\b
++\btrg_machine_model_brand_not_archived\b
++CREATE INDEX ix_machine_model_(code|name)_trgm ON fleet\.machine_model
++CREATE UNIQUE INDEX uq_machine_model_code ON fleet\.machine_model
++CREATE TRIGGER (trg_audit|trg_machine_model_[a-z_]+|trg_require_write_permission) .* ON fleet\.machine_model
++GRANT UPDATE\([a-z_]+\) ON TABLE fleet\.machine_model TO app_write;
++^BEGIN (IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := fleet\.machine_model_archive_reasons|SELECT count\(\*\) INTO v_count FROM fleet\.machine m WHERE m\.model_id)
++^IF FOUND THEN RAISE EXCEPTION 'The brand % is archived and cannot be chosen'
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Machine model % cannot be archived
++^IF length\(v_code\) < 2 OR EXISTS \(SELECT 1 FROM fleet\.machine_model m
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s machine\(s\) in use'
++^RETURN v_code;$
++ADD CONSTRAINT ck_machine_model_(archived|code) CHECK
+-ALTER TABLE ONLY fleet\.machine_model ADD CONSTRAINT uq_machine_model_brand_name UNIQUE
++CREATE UNIQUE INDEX uq_machine_model_brand_name ON fleet\.machine_model

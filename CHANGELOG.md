@@ -74,6 +74,11 @@ API changes an existing client must follow; each merge until the API expert revi
   update `customer_code` (42501); an archived regional hub is refused (SS500), archiving a customer with active machines
   too (SS501), an anonymised customer is never changed (SS503), and `fleet.anonymise_customer` refuses a company (new
   `SS504`, a personal-data rule). New endpoints under `/api/v1/fleet/customers`.
+- **Machine models in SQL** (PR 7l2a, STAGE_7_PLAN 3.5): `fleet.machine_model` gains `code` (unique; derived from the
+  brand and the model name when a SQL writer gives none), the archive columns and `created_at`/`updated_at`; the unique
+  constraint `uq_machine_model_brand_name` became a unique index of the same name. Writes need the
+  `Fleet.MachineModel.*` permissions (SS301); an archived brand is refused (SS500) and archiving a model that machines
+  use too (SS501). New endpoints under `/api/v1/fleet/machine-models`.
 
 ### Changed
 

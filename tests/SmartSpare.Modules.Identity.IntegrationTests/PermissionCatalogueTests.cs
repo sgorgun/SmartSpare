@@ -21,9 +21,9 @@ public sealed class PermissionCatalogueTests(IdentityDatabaseFixture database)
     {
         await using var db = database.CreateContext();
 
-        var rows = await db.Set<PermissionDefinition>().AsNoTracking().OrderBy(p => p.Code).Select(p => new { p.Code, p.Module, p.Description }).ToListAsync(Ct);
+        var rows = await db.Set<PermissionDefinition>().AsNoTracking().Select(p => new { p.Code, p.Module, p.Description }).ToListAsync(Ct);
 
-        rows.Select(r => (r.Code, r.Module, r.Description)).ShouldBe(
+        rows.OrderBy(r => r.Code, StringComparer.Ordinal).Select(r => (r.Code, r.Module, r.Description)).ShouldBe(
             Permissions.All.OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => (p.Name, p.Module, p.Description)));
     }
 

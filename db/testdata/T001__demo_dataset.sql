@@ -453,14 +453,15 @@ FROM generate_series(1, 250) g
 CROSS JOIN (SELECT array_agg(id ORDER BY id) AS ids FROM inventory.warehouse) w
 ORDER BY g;
 
-INSERT INTO fleet.machine_model (brand_id, machine_type_id, model_name)
-SELECT b.id, t.id, m.model
-FROM (VALUES ('CLAAS','COMBINE','Lexion 8700'), ('CLAAS','COMBINE','Lexion 7600'), ('CLAAS','TRACTOR','Axion 870'),
-             ('JD','TRACTOR','6R 150'), ('JD','TRACTOR','8R 410'), ('JD','COMBINE','S780'),
-             ('FENDT','TRACTOR','724 Vario'), ('FENDT','TRACTOR','942 Vario'),
-             ('MF','TRACTOR','8S.265'), ('MF','TRACTOR','7S.180'),
-             ('CASE','TRACTOR','Magnum 340'), ('NH','COMBINE','CR8.90'), ('NH','TRACTOR','T7.270'),
-             ('LEMKEN','PLOUGH','Juwel 8'), ('VAD','SEEDER','Rapid A 600J')) AS m (brand, mtype, model)
+INSERT INTO fleet.machine_model (brand_id, machine_type_id, model_name, code)
+SELECT b.id, t.id, m.model, m.code
+FROM (VALUES ('CLAAS','COMBINE','Lexion 8700','CL-LEX-8700'), ('CLAAS','COMBINE','Lexion 7600','CL-LEX-7600'),
+             ('CLAAS','TRACTOR','Axion 870','CL-AXI-870'),
+             ('JD','TRACTOR','6R 150','JD-6R-150'), ('JD','TRACTOR','8R 410','JD-8R-410'), ('JD','COMBINE','S780','JD-S780'),
+             ('FENDT','TRACTOR','724 Vario','FE-724-VARIO'), ('FENDT','TRACTOR','942 Vario','FE-942-VARIO'),
+             ('MF','TRACTOR','8S.265','MF-8S-265'), ('MF','TRACTOR','7S.180','MF-7S-180'),
+             ('CASE','TRACTOR','Magnum 340','CASE-MAGNUM-340'), ('NH','COMBINE','CR8.90','NH-CR8-90'), ('NH','TRACTOR','T7.270','NH-T7-270'),
+             ('LEMKEN','PLOUGH','Juwel 8','LE-JUWEL-8'), ('VAD','SEEDER','Rapid A 600J','VAD-RAPID-A600J')) AS m (brand, mtype, model, code)
 JOIN catalog.brand b ON b.code = m.brand JOIN ref.machine_type t ON t.code = m.mtype;
 
 -- OEM intervals differ by brand (finding F5, Appendix C.9)

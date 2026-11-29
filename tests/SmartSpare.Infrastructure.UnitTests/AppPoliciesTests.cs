@@ -73,6 +73,9 @@ public sealed class AppPoliciesTests
         ("7l1b: customer maintenance with personal data", [AppRoles.Administrator, AppRoles.ServiceEngineer],
             [Permissions.Fleet.Customer.Create, Permissions.Fleet.Customer.Edit, Permissions.Fleet.Customer.Archive, Permissions.Fleet.Customer.ViewPersonalData]),
         ("7l1b: customer anonymisation", [AppRoles.Administrator], [Permissions.Fleet.Customer.Anonymise]),
+        ("7l2a: read machine models", [.. AppRoles.All], [Permissions.Fleet.MachineModel.View]),
+        ("7l2a: machine model maintenance", [AppRoles.Administrator, AppRoles.ServiceEngineer],
+            [Permissions.Fleet.MachineModel.Create, Permissions.Fleet.MachineModel.Edit, Permissions.Fleet.MachineModel.Archive]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

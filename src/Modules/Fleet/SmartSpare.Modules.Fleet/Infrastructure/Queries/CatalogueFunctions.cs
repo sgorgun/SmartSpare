@@ -26,3 +26,15 @@ internal sealed class CustomerFunctions(FleetDbContext db)
     public Task AnonymiseAsync(long customerId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlRawAsync("SELECT fleet.anonymise_customer(@id)", [new NpgsqlParameter<long>("id", customerId)], cancellationToken);
 }
+
+/// <summary>
+/// What still uses a machine model (PR 7l2a), from <c>fleet.machine_model_archive_reasons</c>, the function the archive
+/// trigger calls too (SS501).
+/// </summary>
+internal static class MachineModelArchiveReasons
+{
+    public static async Task<IReadOnlyList<string>> LoadAsync(FleetDbContext db, int modelId, CancellationToken cancellationToken) =>
+        (await db.Database.SqlQueryRaw<string[]>(
+                "SELECT fleet.machine_model_archive_reasons(@id) AS \"Value\"", new NpgsqlParameter<int>("id", modelId))
+            .SingleAsync(cancellationToken).ConfigureAwait(false)) ?? [];
+}

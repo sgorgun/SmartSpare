@@ -90,6 +90,10 @@ public sealed class PermissionBitsetTests
         [76] = "Fleet.Customer.Archive",
         [77] = "Fleet.Customer.ViewPersonalData",
         [78] = "Fleet.Customer.Anonymise",
+        [79] = "Fleet.MachineModel.View",
+        [80] = "Fleet.MachineModel.Create",
+        [81] = "Fleet.MachineModel.Edit",
+        [82] = "Fleet.MachineModel.Archive",
     };
 
     [Fact]
