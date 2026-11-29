@@ -53,7 +53,7 @@ public sealed class ResponsiblesPanelTests : ClientTestContext
         panel.WaitForAssertion(() => panel.FindAll("[data-testid=remove-responsible]").Count.ShouldBe(2));
 
         panel.FindAll("[data-testid=remove-responsible]")[1].Click();
-        panel.Find("[data-testid=save-responsibles]").Click();
+        panel.WaitForElement("[data-testid=save-responsibles]").Click();
 
         panel.WaitForAssertion(() => _inventory.Saved.ShouldHaveSingleItem());
         var (segment, id, request) = _inventory.Saved[0];
@@ -70,7 +70,7 @@ public sealed class ResponsiblesPanelTests : ClientTestContext
         panel.WaitForAssertion(() => panel.FindAll("[data-testid=remove-responsible]").Count.ShouldBe(2));
 
         panel.FindAll("[data-testid=remove-responsible]")[0].Click();
-        panel.Find("[data-testid=save-responsibles]").Click();
+        panel.WaitForElement("[data-testid=save-responsibles]").Click();
 
         panel.WaitForAssertion(() => panel.Find("[data-testid=responsibles-error]").TextContent
             .ShouldBe("An employee does not exist or has left the company. Reference: ref-emp"));

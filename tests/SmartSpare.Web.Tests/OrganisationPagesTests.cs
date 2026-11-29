@@ -45,7 +45,7 @@ public sealed class OrganisationPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=edit-position]").Count.ShouldBe(2));
 
         page.FindAll("[data-testid=edit-position]")[0].Click();
-        page.Find("[data-testid=save-position]").Click();
+        page.WaitForElement("[data-testid=save-position]").Click();
 
         page.WaitForAssertion(() => _identity.PositionUpdates.ShouldHaveSingleItem());
         var (id, request, version) = _identity.PositionUpdates[0];
@@ -88,7 +88,7 @@ public sealed class OrganisationPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=edit-position]").Count.ShouldBe(2));
 
         page.FindAll("[data-testid=edit-position]")[0].Click();
-        page.Find("[data-testid=save-position]").Click();
+        page.WaitForElement("[data-testid=save-position]").Click();
 
         page.WaitForAssertion(() => page.Find("[data-testid=position-form-error]").TextContent
             .ShouldBe("This change would leave SmartSpare without an active administrator. Reference: ref-adm"));
@@ -101,7 +101,7 @@ public sealed class OrganisationPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=new-position]"));
 
         page.Find("[data-testid=new-position]").Click();
-        page.Find("[data-testid=save-position]").Click();
+        page.WaitForElement("[data-testid=save-position]").Click();
 
         page.WaitForAssertion(() => page.Find("[data-testid=position-form-error]").TextContent.ShouldContain("2 to 30 letters"));
         _identity.PositionsCreated.ShouldBe(0);
@@ -114,7 +114,7 @@ public sealed class OrganisationPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=create-account]").ShouldHaveSingleItem());
 
         page.Find("[data-testid=create-account]").Click();
-        page.Find("[data-testid=account-form]").TextContent.ShouldContain("roles of the position Accountant");
+        page.WaitForElement("[data-testid=account-form]").TextContent.ShouldContain("roles of the position Accountant");
         page.Find("input[data-testid=account-user-name], [data-testid=account-user-name] input").Change("ona.z");
         page.Find("input[data-testid=account-password], [data-testid=account-password] input").Change("short");
         page.Find("[data-testid=save-account]").Click();
@@ -133,7 +133,7 @@ public sealed class OrganisationPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=leave-employee]").Count.ShouldBe(2));
 
         page.FindAll("[data-testid=leave-employee]")[0].Click();
-        page.Find("[data-testid=leave-form]").TextContent.ShouldContain("within 30 seconds");
+        page.WaitForElement("[data-testid=leave-form]").TextContent.ShouldContain("within 30 seconds");
         page.Find("input[data-testid=left-on], [data-testid=left-on] input").Change("2026-12-31");
         page.Find("[data-testid=confirm-leave]").Click();
 

@@ -45,7 +45,7 @@ public sealed class PartAnaloguesPanelTests : ClientTestContext
         panel.WaitForAssertion(() => panel.FindAll("[data-testid=analogue-remove]").Count.ShouldBe(2));
 
         panel.FindAll("[data-testid=analogue-remove]")[0].Click();
-        panel.Find("[data-testid=analogue-remove-yes]").Click();
+        panel.WaitForElement("[data-testid=analogue-remove-yes]").Click();
         panel.WaitForAssertion(() => panel.Find("[data-testid=analogues-error]").TextContent.ShouldContain("Give a reason"));
         _inventory.Removed.ShouldBeEmpty("no request without the user's reason");
 
