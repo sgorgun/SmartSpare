@@ -69,6 +69,10 @@ public sealed class AppPoliciesTests
         ("7j2: warehouse catalogue", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Inventory.Warehouse.Create, Permissions.Inventory.Warehouse.Edit, Permissions.Inventory.Warehouse.Archive]),
         ("7k2: read suppliers", [.. AppRoles.All], [Permissions.Procurement.Supplier.View]),
         ("7k2: supplier catalogue", [AppRoles.Administrator], [Permissions.Procurement.Supplier.Create, Permissions.Procurement.Supplier.Archive]),
+        ("7l1b: read customers, names masked", [.. AppRoles.All], [Permissions.Fleet.Customer.View]),
+        ("7l1b: customer maintenance with personal data", [AppRoles.Administrator, AppRoles.ServiceEngineer],
+            [Permissions.Fleet.Customer.Create, Permissions.Fleet.Customer.Edit, Permissions.Fleet.Customer.Archive, Permissions.Fleet.Customer.ViewPersonalData]),
+        ("7l1b: customer anonymisation", [AppRoles.Administrator], [Permissions.Fleet.Customer.Anonymise]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

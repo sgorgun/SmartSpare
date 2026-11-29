@@ -202,7 +202,7 @@ Security is layered: browser → BFF → services → database, and each layer c
   - in Azure, Managed Identity per service and Microsoft Entra authentication to PostgreSQL;
   - everything else (token signing key, CloudAMQP URL, Grafana Cloud token, alerting tokens) in Key Vault;
   - locally, user-secrets.
-- **Personal data** — already in the database: customer pseudonymisation, masking, GDPR anonymisation, immutable audit with 180-day retention. Telemetry is filtered so it carries no personal data (ADR 0018).
+- **Personal data** — in the database: pseudonymised ERP customer ids, masking (the reporting role reads personal data only through masked views; customers' names are masked in the API and `fleet.v_customer` without `Fleet.Customer.ViewPersonalData`, STAGE_7_PLAN 14.5), GDPR anonymisation of employees, supplier contacts and customers, personal columns kept out of the audit trail and of events, immutable audit with 180-day retention. Telemetry is filtered so it carries no personal data (ADR 0018).
 - **Web protection** — in the BFF: HTTPS and HSTS, CSP headers, antiforgery, rate limiting on sign-in and import, forwarded headers from the platform's proxy only (#48), upload size limits.
 - **Supply chain** — Dependabot, NuGet Audit, container image scanning in CI.
 
@@ -266,7 +266,7 @@ Tests follow the pyramid and run in CI on every pull request.
 | Unit | xUnit + Shouldly/AwesomeAssertions | Domain: states, invariants, calculations |
 | Integration | Testcontainers (real PostgreSQL 17) + WebApplicationFactory on the single host | Endpoints, migrations, triggers, Outbox, cookie and internal-token authentication |
 | Topology | Testcontainers (PostgreSQL, RabbitMQ) + gateway and two services | Routing through the gateway, `/internal` never routed (route-table test), internal token, an event round trip over RabbitMQ |
-| Database | 216 SQL assertions + concurrency test | Stock, locking, permissions, audit, session context, schema boundaries, service-kit reservation |
+| Database | 229 SQL assertions + concurrency test | Stock, locking, permissions, audit, session context, schema boundaries, service-kit reservation |
 | Architecture | NetArchTest | Module and layer boundaries, no topology concerns in modules |
 | UI components | bUnit | Forms, validation, status display |
 | End-to-end | Playwright | UC01, UC02 on desktop and tablet |

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSpare.Modules.Fleet.Domain.Customers;
 using SmartSpare.Modules.Fleet.Domain.Machines;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

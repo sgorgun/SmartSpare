@@ -136,6 +136,141 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Customers.Customer", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("AnonymisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anonymised_at")
+                        .HasColumnOrder(9)
+                        .HasComment("When fleet.anonymise_customer erased the personal data; an anonymised customer is never changed again (SS503).");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(11);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(12)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("customer_code")
+                        .HasColumnOrder(1)
+                        .HasComment("Pseudonymous business key, e.g. CUST-000007; never changes after creation.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the record was created.");
+
+                    b.Property<byte[]>("ErpRefHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("erp_ref_hash")
+                        .HasColumnOrder(2)
+                        .HasComment("HMAC-SHA256 of the ERP customer id (util.pseudonymise); allows matching re-imports without storing the id. Erased by anonymisation.");
+
+                    b.Property<decimal?>("FarmSizeHa")
+                        .HasColumnType("numeric(8,1)")
+                        .HasColumnName("farm_size_ha")
+                        .HasColumnOrder(4);
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(10)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: kept on history, cannot be chosen (SS500).");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("'company'::character varying")
+                        .HasComment("company or individual (a private farmer).");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(7)
+                        .HasComment("Name of the farm or the farmer: personal data. Masked without Fleet.Customer.ViewPersonalData, left out of the audit trail; 'Anonymised Customer' after anonymisation.");
+
+                    b.Property<short>("RegionWarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("region_warehouse_id")
+                        .HasColumnOrder(3)
+                        .HasComment("Reference to inventory.warehouse.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(13)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer");
+
+                    b.HasAlternateKey("Code")
+                        .HasName("uq_customer_code");
+
+                    b.HasIndex("Code")
+                        .HasDatabaseName("ix_customer_code_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Code"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Code"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("Name")
+                        .HasDatabaseName("ix_customer_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Name"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Name"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("RegionWarehouseId")
+                        .HasDatabaseName("ix_customer_region_warehouse");
+
+                    b.ToTable("customer", "fleet", t =>
+                        {
+                            t.HasComment("Machine owner: a farm company or a private farmer. The name is personal data (masked without Fleet.Customer.ViewPersonalData, never audited or published, erased by fleet.anonymise_customer); the ERP id is stored only as an HMAC.");
+
+                            t.HasCheckConstraint("ck_customer_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_customer_code", "((customer_code)::text ~ '^CUST-\\d{6}$'::text)");
+
+                            t.HasCheckConstraint("ck_customer_erp_ref_hash", "((erp_ref_hash IS NULL) OR (length(erp_ref_hash) = 32))");
+
+                            t.HasCheckConstraint("ck_customer_farm_size", "((farm_size_ha IS NULL) OR (farm_size_ha > (0)::numeric))");
+
+                            t.HasCheckConstraint("ck_customer_kind", "((kind)::text = ANY (ARRAY['company'::text, 'individual'::text]))");
+
+                            t.HasCheckConstraint("ck_customer_name", "(length(btrim((name)::text)) >= 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Machines.EngineHoursReading", b =>
                 {
                     b.Property<long>("Id")
@@ -690,77 +825,6 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.Customer", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasColumnOrder(6)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time the record was created.");
-
-                    b.Property<string>("CustomerCode")
-                        .IsRequired()
-                        .HasColumnType("character varying(12)")
-                        .HasColumnName("customer_code")
-                        .HasColumnOrder(1);
-
-                    b.Property<byte[]>("ErpRefHash")
-                        .HasColumnType("bytea")
-                        .HasColumnName("erp_ref_hash")
-                        .HasColumnOrder(2)
-                        .HasComment("HMAC-SHA256 of the ERP customer id (util.pseudonymise); allows matching re-imports without storing the id.");
-
-                    b.Property<decimal?>("FarmSizeHa")
-                        .HasColumnType("numeric(8,1)")
-                        .HasColumnName("farm_size_ha")
-                        .HasColumnOrder(4);
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active")
-                        .HasColumnOrder(5)
-                        .HasDefaultValueSql("true")
-                        .HasComment("FALSE = deactivated, kept for history.");
-
-                    b.Property<short>("RegionWarehouseId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("region_warehouse_id")
-                        .HasColumnOrder(3)
-                        .HasComment("Reference to inventory.warehouse.");
-
-                    b.HasKey("Id")
-                        .HasName("pk_customer");
-
-                    b.HasAlternateKey("CustomerCode")
-                        .HasName("uq_customer_code");
-
-                    b.HasIndex("RegionWarehouseId")
-                        .HasDatabaseName("ix_customer_region_warehouse");
-
-                    b.ToTable("customer", "fleet", t =>
-                        {
-                            t.HasComment("Machine owner (farm). Pseudonymised: only a code and an HMAC of the ERP id are stored, no names or contacts.");
-
-                            t.HasCheckConstraint("ck_customer_code", "((customer_code)::text ~ '^CUST-\\d{6}$'::text)");
-
-                            t.HasCheckConstraint("ck_customer_erp_ref_hash", "((erp_ref_hash IS NULL) OR (length(erp_ref_hash) = 32))");
-
-                            t.HasCheckConstraint("ck_customer_farm_size", "((farm_size_ha IS NULL) OR (farm_size_ha > (0)::numeric))");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.EmployeeSnapshot", b =>
                 {
                     b.Property<Guid>("EmployeeId")
@@ -1034,7 +1098,7 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Machines.Machine", b =>
                 {
-                    b.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.Customer", null)
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Customers.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.NoAction)

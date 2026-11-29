@@ -32,7 +32,7 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
 
         var query = Search(db.Set<TRecord>().AsNoTracking().Where(r => r.IsArchived == archived), search);
         var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var ordered = sort switch
+        var ordered = (Masked && sort is "name" or "-name" ? null : sort) switch
         {
             "name" => query.OrderBy(r => r.Name).ThenBy(r => r.Code),
             "-name" => query.OrderByDescending(r => r.Name).ThenBy(r => r.Code),
@@ -41,23 +41,31 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
         };
         var items = await ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(definition.Projection)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new PagedResponse<TDto>(items, page, pageSize, total);
+        return new PagedResponse<TDto>([.. items.Select(Present)], page, pageSize, total);
     }
 
     public async Task<Result<TDto>> GetAsync(TId id, CancellationToken cancellationToken)
     {
         var dto = await db.Set<TRecord>().AsNoTracking().Where(r => r.Id.Equals(id)).Select(definition.Projection)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return dto is null ? CatalogErrors.NotFound : dto;
+        return dto is null ? CatalogErrors.NotFound : Present(dto);
     }
 
-    public async Task<IReadOnlyList<CatalogLookupItem>> LookupAsync(string? search, int limit, CancellationToken cancellationToken) =>
-        await Search(db.Set<TRecord>().AsNoTracking().Where(r => !r.IsArchived), search)
+    public async Task<IReadOnlyList<CatalogLookupItem>> LookupAsync(string? search, int limit, CancellationToken cancellationToken)
+    {
+        var items = await Search(db.Set<TRecord>().AsNoTracking().Where(r => !r.IsArchived), search)
             .OrderBy(r => r.Code).Take(Math.Clamp(limit, 1, CatalogLimits.MaxLookupLimit)).Select(definition.Lookup)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return Masked && definition.MaskLookup is { } mask ? [.. items.Select(mask)] : items;
+    }
 
     public async Task<Result<TDto>> CreateAsync(TWrite write, CancellationToken cancellationToken)
     {
+        if (Masked)
+        {
+            return CatalogErrors.PersonalDataRequired;
+        }
+
         if (await ValidateAsync(write, cancellationToken).ConfigureAwait(false) is { } invalid)
         {
             return invalid;
@@ -83,6 +91,11 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
 
     public async Task<Result<TDto>> UpdateAsync(TId id, TWrite write, uint? version, CancellationToken cancellationToken)
     {
+        if (Masked)
+        {
+            return CatalogErrors.PersonalDataRequired;
+        }
+
         if (await ValidateAsync(write, cancellationToken).ConfigureAwait(false) is { } invalid)
         {
             return invalid;
@@ -152,7 +165,7 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
     {
         var items = await db.Set<TRecord>().AsNoTracking().Where(r => !r.IsArchived).OrderBy(r => r.Code).Select(definition.Projection)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return CsvFile.Write(Csv.Columns, items.Select(Csv.ToRow));
+        return CsvFile.Write(Csv.Columns, items.Select(Present).Select(Csv.ToRow));
     }
 
     /// <summary>
@@ -165,6 +178,11 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
     /// </summary>
     public async Task<Result<CatalogImportResult>> ImportCsvAsync(string content, bool dryRun, CancellationToken cancellationToken)
     {
+        if (Masked)
+        {
+            return CatalogErrors.PersonalDataRequired;
+        }
+
         var parsed = CsvFile.Parse(content, Csv.Columns, CatalogLimits.MaxCsvRows, "MasterData.Csv");
         if (parsed.IsFailure)
         {
@@ -302,7 +320,12 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
         return Csv.Columns.Contains(name, StringComparer.Ordinal) ? name : null;
     }
 
-    private static IQueryable<TRecord> Search(IQueryable<TRecord> query, string? search)
+    /// <summary>Whether the caller sees the catalogue's personal data masked (<see cref="CatalogDefinition{TRecord, TId, TDto, TWrite}.PersonalDataPermission"/>).</summary>
+    private bool Masked => definition.PersonalDataPermission is { } permission && !user.Permissions.Contains(permission);
+
+    private TDto Present(TDto dto) => Masked && definition.Mask is { } mask ? mask(dto) : dto;
+
+    private IQueryable<TRecord> Search(IQueryable<TRecord> query, string? search)
     {
         var text = search?.Trim();
         if (string.IsNullOrEmpty(text))
@@ -312,7 +335,10 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
 
         var pattern = "%" + text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal)
             .Replace("_", @"\_", StringComparison.Ordinal) + "%";
-        return query.Where(r => EF.Functions.ILike(r.Code, pattern) || EF.Functions.ILike(r.Name, pattern));
+        // A caller who sees names masked must not find records by their real name.
+        return Masked
+            ? query.Where(r => EF.Functions.ILike(r.Code, pattern))
+            : query.Where(r => EF.Functions.ILike(r.Code, pattern) || EF.Functions.ILike(r.Name, pattern));
     }
 
     private Task<bool> CodeTakenAsync(TRecord record, string code, TId? except, CancellationToken cancellationToken)

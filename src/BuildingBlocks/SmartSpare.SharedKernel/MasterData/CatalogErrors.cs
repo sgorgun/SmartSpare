@@ -16,6 +16,9 @@ public static class CatalogErrors
     public static readonly Error CodeImmutable = Error.BusinessRule(
         "Catalog.CodeImmutable", "The code never changes after creation, for administrators too, because files, the demo data and reports refer to it.");
 
+    public static readonly Error PersonalDataRequired = Error.Forbidden(
+        "Catalog.PersonalDataRequired", "The record holds personal data that you see masked; writing it needs the permission to see personal data.");
+
     public static readonly Error InvalidPaging = Error.Validation("Catalog.InvalidPaging", "The page starts at 1 and holds 1 to 100 records.");
 
     public static readonly Error BodyRequired = Error.Validation("Catalog.BodyRequired", "Send the record as a JSON body.");

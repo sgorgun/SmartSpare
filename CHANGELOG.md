@@ -66,6 +66,14 @@ API changes an existing client must follow; each merge until the API expert revi
   `fleet.employee_snapshot`, nor the name, job title, e-mail, phone and note of `procurement.supplier_contact` (42501).
   `app_ml` lost its own grant on the two older copies. Supplier contacts are readable masked through the new
   `procurement.v_supplier_contact_masked`. The application logins read everything as before.
+- **Customers in SQL** (PR 7l1b, STAGE_7_PLAN 3.5 and 14.5): `fleet.customer.is_active` is replaced by `is_archived`,
+  `archived_at` and `archived_by`; `name` (required) and `kind` (`company` | `individual`, default `company`) are added.
+  SQL writers must give a name. The reporting role no longer reads `fleet.customer` whole: it reads every column but
+  `name` and `erp_ref_hash`, or `fleet.v_customer` with the name masked. Writes need the customer permissions and
+  `Fleet.Customer.ViewPersonalData` (SS301; archiving needs only `Fleet.Customer.Archive`); no application role may
+  update `customer_code` (42501); an archived regional hub is refused (SS500), archiving a customer with active machines
+  too (SS501), an anonymised customer is never changed (SS503), and `fleet.anonymise_customer` refuses a company (new
+  `SS504`, a personal-data rule). New endpoints under `/api/v1/fleet/customers`.
 
 ### Changed
 

@@ -1,0 +1,28 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using SmartSpare.Modules.Fleet.Infrastructure.Persistence;
+
+namespace SmartSpare.Modules.Fleet.Infrastructure.Queries;
+
+/// <summary>
+/// What still uses a customer (PR 7l1b), from <c>fleet.customer_archive_reasons</c>, the function the archive trigger
+/// calls too, so the API and the database refuse for the same reasons (SS501).
+/// </summary>
+internal static class CustomerArchiveReasons
+{
+    public static async Task<IReadOnlyList<string>> LoadAsync(FleetDbContext db, long customerId, CancellationToken cancellationToken) =>
+        (await db.Database.SqlQueryRaw<string[]>(
+                "SELECT fleet.customer_archive_reasons(@id) AS \"Value\"", new NpgsqlParameter<long>("id", customerId))
+            .SingleAsync(cancellationToken).ConfigureAwait(false)) ?? [];
+}
+
+/// <summary>The SQL behind customers' personal data that EF cannot express (STAGE_7_PLAN 14.5).</summary>
+internal sealed class CustomerFunctions(FleetDbContext db)
+{
+    /// <summary>
+    /// Erases a customer's name and ERP hash through <c>fleet.anonymise_customer</c> (SECURITY DEFINER, permission
+    /// Fleet.Customer.Anonymise, idempotent); the row, its code and its machines stay for history.
+    /// </summary>
+    public Task AnonymiseAsync(long customerId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT fleet.anonymise_customer(@id)", [new NpgsqlParameter<long>("id", customerId)], cancellationToken);
+}

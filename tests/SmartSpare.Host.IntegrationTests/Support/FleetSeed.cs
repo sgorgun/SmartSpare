@@ -44,8 +44,8 @@ internal sealed class FleetSeed(IdentityDatabaseFixture database, string tag)
         var machine = await database.ScalarAsync<long>(
             """
             WITH c AS (
-                INSERT INTO fleet.customer (customer_code, region_warehouse_id)
-                SELECT @code, w.id FROM inventory.warehouse w WHERE w.code = 'KLP' RETURNING id, region_warehouse_id)
+                INSERT INTO fleet.customer (customer_code, region_warehouse_id, name)
+                SELECT @code, w.id, 'Seed Farm' FROM inventory.warehouse w WHERE w.code = 'KLP' RETURNING id, region_warehouse_id)
             INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, home_warehouse_id, manufacture_year, commissioned_on)
             SELECT @vin, @model, c.id, oc.id, c.region_warehouse_id, 2022, current_date - 30
             FROM c, ref.operating_condition oc WHERE oc.code = 'NORMAL'

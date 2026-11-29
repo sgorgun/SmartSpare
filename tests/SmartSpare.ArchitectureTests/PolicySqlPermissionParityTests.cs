@@ -30,6 +30,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Procurement.PurchaseOrder.Cancel] = ["procurement.cancel_purchase_order"],
         [Permissions.Forecasting.Recommendation.Decide] = ["forecast.decide_recommendation"],
         [Permissions.Procurement.Supplier.Edit] = ["procurement.anonymise_supplier_contact"],
+        [Permissions.Fleet.Customer.Anonymise] = ["fleet.anonymise_customer"],
     };
 
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlySet<string>>> SqlRoles = new(ReadSqlRoleChecks);

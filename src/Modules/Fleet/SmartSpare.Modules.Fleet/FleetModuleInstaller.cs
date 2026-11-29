@@ -37,6 +37,8 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         services.AddScoped<ServiceOrderReader>();
         services.AddScoped<ServiceOrderAccess>();
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames, EmployeeNames>();
+        services.AddScoped<CustomerFunctions>();
+        SmartSpare.Infrastructure.MasterData.CatalogCsvEndpoints.AddCatalogCsvRateLimit(services);
         services.AddJob<Features.HubReferences.HubReferencePublishJob>();
         FleetDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), FleetDbContext.HistorySchema);
     }
@@ -52,5 +54,6 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         MaintenanceQueryEndpoints.Map(v1);
         RecordReadingEndpoint.Map(v1);
         ServiceOrderEndpoints.Map(v1);
+        Features.Customers.CustomerCatalog.Map(v1);
     }
 }

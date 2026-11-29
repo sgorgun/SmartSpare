@@ -31,3 +31,17 @@ The first catalogue is the adjustment reasons: every new stock adjustment names 
 ## Amendment (ADR 0029 amendment 2, PR 7j1c)
 
 The history first named the people through a synchronous call to Identity (`IEmployeeDirectory.FindAccountOwnersAsync`). Now each module that shows history keeps a read-only copy of Identity's employees, fed by `EmployeeDirectoryChanged`, and implements `IActorNames` over it: Inventory since PR 7j1c, Fleet and Procurement when their catalogues need it.
+
+## Amendment (STAGE_7_PLAN 14.5, PR 7l1b): personal data in a catalogue
+
+Customers are the first catalogue whose name is personal data. A definition can now name a `PersonalDataPermission` with a `Mask` for its records and a `MaskLookup` for its lookup entries. For a caller without the permission, the mechanism:
+- masks every record that leaves the catalogue: list, detail, the responses of archive and restore, and the CSV export;
+- masks every lookup entry;
+- searches the code only and sorts `name` by code, so a masked name cannot be found out;
+- refuses create, update and import with 403 `Catalog.PersonalDataRequired`, because a masked name sent back would overwrite the real one. Archive and restore stay allowed.
+
+The catalogue keeps the personal columns out of the audit trail (`audit.trg_row_audit` arguments) and out of every event, so the history and the outboxes never hold them. The database twins are the catalogue's own:
+- column grants that hide the personal columns from `app_read`;
+- a masked view;
+- a write trigger requiring the same permission;
+- an anonymisation function.
