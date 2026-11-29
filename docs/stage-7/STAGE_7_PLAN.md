@@ -561,6 +561,12 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k3c1 (coverage plan 12.3):**
+- **Pure checks:** `WarehouseRouteCsv.Check` and `PartAnalogueCsv.Check` check every row against loaded data without the database. Open transfers come per pair from one query, `WarehouseRouteHandler.OpenTransfersByPairAsync`. `PartKey` and `PartKeys` became internal records.
+- **Unit tests:** `CatalogCsvRuleTests` (19), covering references, archived records, duplicates, open transfers (`IN_USE`), retyping (`RETYPE`) and the analogue rules.
+- **Coverage:** 70.6 % → 72.0 % (5,784 of 8,024 lines). The gate is at 71 in `tools/check.sh`, the gate action comment and the README.
+- **SQL suite line:** "Database rules: 204 SQL assertions + concurrency test" is printed next to the gate and added to the CI step summary. The count is read from `tools/verify_database.sh`.
+
 **As built, 7k3b (part of #164; ADR 0030 amendment 2):**
 - **Part-supplier CSV:** `/api/v1/procurement/supplier-parts/csv` (template, export, import with dry run), by supplier code, brand and OEM number from Procurement's part copy.
   - A row creates a part supplier or changes its conditions.
@@ -1016,6 +1022,43 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 2. **Annotated tag `review-2026-12-01`** on a green `main`, after that PR. It is not a release, and the CHANGELOG gets no version.
 3. **Report** the tag and the README diff to the product owner, who notifies the experts.
 
+### 12.3 Unit-test coverage plan (product owner, 29 November 2026)
+
+**Why.** Business-logic unit coverage fell from 80.1 % (v0.6.0, 2,983 of 3,722 lines) to 70.6 % (after #237, 5,658 of 8,006). Coverable lines more than doubled, and the new stage 7 code came in at about 62 %, because most of its tests are integration tests.
+
+Uncovered lines grew by 1,609: Inventory +720, Identity +487, Procurement +325. The largest blocks are:
+- Identity's employee, position and role administration handlers;
+- the Inventory CSV importers;
+- the route, analogue and responsibles handlers;
+- the Procurement part-supplier and price handlers.
+
+The 2,348 uncovered lines split into:
+- about 1,310 lines of orchestration covered by host integration tests;
+- 425 lines of Identity administration where rules sit inside handlers;
+- 308 lines of domain, validators and contracts;
+- 189 lines of CSV row rules;
+- 114 lines of catalogue-definition functions.
+
+The rules in SQL (107 functions, 101 triggers) are not in the .NET figure at all; 204 SQL assertions and the concurrency test check them.
+
+**Decisions.**
+1. **Targets:** about 72 % at the review tag, at least 75 % at the end of stage 7, at least 78 % at the 15 December freeze. The figure is reported in every PR and log entry.
+2. **Gate:** it only goes up, one point below each reached milestone, so an urgent fix during the reviews is not blocked by 0.1 %: 71 after 7k3c1, 74 at the end of stage 7, 77 at the freeze.
+3. **Coverage definition (#63) unchanged:** the catalogue definitions are tested in the modules, not `Infrastructure/MasterData`.
+4. **Identity rules:** they move into a pure policy class (7k4 and on), an architecture improvement recorded in ADR 0028. The golden access matrix stays unchanged at every step.
+5. **SQL suite line:** "Database rules: N SQL assertions + concurrency test" is printed next to the gate output and shown in the README.
+
+**Plan, spread over the remaining PRs.** Each PR brings its own new code in at 80 % or more.
+
+| PR | Unit tests of decision logic | About |
+|---|---|---|
+| 7k3c1 | CSV row rules of warehouse routes and part analogues | +130 |
+| 7k3c2 | Lead-time policy and resolution | new code |
+| 7k3d | Catalogue-definition functions; responsibility domain classes | +120 |
+| 7k4 | Identity policy, part 1: positions and roles | +100 |
+| 7l–7n | Identity policy, part 2: employees and accounts; `Role`, `Employee` and Fleet domain gaps | +150 |
+| 7o, 7p, stage 8 | New code; Procurement handler guards | rest |
+
 ## 13. Exit criteria, risk, dates and the cut order
 
 ### 13.1 Exit criteria for v0.7.0
@@ -1162,7 +1205,8 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
     *Split of 7k3 (29 November 2026, after #232):*
     - **7k3a:** part suppliers and prices through the API, with the database rules.
     - **7k3b:** CSV of part suppliers and prices.
-    - **7k3c:** the lead-time policy, the events, Forecasting's copies, `ILeadTimes` and the publish job (#85).
+    - **7k3c1:** the coverage catch-up of 12.3: the CSV row rules of Inventory as pure checks with unit tests, the SQL suite line next to the gate, the gate at 71.
+    - **7k3c2:** the lead-time policy, the events, Forecasting's copies, `ILeadTimes` and the publish job (#85).
     - **7k3d:** the screens: suppliers with contacts, part suppliers and prices.
 
     *Revised after 7k1 (28 November 2026):* the responsibles pattern lives in Inventory, so Procurement needs an employee copy of its own, both for record history names and for responsibles. **7k2** therefore also builds that copy (ADR 0029 amendment 2), and supplier responsibles move to **7k4**.
