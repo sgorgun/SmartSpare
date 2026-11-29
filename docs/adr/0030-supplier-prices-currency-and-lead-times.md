@@ -79,3 +79,11 @@ PR 7o (purchase orders, #168) builds this: the approval answer carries the price
 2. **The wrong price stays in history for its period.** The days it was in effect keep it, so a purchase-order line created on those days still explains its price. Both rows are audited (`audit.audit_log`, who and when).
 3. **The price screen says so.** Next to the price history, the screen (PR 7k3d) shows a short hint: "A price in effect cannot be changed. To correct it, add a new price from today; the old one stays in the history for the days it applied."
 4. **The CSV import follows the same rule** (PR 7k3b). A different price on a day that already has one is a row error that tells the user to add a new price from today.
+
+## Amendment (product owner, 29 November 2026, PR 7l1c): contact persons masked
+
+Contact persons follow the one masking rule (ADR 0025 amendment of the same day):
+- **Masked form:** without `Procurement.Supplier.ViewPersonalData`, the name is shown as initials ("J. P."). Job title, e-mail, phone and note are hidden.
+- **Default holders:** administrators, brand managers and inventory planners (whoever creates purchase orders contacts suppliers), and the Superadministrator through "every permission".
+- **Editing:** adding or changing a contact needs `Procurement.Supplier.Edit` together with this permission, in the API (403 `Catalog.PersonalDataRequired`) and in the database (`trg_contact_personal_data`, SS301).
+- **Reporting:** `procurement.v_supplier_contact_masked` follows the rule through `util.mask_*`.

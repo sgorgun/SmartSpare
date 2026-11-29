@@ -196,6 +196,9 @@ public static class Permissions
             public const string Create = "Procurement.Supplier.Create";
             public const string Edit = "Procurement.Supplier.Edit";
             public const string Archive = "Procurement.Supplier.Archive";
+
+            /// <summary>Contact persons unmasked (personal data, STAGE_7_PLAN 14.7); editing contacts needs it with <see cref="Edit"/>.</summary>
+            public const string ViewPersonalData = "Procurement.Supplier.ViewPersonalData";
         }
     }
 
@@ -304,6 +307,7 @@ public static class Permissions
         P(Fleet.Machine.Create, 83, "Register customer machines."),
         P(Fleet.Machine.Edit, 84, "Change customer machines and set them active or inactive."),
         P(Fleet.Machine.Archive, 85, "Decommission (archive) or restore customer machines."),
+        P(Procurement.Supplier.ViewPersonalData, 86, "See supplier contact persons unmasked (personal data)."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

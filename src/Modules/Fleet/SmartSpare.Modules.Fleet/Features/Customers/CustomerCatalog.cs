@@ -32,8 +32,9 @@ internal static class CustomerCatalog
 {
     public const string Rules =
         "Permissions Fleet.Customer.View to read and .Create, .Edit, .Archive to change (default roles: every role reads; service engineers and "
-        + "administrators change). The name is personal data: without Fleet.Customer.ViewPersonalData it is masked (e.g. 'J. P***', nameMasked true), "
-        + "search matches the code only, sorting by name sorts by code, and creating, changing or importing customers is refused "
+        + "administrators change). A private farmer's name is personal data: without Fleet.Customer.ViewPersonalData it is shown as the code and the "
+        + "initials (e.g. 'CUST-000142 · J. P.', nameMasked true); a company's name is not personal data and is shown as it is. Without the permission, "
+        + "search matches the code and companies' names, sorting by name sorts by code, and creating, changing or importing customers is refused "
         + "(403 Catalog.PersonalDataRequired); the database checks the same permissions (SS301). The code never changes. An archived regional hub "
         + "cannot be chosen (422 SS500). A customer with active machines cannot be archived (409 SS501). An anonymised customer cannot be changed "
         + "(422 Fleet.CustomerAnonymised).";
@@ -57,7 +58,8 @@ internal static class CustomerCatalog
         IdOf = c => c.Id.ToString(CultureInfo.InvariantCulture),
         Lookup = c => new CatalogLookupItem(c.Id, c.Code, c.Name, c.Kind == CustomerKind.Individual ? CustomerKinds.Individual : CustomerKinds.Company),
         Mask = Mask,
-        MaskLookup = item => item with { Name = CustomerName.Mask(item.Name) },
+        MaskLookup = item => item.Detail == CustomerKinds.Individual ? item with { Name = CustomerName.Mask(item.Code, item.Name, CustomerKind.Individual) } : item,
+        MaskedSearchFilter = pattern => c => EF.Functions.ILike(c.Code, pattern) || (c.Kind == CustomerKind.Company && EF.Functions.ILike(c.Name, pattern)),
         NormaliseCode = Customer.NormaliseCode,
         CodeFixedForEveryone = true,
         Create = w => Profile(w) is { IsSuccess: true } profile ? Customer.Create(w.Code, w.Name, profile.Value) : Customer.InvalidKind,
@@ -67,14 +69,21 @@ internal static class CustomerCatalog
         Validator = new CustomerWriteValidator(),
         Csv = new CatalogCsv<CustomerDto, CustomerWrite>
         {
-            Columns = ["code", "name", "kind", "region_warehouse_id", "farm_size_ha"],
-            ToRow = c => [c.Code, c.Name, c.Kind, c.RegionWarehouseId.ToString(CultureInfo.InvariantCulture),
+            // The hub by its code, which never changes, so a file can rely on it (product owner, 29 November 2026).
+            Columns = ["code", "name", "kind", "region_warehouse_code", "farm_size_ha"],
+            LoadReferences = async (services, cancellationToken) =>
+            {
+                var hubs = await services.GetRequiredService<FleetDbContext>().Set<WarehouseSnapshot>().AsNoTracking()
+                    .Select(w => new { w.Code, w.WarehouseId }).ToListAsync(cancellationToken).ConfigureAwait(false);
+                return new CsvReferences().With(Hubs, hubs.Select(w => new KeyValuePair<string, long>(w.Code, w.WarehouseId)));
+            },
+            ToRowWithReferences = (c, references) => [c.Code, c.Name, c.Kind, references.Code(Hubs, c.RegionWarehouseId),
                 c.FarmSizeHa?.ToString(CultureInfo.InvariantCulture) ?? string.Empty],
-            FromRow = row => new CustomerWrite(
+            FromRowWithReferences = (row, references) => new CustomerWrite(
                 row.Text("code") ?? string.Empty, row.Text("name") ?? string.Empty, row.Text("kind") ?? string.Empty,
-                short.TryParse(row.Text("region_warehouse_id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var hub) ? hub : (short)0,
+                (short)(references.Resolve(row, "region_warehouse_code", Hubs) ?? 0),
                 decimal.TryParse(row.Text("farm_size_ha"), NumberStyles.Number, CultureInfo.InvariantCulture, out var size) ? size : null),
-            ExampleRow = ["CUST-000007", "Žalioji Lanka ŽŪB", "company", "3", "1250.5"],
+            ExampleRow = ["CUST-000007", "Žalioji Lanka ŽŪB", "company", "KLP", "1250.5"],
         },
         FieldLabels = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -90,11 +99,15 @@ internal static class CustomerCatalog
         LookupExample = new CatalogLookupItem(7, "CUST-000007", "Žalioji Lanka ŽŪB", CustomerKinds.Company),
     };
 
-    /// <summary>The customer as a caller without the personal-data permission sees it.</summary>
+    /// <summary>Reference set of the CSV: Fleet's warehouse copy, hub code ↔ id.</summary>
+    private const string Hubs = "hub";
+
+    /// <summary>The customer as a caller without the personal-data permission sees it: a company as it is, a private farmer masked.</summary>
     public static CustomerDto Mask(CustomerDto customer)
     {
         ArgumentNullException.ThrowIfNull(customer);
-        return customer with { Name = CustomerName.Mask(customer.Name), NameMasked = true };
+        var kind = customer.Kind == CustomerKinds.Individual ? CustomerKind.Individual : CustomerKind.Company;
+        return CustomerName.IsMasked(kind) ? customer with { Name = CustomerName.Mask(customer.Code, customer.Name, kind), NameMasked = true } : customer;
     }
 
     public static void Map(IEndpointRouteBuilder v1)

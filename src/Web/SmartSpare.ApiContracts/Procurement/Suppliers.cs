@@ -52,7 +52,8 @@ public sealed record SupplierContactDto(
     [property: Description("Phone number, if known.")] string? Phone,
     [property: Description("Free note, if any.")] string? Note,
     [property: Description("When the personal data was erased; an anonymised contact cannot be changed.")] DateTimeOffset? AnonymisedAt,
-    [property: Description("Concurrency version; send it back as If-Match.")] string Version);
+    [property: Description("Concurrency version; send it back as If-Match.")] string Version,
+    [property: Description("True when the caller lacks Procurement.Supplier.ViewPersonalData: the name is initials (J. P.) and job title, e-mail, phone and note are hidden.")] bool Masked = false);
 
 /// <summary>Body of adding or changing a contact person.</summary>
 [Description("A contact person to add or change.")]

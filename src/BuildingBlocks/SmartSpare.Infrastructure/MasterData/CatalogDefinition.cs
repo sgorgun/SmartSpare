@@ -117,6 +117,12 @@ public sealed record CatalogDefinition<TRecord, TId, TDto, TWrite>
     /// <summary>The lookup entry as a caller without <see cref="PersonalDataPermission"/> sees it.</summary>
     public Func<CatalogLookupItem, CatalogLookupItem>? MaskLookup { get; init; }
 
+    /// <summary>
+    /// What a search text matches for a caller who sees personal data masked, given the LIKE pattern; it must never match
+    /// a masked value (customers: the code, and the name of companies, which is not personal data). None: the code only.
+    /// </summary>
+    public Func<string, Expression<Func<TRecord, bool>>>? MaskedSearchFilter { get; init; }
+
     /// <summary>CSV template, export and import (STAGE_7_PLAN 2.6); none: the catalogue has no CSV endpoints.</summary>
     public CatalogCsv<TDto, TWrite>? Csv { get; init; }
 

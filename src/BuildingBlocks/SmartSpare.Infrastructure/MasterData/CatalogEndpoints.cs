@@ -126,14 +126,14 @@ public static class CatalogEndpoints
             .RequireAuthorization(d.ViewPermission)
             .WithName($"Get{d.OperationNoun}History")
             .WithSummary($"Returns the change history of one {d.Noun}.")
-            .WithDescription("Newest first: when, who (first name and initial; none for the system), what changed (field, old and new value) and the reason given.")
+            .WithDescription("Newest first: when, who (initials, e.g. R. K.; none for the system), what changed (field, old and new value) and the reason given.")
             .Produces<PagedResponse<RecordHistoryEntry>>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<RecordHistoryEntry>(
-                [new RecordHistoryEntry(new DateTimeOffset(2026, 12, 1, 9, 30, 0, TimeSpan.Zero), "changed", "Rasa K.", [new RecordChange("Name", "Damaged", "Damaged in storage")], null)],
+                [new RecordHistoryEntry(new DateTimeOffset(2026, 12, 1, 9, 30, 0, TimeSpan.Zero), "changed", "R. K.", [new RecordChange("Name", "Damaged", "Damaged in storage")], null)],
                 1, CatalogLimits.DefaultHistoryPageSize, 1));
 
         module.MapPost(d.Route, async (HttpContext http, CancellationToken cancellationToken) =>

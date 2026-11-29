@@ -66,6 +66,18 @@ API changes an existing client must follow; each merge until the API expert revi
   `fleet.employee_snapshot`, nor the name, job title, e-mail, phone and note of `procurement.supplier_contact` (42501).
   `app_ml` lost its own grant on the two older copies. Supplier contacts are readable masked through the new
   `procurement.v_supplier_contact_masked`. The application logins read everything as before.
+- **One masking rule** (PR 7l1c, STAGE_7_PLAN 14.7):
+  - `util.mask_name` now gives initials ("J. P." instead of "J. P***"), and `util.mask_email` and `util.mask_phone` return
+    NULL (fully hidden). Every masked view follows: `iam.v_employee_masked`, `iam.v_app_user_masked`,
+    `audit.v_audit_log_masked`, `procurement.v_supplier_contact_masked` and `fleet.v_customer`.
+  - Record history names people by initials (`actor` "R. K." instead of "Rasa K.").
+  - Customers: a company's name is no longer masked; a private farmer's is "CUST-000142 · J. P." in the API, the CSV export
+    and `fleet.v_customer`.
+  - Supplier contacts are masked (initials; job title, e-mail, phone and note hidden; `masked` true) without the new
+    `Procurement.Supplier.ViewPersonalData`. Adding or changing a contact needs it too (403 `Catalog.PersonalDataRequired`;
+    SS301 in the database).
+- **Customer CSV** (PR 7l1c): the column `region_warehouse_id` is replaced by `region_warehouse_code`; an unknown code is
+  an UNKNOWN_REF row error.
 - **Customers in SQL** (PR 7l1b, STAGE_7_PLAN 3.5 and 14.5): `fleet.customer.is_active` is replaced by `is_archived`,
   `archived_at` and `archived_by`; `name` (required) and `kind` (`company` | `individual`, default `company`) are added.
   SQL writers must give a name. The reporting role no longer reads `fleet.customer` whole: it reads every column but

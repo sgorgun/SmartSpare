@@ -111,23 +111,23 @@ public sealed class CustomerTests
         customer.Name.ShouldBe(Customer.AnonymisedName);
     }
 
-    /// <summary>The same results as <c>util.mask_name</c> (its documented example and the T03 assertion).</summary>
+    /// <summary>The one masking rule (plan 14.7): a private farmer as code and initials, a company as it is.</summary>
     [Theory]
-    [InlineData("Tomas Radzevičius", "T. R***")]
-    [InlineData("Petras Kazlauskas", "P. K***")]
-    [InlineData("Žalioji Lanka ŽŪB", "Ž. L*** Ž***")]
-    [InlineData("  Ona   Butkus ", "O. B***")]
-    [InlineData("Agro", "A.")]
-    [InlineData("Anonymised Customer", "A. C***")]
-    public void A_masked_name_keeps_only_the_initials(string name, string masked) => CustomerName.Mask(name).ShouldBe(masked);
+    [InlineData("Petras Kazlauskas", true, "CUST-000003 · P. K.")]
+    [InlineData("  Ona   Butkus ", true, "CUST-000003 · O. B.")]
+    [InlineData("Žalioji Lanka ŽŪB", false, "Žalioji Lanka ŽŪB")]
+    public void A_private_farmer_is_masked_to_code_and_initials_and_a_company_is_not(string name, bool individual, string shown) =>
+        CustomerName.Mask("CUST-000003", name, individual ? CustomerKind.Individual : CustomerKind.Company).ShouldBe(shown);
 
     [Fact]
     public void Masking_a_record_also_says_so()
     {
         var customer = new CustomerDto(7, "CUST-000007", "Jonas Petraitis", false, CustomerKinds.Individual, 3, null, null, false, "1");
 
-        CustomerCatalog.Mask(customer).ShouldBe(customer with { Name = "J. P***", NameMasked = true });
-        CustomerCatalog.Definition.MaskLookup!(new CatalogLookupItem(7, "CUST-000007", "Jonas Petraitis", CustomerKinds.Individual)).Name.ShouldBe("J. P***");
+        CustomerCatalog.Mask(customer).ShouldBe(customer with { Name = "CUST-000007 · J. P.", NameMasked = true });
+        CustomerCatalog.Mask(customer with { Kind = CustomerKinds.Company }).ShouldBe(customer with { Kind = CustomerKinds.Company });
+        CustomerCatalog.Definition.MaskLookup!(new CatalogLookupItem(7, "CUST-000007", "Jonas Petraitis", CustomerKinds.Individual)).Name.ShouldBe("CUST-000007 · J. P.");
+        CustomerCatalog.Definition.MaskLookup!(new CatalogLookupItem(8, "CUST-000008", "Agro Vilnis ŽŪB", CustomerKinds.Company)).Name.ShouldBe("Agro Vilnis ŽŪB");
     }
 
     [Fact]
