@@ -91,11 +91,33 @@ internal sealed class PartAnalogueCsv(InventoryDbContext db, IUnitOfWork<Invento
     {
         var parts = await PartKeysAsync(cancellationToken).ConfigureAwait(false);
         var links = await db.Set<PartAnalogue>().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var check = Check(file, parts, links, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), user.UserId);
+        db.AddRange(check.Created);
+
+        var withinGate = check.Errors.Select(e => e.Line).Distinct().Count() <= file.Rows.Count * CatalogLimits.CsvErrorGate;
+        if (withinGate)
+        {
+            // Saved even for a dry run, so the database's own rules answer the preview as they will the commit.
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return new CatalogImportResult(dryRun, withinGate && !dryRun, file.Rows.Count, check.Created.Count, check.Updated, check.Unchanged, check.Errors);
+    }
+
+    /// <summary>
+    /// Checks every row against the loaded parts and links, without the database: changes the tracked links' details and
+    /// returns the new links, with the rules of the API (#63 coverage plan, PR 7k3c1).
+    /// </summary>
+    public static AnalogueImport Check(CsvFile.Parsed file, PartKeys parts, IReadOnlyList<PartAnalogue> links, DateOnly today, Guid? userId)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(links);
         var facts = links.Select(l => new AnalogueLinkFact(l.Id, l.PartId, l.AnaloguePartId, l.LinkType)).ToList();
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var seenPairs = new Dictionary<(long, long), int>();
         var errors = new List<CatalogImportError>();
-        int created = 0, updated = 0, unchanged = 0;
+        var newLinks = new List<PartAnalogue>();
+        int updated = 0, unchanged = 0;
 
         foreach (var (line, values) in file.Rows)
         {
@@ -124,7 +146,7 @@ internal sealed class PartAnalogueCsv(InventoryDbContext db, IUnitOfWork<Invento
             }
 
             var type = PartAnalogueHandler.LinkType(typeText!);
-            var candidate = PartAnalogue.Create(part.Value, analogue.Value, type, factor, validFrom, note, user.UserId);
+            var candidate = PartAnalogue.Create(part.Value, analogue.Value, type, factor, validFrom, note, userId);
             if (candidate.IsFailure)
             {
                 errors.Add(new CatalogImportError(line, candidate.Error.Code == "SS502" ? AnalogueOemPartNumber : ScalingFactor, "RULE", candidate.Error.Description));
@@ -140,7 +162,7 @@ internal sealed class PartAnalogueCsv(InventoryDbContext db, IUnitOfWork<Invento
             }
 
             seenPairs[pair] = line;
-            var existing = links.Find(l => Math.Min(l.PartId, l.AnaloguePartId) == pair.Item1 && Math.Max(l.PartId, l.AnaloguePartId) == pair.Item2);
+            var existing = links.FirstOrDefault(l => Math.Min(l.PartId, l.AnaloguePartId) == pair.Item1 && Math.Max(l.PartId, l.AnaloguePartId) == pair.Item2);
             if (existing is not null)
             {
                 if (existing.LinkType != link.LinkType || existing.PartId != link.PartId)
@@ -175,19 +197,11 @@ internal sealed class PartAnalogueCsv(InventoryDbContext db, IUnitOfWork<Invento
             }
 
             facts.Add(new AnalogueLinkFact(-line, link.PartId, link.AnaloguePartId, link.LinkType));
-            db.Add(link);
-            created++;
+            newLinks.Add(link);
         }
 
         errors.Sort((a, b) => a.Line.CompareTo(b.Line));
-        var withinGate = errors.Select(e => e.Line).Distinct().Count() <= file.Rows.Count * CatalogLimits.CsvErrorGate;
-        if (withinGate)
-        {
-            // Saved even for a dry run, so the database's own rules answer the preview as they will the commit.
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        return new CatalogImportResult(dryRun, withinGate && !dryRun, file.Rows.Count, created, updated, unchanged, errors);
+        return new AnalogueImport(errors, newLinks, updated, unchanged);
     }
 
     private static long? Resolve(CsvRow row, PartKeys parts, string brandColumn, string oemColumn)
@@ -226,10 +240,16 @@ internal sealed class PartAnalogueCsv(InventoryDbContext db, IUnitOfWork<Invento
     private static string TypeName(AnalogueLinkType type) =>
         type == AnalogueLinkType.Supersedes ? AnalogueLinkTypes.Supersedes : AnalogueLinkTypes.Interchangeable;
 
-    private sealed record PartKey(long Id, string Brand, string Oem, bool IsArchived);
-
-    private sealed record PartKeys(Dictionary<long, PartKey> ById, Dictionary<(string Brand, string Oem), PartKey> ByKey);
 }
+
+/// <summary>A part as the analogue CSV names it: brand code and OEM number.</summary>
+internal sealed record PartKey(long Id, string Brand, string Oem, bool IsArchived);
+
+/// <summary>The parts by id and by brand and OEM number.</summary>
+internal sealed record PartKeys(Dictionary<long, PartKey> ById, Dictionary<(string Brand, string Oem), PartKey> ByKey);
+
+/// <summary>What an analogue import does: row errors, new links and the counts.</summary>
+internal sealed record AnalogueImport(List<CatalogImportError> Errors, List<PartAnalogue> Created, int Updated, int Unchanged);
 
 /// <summary>The CSV endpoints of part analogues, in the catalogue CSV shape (template, export, import with a dry run).</summary>
 internal static class PartAnalogueCsvEndpoints

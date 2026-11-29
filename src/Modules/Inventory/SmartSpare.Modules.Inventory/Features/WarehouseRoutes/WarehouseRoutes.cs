@@ -141,6 +141,13 @@ internal sealed class WarehouseRouteHandler(InventoryDbContext db, IUnitOfWork<I
     }
 
     /// <summary>Open transfers between the pair in this direction; the trigger counts the same.</summary>
+    /// <summary>Open transfers per (from, to) pair, for the CSV import's check.</summary>
+    internal static async Task<Dictionary<(short From, short To), int>> OpenTransfersByPairAsync(InventoryDbContext db, CancellationToken cancellationToken) =>
+        (await db.Set<TransferOrder>().AsNoTracking().Where(t => Open.Contains(t.Status))
+            .GroupBy(t => new { t.FromWarehouseId, t.ToWarehouseId }).Select(g => new { g.Key.FromWarehouseId, g.Key.ToWarehouseId, Count = g.Count() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+        .ToDictionary(x => (x.FromWarehouseId, x.ToWarehouseId), x => x.Count);
+
     internal static Task<int> OpenTransfersAsync(InventoryDbContext db, short from, short to, CancellationToken cancellationToken) =>
         db.Set<TransferOrder>().AsNoTracking().CountAsync(t => t.FromWarehouseId == from && t.ToWarehouseId == to && Open.Contains(t.Status), cancellationToken);
 
