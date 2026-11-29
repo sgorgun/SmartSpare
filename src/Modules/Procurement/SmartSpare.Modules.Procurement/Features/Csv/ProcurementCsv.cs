@@ -76,18 +76,18 @@ internal static class ProcurementCsv
     /// first save and is saved too: changes that need the first ones in the database before them.
     /// </summary>
     public static async Task<CatalogImportResult> FinishAsync(
-        ProcurementDbContext db, CsvFile.Parsed file, List<CatalogImportError> errors, (int Created, int Updated, int Unchanged) counts,
+        IUnitOfWork unitOfWork, CsvFile.Parsed file, List<CatalogImportError> errors, (int Created, int Updated, int Unchanged) counts,
         Action? secondPass, CancellationToken cancellationToken)
     {
         errors.Sort((a, b) => a.Line.CompareTo(b.Line));
         var withinGate = errors.Select(e => e.Line).Distinct().Count() <= file.Rows.Count * CatalogLimits.CsvErrorGate;
         if (withinGate)
         {
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             if (secondPass is not null)
             {
                 secondPass();
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             }
         }
 

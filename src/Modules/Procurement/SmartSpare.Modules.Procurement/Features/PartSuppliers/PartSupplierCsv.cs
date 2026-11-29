@@ -4,7 +4,9 @@ using SmartSpare.ApiContracts.MasterData;
 using SmartSpare.Infrastructure.Csv;
 using SmartSpare.Infrastructure.MasterData;
 using SmartSpare.Modules.Procurement.Domain.Suppliers;
+using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Features.Csv;
+using SmartSpare.Modules.Procurement.Features.LeadTimes;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 
 namespace SmartSpare.Modules.Procurement.Features.PartSuppliers;
@@ -15,7 +17,7 @@ namespace SmartSpare.Modules.Procurement.Features.PartSuppliers;
 /// true makes it the part's primary supplier (the previous one is demoted) and false demotes it. An import never archives
 /// or restores (that is done on the screen), and an archived part supplier in the file is an error.
 /// </summary>
-internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
+internal sealed class PartSupplierCsv(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork) : IProcurementCsv
 {
     public const string SupplierPartNumber = "supplier_part_number";
     public const string Moq = "moq";
@@ -58,12 +60,15 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
         db.AddRange(check.Created);
 
         // One active primary per part at any moment: the first save holds the demotions, the second the promotions.
-        return await ProcurementCsv.FinishAsync(db, file, check.Errors, (check.Created.Count, check.Updated, check.Unchanged), () =>
+        return await ProcurementCsv.FinishAsync(unitOfWork, file, check.Errors, (check.Created.Count, check.Updated, check.Unchanged), () =>
         {
             foreach (var sp in check.Promoted)
             {
                 sp.MakePrimary();
             }
+
+            // Forecasting learns the primary supplier and lead time of every part the import touched (ADR 0030 decision 4).
+            LeadTimePublication.QueuePrimaries(unitOfWork, LeadTimePublication.Snapshots(check.TouchedParts, existing.Concat(check.Created)));
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -83,6 +88,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
         var primaryOf = new Dictionary<long, int>();
         var promoted = new List<SupplierPart>();
         var newRows = new List<SupplierPart>();
+        var touched = new HashSet<long>();
         var errors = new List<CatalogImportError>();
         int updated = 0, unchanged = 0;
 
@@ -144,6 +150,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
                 if (changed.Value || primaryChanged)
                 {
                     updated++;
+                    touched.Add(part.PartId);
                 }
                 else
                 {
@@ -167,6 +174,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
             }
 
             newRows.Add(candidate.Value);
+            touched.Add(part.PartId);
         }
 
         // One active primary per part at any moment: the first save demotes every other primary of a promoted part, the
@@ -177,7 +185,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
             other.Demote();
         }
 
-        return new PartSupplierImport(errors, newRows, promoted, updated, unchanged);
+        return new PartSupplierImport(errors, newRows, promoted, updated, unchanged, [.. touched.Order()]);
     }
 
     private static string Column(SmartSpare.SharedKernel.Error error) => error.Code switch
@@ -191,4 +199,5 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
 }
 
 /// <summary>What a part-supplier import does: row errors, new part suppliers, the ones to promote in the second save, and the counts.</summary>
-internal sealed record PartSupplierImport(List<CatalogImportError> Errors, List<SupplierPart> Created, List<SupplierPart> Promoted, int Updated, int Unchanged);
+internal sealed record PartSupplierImport(
+    List<CatalogImportError> Errors, List<SupplierPart> Created, List<SupplierPart> Promoted, int Updated, int Unchanged, IReadOnlyList<long> TouchedParts);

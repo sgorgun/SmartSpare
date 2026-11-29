@@ -58,6 +58,7 @@
     <Project Path="tests/SmartSpare.Host.IntegrationTests/SmartSpare.Host.IntegrationTests.csproj" />
     <Project Path="tests/SmartSpare.Infrastructure.RabbitMq.IntegrationTests/SmartSpare.Infrastructure.RabbitMq.IntegrationTests.csproj" />
     <Project Path="tests/SmartSpare.Infrastructure.UnitTests/SmartSpare.Infrastructure.UnitTests.csproj" />
+    <Project Path="tests/SmartSpare.Modules.Forecasting.UnitTests/SmartSpare.Modules.Forecasting.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Modules.Identity.IntegrationTests/SmartSpare.Modules.Identity.IntegrationTests.csproj" />
     <Project Path="tests/SmartSpare.Modules.Identity.UnitTests/SmartSpare.Modules.Identity.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Modules.Fleet.IntegrationTests/SmartSpare.Modules.Fleet.IntegrationTests.csproj" />

@@ -39,6 +39,7 @@ public sealed class ProcurementCsvTests
         check.Created.Count.ShouldBe(2);
         check.Promoted.ShouldHaveSingleItem().SupplierId.ShouldBe(1);
         check.Created.ShouldAllBe(sp => !sp.IsPrimary, "promotion waits for the second save");
+        check.TouchedParts.ShouldBe([11L], "Forecasting hears of every part the import touched");
     }
 
     [Fact]

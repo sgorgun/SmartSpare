@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Forecasting\SmartSpare.Modules.Forecasting\SmartSpare.Modules.Forecasting.csproj" />
+  </ItemGroup>
+
+</Project>

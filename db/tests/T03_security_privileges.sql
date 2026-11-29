@@ -368,6 +368,20 @@ SELECT pg_temp.expect_error(
     'SS500', 'ADR 0030: an archived part supplier gets no new price');
 SET LOCAL ROLE smartspare_api;
 
+-- PR 7k3c2 (ADR 0030 decision 4): the default lead time and Forecasting's lead-time copies.
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error($$UPDATE procurement.lead_time_policy SET default_lead_time_days = 20$$, 'SS301',
+                            'ADR 0030: only Procurement.Supplier.Edit changes the default lead time, in the database too');
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error($$UPDATE procurement.lead_time_policy SET default_lead_time_days = 0$$, '23514',
+                            'ADR 0030: the default lead time is 1 to 365 days');
+SELECT pg_temp.expect_error($$INSERT INTO forecast.primary_supplier_copy (part_id, lead_time_days, source_occurred_at) VALUES (-1, 10, now())$$, '42501',
+                            'ADR 0030: the lead-time copy is written only by forecast.apply_primary_suppliers');
+SELECT forecast.apply_primary_suppliers(now(), ARRAY[-7302]::bigint[], ARRAY[1]::integer[], ARRAY[14]::smallint[]);
+SELECT forecast.apply_primary_suppliers(now() - interval '1 hour', ARRAY[-7302]::bigint[], ARRAY[2]::integer[], ARRAY[40]::smallint[]);
+SELECT pg_temp.ok((SELECT lead_time_days = 14 AND supplier_id = 1 FROM forecast.primary_supplier_copy WHERE part_id = -7302),
+                  'ADR 0030: an older PrimarySupplierChanged never overwrites a newer one in the copy');
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;
