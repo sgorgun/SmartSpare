@@ -80,9 +80,36 @@ internal sealed class WarehouseRouteCsv(InventoryDbContext db, IUnitOfWork<Inven
     {
         var warehouses = await db.Set<Warehouse>().AsNoTracking().ToDictionaryAsync(w => w.Code, cancellationToken).ConfigureAwait(false);
         var routes = await db.Set<WarehouseRoute>().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var open = await WarehouseRouteHandler.OpenTransfersByPairAsync(db, cancellationToken).ConfigureAwait(false);
+        var check = Check(file, warehouses, routes, open);
+        db.AddRange(check.Created);
+
+        var errors = check.Errors;
+        var withinGate = errors.Select(e => e.Line).Distinct().Count() <= file.Rows.Count * CatalogLimits.CsvErrorGate;
+        if (withinGate)
+        {
+            // Saved even for a dry run, so the database's own rules answer the preview as they will the commit.
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return new CatalogImportResult(dryRun, withinGate && !dryRun, file.Rows.Count, check.Created.Count, check.Updated, check.Unchanged, errors);
+    }
+
+    /// <summary>
+    /// Checks every row against the loaded warehouses, routes and open transfers per pair, without the database: changes the
+    /// tracked routes and returns the new ones (#63 coverage plan, PR 7k3c1).
+    /// </summary>
+    public static RouteImport Check(
+        CsvFile.Parsed file, IReadOnlyDictionary<string, Warehouse> warehouses, IReadOnlyList<WarehouseRoute> routes,
+        IReadOnlyDictionary<(short From, short To), int> openTransfers)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(routes);
+        ArgumentNullException.ThrowIfNull(openTransfers);
         var seen = new Dictionary<(short, short), int>();
         var errors = new List<CatalogImportError>();
-        int created = 0, updated = 0, unchanged = 0;
+        var newRoutes = new List<WarehouseRoute>();
+        int updated = 0, unchanged = 0;
 
         foreach (var (line, values) in file.Rows)
         {
@@ -110,11 +137,10 @@ internal sealed class WarehouseRouteCsv(InventoryDbContext db, IUnitOfWork<Inven
             }
 
             seen[(from.Value, to.Value)] = line;
-            var existing = routes.Find(r => r.FromWarehouseId == from.Value && r.ToWarehouseId == to.Value);
+            var existing = routes.FirstOrDefault(r => r.FromWarehouseId == from.Value && r.ToWarehouseId == to.Value);
             if (existing is null)
             {
-                db.Add(candidate.Value);
-                created++;
+                newRoutes.Add(candidate.Value);
                 continue;
             }
 
@@ -125,7 +151,7 @@ internal sealed class WarehouseRouteCsv(InventoryDbContext db, IUnitOfWork<Inven
             }
 
             var differs = existing.DistanceKm != terms.DistanceKm || existing.TransitHours != terms.TransitHours || existing.TransportCostEur != terms.TransportCostEur;
-            if (differs && await WarehouseRouteHandler.OpenTransfersAsync(db, from.Value, to.Value, cancellationToken).ConfigureAwait(false) is > 0 and var open)
+            if (differs && openTransfers.TryGetValue((from.Value, to.Value), out var open) && open > 0)
             {
                 errors.Add(new CatalogImportError(line, DistanceKm, "IN_USE", RouteErrors.InUse(open).Description));
                 continue;
@@ -142,17 +168,10 @@ internal sealed class WarehouseRouteCsv(InventoryDbContext db, IUnitOfWork<Inven
         }
 
         errors.Sort((a, b) => a.Line.CompareTo(b.Line));
-        var withinGate = errors.Select(e => e.Line).Distinct().Count() <= file.Rows.Count * CatalogLimits.CsvErrorGate;
-        if (withinGate)
-        {
-            // Saved even for a dry run, so the database's own rules answer the preview as they will the commit.
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        return new CatalogImportResult(dryRun, withinGate && !dryRun, file.Rows.Count, created, updated, unchanged, errors);
+        return new RouteImport(errors, newRoutes, updated, unchanged);
     }
 
-    private static short? Resolve(CsvRow row, Dictionary<string, Warehouse> warehouses, string column)
+    private static short? Resolve(CsvRow row, IReadOnlyDictionary<string, Warehouse> warehouses, string column)
     {
         var code = row.Text(column)?.ToUpperInvariant();
         if (code is null)
@@ -186,6 +205,9 @@ internal sealed class WarehouseRouteCsv(InventoryDbContext db, IUnitOfWork<Inven
 
     private static string Number(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 }
+
+/// <summary>What a route import does: row errors, new routes and the counts.</summary>
+internal sealed record RouteImport(List<CatalogImportError> Errors, List<WarehouseRoute> Created, int Updated, int Unchanged);
 
 /// <summary>The CSV endpoints of transport routes, in the catalogue CSV shape (template, export, import with a dry run).</summary>
 internal static class WarehouseRouteCsvEndpoints
