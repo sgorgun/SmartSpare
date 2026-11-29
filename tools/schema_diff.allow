@@ -489,3 +489,6 @@
 # PR 7k4a (STAGE_7_PLAN 3.7): responsible employees of suppliers on the shared pattern, with audit and permission triggers.
 +\bprocurement\.supplier_responsible(_id_seq)?\b
 +\b(uq|ix)_supplier_responsible(_employee)?\b
+# PR 7l1a (ADR 0029 amendment 2): Fleet's read-only employee copy for the names in its catalogues' history, written only
+# by fleet.apply_employees (newest event wins), as Inventory's and Procurement's.
++\bfleet\.(employee_snapshot|apply_employees)\b
