@@ -1028,7 +1028,7 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | #204 | **Upgrade path.** Stage 7's migrations could not upgrade a v0.6.0 database in one pass: the runner applied Identity's `DropLegacyAccess` (step 3 of 1.6) before Reporting's copy (step 2), and the drift guard refused. Development databases never showed it, because they applied the steps PR by PR. | correctness | The runner holds a migration until the other module's migration it depends on has run; no applied migration changed. Each dependency is declared with `[MigrationDependsOn]` beside the migration that needs it, and `MigrationDependencyTests` guards the declarations (existing targets, no cycle, order respected). New check step `upgrade` builds v0.6.0 with demo data and migrates it with every PR (ADR 0020 amendment). |
 | 7h | **Brands are read by Identity too** (codes in the user list and form, brand assignment), which plan 3.2 did not cover. | boundary | Product owner, 28 November 2026: `iam.brand_snapshot`, the same pattern as Fleet (read-only, event-fed, ids kept, backfilled by the publish job). Brand assignment refuses archived brands (snapshot flag in Identity, checked again in Inventory); archiving a brand with active assignments is refused with SS501 and the reasons. 7h is split: **7h1** the move, `BrandCatalogChanged` and both snapshots, with the golden matrix unchanged; **7h2** the brand and manufacturer catalogues with their new permissions. |
 
-### 12.2 Status and next steps (handoff after 7i, 28 November 2026)
+### 12.2 Status and next steps (handoff after 7i, 28 November 2026; superseded by 12.4)
 
 **Done.** Each PR was merged on green CI and logged on #153:
 
@@ -1109,6 +1109,56 @@ The rules in SQL (107 functions, 101 triggers) are not in the .NET figure at all
 | 7l–7n | Identity policy, part 2: employees and accounts; `Role`, `Employee` and Fleet domain gaps | +150 |
 | 7o, 7p, stage 8 | New code; Procurement handler guards | rest |
 
+### 12.4 Status and next steps (handoff after 7k and the review tag, 29 November 2026)
+
+**Done.** Each PR was merged on green CI and logged on #153 (the earlier steps are in 12.2):
+
+| Step | PRs | Issue |
+|---|---|---|
+| 7j | #223 (7j1), #224 (7j1b), #225 (7j1c), #226 (7j2a), #227 (hub alert), #228 (7j2b), #229 (7j2c) | #163 closed |
+| 7k | #230 (7k0, ADR 0030), #231 (7k1), #233 (7k2), #236 (7k3a), #237 (7k3b), #238 (7k3c1), #239 (7k3c2), #240 (7k3d), #241 (7k4a), #242 (7k4b) | #164 closed |
+| Security and tooling | #234 (generated deploy workflows marked and checked), #235 (#232: every catalogue write checks its permission in the database) | #232 closed |
+| Review snapshot | #243 (README "For reviewers"); annotated tag [`review-2026-12-01`](https://github.com/sgorgun/SmartSpare/tree/review-2026-12-01) on `78d51cf`, `main` CI green | — |
+
+**Quality at the tag:** unit coverage of business logic 73.1 % (6,023 of 8,240 lines), gate 71 %; database rules: 210 SQL assertions + concurrency test. No PR is open and nothing is half-done.
+
+**Remaining: 12 items.** Effort in the plan's sizes (S = 0.25, M = 0.5, L = 1 PR-day):
+
+| Item | Delivers | Effort | Depends on | Never cut because | Fallback cut inside it |
+|---|---|---|---|---|---|
+| **7l** (#165) | Customers (masked names, anonymisation), machine models, machines CRUD and screens | M | 7h ✓ | user-mandated catalogue | 2: CSV import of machine models |
+| **7m** (#166) | Service works with kits; plans, kit view and orders carry works (4.3) | L | 7l | user-mandated catalogue | 4: works on repair orders |
+| **7n** (#167) | Documents pick only active entries; SS500 on archived references in every document write | M | 7m, 7k ✓ | documents use active entries | — |
+| **7o** (#168) | Purchase orders: domain, API, release by threshold, four-eyes in C# and SQL, brand scope; the line-price rule of ADR 0030 amendment 1 (14.3 item 13.9) | L | 7n | purchase orders with four-eyes | 5: supplier CSV export of a PO |
+| **7p** (#169) | `PurchaseOrderApproved`/`Cancelled`, expected receipts in Inventory; open receipts block warehouse archiving | M | 7o | needed by goods receipt | — |
+| **7q** (#170) | Goods receipt document, `GoodsReceiptPosted` → `RECEIPT_PO`, topology round trip | M | 7p | closes #13 | — |
+| **7r** (#171) | Procurement screens (5.4) | L | 7q | — | 1: history panel (also on the new 7l/7m screens) |
+| **7s** (#172) | E2E scenarios A–C at three viewports | M | 7r | — | 3: scenario C at phone width |
+| **7t** (#173) | REQUIREMENTS.md and TRACEABILITY.md | M | 7s | documentation | — |
+| **7u** (#174) | ERD, DDL, data dictionary, MODULE_MAPPING, diagrams | M | 7q | documentation and diagrams | — |
+| **7v** (#175) | Bicep settings, metrics, dashboard panels | S | 7q | infrastructure | — |
+| **7w** (#176) | Documentation consolidation, CHANGELOG, release v0.7.0 | M | all | release | — |
+
+Total 7.25 PR-days; critical path 7l → 7m → 7n → 7o → 7p → 7q → 7r → 7s → 7t → 7w (about 6.5), with 7u and 7v beside it after 7q.
+
+**Estimate at the actual pace.** 59 PRs merged from #154 to #243 in about 38 hours, 10.75 PR-days of plan effort in about 1.6 days (about 6.7 PR-days a day), plus the unplanned #232, coverage and policy work. The remaining 7.25 PR-days take about 1.1 days at that pace; with 7o and 7q at twice their size, slower E2E CI and half capacity once the expert reviews start on 2 December, about 2–2.5 days, so **done by 2–3 December**, and by about 4 December even at twice every estimate.
+
+**Decisions (product owner, 29 November 2026):** no cut; the never-cut list, the fallback cut order and its trigger, and what happens if stage 7 finishes early are in 14.4.
+
+**Coverage plan for the remaining PRs (12.3):**
+- **7l–7n:** Identity policy, part 2 (employees and accounts) as pure decisions in `OrganisationPolicy`, like part 1 in 7k4b, with the golden access matrix unchanged at every step; `Role`, `Employee` and Fleet domain gaps; about +150 lines.
+- **7o, 7p:** new code at 80 % or more; Procurement handler guards as pure checks.
+- **End of stage 7:** at least 75 % (about 160 lines more than today), then the gate goes to 74 in 7w.
+- **Freeze:** at least 78 %, gate 77. Every PR and log entry reports the figure.
+
+**Where the open rules are built:**
+- 7o: purchase-order line prices are fixed at creation; at approval a warning shows both prices when a different price has taken effect; re-pricing only through the audited "refresh prices" action, never silently (ADR 0030 amendment 1, issue #168).
+- 7p: open expected receipts block warehouse archiving in the API and the database (14.3 item 12.1, #169).
+
+**Follow-ups outside stage 7:** #218 (stage 8: measure `v_part_demand_key` on the demo catalogue, materialize if slow), #85 (stage 10: first deployment with the cron jobs and the one-time publish jobs, including `procurement.lead-time-publish`), #220 and #199 (`future`).
+
+**Next: 7l (#165)**, from a fresh session.
+
 ## 13. Exit criteria, risk, dates and the cut order
 
 ### 13.1 Exit criteria for v0.7.0
@@ -1148,6 +1198,8 @@ Honestly: **only at the pace of stage 6, with no slack for surprises.** The nomi
 5. The supplier CSV export of a PO (export as a status stays).
 
 **Never cut:** the authorization rework with its tests and migration, the generic mechanism core, every catalogue of section 3, documents using active entries, purchase orders with four-eyes, goods receipt as an event, the stage 8 inputs, the ADRs and the requirements traceability.
+
+*Third checkpoint (29 November 2026, after the review tag):* about 7.25 PR-days remain and the actual pace finishes them by 2–3 December, so **nothing is cut** (12.4). The never-cut list gains documentation, diagrams, infrastructure and the release; the trigger for the fallback is in 14.4.
 
 ---
 
@@ -1267,3 +1319,31 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
        - never silently.
 
        Recorded in the ADR 0030 amendment.
+
+### 14.4 Decisions at the review tag (product owner, 29 November 2026)
+
+1. **Review tag:** `review-2026-12-01` was set on `78d51cf` once its `main` CI was green, right after the README section (#243), instead of waiting for 1 December.
+2. **No cut.** Every remaining item, 7l–7w, is built (12.4).
+3. **Never cut:**
+   - the user-mandated catalogues: customers, machines and machine models (7l), service works (7m), and the employees and positions screens (done);
+   - documents use active entries (7n);
+   - purchase orders with four-eyes (7o);
+   - goods receipt as an event, closing #13 (7p, 7q);
+   - documentation and diagrams (7t, 7u, #174);
+   - infrastructure (7v);
+   - the release (7w).
+4. **Fallback cut order**, unchanged from 13.3 (each cut becomes a `future` issue):
+   1. the history panel in the screens (the endpoint and the audit stay);
+   2. CSV import for the low-volume catalogues (template and export stay);
+   3. E2E scenario C at phone width;
+   4. service works on repair orders;
+   5. the supplier CSV export of a purchase order.
+5. **Trigger:** if 7q is not merged by the end of 3 December, cut 1 applies, then the next cuts in order while the date is still at risk. The product owner is told of each cut when it is made.
+6. **If stage 7 finishes early:** no new scope. Stage 8 starts early, with the 8a plan and the #218 measurement of `v_part_demand_key`. Stage 8's window (7–11 December) and the 15 December freeze stay unchanged.
+7. **Standing rules confirmed for the rest of the project:**
+   - a security gap found during the work goes before new features (as #232 went before 7k3);
+   - a cross-module read defaults to an event-fed copy, and a synchronous call needs an ADR change (14.3 item 11);
+   - every API guard has a database twin, sharing one reason function where possible;
+   - the coverage figure is reported in every PR and log entry, and the gate only goes up (71 now, 74 at the end of stage 7, 77 at the freeze), through tests of real behaviour, never mock-only tests;
+   - a stage-issue log entry is written only after the merge is confirmed;
+   - generated deploy workflows are never edited by hand: they are regenerated, and CI fails on drift (#234).
