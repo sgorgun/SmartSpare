@@ -55,3 +55,15 @@ Machines are a catalogue whose records already had a lifecycle (`active`, `inact
 - **The name is derived.** The database sets the name from the model and the year on every write and refreshes it when a model is renamed; no client sends it. An optional fleet label (e.g. "Combine #2"), unique per customer when set, is shown instead when set, and search covers the VIN, the name and the label.
 
 Two optional definition hooks serve this: `MapList` (off: the catalogue keeps its own richer list, as `MapDetail` keeps a detail) and `SearchFilter` (what a search text matches beyond the code and the name).
+
+## Amendment (product owner, 29 November 2026, PR 7l1c): one masking rule
+
+This replaces the masked form of the personal-data amendment above. One rule holds for the whole system, in API responses, CSV exports, database views and record history:
+- **Names:** a person's name is shown as initials, every word one letter and a full stop ("J. P."), never the full first name. The functions are `util.mask_name` in the database and `SharedKernel.PersonalData.MaskName` in C#.
+- **E-mail and phone:** fully hidden (`util.mask_email` and `util.mask_phone` return NULL).
+- **Customers:**
+  - a company's name is not personal data and is shown as it is;
+  - a private farmer's name is shown as the code and the initials ("CUST-000142 · J. P.");
+  - for a caller who sees masked data, search covers the code and companies' names (`MaskedSearchFilter`).
+- **Record history:** shows the person who made a change by initials ("R. K."). Customers' and contacts' names stay out of the audit trail.
+- **CSV references:** a catalogue CSV may resolve codes through reference sets (`LoadReferences`), so files name other records by code. The customer CSV gives the regional hub as `region_warehouse_code`.

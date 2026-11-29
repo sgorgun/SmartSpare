@@ -97,6 +97,7 @@ public sealed class PermissionBitsetTests
         [83] = "Fleet.Machine.Create",
         [84] = "Fleet.Machine.Edit",
         [85] = "Fleet.Machine.Archive",
+        [86] = "Procurement.Supplier.ViewPersonalData",
     };
 
     [Fact]

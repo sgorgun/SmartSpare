@@ -18,6 +18,9 @@ public static class PermissionDependencies
         // saved over it (plan 14.5). The API and the database refuse such a write.
         [Permissions.Fleet.Customer.Create] = [Permissions.Fleet.Customer.ViewPersonalData],
         [Permissions.Fleet.Customer.Edit] = [Permissions.Fleet.Customer.ViewPersonalData],
+
+        // Editing supplier contact persons (personal data) needs the permission to see them unmasked (plan 14.7).
+        [Permissions.Procurement.Supplier.Edit] = [Permissions.Procurement.Supplier.ViewPersonalData],
     };
 
     /// <summary>The permissions of <paramref name="held"/> that lack something they need, each with what is missing.</summary>

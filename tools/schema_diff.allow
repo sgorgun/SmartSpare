@@ -572,3 +572,10 @@
 +^BEGIN -- 1\. The balances of the open holds of these lines
 +^BEGIN IF p_now IS NULL THEN RAISE EXCEPTION 'The expiry job needs its clock time'
 +^v_(parts|warehouses|released)\s+(bigint|smallint|integer)(\[\])?;$
+# One masking rule (STAGE_7_PLAN 14.7, platform/0011): a name as initials (J. P.), e-mail and phone fully hidden; the
+# customer view masks private farmers only (fleet/0019); writing a supplier contact needs the personal-data permission
+# (procurement/0013).
+-(COMMENT ON|CREATE) FUNCTION util\.mask_(email|name|phone)\(
++(COMMENT ON|CREATE) FUNCTION util\.mask_(email|name|phone)\(
++\bprocurement\.trg_contact_personal_data\b
++CREATE TRIGGER trg_contact_personal_data .* ON procurement\.supplier_contact

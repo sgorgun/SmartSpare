@@ -15,7 +15,7 @@ internal enum CustomerKind
 /// A machine owner (<c>fleet.customer</c>, STAGE_7_PLAN 3.5, PR 7l1b) on the shared master-data mechanism: the
 /// pseudonymous code <c>CUST-NNNNNN</c>, which never changes, the name, the kind, the regional hub and the farm size.
 /// Many farmers are private persons, so the name is personal data (plan 14.5): it is masked for callers without the
-/// permission to see it (<see cref="CustomerName.Mask"/>), left out of the audit trail and of every event, and erased by
+/// permission to see it when the customer is a private farmer (<see cref="CustomerName.Mask"/>), left out of the audit trail and of every event, and erased by
 /// <c>fleet.anonymise_customer</c>. An anonymised customer is never changed again; the database refuses it too (SS503).
 /// </summary>
 internal sealed partial class Customer : MasterRecord<long>
@@ -146,18 +146,15 @@ internal sealed partial class Customer : MasterRecord<long>
 internal sealed record CustomerProfile(CustomerKind Kind, short RegionWarehouseId, decimal? FarmSizeHa);
 
 /// <summary>
-/// How a customer's name is shown to a caller without the permission to see personal data (plan 14.5): the same rule as
-/// <c>util.mask_name</c> in the database, so the API and <c>fleet.v_customer</c> agree. The first word keeps its initial
-/// and a full stop, every further word its initial and three asterisks: "Jonas Petraitis" → "J. P***".
+/// How a customer's name is shown to a caller without the permission to see personal data (product owner, 29 November
+/// 2026; STAGE_7_PLAN 14.7): a company's name is not personal data and is shown as it is; a private farmer's name is
+/// shown as the code and the initials of the one masking rule, e.g. "CUST-000142 · J. P.". <c>fleet.v_customer</c>
+/// applies the same rule with <c>util.mask_name</c>.
 /// </summary>
 internal static class CustomerName
 {
-    public static string Mask(string? name)
-    {
-        var words = (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return string.Join(' ', words.Select((word, i) => Initial(word) + (i == 0 ? "." : "***")));
-    }
+    public static bool IsMasked(CustomerKind kind) => kind == CustomerKind.Individual;
 
-    /// <summary>The first character, a whole code point as <c>left(word, 1)</c> takes it.</summary>
-    private static string Initial(string word) => char.ConvertFromUtf32(char.ConvertToUtf32(word, 0));
+    public static string Mask(string code, string name, CustomerKind kind) =>
+        IsMasked(kind) ? $"{code} · {PersonalData.MaskName(name)}" : name;
 }

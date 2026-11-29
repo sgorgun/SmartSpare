@@ -41,7 +41,7 @@ SET LOCAL ROLE smartspare_reporting;
 SELECT pg_temp.ok((SELECT count(*) > 0 FROM inventory.v_stock_overview), 'app_read: reads stock overview');
 SELECT pg_temp.expect_error($$SELECT email FROM iam.employee LIMIT 1$$, '42501', 'app_read: cannot read the employee''s e-mail column');
 SELECT pg_temp.expect_error($$SELECT password_hash FROM iam.app_user LIMIT 1$$, '42501', 'app_read: cannot read password hashes');
-SELECT pg_temp.ok((SELECT email_masked = 't***@d***.example' AND full_name_masked = 'T. R***' AND phone_masked = '+370 *** **001'
+SELECT pg_temp.ok((SELECT email_masked IS NULL AND full_name_masked = 'T. R.' AND phone_masked IS NULL
                    FROM iam.v_app_user_masked WHERE user_name = 'tomas.radzevicius'), 'app_read: masked name / e-mail / phone');
 SELECT pg_temp.expect_error($$UPDATE catalog.part SET unit_cost = 0 WHERE false$$, '42501', 'app_read: no write access');
 SELECT pg_temp.expect_error($$SELECT * FROM audit.audit_log LIMIT 1$$, '42501', 'app_read: no access to the audit trail');
@@ -276,18 +276,24 @@ SELECT pg_temp.expect_error(format($$SELECT display_name FROM %s LIMIT 1$$, t), 
 FROM unnest(ARRAY['inventory.employee_snapshot', 'procurement.employee_snapshot', 'fleet.employee_snapshot']) AS t;
 SELECT pg_temp.expect_error($$SELECT full_name, email, phone FROM procurement.supplier_contact LIMIT 1$$, '42501',
                             'app_read: cannot read a supplier contact''s personal data');
-SELECT pg_temp.ok((SELECT full_name_masked = 'T. C***' AND email_masked = 't***@s***.example' AND phone_masked = '+370 *** **042'
+SELECT pg_temp.ok((SELECT full_name_masked = 'T. C.' AND email_masked IS NULL AND phone_masked IS NULL
                    FROM procurement.v_supplier_contact_masked WHERE id = (SELECT max(c.id) FROM procurement.v_supplier_contact_masked c)),
                   'app_read: supplier contacts masked (name, e-mail, phone)');
 SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT set_config('app.user_permissions', 'Procurement.Supplier.View,Procurement.Supplier.Edit', false);
+SELECT pg_temp.expect_error($$UPDATE procurement.supplier_contact SET note = 'T03' WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$, 'SS301',
+                            'Plan 14.7: changing a supplier contact needs Procurement.Supplier.ViewPersonalData too, in the database');
 
 -- PR 7l1b (STAGE_7_PLAN 14.5): a customer's name is personal data; the database refuses what the API refuses.
 -- CUST-000003 is the private farmer "Petras Kazlauskas" of T001. The reporting login sets no session user.
 SELECT set_config('app.user_id', '', false), set_config('app.user_permissions', '', false);
 SET LOCAL ROLE smartspare_reporting;
 SELECT pg_temp.expect_error($$SELECT name FROM fleet.customer LIMIT 1$$, '42501', 'Plan 14.5: app_read cannot read a customer''s name');
-SELECT pg_temp.ok((SELECT name = 'P. K***' AND name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),
-                  'Plan 14.5: fleet.v_customer masks the name for a session without Fleet.Customer.ViewPersonalData');
+SELECT pg_temp.ok((SELECT name = 'CUST-000003 · P. K.' AND name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),
+                  'Plan 14.7: fleet.v_customer masks a private farmer to code and initials for a session without Fleet.Customer.ViewPersonalData');
+SELECT pg_temp.ok((SELECT name = 'Derlingas Laukas 1 ŽŪB' AND NOT name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000001'),
+                  'Plan 14.7: a company''s name is not personal data and is not masked');
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('mantas.petrauskas');
 SELECT pg_temp.ok((SELECT name = 'Petras Kazlauskas' AND NOT name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),

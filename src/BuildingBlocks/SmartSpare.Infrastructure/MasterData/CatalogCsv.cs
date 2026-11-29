@@ -15,11 +15,32 @@ public sealed record CatalogCsv<TDto, TWrite>
     /// <summary>Column names in file order, lower snake_case; the first is <c>code</c>.</summary>
     public required IReadOnlyList<string> Columns { get; init; }
 
-    /// <summary>A record as an export row, in <see cref="Columns"/> order.</summary>
-    public required Func<TDto, IReadOnlyList<string?>> ToRow { get; init; }
+    /// <summary>A record as an export row, in <see cref="Columns"/> order; or <see cref="ToRowWithReferences"/>.</summary>
+    public Func<TDto, IReadOnlyList<string?>>? ToRow { get; init; }
 
-    /// <summary>A row as a write; value errors are recorded on the row (<see cref="CsvRow.Errors"/>).</summary>
-    public required Func<CsvRow, TWrite> FromRow { get; init; }
+    /// <summary>A row as a write; value errors are recorded on the row (<see cref="CsvRow.Errors"/>); or <see cref="FromRowWithReferences"/>.</summary>
+    public Func<CsvRow, TWrite>? FromRow { get; init; }
+
+    /// <summary>
+    /// Reference sets (code ↔ id) that rows resolve codes with, loaded once per export or import, so a file names other
+    /// records by their codes (customers: the hub code, PR 7l1c). None: the rows need none.
+    /// </summary>
+    public Func<IServiceProvider, CancellationToken, Task<CsvReferences>>? LoadReferences { get; init; }
+
+    /// <summary>A record as an export row, with the reference sets.</summary>
+    public Func<TDto, CsvReferences, IReadOnlyList<string?>>? ToRowWithReferences { get; init; }
+
+    /// <summary>A row as a write, with the reference sets.</summary>
+    public Func<CsvRow, CsvReferences, TWrite>? FromRowWithReferences { get; init; }
+
+    internal IReadOnlyList<string?> Write(TDto item, CsvReferences references) =>
+        ToRowWithReferences?.Invoke(item, references)
+        ?? (ToRow ?? throw new InvalidOperationException("A catalogue CSV needs ToRow or ToRowWithReferences."))(item);
+
+    internal TWrite Read(CsvRow row, CsvReferences references) =>
+        FromRowWithReferences is { } read
+            ? read(row, references)
+            : (FromRow ?? throw new InvalidOperationException("A catalogue CSV needs FromRow or FromRowWithReferences."))(row);
 
     /// <summary>The example row of the template.</summary>
     public required IReadOnlyList<string?> ExampleRow { get; init; }
@@ -91,5 +112,49 @@ public sealed class CsvRow(int line, IReadOnlyList<string> columns, IReadOnlyLis
         }
 
         throw new ArgumentException($"The catalogue has no CSV column '{column}'.", nameof(column));
+    }
+}
+
+/// <summary>Named code ↔ id sets that a catalogue's CSV resolves references with (e.g. <c>hub</c>: KLP ↔ 3).</summary>
+public sealed class CsvReferences
+{
+    private readonly Dictionary<string, IReadOnlyDictionary<string, long>> _ids = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyDictionary<long, string>> _codes = new(StringComparer.Ordinal);
+
+    public static CsvReferences Empty { get; } = new();
+
+    /// <summary>Adds the set <paramref name="name"/> from code → id pairs; codes compare case-insensitively.</summary>
+    public CsvReferences With(string name, IEnumerable<KeyValuePair<string, long>> pairs)
+    {
+        ArgumentNullException.ThrowIfNull(pairs);
+        var list = pairs.ToList();
+        _ids[name] = list.ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        _codes[name] = list.ToDictionary(p => p.Value, p => p.Key);
+        return this;
+    }
+
+    /// <summary>The id of <paramref name="code"/> in the set, or <see langword="null"/>.</summary>
+    public long? Id(string name, string? code) =>
+        code is not null && _ids.TryGetValue(name, out var set) && set.TryGetValue(code.Trim(), out var id) ? id : null;
+
+    /// <summary>The code of <paramref name="id"/> in the set; the id itself while it is unknown.</summary>
+    public string Code(string name, long id) =>
+        _codes.TryGetValue(name, out var set) && set.TryGetValue(id, out var code) ? code : id.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The id the row's <paramref name="column"/> names in the set; an unknown or missing code records UNKNOWN_REF on the
+    /// row and gives <see langword="null"/>.
+    /// </summary>
+    public long? Resolve(CsvRow row, string column, string name)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var code = row.Text(column);
+        var id = Id(name, code);
+        if (id is null)
+        {
+            row.Error(column, "UNKNOWN_REF", code is null ? $"'{column}' is required." : $"Unknown {column.Replace('_', ' ')} {code}.");
+        }
+
+        return id;
     }
 }

@@ -47,9 +47,12 @@ internal sealed record AnonymiseSupplierContactCommand(int SupplierId, long Cont
 /// The contact persons of a supplier (PR 7k2, ADR 0030 decision 7). They are personal data: the audit trail leaves the
 /// personal columns out, no event carries them, and anonymising erases them while the row stays. An anonymised contact
 /// cannot be changed (the database refuses it too, SS503). Contacts of an archived supplier stay readable but are not
-/// added to (SS500).
+/// added to (SS500). Without <see cref="Permissions.Procurement.Supplier.ViewPersonalData"/> a contact is masked by the one
+/// rule (name as initials, job title, e-mail, phone and note hidden; STAGE_7_PLAN 14.7), and adding or changing one is
+/// refused, in the API and the database.
 /// </summary>
-internal sealed class SupplierContactHandler(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, SupplierContactFunctions functions)
+internal sealed class SupplierContactHandler(
+    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, SupplierContactFunctions functions, ICurrentUser user)
     : IQueryHandler<ListSupplierContactsQuery, IReadOnlyList<SupplierContactDto>>,
       ICommandHandler<AddSupplierContactCommand, SupplierContactDto>,
       ICommandHandler<ChangeSupplierContactCommand, SupplierContactDto>,
@@ -63,13 +66,21 @@ internal sealed class SupplierContactHandler(ProcurementDbContext db, IUnitOfWor
             return ContactErrors.SupplierNotFound;
         }
 
-        return await Dtos(c => c.SupplierId == query.SupplierId).OrderBy(c => c.AnonymisedAt != null).ThenBy(c => c.FullName)
+        // Ordered on the entity, before the projection: EF cannot translate an ordering on the constructed record.
+        var contacts = await db.Set<SupplierContact>().AsNoTracking().Where(c => c.SupplierId == query.SupplierId)
+            .OrderBy(c => c.AnonymisedAt != null).ThenBy(c => c.FullName).Select(Projection)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return contacts.Select(Present).ToList();
     }
 
     public async Task<Result<SupplierContactDto>> Handle(AddSupplierContactCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (Masked)
+        {
+            return CatalogErrors.PersonalDataRequired;
+        }
+
         var archived = await db.Set<Supplier>().AsNoTracking().Where(s => s.Id == command.SupplierId).Select(s => (bool?)s.IsArchived)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (archived is null)
@@ -96,6 +107,11 @@ internal sealed class SupplierContactHandler(ProcurementDbContext db, IUnitOfWor
     public async Task<Result<SupplierContactDto>> Handle(ChangeSupplierContactCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (Masked)
+        {
+            return CatalogErrors.PersonalDataRequired;
+        }
+
         if (command.Version is null)
         {
             return CatalogErrors.VersionRequired;
@@ -136,11 +152,25 @@ internal sealed class SupplierContactHandler(ProcurementDbContext db, IUnitOfWor
     private static ContactDetails Details(SupplierContactWrite write) => new(write.FullName, write.JobTitle, write.Email, write.Phone, write.Note);
 
     private async Task<SupplierContactDto> DtoAsync(long id, CancellationToken cancellationToken) =>
-        await Dtos(c => c.Id == id).SingleAsync(cancellationToken).ConfigureAwait(false);
+        Present(await Dtos(c => c.Id == id).SingleAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Whether the caller sees contacts masked (no <see cref="Permissions.Procurement.Supplier.ViewPersonalData"/>).</summary>
+    private bool Masked => !user.Permissions.Contains(Permissions.Procurement.Supplier.ViewPersonalData);
+
+    private SupplierContactDto Present(SupplierContactDto contact) => Masked ? Mask(contact) : contact;
+
+    /// <summary>A contact by the one masking rule (STAGE_7_PLAN 14.7): initials, everything else hidden.</summary>
+    public static SupplierContactDto Mask(SupplierContactDto contact)
+    {
+        ArgumentNullException.ThrowIfNull(contact);
+        return contact with { FullName = PersonalData.MaskName(contact.FullName) ?? string.Empty, JobTitle = null, Email = null, Phone = null, Note = null, Masked = true };
+    }
+
+    private static readonly System.Linq.Expressions.Expression<Func<SupplierContact, SupplierContactDto>> Projection = c => new SupplierContactDto(
+        c.Id, c.SupplierId, c.FullName, c.JobTitle, c.Email, c.Phone, c.Note, c.AnonymisedAt, Versions.Format(EF.Property<uint>(c, "xmin")), false);
 
     private IQueryable<SupplierContactDto> Dtos(System.Linq.Expressions.Expression<Func<SupplierContact, bool>> filter) =>
-        db.Set<SupplierContact>().AsNoTracking().Where(filter).Select(c => new SupplierContactDto(
-            c.Id, c.SupplierId, c.FullName, c.JobTitle, c.Email, c.Phone, c.Note, c.AnonymisedAt, Versions.Format(EF.Property<uint>(c, "xmin"))));
+        db.Set<SupplierContact>().AsNoTracking().Where(filter).Select(Projection);
 }
 
 /// <summary>The contact endpoints under <c>/api/v1/procurement/suppliers/{id}/contacts</c> (PR 7k2).</summary>
@@ -151,8 +181,10 @@ internal static class SupplierContactEndpoints
     private static readonly SupplierContactWrite WriteExample = new("Anna Muster", "Key account manager", "anna.muster@claas-parts.example", "+49 5247 120", null);
 
     private const string Rules =
-        " Contacts are personal data (GDPR): the audit trail leaves their personal columns out and no event carries them. "
-        + "Permission Procurement.Supplier.View to read and Procurement.Supplier.Edit to change (default: the Administrator); the database checks the same (SS301).";
+        " Contacts are personal data (GDPR): the audit trail leaves their personal columns out and no event carries them. Without "
+        + "Procurement.Supplier.ViewPersonalData (default: administrators, brand managers, inventory planners) a contact is masked: the name as initials "
+        + "(J. P.), job title, e-mail, phone and note hidden (masked true). Permission Procurement.Supplier.View to read; Procurement.Supplier.Edit with "
+        + ".ViewPersonalData to add or change (403 Catalog.PersonalDataRequired without it; default: the Administrator); the database checks the same (SS301).";
 
     public static void Map(IEndpointRouteBuilder v1)
     {

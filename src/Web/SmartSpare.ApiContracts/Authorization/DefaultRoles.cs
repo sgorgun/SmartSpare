@@ -61,6 +61,7 @@ public static class DefaultRoles
             Permissions.Inventory.Warehouse.Create, Permissions.Inventory.Warehouse.Edit, Permissions.Inventory.Warehouse.Archive,
             Permissions.Procurement.Supplier.Edit,   // stage 7 (PR 7x3): administrators only by default, ADR 0028
             Permissions.Procurement.Supplier.Create, Permissions.Procurement.Supplier.Archive,   // PR 7k2, ADR 0030 decision 6
+            Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c, plan 14.7
             .. MaintainFleetData, Permissions.Fleet.Customer.Anonymise,   // PR 7l1b, plan 14.5
         ]),
         [AppRoles.BrandManager] = Set(
@@ -72,6 +73,7 @@ public static class DefaultRoles
             Permissions.Fleet.ServiceOrder.Cancel,
             Permissions.Procurement.PurchaseOrder.Approve, Permissions.Procurement.PurchaseOrder.Cancel,
             Permissions.Forecasting.Recommendation.Decide,
+            Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c: buyers contact suppliers (plan 14.7)
         ]),
         [AppRoles.InventoryPlanner] = Set(
         [
@@ -88,6 +90,7 @@ public static class DefaultRoles
             Permissions.Inventory.Manufacturer.Create, Permissions.Inventory.Manufacturer.Edit, Permissions.Inventory.Manufacturer.Archive,
             Permissions.Inventory.Part.Create, Permissions.Inventory.Part.Edit, Permissions.Inventory.Part.Archive,
             Permissions.Inventory.Warehouse.Create, Permissions.Inventory.Warehouse.Edit, Permissions.Inventory.Warehouse.Archive,
+            Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c: buyers contact suppliers (plan 14.7)
         ]),
         [AppRoles.WarehouseKeeper] = Set(
         [

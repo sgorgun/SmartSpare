@@ -91,7 +91,8 @@
       "Procurement.Supplier.Archive": true,
       "Procurement.Supplier.Create": true,
       "Procurement.Supplier.Edit": true,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -274,7 +275,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -453,7 +455,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": false
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -630,7 +633,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -809,7 +813,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": false
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -988,7 +993,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": false
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1167,7 +1173,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": false
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1357,7 +1364,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1536,7 +1544,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": false
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1713,7 +1722,8 @@
       "Procurement.Supplier.Archive": true,
       "Procurement.Supplier.Create": true,
       "Procurement.Supplier.Edit": true,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -1893,7 +1903,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": true
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {
@@ -2070,7 +2081,8 @@
       "Procurement.Supplier.Archive": false,
       "Procurement.Supplier.Create": false,
       "Procurement.Supplier.Edit": false,
-      "Procurement.Supplier.View": true
+      "Procurement.Supplier.View": true,
+      "Procurement.Supplier.ViewPersonalData": false
     },
     "BrandScopedActions": {
       "Forecasting.Recommendation.Decide": {

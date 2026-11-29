@@ -36,7 +36,7 @@ public sealed class CatalogDefinitionTests
     public void An_invalid_csv_value_reaches_the_domain_rule_and_fails_there()
     {
         var csv = WarehouseCatalog.Definition.Csv!;
-        var write = csv.FromRow(Row(csv.Columns, ["KLP", "Depot", "Town", "", "maybe", "91", "21"]));
+        var write = csv.FromRow!(Row(csv.Columns, ["KLP", "Depot", "Town", "", "maybe", "91", "21"]));
 
         WarehouseCatalog.Definition.Create(write).IsFailure.ShouldBeTrue("a latitude of 91 is not on Earth");
     }
@@ -51,8 +51,8 @@ public sealed class CatalogDefinitionTests
         where TWrite : ICatalogWrite
     {
         var csv = definition.Csv.ShouldNotBeNull();
-        var row = Row(csv.Columns, csv.ToRow(definition.Example));
-        var write = csv.FromRow(row);
+        var row = Row(csv.Columns, csv.ToRow!(definition.Example));
+        var write = csv.FromRow!(row);
         row.Errors.ShouldBeEmpty();
         write.ShouldBe(definition.WriteExample, "an exported row imports back unchanged");
         definition.Validator.Validate(write).IsValid.ShouldBeTrue();
@@ -66,7 +66,7 @@ public sealed class CatalogDefinitionTests
         definition.Update(created.Value, write).Value.ShouldBeFalse("the same values change nothing");
         definition.Update(created.Value, renamed(write)).Value.ShouldBeTrue();
 
-        definition.Create(csv.FromRow(Row(csv.Columns, csv.ExampleRow))).IsSuccess.ShouldBeTrue("the template's example row imports");
+        definition.Create(csv.FromRow!(Row(csv.Columns, csv.ExampleRow))).IsSuccess.ShouldBeTrue("the template's example row imports");
     }
 
     private static CsvRow Row(IReadOnlyList<string> columns, IReadOnlyList<string?> values) => new(2, columns, values);

@@ -11,9 +11,9 @@ public sealed class SupplierCatalogTests
     {
         var definition = SupplierCatalog.Definition;
         var csv = definition.Csv!;
-        var row = new CsvRow(2, csv.Columns, csv.ToRow(definition.Example));
+        var row = new CsvRow(2, csv.Columns, csv.ToRow!(definition.Example));
 
-        var write = csv.FromRow(row);
+        var write = csv.FromRow!(row);
 
         row.Errors.ShouldBeEmpty();
         write.ShouldBe(definition.WriteExample, "an exported row imports back unchanged");
@@ -22,7 +22,7 @@ public sealed class SupplierCatalogTests
         (supplier.Code, supplier.CurrencyCode, supplier.DefaultLeadTimeDays).ShouldBe(("CLAAS-PL", "EUR", (short)28));
         definition.Update(supplier, write).Value.ShouldBeFalse();
         definition.Update(supplier, write with { DefaultLeadTimeDays = 21 }).Value.ShouldBeTrue();
-        definition.Create(csv.FromRow(new CsvRow(2, csv.Columns, csv.ExampleRow))).IsSuccess.ShouldBeTrue("the template's example row imports");
+        definition.Create(csv.FromRow!(new CsvRow(2, csv.Columns, csv.ExampleRow))).IsSuccess.ShouldBeTrue("the template's example row imports");
         (definition.IdOf(definition.Example), definition.VersionOf(definition.Example)).ShouldBe(("1", "7710"));
     }
 
@@ -31,7 +31,7 @@ public sealed class SupplierCatalogTests
     {
         var csv = SupplierCatalog.Definition.Csv!;
 
-        var write = csv.FromRow(new CsvRow(2, csv.Columns, ["SUP", "Supplier", "DE", null, "soon", null]));
+        var write = csv.FromRow!(new CsvRow(2, csv.Columns, ["SUP", "Supplier", "DE", null, "soon", null]));
 
         (write.DefaultLeadTimeDays, write.CurrencyCode).ShouldBe(((short)0, "EUR"));
         SupplierCatalog.Definition.Create(write).IsFailure.ShouldBeTrue("a lead time of 0 days is refused by the domain");

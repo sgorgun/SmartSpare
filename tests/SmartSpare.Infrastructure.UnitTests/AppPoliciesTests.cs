@@ -78,6 +78,8 @@ public sealed class AppPoliciesTests
             [Permissions.Fleet.MachineModel.Create, Permissions.Fleet.MachineModel.Edit, Permissions.Fleet.MachineModel.Archive]),
         ("7l2b: machine maintenance", [AppRoles.Administrator, AppRoles.ServiceEngineer],
             [Permissions.Fleet.Machine.Create, Permissions.Fleet.Machine.Edit, Permissions.Fleet.Machine.Archive]),
+        ("7l1c: supplier contacts unmasked", [AppRoles.Administrator, AppRoles.BrandManager, AppRoles.InventoryPlanner],
+            [Permissions.Procurement.Supplier.ViewPersonalData]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

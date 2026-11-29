@@ -579,6 +579,28 @@ The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no
 - A machine's name (model and year) is derived, never sent by the client. An optional editable **fleet label** (e.g. "Combine #2", "JD-3"), unique per customer when set, is shown instead when set, and search covers both (product owner, 29 November 2026).
 - An inactive machine behaves exactly as an active one: readings draft orders as usual and manual orders are allowed; only the due-list flag differs. Kit holds expire after 7 days, so idle machines cannot tie up stock for long (product owner, 29 November 2026).
 
+**As built, 7l1c (part of #165; plan 14.7; ADR 0025 and ADR 0030 amendments of 29 November 2026):**
+- **One masking rule:**
+  - `util.mask_name` gives initials ("J. P.") and `util.mask_email` and `util.mask_phone` hide fully (`platform/0011`), so every masked view follows;
+  - `SharedKernel.PersonalData.MaskName` is the C# twin;
+  - record history names people by initials.
+- **Customers:**
+  - a company's name is shown as it is; a private farmer's as "CUST-000142 · J. P.", in the API (`nameMasked`), the CSV export and `fleet.v_customer`;
+  - a caller who sees masked data searches codes and companies' names (`MaskedSearchFilter`).
+- **Contact persons:**
+  - `Procurement.Supplier.ViewPersonalData` (administrators, brand managers, inventory planners; Superadministrator);
+  - without it a contact shows initials only (`masked`);
+  - adding or changing one needs it with `.Edit`, in the API and the database (`trg_contact_personal_data`).
+- **Customer CSV:** `region_warehouse_code` instead of the id, through the new `CsvReferences` (codes resolved once per file; an unknown code is UNKNOWN_REF).
+- **Finding (12.1):** the contact list failed with 500 since 7k2; fixed and tested.
+- **Golden matrix:** 12 rows gained, none lost.
+- **Tests:**
+  - SQL T03 +2 (244 assertions), with the masked forms updated;
+  - `CustomerCatalogTests` +2 (company unmasked and searchable; CSV by hub code);
+  - `SupplierCatalogTests` +1 (contact masking);
+  - `PersonalDataTests`, contact handler tests, and the history name test.
+- **Coverage:** 73.9 % (6,485 of 8,765 lines; gate 71 %), unchanged.
+
 **As built, 7l2b (part of #165; STAGE_7_PLAN 3.5; ADR 0025 amendment of 29 November 2026):**
 - **Catalogue:** `fleet.machine` on the shared mechanism beside the machine list and card, which stay (new definition hooks `MapList` and `SearchFilter`).
   - Lookup, history, register, change, decommission, restore and CSV are under `/api/v1/fleet/machines`.
@@ -1121,7 +1143,8 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | 7j2a | **Code protection gap.** `app_admin` had UPDATE on the whole `inventory.warehouse` table since `inventory/0004`, so an administrator session could change a hub code in the database, which the product owner's rule forbids for everyone. | security | Table-wide UPDATE revoked; `app_write` and `app_admin` get UPDATE on every column but `code` (`inventory/0027`); T03 asserts 42501. |
 | #232 | **Security fix, the third "API checked, database did not" finding after #186 and #210.** Catalogue endpoints required their Create, Edit and Archive permissions, but the tables accepted the same writes from any application login past the endpoint: the Inventory catalogues (adjustment reasons, brands, manufacturers, parts, warehouses, routes, found in 7k2) and, found by the new guard, Identity's positions, employees and roles with the position-role and role-permission links behind them (rights-bearing). | security | One platform row trigger `util.trg_require_write_permission` (create, change, archive permission per table; only the table owner exempt) on every catalogue table; a T03 assertion per catalogue; a T03 guard (with a self-test) fails when an application role may write a table with archive columns that lacks the trigger, so the next catalogue cannot repeat it. A parts import now also needs the part permissions in the database; the roles screen warns when an import permission lacks them. |
 | #232 | **"No session user, so allowed."** The supplier permission trigger of 7k2 let a session without an application user (`app.user_id` unset) write suppliers and contacts, so any application login could bypass the permission by not setting the session context. | security | Replaced by the platform trigger, which exempts only the table owner; a T03 assertion refuses a write without a session user. |
-| fix after #250 | **Integrity fix, deadlock between the kit-hold expiry and completions.** The stage 6 rule says to lock every `stock_balance` row first, in (part_id, warehouse_id) order. `reserve_service_kit` and `issue_service_kit` follow it, but `expire_soft_reservations` and `release_service_kit` locked the reservation rows first, and `trg_stock_reservation_sync` then updated the balances. The expiry job racing completions could therefore deadlock (40P01), seen intermittently in `KitExpiryTests.Expiry_racing_a_completion_expires_or_consumes_each_hold_never_both`. The function's comment claimed the same order. | integrity | `inventory/0031`: both functions lock the balances of the holds they change first, in the same order, and change only holds whose balance they locked. Every kit function now takes balance then reservation. |
+| 7l1c | **The contact list never answered.** `GET /api/v1/procurement/suppliers/{id}/contacts` sorted after projecting into the positional `SupplierContactDto`. EF cannot translate that, so the endpoint failed with 500 for everyone since 7k2. No test listed contacts. | correctness | The query sorts the entities before the projection; `SupplierCatalogTests` now lists contacts (masked and unmasked). |
+| #251 (fix after #250) | **Integrity fix, deadlock between the kit-hold expiry and completions.** The stage 6 rule says to lock every `stock_balance` row first, in (part_id, warehouse_id) order. `reserve_service_kit` and `issue_service_kit` follow it, but `expire_soft_reservations` and `release_service_kit` locked the reservation rows first, and `trg_stock_reservation_sync` then updated the balances. The expiry job racing completions could therefore deadlock (40P01), seen intermittently in `KitExpiryTests.Expiry_racing_a_completion_expires_or_consumes_each_hold_never_both`. The function's comment claimed the same order. | integrity | `inventory/0031`: both functions lock the balances of the holds they change first, in the same order, and change only holds whose balance they locked. Every kit function now takes balance then reservation. |
 | #246 (fix after 7l1a) | **Security fix (personal data), personal data readable by the reporting role.** "app_read: business data yes, personal data only masked" held for `iam.employee`, but the employee copies of Inventory (7j1c), Procurement (7k2) and Fleet (7l1a) granted `app_read` the whole table, display names included, and so did the supplier contacts (7k2) with name, job title, e-mail, phone and note. The privilege self-check listed only iam's columns and counted only table-wide grants, so it pushed modules towards granting everything. Found while designing customer masking (14.5). | security | Column grants without the personal columns for `app_read`; the logins that host each module read the whole rows through `app_write`; `procurement.v_supplier_contact_masked`; the self-check accepts column grants and lists every module's personal-data columns, `fleet.customer.name` included before 7l1b adds it; T03 +5. |
 | 7l2a | **Collation order.** The Superadministrator's permission list came back in the database collation's order, the other roles' in ordinal order. `PermissionCatalogueTests` compared in ordinal order. The first permission names that the two orders sort differently (`Fleet.Machine.View`, `Fleet.MachineModel.*`) broke it. | test design | `RolePermissionReader` orders every list ordinally in memory, and the test compares in ordinal order. |
 | #186 | The account kept emptied copies of the employee's name, e-mail and phone (7e deviation). | privacy | Dropped by a forward-only Reporting migration after the masked audit view moved to the employee. |
@@ -1274,6 +1297,8 @@ Total 7.25 PR-days; critical path 7l → 7m → 7n → 7o → 7p → 7q → 7r �
 | 7l1b | #247 | Customer catalogue, names masked, anonymisation of private farmers | part of #165 |
 | 7l2a | #248 | Machine model catalogue | part of #165 |
 | 7l2b | #249 | Machine catalogue: archive = decommissioned, inactive with a flag, fleet label | part of #165 |
+| Integrity fix | #251 | Kit-hold expiry and release lock stock balances first: no deadlock with completions (12.1) | — |
+| 7l1c | this PR | One masking rule (14.7): initials everywhere, customers by kind, contact persons masked with a new permission, customer CSV by hub code | part of #165 |
 
 The product owner accepted the 7l API, #246 included (29 November 2026). No PR is open, and nothing is half-done.
 
@@ -1299,7 +1324,7 @@ The rest of 12.4 is unchanged (7n–7w; trigger: 7q merged by the end of 3 Decem
 
 Identity policy part 2 (about +150 lines) is the next lever. Every PR and log entry reports the figure.
 
-**Open question for the product owner (raised at this handoff):** the customer masking rule as built (14.6 item 1) masks every name in one form, initials only (`J. P***`). At handoff the product owner described a different rule: masking for individuals only, and the partial form "CUST-0142 · Jonas P.". That rule was not decided before #247. 7l3 should not start on the customer screen until it is settled. If it is adopted, it is a small follow-up: the C# mask, `util.mask_name` in `fleet.v_customer`, and the T03 and unit expectations.
+**Open question, settled (product owner, 29 November 2026):** one masking rule for the whole system (14.7), built in **7l1c** before 7l3.
 
 ## 13. Exit criteria, risk, dates and the cut order
 
@@ -1522,3 +1547,20 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
 5. **Name derived from model + year:** set by the database on every write and refreshed when a model is renamed; no client sends it.
 
 Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b).
+
+### 14.7 One masking rule (product owner, 29 November 2026, after the 7l API)
+
+1. **One rule for the whole system,** in API responses, CSV exports, database views and record history:
+   - a person's name as initials ("J. P."), never the full first name;
+   - e-mail and phone fully hidden.
+2. **Customers:**
+   - COMPANY: the name is not personal data and is never masked;
+   - INDIVIDUAL: masked to the code and initials, e.g. "CUST-000142 · J. P.".
+
+   This supersedes the masked form of 14.6 item 1; the rest of that item stands.
+3. **Contact persons:** masked the same way (initials; phone and e-mail fully hidden).
+   - New `Procurement.Supplier.ViewPersonalData`. Defaults: Administrator, Brand manager, Inventory planner; the Superadministrator through every permission.
+   - Editing contacts needs `Procurement.Supplier.Edit` plus this permission, checked in the API and the database.
+   - The golden matrix only gains rows.
+4. **Customer CSV:** `region_warehouse_code` replaces `region_warehouse_id`, because warehouse codes never change precisely so that files can rely on them. This is a breaking change in the CHANGELOG.
+5. **Then:** 7l3 → Identity policy part 2 → 7m.

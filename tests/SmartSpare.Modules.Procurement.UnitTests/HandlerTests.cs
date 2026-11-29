@@ -1,3 +1,4 @@
+using SmartSpare.ApiContracts.Authorization;
 using FluentValidation.TestHelper;
 using Microsoft.EntityFrameworkCore;
 using SmartSpare.ApiContracts.Procurement;
@@ -46,11 +47,55 @@ public sealed class HandlerTests
     public async Task Changing_a_contact_without_the_version_read_is_refused_before_the_database()
     {
         await using var db = OfflineContext();
-        var handler = new SupplierContactHandler(db, new EfUnitOfWork<ProcurementDbContext>(db), new SupplierContactFunctions(db));
+        var handler = new SupplierContactHandler(db, new EfUnitOfWork<ProcurementDbContext>(db), new SupplierContactFunctions(db),
+            new Permitted(Permissions.Procurement.Supplier.ViewPersonalData));
 
         var result = await handler.Handle(new ChangeSupplierContactCommand(1, 2, new SupplierContactWrite("Anna", null, null, null, null), null), Ct);
 
         result.Error.ShouldBe(CatalogErrors.VersionRequired);
+    }
+
+    /// <summary>Plan 14.7: without the personal-data permission a contact cannot be written, before the database.</summary>
+    [Fact]
+    public async Task Writing_a_contact_without_the_personal_data_permission_is_refused()
+    {
+        await using var db = OfflineContext();
+        var handler = new SupplierContactHandler(db, new EfUnitOfWork<ProcurementDbContext>(db), new SupplierContactFunctions(db), new Permitted());
+
+        (await handler.Handle(new ChangeSupplierContactCommand(1, 2, new SupplierContactWrite("Anna", null, null, null, null), 7), Ct))
+            .Error.ShouldBe(CatalogErrors.PersonalDataRequired);
+        (await handler.Handle(new AddSupplierContactCommand(1, new SupplierContactWrite("Anna", null, null, null, null)), Ct))
+            .Error.ShouldBe(CatalogErrors.PersonalDataRequired);
+    }
+
+    /// <summary>Plan 14.7: a masked contact shows initials and hides everything else.</summary>
+    [Fact]
+    public void A_masked_contact_shows_initials_only()
+    {
+        var contact = new SupplierContactDto(1, 1, "Anna Muster", "Key account manager", "anna@claas.example", "+49 5247 120", "Calls on Mondays", null, "7");
+
+        SupplierContactHandler.Mask(contact).ShouldBe(contact with
+        {
+            FullName = "A. M.",
+            JobTitle = null,
+            Email = null,
+            Phone = null,
+            Note = null,
+            Masked = true,
+        });
+    }
+
+    private sealed class Permitted(params string[] permissions) : SmartSpare.Infrastructure.Persistence.ICurrentUser
+    {
+        public Guid? UserId => Guid.Empty;
+
+        public string? Reason => null;
+
+        public IReadOnlyCollection<string> Roles => [];
+
+        public IReadOnlyCollection<short> WarehouseIds => [];
+
+        public IReadOnlyCollection<string> Permissions => permissions;
     }
 
     /// <summary>A context that is never connected: the tested paths return before the first query.</summary>

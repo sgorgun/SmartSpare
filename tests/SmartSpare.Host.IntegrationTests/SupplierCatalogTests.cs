@@ -22,6 +22,7 @@ public sealed class SupplierCatalogTests(IdentityDatabaseFixture database) : IAs
 {
     private static readonly TestUser Admin = TestUser.Create("supcat.admin", [AppRoles.Administrator]);
     private static readonly TestUser Planner = TestUser.Create("supcat.planner", [AppRoles.InventoryPlanner]);
+    private static readonly TestUser Keeper = TestUser.Create("supcat.keeper", [AppRoles.WarehouseKeeper]);
 
     private readonly string _code = "T-" + new string([.. RandomNumberGenerator.GetBytes(6).Select(b => (char)('A' + (b % 26)))]);
 
@@ -132,6 +133,32 @@ public sealed class SupplierCatalogTests(IdentityDatabaseFixture database) : IAs
         var refused = await Should.ThrowAsync<PostgresException>(() => direct.ExecuteNonQueryAsync(Ct));
         refused.SqlState.ShouldBe("SS501");
         refused.MessageText.ShouldContain("1 open purchase order(s); the primary supplier of 1 active part(s)");
+    }
+
+    /// <summary>Plan 14.7: without Procurement.Supplier.ViewPersonalData a contact shows initials and nothing else.</summary>
+    [Fact]
+    public async Task A_contact_is_masked_without_the_personal_data_permission()
+    {
+        var supplier = await CreateAsync();
+        using (var added = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/suppliers/{supplier.Id}/contacts",
+                   new SupplierContactWrite("Jana Testerova", "Buyer", "jana.testerova@supplier.example", "+420 600 000 000", "Prefers e-mail"), Admin))
+        {
+            added.StatusCode.ShouldBe(HttpStatusCode.Created, await added.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var adminRead = await SendAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{supplier.Id}/contacts", null, Admin))
+        {
+            adminRead.StatusCode.ShouldBe(HttpStatusCode.OK, "the contact list answers (it failed with 500 before: an ordering EF could not translate)");
+        }
+
+        using var keeperRead = await SendAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{supplier.Id}/contacts", null, Keeper);
+        keeperRead.StatusCode.ShouldBe(HttpStatusCode.OK, await keeperRead.Content.ReadAsStringAsync(Ct));
+        var masked = (await keeperRead.Content.ReadFromJsonAsync<List<SupplierContactDto>>(Ct))!.ShouldHaveSingleItem();
+        (masked.FullName, masked.JobTitle, masked.Email, masked.Phone, masked.Note, masked.Masked).ShouldBe(("J. T.", null, null, null, null, true));
+
+        using var plannerRead = await SendAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{supplier.Id}/contacts", null, Planner);
+        var full = (await plannerRead.Content.ReadFromJsonAsync<List<SupplierContactDto>>(Ct))!.ShouldHaveSingleItem();
+        (full.FullName, full.Email, full.Masked).ShouldBe(("Jana Testerova", "jana.testerova@supplier.example", false), "a buyer contacts suppliers");
     }
 
     [Fact]

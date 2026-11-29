@@ -92,7 +92,7 @@ public sealed class CustomerCatalogTests(DemoDatabaseFixture database) : IAsyncL
     public async Task Without_the_personal_data_permission_every_name_is_masked_and_cannot_be_searched()
     {
         var created = await CreateAsync(Admin);
-        var masked = "T. Ū*** " + _name.Split(' ')[2][..1] + "***";
+        var masked = $"{_code} · T. Ū. {_name.Split(' ')[2][..1]}.";
 
         var detail = await GetAsync<CustomerDto>($"/api/v1/fleet/customers/{created.Id}", Keeper);
         detail.ShouldBe(created with { Name = masked, NameMasked = true });
@@ -115,6 +115,36 @@ public sealed class CustomerCatalogTests(DemoDatabaseFixture database) : IAsyncL
         create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>Plan 14.7: a company's name is not personal data; it is shown and searched as it is.</summary>
+    [Fact]
+    public async Task A_companys_name_is_not_masked_and_can_be_searched()
+    {
+        using var created = await SendAsync(HttpMethod.Post, "/api/v1/fleet/customers", Write() with { Kind = CustomerKinds.Company }, Admin);
+        var company = (await created.Content.ReadFromJsonAsync<CustomerDto>(Ct))!;
+
+        var detail = await GetAsync<CustomerDto>($"/api/v1/fleet/customers/{company.Id}", Keeper);
+        detail.Name.ShouldBe(_name);
+        detail.NameMasked.ShouldBeFalse();
+        (await GetAsync<PagedResponse<CustomerDto>>($"/api/v1/fleet/customers?search={Uri.EscapeDataString(_name)}", Keeper)).Items
+            .ShouldHaveSingleItem().Id.ShouldBe(company.Id);
+    }
+
+    /// <summary>Plan 14.7: the CSV names the regional hub by its code, which never changes.</summary>
+    [Fact]
+    public async Task The_csv_names_the_regional_hub_by_its_code()
+    {
+        var hubCode = await database.ScalarAsync<string>($"SELECT code FROM fleet.warehouse_snapshot WHERE warehouse_id = {_hub}");
+        using var import = await ImportAsync($"code,name,kind,region_warehouse_code,farm_size_ha\n{_code},{_name},individual,{hubCode},12.5\n", Admin);
+        import.StatusCode.ShouldBe(HttpStatusCode.OK, await import.Content.ReadAsStringAsync(Ct));
+        (await import.Content.ReadFromJsonAsync<CatalogImportResult>(Ct))!.Created.ShouldBe(1);
+
+        using var export = await SendAsync(HttpMethod.Get, "/api/v1/fleet/customers/csv", null, Admin);
+        (await export.Content.ReadAsStringAsync(Ct)).ShouldContain($"{_code},{_name},individual,{hubCode},12.5");
+
+        using var unknown = await ImportAsync($"code,name,kind,region_warehouse_code,farm_size_ha\nCUST-999998,X,company,NOPE,\n", Admin);
+        (await unknown.Content.ReadFromJsonAsync<CatalogImportResult>(Ct))!.Errors.ShouldHaveSingleItem().Code.ShouldBe("UNKNOWN_REF");
+    }
+
     [Fact]
     public async Task Writing_a_customer_needs_the_personal_data_permission_but_archiving_does_not()
     {
@@ -127,7 +157,7 @@ public sealed class CustomerCatalogTests(DemoDatabaseFixture database) : IAsyncL
         using var create = await SendAsync(HttpMethod.Post, "/api/v1/fleet/customers", Write(), Editor);
         (await Problem.ReadAsync(create)).Code.ShouldBe("Catalog.PersonalDataRequired");
 
-        using var import = await ImportAsync($"code,name,kind,region_warehouse_id,farm_size_ha\n{_code},J. P***,individual,{_hub},\n", Editor);
+        using var import = await ImportAsync($"code,name,kind,region_warehouse_code,farm_size_ha\n{_code},J. P.,individual,KLP,\n", Editor);
         import.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await Problem.ReadAsync(import)).Code.ShouldBe("Catalog.PersonalDataRequired");
 

@@ -160,12 +160,17 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
     /// <summary>The CSV template: the header and one example row.</summary>
     public string CsvTemplate() => CsvFile.Write(Csv.Columns, [Csv.ExampleRow]);
 
+    /// <summary>The reference sets the catalogue's CSV resolves codes with (e.g. hub codes), loaded once per file.</summary>
+    private async Task<CsvReferences> ReferencesAsync(CancellationToken cancellationToken) =>
+        Csv.LoadReferences is { } load ? await load(services, cancellationToken).ConfigureAwait(false) : CsvReferences.Empty;
+
     /// <summary>Every active record as CSV, by code; the file imports back unchanged.</summary>
     public async Task<string> ExportCsvAsync(CancellationToken cancellationToken)
     {
         var items = await db.Set<TRecord>().AsNoTracking().Where(r => !r.IsArchived).OrderBy(r => r.Code).Select(definition.Projection)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return CsvFile.Write(Csv.Columns, items.Select(Present).Select(Csv.ToRow));
+        var references = await ReferencesAsync(cancellationToken).ConfigureAwait(false);
+        return CsvFile.Write(Csv.Columns, items.Select(Present).Select(item => Csv.Write(item, references)));
     }
 
     /// <summary>
@@ -189,13 +194,14 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
             return parsed.Error;
         }
 
+        var references = await ReferencesAsync(cancellationToken).ConfigureAwait(false);
         var errors = new List<CatalogImportError>();
         var valid = new List<(int Line, string Code, TWrite Write)>();
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (line, values) in parsed.Value.Rows)
         {
             var row = new CsvRow(line, Csv.Columns, values);
-            var write = Csv.FromRow(row);
+            var write = Csv.Read(row, references);
             if (row.Errors.Count == 0)
             {
                 var validation = await definition.Validator.ValidateAsync(write, cancellationToken).ConfigureAwait(false);
@@ -338,7 +344,9 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
         // A caller who sees names masked must not find records by their real name.
         if (Masked)
         {
-            return query.Where(r => EF.Functions.ILike(r.Code, pattern));
+            return definition.MaskedSearchFilter is { } masked
+                ? query.Where(masked(pattern))
+                : query.Where(r => EF.Functions.ILike(r.Code, pattern));
         }
 
         return definition.SearchFilter is { } filter
