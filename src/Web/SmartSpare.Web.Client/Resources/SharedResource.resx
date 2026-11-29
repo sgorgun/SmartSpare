@@ -850,7 +850,7 @@
     <value>Machines</value>
   </data>
   <data name="Machines.Search" xml:space="preserve">
-    <value>Search by VIN</value>
+    <value>Search by VIN, name or fleet label</value>
   </data>
   <data name="Machines.DueStatus" xml:space="preserve">
     <value>Maintenance</value>
@@ -2285,5 +2285,107 @@
   </data>
   <data name="MachineModels.Saved" xml:space="preserve">
     <value>Saved the machine model {0}.</value>
+  </data>
+  <data name="Machines.Machine" xml:space="preserve">
+    <value>Machine</value>
+  </data>
+  <data name="Machines.Status" xml:space="preserve">
+    <value>Machine status</value>
+  </data>
+  <data name="Machines.AllStatuses" xml:space="preserve">
+    <value>All statuses</value>
+  </data>
+  <data name="Machines.Register" xml:space="preserve">
+    <value>Register machine</value>
+  </data>
+  <data name="MachineStatus.active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="MachineStatus.inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="MachineStatus.decommissioned" xml:space="preserve">
+    <value>Decommissioned</value>
+  </data>
+  <data name="Machine.Edit" xml:space="preserve">
+    <value>Edit machine</value>
+  </data>
+  <data name="Machine.Decommission" xml:space="preserve">
+    <value>Decommission</value>
+  </data>
+  <data name="Machine.Restore" xml:space="preserve">
+    <value>Restore to active</value>
+  </data>
+  <data name="Machine.DecommissionConfirm" xml:space="preserve">
+    <value>Decommission {0}? It leaves the fleet and gets no new readings or orders; restoring makes it active again.</value>
+  </data>
+  <data name="Machine.DecommissionBlocked" xml:space="preserve">
+    <value>The machine cannot be decommissioned while it has open service orders:</value>
+  </data>
+  <data name="Machine.Saved" xml:space="preserve">
+    <value>Saved the machine {0}.</value>
+  </data>
+  <data name="MachineEditor.New" xml:space="preserve">
+    <value>Register a machine</value>
+  </data>
+  <data name="MachineEditor.Edit" xml:space="preserve">
+    <value>Edit machine {0}</value>
+  </data>
+  <data name="MachineEditor.VinHelp" xml:space="preserve">
+    <value>The 8 to 20 letters and digits of the VIN; it never changes after registration.</value>
+  </data>
+  <data name="MachineEditor.VinFixed" xml:space="preserve">
+    <value>The VIN never changes.</value>
+  </data>
+  <data name="MachineEditor.Label" xml:space="preserve">
+    <value>Fleet label</value>
+  </data>
+  <data name="MachineEditor.LabelHelp" xml:space="preserve">
+    <value>The customer's own name for the machine, e.g. Combine #2. Optional, unique per customer; shown instead of the name.</value>
+  </data>
+  <data name="MachineEditor.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="MachineEditor.NameHelp" xml:space="preserve">
+    <value>Model and year, set automatically.</value>
+  </data>
+  <data name="MachineEditor.HoursHelp" xml:space="preserve">
+    <value>Engine hours change only through readings.</value>
+  </data>
+  <data name="MachineEditor.Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="MachineEditor.Customer" xml:space="preserve">
+    <value>Customer</value>
+  </data>
+  <data name="MachineEditor.HomeHub" xml:space="preserve">
+    <value>Home hub</value>
+  </data>
+  <data name="MachineEditor.HomeHubHelp" xml:space="preserve">
+    <value>Service kits are reserved at this hub.</value>
+  </data>
+  <data name="MachineEditor.Condition" xml:space="preserve">
+    <value>Operating condition</value>
+  </data>
+  <data name="MachineEditor.Year" xml:space="preserve">
+    <value>Year of manufacture</value>
+  </data>
+  <data name="MachineEditor.Commissioned" xml:space="preserve">
+    <value>Commissioned on</value>
+  </data>
+  <data name="MachineEditor.Status" xml:space="preserve">
+    <value>Machine status</value>
+  </data>
+  <data name="MachineEditor.StatusHelp" xml:space="preserve">
+    <value>An inactive machine (e.g. out of season) still takes readings and service orders and is flagged on the lists. Decommission it with the action on the card.</value>
+  </data>
+  <data name="MachineEditor.LabelTaken" xml:space="preserve">
+    <value>The customer already has a machine labelled “{0}”. Fleet labels are unique per customer; choose another one or leave it empty.</value>
+  </data>
+  <data name="MachineEditor.Stale" xml:space="preserve">
+    <value>Someone changed this machine after you opened it. Reload to see the current values, then make your change again.</value>
+  </data>
+  <data name="MachineEditor.Reload" xml:space="preserve">
+    <value>Reload</value>
   </data>
 </root>

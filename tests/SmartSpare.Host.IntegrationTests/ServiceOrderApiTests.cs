@@ -146,6 +146,9 @@ public sealed class ServiceOrderApiTests(IdentityDatabaseFixture database) : IAs
 
         var list = await GetAsync<PagedResponse<ServiceOrderSummary>>($"/api/v1/fleet/service-orders?machineId={machine}", Sponsor);
         list.Items.ShouldHaveSingleItem().Id.ShouldBe(order);
+        var card = await GetAsync<MachineDetails>($"/api/v1/fleet/machines/{machine}", Sponsor);
+        list.Items[0].MachineDisplayName.ShouldBe(card.Machine.DisplayName, "the same display name as the machine list (PR 7l3b)");
+        list.Items[0].MachineDisplayName.ShouldNotBeNullOrWhiteSpace();
         (await GetAsync<PagedResponse<ServiceOrderSummary>>($"/api/v1/fleet/service-orders?machineId={machine}&status=completed", Sponsor)).TotalCount.ShouldBe(0);
 
         (await GetAsync<ServiceOrderDetails>($"/api/v1/fleet/service-orders/{order}", Engineer)).AllowedActions.ShouldBe([ServiceOrderActions.Start, ServiceOrderActions.Complete, ServiceOrderActions.Cancel, ServiceOrderActions.EditLines]);

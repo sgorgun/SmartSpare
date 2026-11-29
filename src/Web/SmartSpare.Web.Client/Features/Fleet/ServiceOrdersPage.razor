@@ -56,8 +56,11 @@
              RowClick="OpenRow" RowStyle="cursor: pointer" data-testid="orders-grid">
     <Columns>
         <PropertyColumn Property="o => o.Number" Title="@Text["Orders.Number"]" />
-        <TemplateColumn Title="@Text["Machines.Vin"]">
-            <CellTemplate>@context.Item.Vin · @context.Item.ModelName</CellTemplate>
+        <TemplateColumn Title="@Text["Machines.Machine"]">
+            <CellTemplate>
+                <span data-testid="order-machine">@(string.IsNullOrEmpty(context.Item.MachineDisplayName) ? context.Item.ModelName : context.Item.MachineDisplayName)</span><br />
+                <MudText Typo="Typo.caption">@context.Item.Vin</MudText>
+            </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="@Text["Orders.Service"]">
             <CellTemplate>@(context.Item.PlanName ?? Text["Orders.Repair"].Value)</CellTemplate>

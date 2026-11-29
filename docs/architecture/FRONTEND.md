@@ -45,8 +45,11 @@ SmartSpare.Web.Client/
     Fleet/                  FleetTabs.razor (Machines, Due maintenance, Service orders, Customers, Machine
                             models); CustomersPage.razor and MachineModelsPage.razor on the shared catalogue
                             components (masked names as the API returns them, anonymise); FleetNames.cs (brand
-                            and hub names by id); MachinesPage.razor,
-                            MachinePage.razor (the machine card, WF03) with EngineHoursEntry.razor;
+                            and hub names by id); MachinesPage.razor (display name, inactive and
+                            decommissioned badges, status filter, register), MachineEditor.razor (register and
+                            change; VIN, name and hours read-only), MachineStatusChip.razor,
+                            MachinePage.razor (the machine card, WF03: edit, decommission or restore, history)
+                            with EngineHoursEntry.razor;
                             DueMaintenancePage.razor; ServiceOrdersPage.razor, ServiceOrderPage.razor,
                             NewServiceOrderPage.razor; due, order and kit status chips; EngineHoursInput.cs and
                             KitRefresh.cs (pure rules); FleetClient.cs
@@ -311,7 +314,7 @@ status of an order as a polite live region.
 
 | Level | Project | What it covers |
 |---|---|---|
-| Components (bUnit) | [`tests/SmartSpare.Web.Tests`](../../tests/SmartSpare.Web.Tests) | Sign-in form: shared validator messages, busy state, the generic failure with its reference, return URL and open-redirect protection; menu per role; redirect to sign-in; 401 and 403 handling; antiforgery header on unsafe methods; problem messages; status chip; parts grid; stock overview and position (forms by role, `If-Match` version, conflict reload); transfers list, detail (exactly the allowed actions, confirmation, cancel reason, server refusals) and proposal form; import (report, row errors, refusals); user administration and own password change; Fleet: customers (masked names with the reason, no writing without the personal-data permission, anonymise for private farmers only, stale-version reload) and machine models (brand and type by name, duplicate name explained); machine list and card,
+| Components (bUnit) | [`tests/SmartSpare.Web.Tests`](../../tests/SmartSpare.Web.Tests) | Sign-in form: shared validator messages, busy state, the generic failure with its reference, return URL and open-redirect protection; menu per role; redirect to sign-in; 401 and 403 handling; antiforgery header on unsafe methods; problem messages; status chip; parts grid; stock overview and position (forms by role, `If-Match` version, conflict reload); transfers list, detail (exactly the allowed actions, confirmation, cancel reason, server refusals) and proposal form; import (report, row errors, refusals); user administration and own password change; Fleet: customers (masked names with the reason, no writing without the personal-data permission, anonymise for private farmers only, stale-version reload) and machine models (brand and type by name, duplicate name explained); machines (display name and status badges on the list and the due list, the editable card with VIN, name and hours read-only and its version from `MachineDetails.record`, the duplicate fleet label explained, a stale version reloaded, decommissioning refused with the open orders); machine list and card,
 engine-hours entry (decimal keypad, label, rules before sending, SS100–SS104 as sentences, identical retry), due list,
 order list with status tabs, order detail (allowed actions, completion hours, cancel reason, conflict reload, kit
 refresh and its time-out, shortfall), kit editor (whole kit sent, positive quantities, server refusals), new-order form; the pure rules `EngineHoursInput` and `KitRefresh` |

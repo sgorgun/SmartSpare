@@ -1,0 +1,225 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Fleet
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject CatalogClient Catalog
+@inject FleetClient Fleet
+@inject ProblemMessages Messages
+@inject TimeProvider Time
+
+@* Registers a machine or changes one (STAGE_7_PLAN 12.6, PR 7l3b). The VIN never changes, the name comes from the model and
+   the year, and engine hours come only from readings, so all three are read-only here. Status is active or inactive;
+   decommissioning is the archive action on the card. The version for If-Match is the one the card read
+   (MachineDetails.record); when someone changed the machine meanwhile, the editor says so and offers a reload. *@
+<CatalogEditor Title="@(Record is null ? Text["MachineEditor.New"] : Text["MachineEditor.Edit", Record.Code])"
+               Error="@_error" Busy="_busy" OnSave="SaveAsync" OnCancel="OnCancel">
+    @if (_stale)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3" role="alert" data-testid="machine-editor-stale">
+            @Text["MachineEditor.Stale"]
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Class="ml-2 touch-target" OnClick="OnReload"
+                       data-testid="machine-editor-reload">@Text["MachineEditor.Reload"]</MudButton>
+        </MudAlert>
+    }
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6">
+            <MudTextField T="string" @bind-Value="_form.Vin" Label="@Text["Machines.Vin"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Disabled="Record is not null" HelperText="@Text[Record is null ? "MachineEditor.VinHelp" : "MachineEditor.VinFixed"]" data-testid="machine-vin-input" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudTextField T="string" @bind-Value="_form.FleetLabel" Label="@Text["MachineEditor.Label"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          MaxLength="40" HelperText="@Text["MachineEditor.LabelHelp"]" data-testid="machine-label" />
+        </MudItem>
+        @if (Record is not null)
+        {
+            <MudItem xs="12" sm="8">
+                <MudTextField T="string" Value="Record.Name" Label="@Text["MachineEditor.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              ReadOnly="true" Disabled="true" HelperText="@Text["MachineEditor.NameHelp"]" data-testid="machine-name" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudTextField T="string" Value="@Record.CurrentEngineHours.ToString("#,0.#", CultureInfo.CurrentCulture)" Label="@Text["Machines.EngineHours"]"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="true" Disabled="true" HelperText="@Text["MachineEditor.HoursHelp"]"
+                              data-testid="machine-hours-readonly" />
+            </MudItem>
+        }
+        <MudItem xs="12" sm="6">
+            <CatalogAutocomplete Route="api/v1/fleet/machine-models" Label="@Text["MachineEditor.Model"]" @bind-Value="_form.Model" Required="true"
+                                 TestId="machine-model" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <CatalogAutocomplete Route="api/v1/fleet/customers" Label="@Text["MachineEditor.Customer"]" @bind-Value="_form.Customer" Required="true"
+                                 TestId="machine-customer" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <CatalogAutocomplete Route="api/v1/inventory/warehouses" Label="@Text["MachineEditor.HomeHub"]" @bind-Value="_form.Hub" Required="true"
+                                 HelperText="@Text["MachineEditor.HomeHubHelp"]" TestId="machine-hub" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudSelect T="short" @bind-Value="_form.OperatingConditionId" Label="@Text["MachineEditor.Condition"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       Required="true" data-testid="machine-condition">
+                @foreach (var condition in _conditions)
+                {
+                    <MudSelectItem T="short" Value="condition.Id">@condition.Name (× @condition.IntervalFactor.ToString("0.##", CultureInfo.CurrentCulture))</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="3">
+            <MudNumericField T="int" @bind-Value="_form.ManufactureYear" Label="@Text["MachineEditor.Year"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Min="1950" Max="2100" HideSpinButtons="true" data-testid="machine-year" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+            <MudDatePicker @bind-Date="_form.CommissionedOn" Label="@Text["MachineEditor.Commissioned"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           Clearable="true" data-testid="machine-commissioned" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudRadioGroup T="string" @bind-Value="_form.Status" aria-label="@Text["MachineEditor.Status"]" data-testid="machine-status">
+                <MudRadio T="string" Value="MachineStatuses.Active" Color="Color.Primary">@Text["MachineStatus.active"]</MudRadio>
+                <MudRadio T="string" Value="MachineStatuses.Inactive" Color="Color.Primary">@Text["MachineStatus.inactive"]</MudRadio>
+            </MudRadioGroup>
+            <MudText Typo="Typo.caption">@Text["MachineEditor.StatusHelp"]</MudText>
+        </MudItem>
+    </MudGrid>
+</CatalogEditor>
+
+@code {
+    private const string Route = "api/v1/fleet/machines";
+
+    private MachineForm _form = new();
+    private IReadOnlyList<OperatingConditionDto> _conditions = [];
+    private string? _error;
+    private bool _busy;
+    private bool _stale;
+    private string? _loadedFor;
+
+    /// <summary>The machine as the catalogue edits it, with its version; null registers a new one.</summary>
+    [Parameter]
+    public MachineDto? Record { get; set; }
+
+    [Parameter]
+    public EventCallback<MachineDto> OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <summary>Reads the machine again after someone else changed it.</summary>
+    [Parameter]
+    public EventCallback OnReload { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // A re-render of the card keeps what the user typed; only another record or version starts the form again.
+        var key = Record is null ? "new" : $"{Record.Id}:{Record.Version}";
+        if (key == _loadedFor)
+        {
+            return;
+        }
+
+        _loadedFor = key;
+        _stale = false;
+        _error = null;
+        _form = Record is null ? new MachineForm { ManufactureYear = Time.GetLocalNow().Year } : MachineForm.From(Record);
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        if (_conditions.Count == 0)
+        {
+            var conditions = await Fleet.ListOperatingConditionsAsync();
+            _conditions = conditions.IsSuccess ? conditions.Value! : [];
+        }
+
+        if (Record is { } record)
+        {
+            // The pickers show code and name of the current model, customer and hub, read from their catalogues.
+            var model = await Catalog.GetAsync<MachineModelDto>("api/v1/fleet/machine-models", record.ModelId);
+            var customer = await Catalog.GetAsync<CustomerDto>("api/v1/fleet/customers", record.CustomerId);
+            var hubs = await FleetNames.WarehousesAsync(Catalog);
+            _form.Model = model.IsSuccess ? new CatalogLookupItem(record.ModelId, model.Value!.Code, model.Value.Name, null) : Unknown(record.ModelId);
+            _form.Customer = customer.IsSuccess ? new CatalogLookupItem(record.CustomerId, customer.Value!.Code, customer.Value.Name, null) : Unknown(record.CustomerId);
+            _form.Hub = hubs.TryGetValue(record.HomeWarehouseId, out var hub) ? new CatalogLookupItem(hub.Id, hub.Code, hub.Name, null) : Unknown(record.HomeWarehouseId);
+        }
+        else if (_conditions.Count > 0 && _form.OperatingConditionId == 0)
+        {
+            _form.OperatingConditionId = _conditions[0].Id;
+        }
+    }
+
+    private static CatalogLookupItem Unknown(long id) => new(id, FleetNames.Unknown(id), FleetNames.Unknown(id), null);
+
+    private async Task SaveAsync()
+    {
+        var body = _form.ToWrite();
+        var validation = new MachineWriteValidator().Validate(body);
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        var result = Record is { } record
+            ? await Catalog.UpdateAsync<MachineWrite, MachineDto>(Route, record.Id, body, record.Version)
+            : await Catalog.CreateAsync<MachineWrite, MachineDto>(Route, body);
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            await OnSaved.InvokeAsync(result.Value!);
+            return;
+        }
+
+        var problem = result.Problem!;
+        if (FleetNames.IsStale(problem))
+        {
+            _stale = true;
+            return;
+        }
+
+        // The only unique index besides the VIN: the fleet label is unique per customer (ADR 0025 amendment).
+        _error = problem.Code == "Database.UniqueViolation" ? Text["MachineEditor.LabelTaken", body.FleetLabel ?? string.Empty] : Messages.Describe(problem);
+    }
+
+    private sealed class MachineForm
+    {
+        public string? Vin { get; set; }
+
+        public string? FleetLabel { get; set; }
+
+        public CatalogLookupItem? Model { get; set; }
+
+        public CatalogLookupItem? Customer { get; set; }
+
+        public CatalogLookupItem? Hub { get; set; }
+
+        public short OperatingConditionId { get; set; }
+
+        public int ManufactureYear { get; set; }
+
+        public DateTime? CommissionedOn { get; set; }
+
+        public string Status { get; set; } = MachineStatuses.Active;
+
+        public static MachineForm From(MachineDto machine) => new()
+        {
+            Vin = machine.Code,
+            FleetLabel = machine.FleetLabel,
+            OperatingConditionId = machine.OperatingConditionId,
+            ManufactureYear = machine.ManufactureYear,
+            CommissionedOn = machine.CommissionedOn?.ToDateTime(TimeOnly.MinValue),
+            Status = machine.Status == MachineStatuses.Inactive ? MachineStatuses.Inactive : MachineStatuses.Active,
+        };
+
+        public MachineWrite ToWrite() => new(
+            Vin?.Trim() ?? string.Empty,
+            (int)(Model?.Id ?? 0),
+            Customer?.Id ?? 0,
+            OperatingConditionId,
+            (short)(Hub?.Id ?? 0),
+            (short)Math.Clamp(ManufactureYear, short.MinValue, short.MaxValue),
+            CommissionedOn is { } date ? DateOnly.FromDateTime(date) : null,
+            Status,
+            string.IsNullOrWhiteSpace(FleetLabel) ? null : FleetLabel.Trim());
+    }
+}

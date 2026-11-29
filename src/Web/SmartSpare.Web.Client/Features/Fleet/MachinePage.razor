@@ -2,10 +2,12 @@
 @attribute [Authorize(Policy = Permissions.Fleet.Machine.View)]
 @using System.Globalization
 @using SmartSpare.ApiContracts.Fleet
+@using SmartSpare.Web.Client.Features.MasterData
 @inject IStringLocalizer<SharedResource> Text
 @inject FleetClient Fleet
 @inject ProblemMessages Messages
 @inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
 
 <PageTitle>@(_machine?.Machine.Vin ?? Text["Machines.Title"].Value)</PageTitle>
 
@@ -29,16 +31,47 @@ else
 {
     var machine = _machine.Machine;
     @* The machine card (WF03): the engineer's tablet is the primary layout, so the hours and the plans come first. *@
+    var record = _machine.Record;
     <div class="d-flex align-center flex-wrap mb-1">
-        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-3" data-testid="machine-vin">@machine.Vin</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-3" data-testid="machine-display-name">@DisplayName(machine)</MudText>
+        <MudText Typo="Typo.subtitle1" Class="mr-3" data-testid="machine-vin">@machine.Vin</MudText>
+        <span class="mr-2"><MachineStatusChip Status="@machine.MachineStatus" /></span>
         @if (machine.NextService is { } next)
         {
             <span data-testid="machine-due"><MaintenanceDueChip Status="@next.Status" /></span>
         }
     </div>
-    <MudText Class="mb-3">
+    <MudText Class="mb-1">
         @machine.BrandCode @machine.ModelName (@_machine.ManufactureYear) · @machine.CustomerCode · @Text["Machine.HomeHub", machine.WarehouseCode]
     </MudText>
+    @if (record is not null)
+    {
+        @* The catalogue actions of the card (PR 7l3b): change, decommission (= archive) or restore, and the record history. *@
+        <div class="d-flex flex-wrap align-center mb-3" data-testid="machine-actions">
+            @if (_mayEdit && !record.IsArchived && !_editing)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="() => _editing = true"
+                           Class="mr-2 touch-target" data-testid="machine-edit">@Text["Machine.Edit"]</MudButton>
+            }
+            @if (_mayArchive)
+            {
+                <ArchiveAction Route="api/v1/fleet/machines" Id="record.Id" Name="@DisplayName(machine)" Version="@record.Version" IsArchived="record.IsArchived"
+                               ArchiveLabel="@Text["Machine.Decommission"]" RestoreLabel="@Text["Machine.Restore"]"
+                               ConfirmText="@Text["Machine.DecommissionConfirm", DisplayName(machine)]" BlockedText="@Text["Machine.DecommissionBlocked"]"
+                               OnChanged="ChangedAsync" />
+            }
+            <MudButton Variant="Variant.Text" OnClick="() => _history = !_history" Class="touch-target" aria-expanded="@(_history ? "true" : "false")"
+                       data-testid="machine-history">@Text["Catalog.History"]</MudButton>
+        </div>
+        @if (_editing)
+        {
+            <MachineEditor Record="record" OnSaved="SavedRecordAsync" OnCancel="() => _editing = false" OnReload="ReloadAsync" />
+        }
+        @if (_history)
+        {
+            <HistoryPanel Route="api/v1/fleet/machines" Id="record.Id" Name="@DisplayName(machine)" />
+        }
+    }
 
     <MudGrid Spacing="3">
         <MudItem xs="12" md="4">
@@ -171,15 +204,47 @@ else
     private IReadOnlyList<ServiceOrderSummary> _orders = [];
     private string? _error;
     private bool _entryOpen;
+    private bool _editing;
+    private bool _history;
+    private bool _mayEdit;
+    private bool _mayArchive;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
+        if (AuthenticationState is not null)
+        {
+            var user = (await AuthenticationState).User;
+            _mayEdit = (await Authorization.AuthorizeAsync(user, Permissions.Fleet.Machine.Edit)).Succeeded;
+            _mayArchive = (await Authorization.AuthorizeAsync(user, Permissions.Fleet.Machine.Archive)).Succeeded;
+        }
+
         if (!RendererInfo.IsInteractive)
         {
             return;
         }
 
         await LoadAsync();
+    }
+
+    private static string DisplayName(MachineSummary machine) => string.IsNullOrEmpty(machine.DisplayName) ? machine.ModelName : machine.DisplayName;
+
+    private async Task SavedRecordAsync(MachineDto saved)
+    {
+        _editing = false;
+        Snackbar.Add(Text["Machine.Saved", saved.FleetLabel ?? saved.Name], Severity.Success);
+        await LoadAsync();
+    }
+
+    /// <summary>Someone changed the machine meanwhile: read it again; the editor starts over on the new version.</summary>
+    private Task ReloadAsync() => LoadAsync();
+
+    private Task ChangedAsync()
+    {
+        _editing = false;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()

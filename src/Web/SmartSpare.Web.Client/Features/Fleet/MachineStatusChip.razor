@@ -1,0 +1,20 @@
+@using SmartSpare.ApiContracts.Fleet
+@inject IStringLocalizer<SharedResource> Text
+
+@* A machine that is not simply active, with its icon and text, never colour alone (WCAG 2.1 AA). An active machine shows
+   nothing, so the badge stands out on the lists (STAGE_7_PLAN 12.6, PR 7l3b). *@
+@if (Status is MachineStatuses.Inactive or MachineStatuses.Decommissioned)
+{
+    <span data-testid="@($"machine-status-{Status}")">
+        <StatusChip Label="@Text["MachineStatus." + Status]" Icon="@Icon" Color="@Color" />
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Status { get; set; } = MachineStatuses.Active;
+
+    private string Icon => Status == MachineStatuses.Inactive ? Icons.Material.Filled.PauseCircle : Icons.Material.Filled.Block;
+
+    private Color Color => Status == MachineStatuses.Inactive ? Color.Info : Color.Default;
+}

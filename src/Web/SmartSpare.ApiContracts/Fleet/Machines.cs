@@ -129,7 +129,8 @@ public sealed record DueMaintenanceRow(
     [property: Description("Current engine hours.")] decimal EngineHours,
     [property: Description("The due calculation.")] MaintenancePlanDue Due,
     [property: Description("True when the home hub is archived in Inventory: no service order can be drafted until the machine moves to an active hub (ADR 0029).")] bool HubArchived = false,
-    [property: Description("True when the machine is inactive (idle, e.g. out of season); its maintenance is still computed and drafted (ADR 0025 amendment).")] bool MachineInactive = false);
+    [property: Description("True when the machine is inactive (idle, e.g. out of season); its maintenance is still computed and drafted (ADR 0025 amendment).")] bool MachineInactive = false,
+    [property: Description("What to show: the fleet label if set, otherwise the model and year (PR 7l3b).")] string DisplayName = "");
 
 /// <summary>The machine statuses a user sets; decommissioned is the archived state (PR 7l2b).</summary>
 public static class MachineStatuses

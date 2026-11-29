@@ -6,24 +6,24 @@
 @* Archive (with a confirmation) or restore one catalogue record (ADR 0025). An SS501 refusal lists what still uses it. *@
 @if (IsArchived)
 {
-    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="RestoreAsync" Disabled="_busy" Class="touch-target" data-testid="catalog-restore">@Text["Catalog.Restore"]</MudButton>
+    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="RestoreAsync" Disabled="_busy" Class="touch-target" data-testid="catalog-restore">@(RestoreLabel ?? Text["Catalog.Restore"])</MudButton>
 }
 else if (_confirming)
 {
-    <span role="group" aria-label="@Text["Catalog.ArchiveConfirm", Name]" data-testid="catalog-archive-confirm">
-        <MudText Typo="Typo.body2" Inline="true" Class="mr-1">@Text["Catalog.ArchiveConfirm", Name]</MudText>
-        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" OnClick="ArchiveAsync" Disabled="_busy" Class="touch-target" data-testid="catalog-archive-yes">@Text["Catalog.Archive"]</MudButton>
+    <span role="group" aria-label="@(ConfirmText ?? Text["Catalog.ArchiveConfirm", Name])" data-testid="catalog-archive-confirm">
+        <MudText Typo="Typo.body2" Inline="true" Class="mr-1">@(ConfirmText ?? Text["Catalog.ArchiveConfirm", Name])</MudText>
+        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" OnClick="ArchiveAsync" Disabled="_busy" Class="touch-target" data-testid="catalog-archive-yes">@(ArchiveLabel ?? Text["Catalog.Archive"])</MudButton>
         <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => _confirming = false" Disabled="_busy" Class="touch-target">@Text["Catalog.Cancel"]</MudButton>
     </span>
 }
 else
 {
-    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => { _confirming = true; _reasons = null; }" Class="touch-target" data-testid="catalog-archive">@Text["Catalog.Archive"]</MudButton>
+    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => { _confirming = true; _reasons = null; }" Class="touch-target" data-testid="catalog-archive">@(ArchiveLabel ?? Text["Catalog.Archive"])</MudButton>
 }
 @if (_reasons is { Count: > 0 })
 {
     <div role="alert" data-testid="catalog-archive-blocked" class="mt-1 text-left">
-        <MudText Typo="Typo.body2" Color="Color.Error">@Text["Catalog.ArchiveBlocked", Name]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Error">@(BlockedText ?? Text["Catalog.ArchiveBlocked", Name])</MudText>
         <ul class="ml-4">
             @foreach (var reason in _reasons)
             {
@@ -53,6 +53,21 @@ else
 
     [Parameter]
     public bool IsArchived { get; set; }
+
+    /// <summary>The archive button's words where archiving means something specific, e.g. "Decommission"; "Archive" by default.</summary>
+    [Parameter]
+    public string? ArchiveLabel { get; set; }
+
+    [Parameter]
+    public string? RestoreLabel { get; set; }
+
+    /// <summary>The confirmation question; the catalogue's "Archive {name}?" by default.</summary>
+    [Parameter]
+    public string? ConfirmText { get; set; }
+
+    /// <summary>The sentence above the reasons of a refusal; the catalogue's by default.</summary>
+    [Parameter]
+    public string? BlockedText { get; set; }
 
     /// <summary>Called after a successful archive or restore, so the list reloads.</summary>
     [Parameter]

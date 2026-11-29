@@ -232,7 +232,7 @@ internal sealed class DueMaintenanceQueryHandler(FleetDbContext db, FleetDueRead
                         var m = machines[p.Input.MachineId];
                         return new DueMaintenanceRow(m.Id, m.Vin, m.ModelName, m.BrandCode, m.CustomerCode, m.HomeWarehouseId,
                             code(m.HomeWarehouseId), m.CurrentEngineHours, p.Due, archived.Contains(m.HomeWarehouseId),
-                            m.MachineStatus == MachineStatuses.Inactive);
+                            m.MachineStatus == MachineStatuses.Inactive, m.FleetLabel ?? m.Name);
                     }),
                 r => r.Due)
             .ThenBy(r => r.Vin, StringComparer.Ordinal)

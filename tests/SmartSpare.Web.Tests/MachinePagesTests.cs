@@ -47,7 +47,7 @@ public sealed class MachinePagesTests : ClientTestContext
         page.Markup.ShouldContain("JD6R150VLN2019OVD");
         page.FindAll("[aria-label='Status: Overdue']").ShouldHaveSingleItem();
         page.FindAll("[aria-label='Status: Due soon']").ShouldHaveSingleItem();
-        _fleet.MachineCalls[0].ShouldBe((null, null, null, 1, FleetSearch.DefaultPageSize));
+        _fleet.MachineCalls[0].ShouldBe((null, null, null, null, 1, FleetSearch.DefaultPageSize));
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public sealed class FakeFleetClient() : FleetClient(new HttpClient())
         [Due("Engine service", 1500, 8, MaintenanceDueStatuses.DueSoon), Due("Transmission & hydraulic service", 1400, -200, MaintenanceDueStatuses.Overdue)],
         [new ReadingRow(31, new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero), 1492, ReadingSources.Import, null)]);
 
-    public List<(string? Search, short? Warehouse, string? DueStatus, int Page, int PageSize)> MachineCalls { get; } = [];
+    public List<(string? Search, short? Warehouse, string? Status, string? DueStatus, int Page, int PageSize)> MachineCalls { get; } = [];
 
     public List<(long MachineId, RecordReadingRequest Request)> Readings { get; } = [];
 
@@ -266,15 +266,24 @@ public sealed class FakeFleetClient() : FleetClient(new HttpClient())
     public List<DueMaintenanceRow> ExtraDueRows { get; } = [];
 
     public override Task<ApiResult<PagedResponse<MachineSummary>>> ListMachinesAsync(
-        string? search, short? warehouseId, string? dueStatus, int page, int pageSize, CancellationToken cancellationToken = default)
+        string? search, short? warehouseId, string? status, string? dueStatus, int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        MachineCalls.Add((search, warehouseId, dueStatus, page, pageSize));
+        MachineCalls.Add((search, warehouseId, status, dueStatus, page, pageSize));
         return Task.FromResult(NextMachines ?? ApiResult.Success(new PagedResponse<MachineSummary>(
             [Summary(1, "JD6R150VLN2019OVD", MaintenanceDueStatuses.Overdue), Summary(7, "FT724KLP2024DEMO", MaintenanceDueStatuses.DueSoon)], page, pageSize, 2)));
     }
 
-    public override Task<ApiResult<MachineDetails>> GetMachineAsync(long id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(NextMachine ?? ApiResult.Success(Machine));
+    /// <summary>How often the card was read (a reload after a stale version reads it again).</summary>
+    public int MachineGets { get; private set; }
+
+    public override Task<ApiResult<MachineDetails>> GetMachineAsync(long id, CancellationToken cancellationToken = default)
+    {
+        MachineGets++;
+        return Task.FromResult(NextMachine ?? ApiResult.Success(Machine));
+    }
+
+    public override Task<ApiResult<List<OperatingConditionDto>>> ListOperatingConditionsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success(new List<OperatingConditionDto> { new(1, "NORMAL", "Normal operation", 1.00m), new(3, "SEVERE_DUST", "Severe dust", 0.75m) }));
 
     public override Task<ApiResult<RecordReadingResponse>> RecordReadingAsync(long machineId, RecordReadingRequest request, CancellationToken cancellationToken = default)
     {

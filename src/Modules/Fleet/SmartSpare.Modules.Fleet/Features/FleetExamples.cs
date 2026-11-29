@@ -30,7 +30,8 @@ internal static class FleetExamples
 
     public static MachineSummary Machine { get; } = new(
         Id: 501, Vin: "LX901PNV2026", ModelName: "Lexion 8700", BrandCode: "CLAAS", MachineType: "COMBINE", CustomerCode: "CUST-000007",
-        WarehouseId: 5, WarehouseCode: "PNV", EngineHours: 512, LastReadingAt: At, MachineStatus: "active", NextService: EngineService);
+        WarehouseId: 5, WarehouseCode: "PNV", EngineHours: 512, LastReadingAt: At, MachineStatus: "active", NextService: EngineService,
+        DisplayName: "Combine #2", FleetLabel: "Combine #2");
 
     public static ReadingRow Reading { get; } = new(
         Id: 2004, ReadAt: At, Hours: 512, Source: ReadingSources.Manual, RecordedBy: Guid.Parse("00000000-0000-4000-8000-000000000004"));
@@ -43,7 +44,8 @@ internal static class FleetExamples
     public static DueMaintenanceRow DueRow { get; } = new(
         MachineId: 77, Vin: "3F2A9C1B7D4E8F012", ModelName: "8R 410", BrandCode: "JD", CustomerCode: "CUST-000031", WarehouseId: 3,
         WarehouseCode: "KLP", EngineHours: 1478.5m,
-        Due: TransmissionService with { MaintenancePlanId = 3, DueEngineHours = 1500, RemainingHours = 21.5m, ProjectedDueDate = new DateOnly(2026, 12, 2), DueDate = new DateOnly(2026, 12, 2), Trigger = MaintenanceDueTriggers.EngineHours, Status = MaintenanceDueStatuses.DueSoon });
+        Due: TransmissionService with { MaintenancePlanId = 3, DueEngineHours = 1500, RemainingHours = 21.5m, ProjectedDueDate = new DateOnly(2026, 12, 2), DueDate = new DateOnly(2026, 12, 2), Trigger = MaintenanceDueTriggers.EngineHours, Status = MaintenanceDueStatuses.DueSoon },
+        DisplayName: "Tractor JD-3");
 
     public static MaintenancePlanResponse Plan { get; } = new(
         Id: 21, ModelId: 7, ModelName: "Lexion 8700", BrandCode: "CLAAS", Name: "Engine service", IntervalHours: 500, IntervalMonths: 12,
@@ -56,7 +58,7 @@ internal static class FleetExamples
     public static ServiceOrderSummary ServiceOrder { get; } = new(
         Id: 9001, Number: "SO-2026-000412", MachineId: 501, Vin: "LX901PNV2026", ModelName: "Lexion 8700", PlanName: "Engine service",
         WarehouseId: 5, WarehouseCode: "PNV", Status: ServiceOrderStatuses.PartsReserved, KitStatus: KitStatuses.Reserved,
-        DueEngineHours: 500, CreatedAt: At, CompletedAt: null);
+        DueEngineHours: 500, CreatedAt: At, CompletedAt: null, MachineDisplayName: "Combine #2");
 
     public static ServiceOrderDetails ServiceOrderDetails { get; } = new(
         ServiceOrder, TriggerEngineHours: 512, CompletedEngineHours: null, CancelReason: null,
