@@ -1121,7 +1121,7 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | 7j2a | **Code protection gap.** `app_admin` had UPDATE on the whole `inventory.warehouse` table since `inventory/0004`, so an administrator session could change a hub code in the database, which the product owner's rule forbids for everyone. | security | Table-wide UPDATE revoked; `app_write` and `app_admin` get UPDATE on every column but `code` (`inventory/0027`); T03 asserts 42501. |
 | #232 | **Security fix, the third "API checked, database did not" finding after #186 and #210.** Catalogue endpoints required their Create, Edit and Archive permissions, but the tables accepted the same writes from any application login past the endpoint: the Inventory catalogues (adjustment reasons, brands, manufacturers, parts, warehouses, routes, found in 7k2) and, found by the new guard, Identity's positions, employees and roles with the position-role and role-permission links behind them (rights-bearing). | security | One platform row trigger `util.trg_require_write_permission` (create, change, archive permission per table; only the table owner exempt) on every catalogue table; a T03 assertion per catalogue; a T03 guard (with a self-test) fails when an application role may write a table with archive columns that lacks the trigger, so the next catalogue cannot repeat it. A parts import now also needs the part permissions in the database; the roles screen warns when an import permission lacks them. |
 | #232 | **"No session user, so allowed."** The supplier permission trigger of 7k2 let a session without an application user (`app.user_id` unset) write suppliers and contacts, so any application login could bypass the permission by not setting the session context. | security | Replaced by the platform trigger, which exempts only the table owner; a T03 assertion refuses a write without a session user. |
-| fix after 7l1a | **Security fix, personal data readable by the reporting role.** "app_read: business data yes, personal data only masked" held for `iam.employee`, but the employee copies of Inventory (7j1c), Procurement (7k2) and Fleet (7l1a) granted `app_read` the whole table, display names included, and so did the supplier contacts (7k2) with name, job title, e-mail, phone and note. The privilege self-check listed only iam's columns and counted only table-wide grants, so it pushed modules towards granting everything. Found while designing customer masking (14.5). | security | Column grants without the personal columns for `app_read`; the logins that host each module read the whole rows through `app_write`; `procurement.v_supplier_contact_masked`; the self-check accepts column grants and lists every module's personal-data columns, `fleet.customer.name` included before 7l1b adds it; T03 +5. |
+| #246 (fix after 7l1a) | **Security fix (personal data), personal data readable by the reporting role.** "app_read: business data yes, personal data only masked" held for `iam.employee`, but the employee copies of Inventory (7j1c), Procurement (7k2) and Fleet (7l1a) granted `app_read` the whole table, display names included, and so did the supplier contacts (7k2) with name, job title, e-mail, phone and note. The privilege self-check listed only iam's columns and counted only table-wide grants, so it pushed modules towards granting everything. Found while designing customer masking (14.5). | security | Column grants without the personal columns for `app_read`; the logins that host each module read the whole rows through `app_write`; `procurement.v_supplier_contact_masked`; the self-check accepts column grants and lists every module's personal-data columns, `fleet.customer.name` included before 7l1b adds it; T03 +5. |
 | 7l2a | **Collation order.** The Superadministrator's permission list came back in the database collation's order, the other roles' in ordinal order. `PermissionCatalogueTests` compared in ordinal order. The first permission names that the two orders sort differently (`Fleet.Machine.View`, `Fleet.MachineModel.*`) broke it. | test design | `RolePermissionReader` orders every list ordinally in memory, and the test compares in ordinal order. |
 | #186 | The account kept emptied copies of the employee's name, e-mail and phone (7e deviation). | privacy | Dropped by a forward-only Reporting migration after the masked audit view moved to the employee. |
 | #188 | A one-statement save outside the command pipeline runs without a transaction, so the session context is never set and the audit row has no user. | audit | Catalogue writes run in an explicit unit-of-work transaction. |
@@ -1260,7 +1260,45 @@ Total 7.25 PR-days; critical path 7l → 7m → 7n → 7o → 7p → 7q → 7r �
 
 **Follow-ups outside stage 7:** #218 (stage 8: measure `v_part_demand_key` on the demo catalogue, materialize if slow), #85 (stage 10: first deployment with the cron jobs and the one-time publish jobs, including `procurement.lead-time-publish`), #220 and #199 (`future`).
 
-**Next: 7l (#165)**, from a fresh session.
+**Next: 7l (#165)**, from a fresh session. Superseded by 12.5 (handoff after the 7l API).
+
+### 12.5 Status and next steps (handoff after the 7l API, 29 November 2026)
+
+**Done.** Each PR was merged on green CI and logged on #153:
+
+| Step | PR | What | Issue |
+|---|---|---|---|
+| 7l1a | #245 | Fleet's employee copy for the names in record history | part of #165 |
+| Security fix | #246 | Personal data hidden from the reporting role (employee copies, supplier contacts); the privilege self-check covers every module (12.1) | — |
+| 7l1b | #247 | Customer catalogue, names masked, anonymisation of private farmers | part of #165 |
+| 7l2a | #248 | Machine model catalogue | part of #165 |
+| 7l2b | #249 | Machine catalogue: archive = decommissioned, inactive with a flag, fleet label | part of #165 |
+
+The product owner accepted the 7l API, #246 included (29 November 2026). No PR is open, and nothing is half-done.
+
+**Quality:** unit coverage of business logic 73.9 % (6,461 of 8,734 lines); database rules: 242 SQL assertions + concurrency test; the golden access matrix only gained rows (72 + 48 + 36).
+
+**Next, in order (each from a fresh session):**
+1. **7l3** (#165): the customer, machine model and machine screens. It closes #165. Generic catalogue pages are used where they fit. It also delivers:
+   - customer names shown masked (`nameMasked`) and the anonymise action (administrators);
+   - the machine editor reads `MachineDetails.record` for its version; status is active or inactive, and the fleet label is shown as `displayName`;
+   - the due list shows the "inactive" flag.
+2. **Identity policy, part 2** (12.3): employees and accounts as pure decisions in `OrganisationPolicy`, as its own refactoring PR; golden access matrix unchanged.
+3. **7m** (#166): service works with kits. It adds the service-works reason to `fleet.machine_model_archive_reasons`.
+
+The rest of 12.4 is unchanged (7n–7w; trigger: 7q merged by the end of 3 December; no cut).
+
+**Coverage ratchet (12.3):**
+
+| Point | Target | Gate |
+|---|---|---|
+| Now | 73.9 % | 71 |
+| End of stage 7 (7w) | ≥ 75 % (about 100 lines more) | 74 |
+| 15 December freeze | ≥ 78 % | 77 |
+
+Identity policy part 2 (about +150 lines) is the next lever. Every PR and log entry reports the figure.
+
+**Open question for the product owner (raised at this handoff):** the customer masking rule as built (14.6 item 1) masks every name in one form, initials only (`J. P***`). At handoff the product owner described a different rule: masking for individuals only, and the partial form "CUST-0142 · Jonas P.". That rule was not decided before #247. 7l3 should not start on the customer screen until it is settled. If it is adopted, it is a small follow-up: the C# mask, `util.mask_name` in `fleet.v_customer`, and the T03 and unit expectations.
 
 ## 13. Exit criteria, risk, dates and the cut order
 
@@ -1462,3 +1500,24 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
 3. **Customer names stay out of events and the audit trail**, as supplier contacts do, so anonymisation leaves nothing behind in any outbox or inbox.
 4. **The Superadministrator** gets both permissions through "every permission", and a test proves it.
 5. **The golden access matrix only gains rows.**
+
+### 14.6 Fleet master data (product owner, 29 November 2026, during 7l)
+
+1. **Customer personal data, as built in #247** (with 14.5):
+   - Every customer's name is personal data, whatever its kind (company or individual), because farm companies are often named after their owner.
+   - Without `Fleet.Customer.ViewPersonalData` the name is masked to initials (`J. P***`, the rule of `util.mask_name`). The code (`CUST-NNNNNN`) is a separate field and stays visible.
+   - Masked everywhere a name leaves: API responses, the lookup and the CSV export. `fleet.v_customer` masks for a session without the permission, and `app_read` cannot read the column. The audit trail, the record history and every event never hold the name.
+   - Search matches the code only for such a caller, and no customer can be written without the permission.
+   - Anonymisation (`Fleet.Customer.Anonymise`) is for private farmers only; a company is refused (`Fleet.CustomerNotIndividual`, SS504). Supplier contact persons are anonymised separately (ADR 0030).
+   - Default permissions:
+     - `.View`: every role;
+     - `.Create`, `.Edit`, `.Archive` and `.ViewPersonalData`: service engineers and administrators;
+     - `.Anonymise`: administrators;
+     - all six: the Superadministrator.
+   - The open question on the masking form is in 12.5.
+2. **Machine archive = decommissioned:** archiving sets `decommissioned` and restoring sets `active`, in the same write. `ck_machine_archived_decommissioned` keeps `is_archived = (status = 'decommissioned')`. Decommissioning is refused while open service orders exist.
+3. **Inactive behaves like active with a flag:** an idle machine accepts readings, readings draft orders as usual, and manual orders are allowed. The due list flags it "inactive". Kit holds expire after 7 days, so idle machines cannot tie up stock for long. The user sets inactive, and restore always gives active.
+4. **Fleet label:** optional and editable (e.g. "Combine #2", "JD-3"), unique per customer when set. It is shown instead of the name when set, and search covers the VIN, the name and the label.
+5. **Name derived from model + year:** set by the database on every write and refreshed when a model is renamed; no client sends it.
+
+Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b).
