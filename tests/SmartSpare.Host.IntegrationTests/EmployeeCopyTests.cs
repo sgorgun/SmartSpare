@@ -17,15 +17,19 @@ using SmartSpare.Modules.Identity.Contracts;
 namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
-/// ADR 0029 amendment 2 (PR 7j1c): Inventory keeps a read-only copy of Identity's employees, fed by
-/// <c>EmployeeDirectoryChanged</c> with every employee change and filled by <c>identity.employee-publish</c>, the newest
-/// event winning; assignments take only active employees from it; anonymisation reaches the copy and redacts the name
-/// in Identity's outbox. Single host and PostgreSQL 17.
+/// ADR 0029 amendment 2 (PR 7j1c; Fleet since PR 7l1a): Inventory and Fleet keep read-only copies of Identity's employees,
+/// fed by <c>EmployeeDirectoryChanged</c> with every employee change and filled by <c>identity.employee-publish</c>, the
+/// newest event winning; assignments take only active employees from Inventory's; anonymisation reaches both copies and
+/// redacts the name in Identity's outbox. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
 [Collection(IdentityDatabaseGroup.Name)]
 public sealed class EmployeeCopyTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
+    private const string Inventory = "inventory";
+
+    private const string Fleet = "fleet";
+
     private static readonly TestUser Admin = TestUser.Create("copy.admin", [AppRoles.Administrator]);
 
     private readonly string _name = "Copy Tester " + Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
@@ -62,6 +66,7 @@ public sealed class EmployeeCopyTests(IdentityDatabaseFixture database) : IAsync
         }
 
         await EventuallyAsync(async () => await CopyAsync(employee) is ("Anonymised Employee", false, _));
+        await EventuallyAsync(async () => await CopyAsync(employee, Fleet) is ("Anonymised Employee", false, _));
         (await database.ScalarAsync<long>(
             """
             SELECT count(*) FROM iam.outbox_message
@@ -80,6 +85,7 @@ public sealed class EmployeeCopyTests(IdentityDatabaseFixture database) : IAsync
     {
         var employee = await database.CreateUserAsync($"copy.job.{Convert.ToHexString(RandomNumberGenerator.GetBytes(2)).ToLowerInvariant()}", [AppRoles.WarehouseKeeper], []);
         await database.ExecuteAsync("DELETE FROM inventory.employee_snapshot WHERE employee_id = @id", ("id", employee));
+        await database.ExecuteAsync("DELETE FROM fleet.employee_snapshot WHERE employee_id = @id", ("id", employee));
 
         await using (var scope = _host.Services.CreateAsyncScope())
         {
@@ -87,19 +93,23 @@ public sealed class EmployeeCopyTests(IdentityDatabaseFixture database) : IAsync
         }
 
         await EventuallyAsync(async () => await CopyAsync(employee) is ("Test User", true, { } account) && account == employee);
+        await EventuallyAsync(async () => await CopyAsync(employee, Fleet) is ("Test User", true, { } account) && account == employee);
 
         await DeliverAsync(new EmployeeDirectoryChanged([new EmployeeSnapshot(employee, "E1", "Newer", false, employee)]) { OccurredAt = DateTimeOffset.UtcNow.AddMinutes(1) });
         await DeliverAsync(new EmployeeDirectoryChanged([new EmployeeSnapshot(employee, "E1", "Older", true, employee)]) { OccurredAt = DateTimeOffset.UtcNow.AddDays(-1) });
         (await CopyAsync(employee)).ShouldBe(("Newer", false, (Guid?)employee));
+        (await CopyAsync(employee, Fleet)).ShouldBe(("Newer", false, (Guid?)employee));
     }
 
-    [Fact]
-    public async Task The_copy_is_read_only_for_the_application_login()
+    [Theory]
+    [InlineData(Inventory)]
+    [InlineData(Fleet)]
+    public async Task The_copy_is_read_only_for_the_application_login(string schema)
     {
         await using var connection = new NpgsqlConnection(database.ApiConnectionString);
         await connection.OpenAsync(Ct);
         await using var write = new NpgsqlCommand(
-            "INSERT INTO inventory.employee_snapshot (employee_id, code, display_name, is_active, source_occurred_at) VALUES (gen_random_uuid(), 'E1', 'X', true, now())",
+            $"INSERT INTO {schema}.employee_snapshot (employee_id, code, display_name, is_active, source_occurred_at) VALUES (gen_random_uuid(), 'E1', 'X', true, now())",
             connection);
 
         var error = await Should.ThrowAsync<PostgresException>(() => write.ExecuteNonQueryAsync(Ct));
@@ -130,11 +140,11 @@ public sealed class EmployeeCopyTests(IdentityDatabaseFixture database) : IAsync
         return (await created.Content.ReadFromJsonAsync<EmployeeSummary>(Ct))!.Id;
     }
 
-    private async Task<(string? Name, bool Active, Guid? AccountId)> CopyAsync(Guid employee)
+    private async Task<(string? Name, bool Active, Guid? AccountId)> CopyAsync(Guid employee, string schema = Inventory)
     {
         await using var connection = new NpgsqlConnection(database.ApiConnectionString);
         await connection.OpenAsync(Ct);
-        await using var read = new NpgsqlCommand("SELECT display_name, is_active, account_id FROM inventory.employee_snapshot WHERE employee_id = @id", connection);
+        await using var read = new NpgsqlCommand($"SELECT display_name, is_active, account_id FROM {schema}.employee_snapshot WHERE employee_id = @id", connection);
         read.Parameters.AddWithValue("id", employee);
         await using var reader = await read.ExecuteReaderAsync(Ct);
         return await reader.ReadAsync(Ct)

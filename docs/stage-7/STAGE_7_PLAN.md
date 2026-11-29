@@ -561,6 +561,26 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**7l is split in four (29 November 2026),** as the large PRs before it, each green and merged before the next; all belong to #165:
+- **7l1a:** Fleet's employee copy, for the names in the history of Fleet's catalogues (ADR 0029 amendment 2 foresaw it);
+- **7l1b:** customers: names, kinds, the two personal-data permissions, masking, anonymisation (14.5);
+- **7l2:** machine models and machines, with the API side of the archived home hub (7j1);
+- **7l3:** the three screens.
+
+The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no feature PR mixes in a refactoring.
+
+**As built, 7l1a (part of #165; ADR 0029 amendment 2):**
+- **Copy:** `fleet.employee_snapshot` (employee id, code, display name, active, account id) follows Inventory's and Procurement's.
+  - It is fed by `EmployeeDirectoryChanged` through the consumer `fleet.employee-snapshot` and filled the first time by `identity.employee-publish`.
+  - It is written only by `fleet.apply_employees` (SECURITY DEFINER, newest event wins), which only `smartspare_api` and `smartspare_fleet` may execute.
+  - `EmployeeNames` gives the history of Fleet's catalogues its names. Fleet calls no other module.
+- **Personal data:** Identity's anonymisation reaches this copy through its own event, as it reaches Inventory's. Fleet's inbox holds no payload.
+- **Project reference:** Fleet now references `SmartSpare.Modules.Identity.Contracts`, and `deploy-fleet.yml` was regenerated.
+- **Tests:**
+  - SQL T03 +1 (211 assertions): only the Fleet logins apply employee changes;
+  - `EmployeeCopyTests` check Fleet's copy too: every change and the anonymisation reach it, the publish job refills it, an older event never overwrites a newer one, and it is read-only for the application login.
+- **Coverage:** 73.1 % (gate 71 %), unchanged; the change is infrastructure.
+
 **As built, 7k4b (coverage plan 12.3; ADR 0028 amendment of 29 November 2026):**
 - **Pure policy:** the rights rules of positions and roles are decided by `OrganisationPolicy` (Identity `Domain/Organisation`): position change (locked, own position, conflict of duties, last administrator), position archive (locked, held by an active employee), role change (locked, held by the user, conflict), role archive (held by a template) and role copy (never the Superadministrator).
 - **Handlers:** they gather the facts and ask the policy. The answers and their order are unchanged.
@@ -1347,3 +1367,15 @@ Recorded here, or in the ADR or section named, so that none lives only in a conv
    - the coverage figure is reported in every PR and log entry, and the gate only goes up (71 now, 74 at the end of stage 7, 77 at the freeze), through tests of real behaviour, never mock-only tests;
    - a stage-issue log entry is written only after the merge is confirmed;
    - generated deploy workflows are never edited by hand: they are regenerated, and CI fails on drift (#234).
+
+### 14.5 Customer personal data (product owner, 29 November 2026, at the start of 7l)
+
+1. **Two permissions** replace the "masked for roles without access" and "ADMINISTRATOR only" of 3.5 and section 6, because rights are permissions (ADR 0028):
+   - one to see customers' personal data (default: Service engineer, Administrator);
+   - one to anonymise a customer (default: Administrator).
+
+   Both are granted through `iam.grant_default_permission` and checked in the API and in the database.
+2. **Masking applies everywhere a name can leave:** API responses, the CSV export, database views and the record history.
+3. **Customer names stay out of events and the audit trail**, as supplier contacts do, so anonymisation leaves nothing behind in any outbox or inbox.
+4. **The Superadministrator** gets both permissions through "every permission", and a test proves it.
+5. **The golden access matrix only gains rows.**

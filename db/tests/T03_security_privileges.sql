@@ -72,6 +72,8 @@ SELECT pg_temp.expect_error($$SELECT iam.apply_responsibilities('warehouse', 1::
                             'ADR 0026: only the Identity logins may apply responsibility changes');
 SELECT pg_temp.expect_error($$SELECT fleet.apply_warehouses(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
                             'ADR 0029: only the Fleet logins may apply warehouse changes to Fleet''s copy');
+SELECT pg_temp.expect_error($$SELECT fleet.apply_employees(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
+                            'ADR 0029 amendment 2: only the Fleet logins may apply employee changes to Fleet''s copy');
 SET LOCAL ROLE smartspare_fleet;
 SELECT pg_temp.expect_error($$SELECT iam.apply_warehouses(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
                             'ADR 0029: only the Identity logins may apply warehouse changes to Identity''s copy');
