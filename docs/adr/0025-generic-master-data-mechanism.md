@@ -65,5 +65,5 @@ This replaces the masked form of the personal-data amendment above. One rule hol
   - a company's name is not personal data and is shown as it is;
   - a private farmer's name is shown as the code and the initials ("CUST-000142 · J. P.");
   - for a caller who sees masked data, search covers the code and companies' names (`MaskedSearchFilter`).
-- **Record history:** shows the person who made a change by initials ("R. K."). Customers' and contacts' names stay out of the audit trail.
+- **Record history:** names the colleague who made a change by first name and initial ("Rasa K."). The audit trail must identify which colleague did what, which is the employer's legitimate interest, and masking protects external people. An anonymised employee stays "Anonymised Employee"; the reporting role sees initials in its views (#246). Customers' and contacts' names stay out of the audit trail (product owner, 29 November 2026, after #252).
 - **CSV references:** a catalogue CSV may resolve codes through reference sets (`LoadReferences`), so files name other records by code. The customer CSV gives the regional hub as `region_warehouse_code`.
