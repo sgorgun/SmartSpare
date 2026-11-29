@@ -154,6 +154,33 @@ public sealed class FleetReadApiTests(IdentityDatabaseFixture database) : IAsync
         nobody.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>PR 7l3a: the reference data the machine model and machine editors pick from, behind Fleet.MachineModel.View.</summary>
+    [Fact]
+    public async Task The_reference_lookups_list_machine_types_and_operating_conditions_for_every_role()
+    {
+        var types = await GetAsync<IReadOnlyList<MachineTypeDto>>("/api/v1/fleet/machine-types");
+        types.Select(t => t.Code).ShouldContain("COMBINE");
+        types.Select(t => t.Name).ShouldBe(types.Select(t => t.Name).Order(StringComparer.Ordinal), "ordered by name");
+        types.Single(t => t.Code == "COMBINE").Name.ShouldBe("Combine harvester");
+
+        var conditions = await GetAsync<IReadOnlyList<OperatingConditionDto>>("/api/v1/fleet/operating-conditions");
+        conditions[0].ShouldBe(conditions.Single(c => c.Code == "NORMAL"), "mildest first");
+        conditions.Single(c => c.Code == "SEVERE_DUST").IntervalFactor.ShouldBe(0.75m);
+        conditions.Select(c => c.IntervalFactor).ShouldBeInOrder(SortDirection.Descending);
+
+        using var browser = _host.NewBrowser();
+        foreach (var path in new[] { "/api/v1/fleet/machine-types", "/api/v1/fleet/operating-conditions" })
+        {
+            using (var sponsor = await browser.GetAsync(path, bearer: Token(Sponsor)))
+            {
+                sponsor.StatusCode.ShouldBe(HttpStatusCode.OK, path);
+            }
+
+            using var nobody = await browser.GetAsync(path, bearer: Token(NoRole));
+            nobody.StatusCode.ShouldBe(HttpStatusCode.Forbidden, path);
+        }
+    }
+
 
     private string Token(TestUser user) => _host.Token(user.Principal());
 

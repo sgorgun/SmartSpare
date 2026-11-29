@@ -31,6 +31,19 @@ public class FleetClient(HttpClient http) : ApiClientBase(http)
         return SendAsync<PagedResponse<MachineSummary>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/fleet/machines?" + query), cancellationToken);
     }
 
+    /// <summary>The machine types of the reference data, for the machine model editor (PR 7l3a).</summary>
+    public virtual Task<ApiResult<List<MachineTypeDto>>> ListMachineTypesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<List<MachineTypeDto>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/fleet/machine-types"), cancellationToken);
+
+    /// <summary>The operating conditions of the reference data, for the machine editor (PR 7l3a).</summary>
+    public virtual Task<ApiResult<List<OperatingConditionDto>>> ListOperatingConditionsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<List<OperatingConditionDto>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/fleet/operating-conditions"), cancellationToken);
+
+    /// <summary>Erases a private farmer's personal data (GDPR); a company is refused by the server.</summary>
+    public virtual Task<ApiResult<CustomerDto>> AnonymiseCustomerAsync(long id, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerDto>(
+            new HttpRequestMessage(HttpMethod.Post, string.Create(CultureInfo.InvariantCulture, $"api/v1/fleet/customers/{id}/anonymise")), cancellationToken);
+
     public virtual Task<ApiResult<MachineDetails>> GetMachineAsync(long id, CancellationToken cancellationToken = default) =>
         SendAsync<MachineDetails>(
             new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/v1/fleet/machines/{id}")), cancellationToken);

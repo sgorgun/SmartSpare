@@ -565,7 +565,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 - **7l1a:** Fleet's employee copy, for the names in the history of Fleet's catalogues (ADR 0029 amendment 2 foresaw it);
 - **7l1b:** customers: names, kinds, the two personal-data permissions, masking, anonymisation (14.5);
 - **7l2:** machine models and machines, with the API side of the archived home hub (7j1); split again into **7l2a** machine models and **7l2b** machines (29 November 2026);
-- **7l3:** the three screens.
+- **7l3:** the three screens; split again into **7l3a** the read-only machine-type and operating-condition lookups, the machine model and customer screens, and **7l3b** the machine list, editor and card with the due list's "inactive" badge (product owner, 29 November 2026, 14.8).
 
 The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no feature PR mixes in a refactoring.
 
@@ -1369,6 +1369,8 @@ Identity policy part 2 is the next lever, and 7l3's bUnit tests do not count tow
 
 **Open questions:** none.
 
+*In progress (7l3a):* the lookups, the machine model and customer screens, with the decisions of 14.8. 7l3b follows and closes #165.
+
 ## 13. Exit criteria, risk, dates and the cut order
 
 ### 13.1 Exit criteria for v0.7.0
@@ -1613,3 +1615,10 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
    - The reporting role keeps initials in its views (#246).
    - An anonymised employee is shown as "Anonymised Employee".
 7. **Endpoint smoke test:** every GET operation of the generated OpenAPI documents is called as the Superadministrator against demo data, with valid sample parameters. None may answer 5xx. It runs in CI (12.1).
+
+### 14.8 Start of 7l3 (product owner, 29 November 2026)
+
+1. **Lookups:** `GET /api/v1/fleet/machine-types` and `GET /api/v1/fleet/operating-conditions` require `Fleet.MachineModel.View`, not just a signed-in user: every endpoint checks a permission (ADR 0028), so they stay inside the golden matrix. Every role holds it.
+2. **Split:** 7l3a (lookups, machine models, customers) and 7l3b (machine list, editor and card, the due list's "inactive" badge), each merged before the next.
+3. **Machine screens:** 7l3b extends the existing `MachinesPage` and `MachinePage` instead of replacing them with a generic catalogue page.
+4. **Masking note** on the customer screen: "Name hidden: private customer's personal data. Viewing it requires the 'View customer personal data' permission." It names the permission in words, never by its code. Permissions have no display name of their own yet, so the wording lives in the client's resources.

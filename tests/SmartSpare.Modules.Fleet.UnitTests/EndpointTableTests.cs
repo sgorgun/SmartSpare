@@ -72,6 +72,10 @@ public sealed class EndpointTableTests
             "GET /api/v1/fleet/machines/csv/template",
             "GET /api/v1/fleet/machines/csv",
             "POST /api/v1/fleet/machines/csv",
+
+            // PR 7l3a: read-only reference data for the machine model and machine editors.
+            "GET /api/v1/fleet/machine-types",
+            "GET /api/v1/fleet/operating-conditions",
         ], ignoreOrder: true);
 
     [Theory]
@@ -88,6 +92,7 @@ public sealed class EndpointTableTests
             _ when route.StartsWith("GET /api/v1/fleet/service-orders", StringComparison.Ordinal) => Permissions.Fleet.ServiceOrder.View,
             _ when route.StartsWith("GET /api/v1/fleet/customers", StringComparison.Ordinal) => Permissions.Fleet.Customer.View,
             _ when route.StartsWith("GET /api/v1/fleet/machine-models", StringComparison.Ordinal) => Permissions.Fleet.MachineModel.View,
+            "GET /api/v1/fleet/machine-types" or "GET /api/v1/fleet/operating-conditions" => Permissions.Fleet.MachineModel.View,
             "POST /api/v1/fleet/machine-models" => Permissions.Fleet.MachineModel.Create,
             "PUT /api/v1/fleet/machine-models/{id:long}" or "POST /api/v1/fleet/machine-models/csv" => Permissions.Fleet.MachineModel.Edit,
             "POST /api/v1/fleet/machine-models/{id:long}/archive" or "POST /api/v1/fleet/machine-models/{id:long}/restore" => Permissions.Fleet.MachineModel.Archive,

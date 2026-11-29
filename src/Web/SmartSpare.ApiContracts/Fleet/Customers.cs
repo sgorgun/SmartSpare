@@ -15,11 +15,11 @@ public static class CustomerKinds
 }
 
 /// <summary>A customer of the dealer (catalogue, ADR 0025; personal data, STAGE_7_PLAN 14.5).</summary>
-[Description("A machine owner: a farm company or a private farmer. The name is personal data, masked without Fleet.Customer.ViewPersonalData.")]
+[Description("A machine owner: a farm company or a private farmer. A private farmer's name is personal data, masked without Fleet.Customer.ViewPersonalData; a company's name is not.")]
 public sealed record CustomerDto(
     [property: Description("Customer id.")] long Id,
     [property: Description("Pseudonymous business key, e.g. CUST-000007.")] string Code,
-    [property: Description("Name; masked (e.g. 'J. P***') when NameMasked is true, 'Anonymised Customer' after anonymisation.")] string Name,
+    [property: Description("Name; a private farmer's is masked to code and initials (e.g. 'CUST-000142 · J. P.') when NameMasked is true, 'Anonymised Customer' after anonymisation.")] string Name,
     [property: Description("True when the caller lacks Fleet.Customer.ViewPersonalData and Name is masked.")] bool NameMasked,
     [property: Description("company or individual.")] string Kind,
     [property: Description("Regional hub that serves the customer (Inventory warehouse id).")] short RegionWarehouseId,
