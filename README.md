@@ -2,6 +2,25 @@
 
 Agricultural machinery maintenance planning and spare-parts demand forecasting (EHU bachelor's diploma project, Sergei Gorgun, 2026/27).
 
+## For reviewers
+
+- **Review target:** the tag [`review-2026-12-01`](https://github.com/sgorgun/SmartSpare/tree/review-2026-12-01). `main` keeps moving (stage 7, then stage 8). Changes made after the tag: [`review-2026-12-01...main`](https://github.com/sgorgun/SmartSpare/compare/review-2026-12-01...main).
+- **Run it:** follow [Quick start (application)](#quick-start-application): start `dotnet run --project src/SmartSpare.AppHost`, then run **Load demo data** on the `postgres` resource. The demo users and their roles are in [Sign in as a demo user](#sign-in-as-a-demo-user).
+- **What to read first:**
+  - [Diploma criteria](#diploma-criteria);
+  - [architecture decisions](docs/architecture/ARCHITECTURE_DECISIONS.md) and the [ADRs](docs/adr/README.md);
+  - the [backend rubric mapping](docs/architecture/BACKEND_REQUIREMENTS.md);
+  - the [API documentation](docs/architecture/API_DOCUMENTATION.md) (and Scalar at `/scalar` when running);
+  - the [CHANGELOG](CHANGELOG.md), whose "Breaking changes" under *Unreleased* list every API and SQL change since v0.6.0.
+- **State at the tag:**
+  - Stages 1–6 are released (v0.6.0).
+  - Stage 7 is in progress ([plan](docs/stage-7/STAGE_7_PLAN.md), log on #153). Done: employee-derived rights, the master-data mechanism and its catalogues, warehouses and routes, suppliers with contacts, part suppliers, an append-only price history with currency, lead times for forecasting, and permission checks in the database for every catalogue write.
+  - Purchase orders, goods receipt and the Fleet master data follow after the tag.
+- **Quality at the tag:**
+  - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end smoke tests, the schema diff against the V016 baseline and the v0.6.0 upgrade test.
+  - Unit coverage of business logic is 73.1 % (gate 71 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
+  - Database rules: 210 SQL assertions + concurrency test.
+
 Stack: ASP.NET Core 10 · Blazor WebAssembly + MudBlazor · EF Core 10 + Npgsql · **PostgreSQL 17** · ML.NET · Quartz.NET ·
 YARP · RabbitMQ · OpenTelemetry + Grafana stack · Azure Container Apps.
 
