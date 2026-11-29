@@ -37,6 +37,8 @@ public sealed class WarehousesPageTests : ClientTestContext
         _catalog.Routes.ShouldAllBe(r => r == "api/v1/inventory/warehouses");
 
         page.Find("[data-testid=catalog-new]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=warehouse-code], [data-testid=warehouse-code] input").Change("tst");
         page.Find("input[data-testid=warehouse-name], [data-testid=warehouse-name] input").Change("Test Depot");
         page.Find("input[data-testid=warehouse-city], [data-testid=warehouse-city] input").Change("Testville");

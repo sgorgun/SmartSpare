@@ -33,6 +33,8 @@ public sealed class ManufacturersPageTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-grid]").TextContent.ShouldContain("https://www.mann-hummel.com"));
 
         page.Find("[data-testid=catalog-new]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=manufacturer-code], [data-testid=manufacturer-code] input").Change("bosch");
         page.Find("input[data-testid=manufacturer-name], [data-testid=manufacturer-name] input").Change("Bosch");
         page.Find("input[data-testid=manufacturer-website], [data-testid=manufacturer-website] input").Change("not a url");

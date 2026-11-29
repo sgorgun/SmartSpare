@@ -34,6 +34,8 @@ public sealed class BrandsPageTests : ClientTestContext
         _catalog.Routes.ShouldAllBe(r => r == "api/v1/inventory/brands");
 
         page.Find("[data-testid=catalog-new]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=brand-code], [data-testid=brand-code] input").Change("fendt");
         page.Find("input[data-testid=brand-name], [data-testid=brand-name] input").Change("Fendt");
         page.Find("input[data-testid=brand-country], [data-testid=brand-country] input").Change("DEU");

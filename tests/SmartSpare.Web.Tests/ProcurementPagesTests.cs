@@ -59,6 +59,8 @@ public sealed class ProcurementPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=catalog-new]").ShouldHaveSingleItem());
 
         page.Find("[data-testid=catalog-new]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=supplier-code], [data-testid=supplier-code] input").Change("NEW-SUP");
         page.Find("input[data-testid=supplier-name], [data-testid=supplier-name] input").Change("New supplier");
         page.Find("[data-testid=catalog-save]").Click();
