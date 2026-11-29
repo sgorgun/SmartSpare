@@ -1,0 +1,80 @@
+@using SmartSpare.ApiContracts.Procurement
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+
+@* The default lead time (ADR 0030 decision 4, PR 7k3d): the lead time of a part without a primary supplier. Forecasting
+   uses the primary supplier's lead time, else this default. Changed by a supplier maintainer only. *@
+<MudPaper Class="pa-3 mb-3" Outlined="true" data-testid="lead-time-card">
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@Text["LeadTime.Title"]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["LeadTime.Intro"]</MudText>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" data-testid="lead-time-error">@_error</MudAlert>
+    }
+
+    @if (_policy is not null)
+    {
+        @if (MayEdit)
+        {
+            <div class="d-flex align-center gap-2">
+                <MudNumericField T="short" @bind-Value="_days" Label="@Text["LeadTime.Days"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Max="365" Style="max-width:12rem" data-testid="lead-time-days" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" Class="touch-target" data-testid="lead-time-save">@Text["Catalog.Save"]</MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText data-testid="lead-time-value">@Text["LeadTime.Value", _policy.DefaultLeadTimeDays]</MudText>
+        }
+    }
+</MudPaper>
+
+@code {
+    private LeadTimePolicyDto? _policy;
+    private short _days;
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>Whether the user may change the default (UX only; the server checks Procurement.Supplier.Edit).</summary>
+    [Parameter]
+    public bool MayEdit { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Procurement.GetLeadTimePolicyAsync();
+        if (result.IsSuccess)
+        {
+            _policy = result.Value!;
+            _days = _policy.DefaultLeadTimeDays;
+        }
+        else
+        {
+            _error = Messages.Describe(result.Problem!);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var request = new LeadTimePolicyWrite(_days);
+        var validation = new LeadTimePolicyWriteValidator().Validate(request);
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = await Procurement.ChangeLeadTimePolicyAsync(request, _policy!.Version);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _policy = result.Value!;
+        _error = null;
+        Snackbar.Add(Text["LeadTime.Saved", _policy.DefaultLeadTimeDays], Severity.Success);
+    }
+}

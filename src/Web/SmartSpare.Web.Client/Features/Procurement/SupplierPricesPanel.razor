@@ -1,0 +1,146 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Procurement
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject TimeProvider Clock
+
+@* The price history of a part supplier (ADR 0030 decision 1 and amendment 2, PR 7k3d): append-only. A new price starts
+   today or later; a price that has not started may be withdrawn; a price in effect is corrected by a new price from
+   today, and the wrong one stays in the history for the days it applied. The hint says so next to the history. *@
+<div class="pa-2" data-testid="prices-panel">
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2" data-testid="prices-hint">@Text["Prices.Hint"]</MudAlert>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" data-testid="prices-error">@_error</MudAlert>
+    }
+
+    <MudSimpleTable Dense="true" Class="mb-2" data-testid="prices-table">
+        <thead>
+            <tr>
+                <th scope="col">@Text["Prices.From"]</th>
+                <th scope="col">@Text["Prices.Price"]</th>
+                <th scope="col">@Text["Prices.State"]</th>
+                <th scope="col">@Text["Prices.Actions"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var price in _prices)
+            {
+                <tr data-testid="price-row">
+                    <td>@price.ValidFrom.ToString("d", CultureInfo.CurrentCulture)</td>
+                    <td>@price.UnitPrice.ToString("N2", CultureInfo.CurrentCulture) @price.CurrencyCode</td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@StateColor(price.State)" data-testid="price-state">@Text["Prices.State." + price.State]</MudChip></td>
+                    <td>
+                        @if (MayEdit && price.State == PriceStates.Future)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => WithdrawAsync(price)" data-testid="price-withdraw">@Text["Prices.Withdraw"]</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (_prices.Count == 0 && _loaded)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" data-testid="prices-empty">@Text["Prices.None"]</MudText>
+    }
+
+    @if (MayEdit)
+    {
+        <MudGrid Spacing="2" Class="mb-1">
+            <MudItem xs="12" sm="4">
+                <MudDatePicker Date="_from" DateChanged="d => _from = d" Label="@Text["Prices.From"]" MinDate="Today" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="price-from" />
+            </MudItem>
+            <MudItem xs="6" sm="4"><MudNumericField T="decimal" @bind-Value="_unitPrice" Label="@Text["Prices.Price"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="price-amount" /></MudItem>
+            <MudItem xs="6" sm="4"><MudTextField T="string" @bind-Value="_currency" Label="@Text["Prices.Currency"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="price-currency" /></MudItem>
+        </MudGrid>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAsync" Disabled="_busy" Class="touch-target" data-testid="price-add">@Text["Prices.Add"]</MudButton>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<SupplierPriceDto> _prices = [];
+    private DateTime? _from;
+    private decimal _unitPrice;
+    private string? _currency;
+    private string? _error;
+    private bool _busy;
+    private bool _loaded;
+
+    [Parameter, EditorRequired]
+    public long SupplierPartId { get; set; }
+
+    [Parameter]
+    public string Currency { get; set; } = "EUR";
+
+    /// <summary>Whether the user may add or withdraw prices (UX only; the server checks Procurement.Supplier.Edit).</summary>
+    [Parameter]
+    public bool MayEdit { get; set; }
+
+    /// <summary>Raised after a change, so the list of part suppliers shows today's price again.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private DateTime Today => Clock.GetLocalNow().Date;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _currency ??= Currency;
+        _from ??= Today;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Procurement.ListPricesAsync(SupplierPartId);
+        _loaded = true;
+        (_prices, _error) = result.IsSuccess ? (result.Value!, null) : (_prices, Messages.Describe(result.Problem!));
+    }
+
+    private async Task AddAsync()
+    {
+        var request = new SupplierPriceCreate(DateOnly.FromDateTime(_from ?? Today), _unitPrice, _currency);
+        var validation = new SupplierPriceCreateValidator().Validate(request);
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = await Procurement.AddPriceAsync(SupplierPartId, request);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _unitPrice = 0;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task WithdrawAsync(SupplierPriceDto price)
+    {
+        var result = await Procurement.WithdrawPriceAsync(SupplierPartId, price.Id);
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private static Color StateColor(string state) => state switch
+    {
+        PriceStates.Current => Color.Success,
+        PriceStates.Future => Color.Info,
+        _ => Color.Default,
+    };
+}

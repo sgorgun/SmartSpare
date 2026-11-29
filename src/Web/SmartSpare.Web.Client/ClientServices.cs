@@ -39,6 +39,7 @@ public static class ClientServices
         services.AddScoped(sp => new InventoryClient(CreateHttpClient(sp)));
         services.AddScoped(sp => new Features.MasterData.CatalogClient(CreateHttpClient(sp)));
         services.AddScoped(sp => new FleetClient(CreateHttpClient(sp)));
+        services.AddScoped(sp => new Features.Procurement.ProcurementClient(CreateHttpClient(sp)));
         return services;
     }
 

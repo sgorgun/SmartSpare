@@ -1,0 +1,233 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+
+@* The parts a supplier offers (ADR 0030 decision 3, PR 7k3d): conditions, today's price and the primary supplier of each
+   part (its lead time is the part's lead time for forecasting). Archived part suppliers are shown on request; one is
+   never primary. Prices open below a row. The server checks every rule again. *@
+<section aria-labelledby="@_headingId" class="mt-4" data-testid="supplier-parts-panel">
+    <MudText Typo="Typo.h6" HtmlTag="h2" id="@_headingId" Class="mb-1">@Text["SupplierParts.Title"]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["SupplierParts.Intro"]</MudText>
+    <MudSwitch T="bool" Value="_archived" ValueChanged="ShowArchivedAsync" Color="Color.Primary" Label="@Text["SupplierParts.ShowArchived"]" data-testid="supplier-parts-archived" />
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" data-testid="supplier-parts-error">@_error</MudAlert>
+    }
+
+    <MudSimpleTable Dense="true" Hover="true" Class="mb-2" data-testid="supplier-parts-table">
+        <thead>
+            <tr>
+                <th scope="col">@Text["SupplierParts.Part"]</th>
+                <th scope="col">@Text["SupplierParts.Number"]</th>
+                <th scope="col">@Text["SupplierParts.Quantities"]</th>
+                <th scope="col">@Text["SupplierParts.LeadTime"]</th>
+                <th scope="col">@Text["SupplierParts.PriceToday"]</th>
+                <th scope="col">@Text["SupplierParts.Actions"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var offer in _offers)
+            {
+                <tr data-testid="supplier-part-row">
+                    <td>
+                        @(offer.BrandCode is null ? $"#{offer.PartId}" : $"{offer.BrandCode} {offer.OemPartNumber}") <span class="mud-text-secondary">@offer.PartDescription</span>
+                        @if (offer.IsPrimary)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Icon="@Icons.Material.Filled.Star" data-testid="supplier-part-primary">@Text["SupplierParts.Primary"]</MudChip>
+                        }
+                    </td>
+                    <td>@offer.SupplierPartNumber</td>
+                    <td>@Text["SupplierParts.MoqPack", Number(offer.Moq), Number(offer.PackSize)]</td>
+                    <td>@Text["SupplierParts.Days", offer.LeadTimeDays]</td>
+                    <td>@(offer.PriceToday is { } price ? $"{price.ToString("N2", CultureInfo.CurrentCulture)} {offer.PriceCurrency}" : Text["SupplierParts.NoPrice"])</td>
+                    <td>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => _prices = _prices == offer.Id ? null : offer.Id"
+                                   aria-expanded="@(_prices == offer.Id ? "true" : "false")" data-testid="supplier-part-prices">@Text["SupplierParts.Prices"]</MudButton>
+                        @if (MayEdit && !offer.IsArchived)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(offer)" data-testid="supplier-part-edit">@Text["SupplierParts.Edit"]</MudButton>
+                            @if (!offer.IsPrimary)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => MakePrimaryAsync(offer)" data-testid="supplier-part-make-primary">@Text["SupplierParts.MakePrimary"]</MudButton>
+                            }
+                        }
+
+                        @if (MayEdit)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => ToggleArchivedAsync(offer)" data-testid="supplier-part-archive">
+                                @(offer.IsArchived ? Text["Catalog.Restore"] : Text["Catalog.Archive"])
+                            </MudButton>
+                        }
+                    </td>
+                </tr>
+                @if (_prices == offer.Id)
+                {
+                    <tr>
+                        <td colspan="6"><SupplierPricesPanel SupplierPartId="offer.Id" Currency="@Currency" MayEdit="@(MayEdit && !offer.IsArchived)" OnChanged="LoadAsync" /></td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (_offers.Count == 0 && _loaded)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" data-testid="supplier-parts-empty">@Text["SupplierParts.None"]</MudText>
+    }
+
+    @if (MayEdit && _form is not null)
+    {
+        <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="supplier-part-form">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4">
+                    @if (_form.Id is null)
+                    {
+                        <CatalogAutocomplete Route="api/v1/inventory/parts" Label="@Text["SupplierParts.Part"]" @bind-Value="_form.Part" Required="true" TestId="supplier-part-part" />
+                    }
+                    else
+                    {
+                        <MudTextField T="string" Value="@_form.PartLabel" Label="@Text["SupplierParts.Part"]" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="true" />
+                    }
+                </MudItem>
+                <MudItem xs="12" sm="2"><MudTextField T="string" @bind-Value="_form.SupplierPartNumber" Label="@Text["SupplierParts.Number"]" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="4" sm="2"><MudNumericField T="decimal" @bind-Value="_form.Moq" Label="@Text["SupplierParts.Moq"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="supplier-part-moq" /></MudItem>
+                <MudItem xs="4" sm="2"><MudNumericField T="decimal" @bind-Value="_form.PackSize" Label="@Text["SupplierParts.Pack"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="supplier-part-pack" /></MudItem>
+                <MudItem xs="4" sm="2"><MudNumericField T="short" @bind-Value="_form.LeadTimeDays" Label="@Text["SupplierParts.LeadTime"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Max="365" /></MudItem>
+                @if (_form.Id is null)
+                {
+                    <MudItem xs="12"><MudCheckBox T="bool" @bind-Value="_form.IsPrimary" Label="@Text["SupplierParts.AsPrimary"]" data-testid="supplier-part-as-primary" /></MudItem>
+                }
+            </MudGrid>
+            <div class="mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" Class="mr-2 touch-target" data-testid="supplier-part-save">@Text["Catalog.Save"]</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="() => _form = null" Class="touch-target">@Text["Catalog.Cancel"]</MudButton>
+            </div>
+        </MudPaper>
+    }
+    else if (MayEdit && !_archived)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _form = new OfferForm()" Class="touch-target" data-testid="supplier-part-new">@Text["SupplierParts.New"]</MudButton>
+    }
+</section>
+
+@code {
+    private readonly string _headingId = "supplier-parts-" + Guid.NewGuid().ToString("N")[..8];
+    private IReadOnlyList<SupplierPartDto> _offers = [];
+    private OfferForm? _form;
+    private long? _prices;
+    private string? _error;
+    private bool _archived;
+    private bool _busy;
+    private bool _loaded;
+
+    [Parameter, EditorRequired]
+    public int SupplierId { get; set; }
+
+    /// <summary>The supplier's currency, the default of a new price.</summary>
+    [Parameter]
+    public string Currency { get; set; } = "EUR";
+
+    /// <summary>Whether the user may change part suppliers (UX only; the server checks Procurement.Supplier.Edit).</summary>
+    [Parameter]
+    public bool MayEdit { get; set; }
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await Procurement.ListSupplierPartsAsync(SupplierId, _archived);
+        _loaded = true;
+        (_offers, _error) = result.IsSuccess ? (result.Value!, null) : (_offers, Messages.Describe(result.Problem!));
+    }
+
+    private async Task ShowArchivedAsync(bool archived)
+    {
+        _archived = archived;
+        _form = null;
+        _prices = null;
+        await LoadAsync();
+    }
+
+    private void StartEdit(SupplierPartDto offer) => _form = new OfferForm
+    {
+        Id = offer.Id, Version = offer.Version, PartLabel = $"{offer.BrandCode} {offer.OemPartNumber}", SupplierPartNumber = offer.SupplierPartNumber,
+        Moq = offer.Moq, PackSize = offer.PackSize, LeadTimeDays = offer.LeadTimeDays,
+    };
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var change = new SupplierPartChange(form.SupplierPartNumber, form.Moq, form.PackSize, form.LeadTimeDays);
+        var create = new SupplierPartCreate(form.Part?.Id ?? 0, form.SupplierPartNumber, form.Moq, form.PackSize, form.LeadTimeDays, form.IsPrimary);
+        var validation = form.Id is null ? new SupplierPartCreateValidator().Validate(create) : new SupplierPartChangeValidator().Validate(change);
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id ? await Procurement.ChangeSupplierPartAsync(id, change, form.Version!) : await Procurement.OfferPartAsync(SupplierId, create);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        Snackbar.Add(Text["SupplierParts.Saved"], Severity.Success);
+        _form = null;
+        _error = null;
+        await LoadAsync();
+    }
+
+    private async Task ActAsync(SupplierPartDto offer, string action)
+    {
+        var result = await Procurement.SupplierPartActionAsync(offer.Id, action, offer.Version);
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _error = null;
+        await LoadAsync();
+    }
+
+    private Task MakePrimaryAsync(SupplierPartDto offer) => ActAsync(offer, "primary");
+
+    private Task ToggleArchivedAsync(SupplierPartDto offer) => ActAsync(offer, offer.IsArchived ? "restore" : "archive");
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+
+    private sealed class OfferForm
+    {
+        public long? Id { get; init; }
+
+        public string? Version { get; init; }
+
+        public string? PartLabel { get; init; }
+
+        public CatalogLookupItem? Part { get; set; }
+
+        public string? SupplierPartNumber { get; set; }
+
+        public decimal Moq { get; set; } = 1;
+
+        public decimal PackSize { get; set; } = 1;
+
+        public short LeadTimeDays { get; set; } = 14;
+
+        public bool IsPrimary { get; set; }
+    }
+}

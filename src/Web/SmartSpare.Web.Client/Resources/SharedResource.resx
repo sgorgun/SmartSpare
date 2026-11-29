@@ -1962,4 +1962,223 @@
   <data name="Routes.Saved" xml:space="preserve">
     <value>Route {0} → {1} saved.</value>
   </data>
+  <data name="Procurement.Pages" xml:space="preserve">
+    <value>Procurement pages</value>
+  </data>
+  <data name="Procurement.Tab.Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Procurement.Tab.Suppliers" xml:space="preserve">
+    <value>Suppliers</value>
+  </data>
+  <data name="Procurement.OrdersComing" xml:space="preserve">
+    <value>Purchase orders with the four-eyes rule and goods receipt follow later in stage 7.</value>
+  </data>
+  <data name="Suppliers.Title" xml:space="preserve">
+    <value>Suppliers</value>
+  </data>
+  <data name="Suppliers.Intro" xml:space="preserve">
+    <value>Companies parts are bought from. Every role reads them; only a supplier maintainer (the administrator by default) changes them, so whoever orders does not maintain the suppliers.</value>
+  </data>
+  <data name="Suppliers.New" xml:space="preserve">
+    <value>New supplier</value>
+  </data>
+  <data name="Suppliers.Edit" xml:space="preserve">
+    <value>Supplier {0}</value>
+  </data>
+  <data name="Suppliers.Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Suppliers.CodeHelp" xml:space="preserve">
+    <value>2 to 20 capital letters, digits or hyphens, e.g. CLAAS-PL.</value>
+  </data>
+  <data name="Suppliers.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Suppliers.Country" xml:space="preserve">
+    <value>Country</value>
+  </data>
+  <data name="Suppliers.CountryHelp" xml:space="preserve">
+    <value>Two-letter code, e.g. DE.</value>
+  </data>
+  <data name="Suppliers.OrderEmail" xml:space="preserve">
+    <value>Order mailbox</value>
+  </data>
+  <data name="Suppliers.OrderEmailHelp" xml:space="preserve">
+    <value>The company's shared mailbox, e.g. orders@supplier.example; never a person's address.</value>
+  </data>
+  <data name="Suppliers.LeadTime" xml:space="preserve">
+    <value>Default lead time (days)</value>
+  </data>
+  <data name="Suppliers.Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="Suppliers.CurrencyHelp" xml:space="preserve">
+    <value>ISO 4217 code, e.g. EUR.</value>
+  </data>
+  <data name="Suppliers.Saved" xml:space="preserve">
+    <value>Saved supplier {0}.</value>
+  </data>
+  <data name="Contacts.Title" xml:space="preserve">
+    <value>Contact persons</value>
+  </data>
+  <data name="Contacts.Intro" xml:space="preserve">
+    <value>Personal data: kept out of the audit trail and of every event. Anonymising erases it for good.</value>
+  </data>
+  <data name="Contacts.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Contacts.JobTitle" xml:space="preserve">
+    <value>Job title</value>
+  </data>
+  <data name="Contacts.Email" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="Contacts.Phone" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="Contacts.Note" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Contacts.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Contacts.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Contacts.New" xml:space="preserve">
+    <value>Add contact</value>
+  </data>
+  <data name="Contacts.Anonymise" xml:space="preserve">
+    <value>Anonymise</value>
+  </data>
+  <data name="Contacts.Anonymised" xml:space="preserve">
+    <value>Anonymised</value>
+  </data>
+  <data name="Contacts.ConfirmAnonymise" xml:space="preserve">
+    <value>Erase the personal data of {0} for good? The row stays for history.</value>
+  </data>
+  <data name="Contacts.Saved" xml:space="preserve">
+    <value>Saved contact {0}.</value>
+  </data>
+  <data name="Contacts.AnonymisedDone" xml:space="preserve">
+    <value>The contact was anonymised.</value>
+  </data>
+  <data name="SupplierParts.Title" xml:space="preserve">
+    <value>Parts offered</value>
+  </data>
+  <data name="SupplierParts.Intro" xml:space="preserve">
+    <value>Conditions and today's price of each part. The primary supplier's lead time is the part's lead time for forecasting; a part has one primary supplier.</value>
+  </data>
+  <data name="SupplierParts.ShowArchived" xml:space="preserve">
+    <value>Show archived part suppliers</value>
+  </data>
+  <data name="SupplierParts.Part" xml:space="preserve">
+    <value>Part</value>
+  </data>
+  <data name="SupplierParts.Number" xml:space="preserve">
+    <value>Supplier part number</value>
+  </data>
+  <data name="SupplierParts.Quantities" xml:space="preserve">
+    <value>Quantities</value>
+  </data>
+  <data name="SupplierParts.MoqPack" xml:space="preserve">
+    <value>MOQ {0}, pack {1}</value>
+  </data>
+  <data name="SupplierParts.Moq" xml:space="preserve">
+    <value>Minimum order quantity</value>
+  </data>
+  <data name="SupplierParts.Pack" xml:space="preserve">
+    <value>Pack size</value>
+  </data>
+  <data name="SupplierParts.LeadTime" xml:space="preserve">
+    <value>Lead time (days)</value>
+  </data>
+  <data name="SupplierParts.Days" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="SupplierParts.PriceToday" xml:space="preserve">
+    <value>Price today</value>
+  </data>
+  <data name="SupplierParts.NoPrice" xml:space="preserve">
+    <value>no price</value>
+  </data>
+  <data name="SupplierParts.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="SupplierParts.Primary" xml:space="preserve">
+    <value>Primary</value>
+  </data>
+  <data name="SupplierParts.Prices" xml:space="preserve">
+    <value>Prices</value>
+  </data>
+  <data name="SupplierParts.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="SupplierParts.MakePrimary" xml:space="preserve">
+    <value>Make primary</value>
+  </data>
+  <data name="SupplierParts.AsPrimary" xml:space="preserve">
+    <value>Make it the part's primary supplier (the previous one stops being primary)</value>
+  </data>
+  <data name="SupplierParts.New" xml:space="preserve">
+    <value>Add part</value>
+  </data>
+  <data name="SupplierParts.None" xml:space="preserve">
+    <value>The supplier offers no parts here.</value>
+  </data>
+  <data name="SupplierParts.Saved" xml:space="preserve">
+    <value>Saved the part supplier.</value>
+  </data>
+  <data name="Prices.Hint" xml:space="preserve">
+    <value>A price in effect cannot be changed. To correct it, add a new price from today; the old one stays in the history for the days it applied.</value>
+  </data>
+  <data name="Prices.From" xml:space="preserve">
+    <value>Valid from</value>
+  </data>
+  <data name="Prices.Price" xml:space="preserve">
+    <value>Unit price</value>
+  </data>
+  <data name="Prices.Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="Prices.State" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="Prices.State.past" xml:space="preserve">
+    <value>Past</value>
+  </data>
+  <data name="Prices.State.current" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="Prices.State.future" xml:space="preserve">
+    <value>Future</value>
+  </data>
+  <data name="Prices.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Prices.Withdraw" xml:space="preserve">
+    <value>Withdraw</value>
+  </data>
+  <data name="Prices.Add" xml:space="preserve">
+    <value>Add price</value>
+  </data>
+  <data name="Prices.None" xml:space="preserve">
+    <value>No prices yet.</value>
+  </data>
+  <data name="LeadTime.Title" xml:space="preserve">
+    <value>Default lead time</value>
+  </data>
+  <data name="LeadTime.Intro" xml:space="preserve">
+    <value>Used for a part without a primary supplier; otherwise forecasting uses the primary supplier's lead time.</value>
+  </data>
+  <data name="LeadTime.Days" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="LeadTime.Value" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="LeadTime.Saved" xml:space="preserve">
+    <value>The default lead time is now {0} days.</value>
+  </data>
 </root>
