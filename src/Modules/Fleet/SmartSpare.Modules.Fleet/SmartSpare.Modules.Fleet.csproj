@@ -9,6 +9,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\SmartSpare.Infrastructure\SmartSpare.Infrastructure.csproj" />
     <ProjectReference Include="..\SmartSpare.Modules.Fleet.Contracts\SmartSpare.Modules.Fleet.Contracts.csproj" />
     <ProjectReference Include="..\..\Inventory\SmartSpare.Modules.Inventory.Contracts\SmartSpare.Modules.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\SmartSpare.Modules.Identity.Contracts\SmartSpare.Modules.Identity.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

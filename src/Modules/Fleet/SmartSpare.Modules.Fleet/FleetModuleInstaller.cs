@@ -36,6 +36,7 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         services.AddScoped<ServiceOrderStore>();
         services.AddScoped<ServiceOrderReader>();
         services.AddScoped<ServiceOrderAccess>();
+        services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames, EmployeeNames>();
         services.AddJob<Features.HubReferences.HubReferencePublishJob>();
         FleetDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), FleetDbContext.HistorySchema);
     }

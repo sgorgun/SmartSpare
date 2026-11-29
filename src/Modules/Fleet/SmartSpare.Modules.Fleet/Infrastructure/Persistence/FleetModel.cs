@@ -73,6 +73,27 @@ internal sealed class PartSnapshot
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>
+/// Read-only copy of an Identity employee (ADR 0029 amendment 2), written only through <c>fleet.apply_employees</c>: the
+/// names in a Fleet record's history. The display name is personal data; Identity's anonymisation sends the anonymised one.
+/// </summary>
+internal sealed class EmployeeSnapshot
+{
+    public Guid EmployeeId { get; set; }
+
+    public string Code { get; set; } = null!;
+
+    public string DisplayName { get; set; } = null!;
+
+    public bool IsActive { get; set; }
+
+    public Guid? AccountId { get; set; }
+
+    public DateTimeOffset SourceOccurredAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 /// <summary>Read-only copy of an Inventory warehouse (ADR 0029), written only through <c>fleet.apply_warehouses</c>.</summary>
 internal sealed class WarehouseSnapshot
 {
