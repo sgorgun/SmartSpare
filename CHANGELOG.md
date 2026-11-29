@@ -70,12 +70,13 @@ API changes an existing client must follow; each merge until the API expert revi
   - `util.mask_name` now gives initials ("J. P." instead of "J. P***"), and `util.mask_email` and `util.mask_phone` return
     NULL (fully hidden). Every masked view follows: `iam.v_employee_masked`, `iam.v_app_user_masked`,
     `audit.v_audit_log_masked`, `procurement.v_supplier_contact_masked` and `fleet.v_customer`.
-  - Record history names people by initials (`actor` "R. K." instead of "Rasa K.").
   - Customers: a company's name is no longer masked; a private farmer's is "CUST-000142 · J. P." in the API, the CSV export
     and `fleet.v_customer`.
   - Supplier contacts are masked (initials; job title, e-mail, phone and note hidden; `masked` true) without the new
     `Procurement.Supplier.ViewPersonalData`. Adding or changing a contact needs it too (403 `Catalog.PersonalDataRequired`;
     SS301 in the database).
+- **Parts history** (after #252): `GET /api/v1/inventory/parts/{id}/history` answered 500 since PR 7i1 and now
+  answers (`catalog.part` added to `audit.history_table`).
 - **Customer CSV** (PR 7l1c): the column `region_warehouse_id` is replaced by `region_warehouse_code`; an unknown code is
   an UNKNOWN_REF row error.
 - **Customers in SQL** (PR 7l1b, STAGE_7_PLAN 3.5 and 14.5): `fleet.customer.is_active` is replaced by `is_archived`,
