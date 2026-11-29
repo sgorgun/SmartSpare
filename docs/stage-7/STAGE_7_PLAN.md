@@ -561,6 +561,20 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k4a (closes the supplier part of #164; STAGE_7_PLAN 3.7):**
+- **7k4 split (29 November 2026):** 7k4a holds supplier responsibles, moved from 7k2; 7k4b holds the Identity policy, part 1 (12.3).
+- **Supplier responsibles:**
+  - `procurement.supplier_responsible` follows the shared pattern: record kind `supplier`, composite FK to `ref.assignment_role` (BUYER, ACCOUNT_MANAGER, already seeded, neither grants rights), FK to the supplier, unique per supplier, employee and role, audited.
+  - The write-permission trigger requires `Procurement.Supplier.Edit`.
+  - `GET`/`PUT /api/v1/procurement/suppliers/{id}/responsibles`: the PUT is the whole new set; employees are checked against Procurement's employee copy; an archived supplier gets none (SS500).
+  - The pure rule `SupplierResponsibleRules.Replace` normalises roles and returns the added and removed pairs.
+  - The shared `ResponsiblesPanel` gained a `Module` parameter and appears on the supplier editor.
+- **Tests:**
+  - SQL T03 +2 (210 assertions: permission, role of another kind);
+  - `SupplierResponsibleTests` (2 host integration tests, 4 unit tests);
+  - the supplier page test checks the panel reads from the Procurement API.
+- **Coverage:** 73.1 % → 72.8 % (gate 71 %). The new handler is mostly database paths (about 55 % of its lines covered). 7k4b's pure Identity policy carries the plan.
+
 **As built, 7k3d (part of #164; ADR 0030 decisions 1, 3, 4 and 7, amendment 2):**
 - **Screens:**
   - `/procurement/suppliers` on the shared catalogue components (list, archive, history, CSV). Every role reads; only a supplier maintainer gets the editing.
