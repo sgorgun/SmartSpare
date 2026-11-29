@@ -382,6 +382,18 @@ SELECT forecast.apply_primary_suppliers(now() - interval '1 hour', ARRAY[-7302]:
 SELECT pg_temp.ok((SELECT lead_time_days = 14 AND supplier_id = 1 FROM forecast.primary_supplier_copy WHERE part_id = -7302),
                   'ADR 0030: an older PrimarySupplierChanged never overwrites a newer one in the copy');
 
+-- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_responsible (supplier_id, employee_id, assignment_role)
+      SELECT id, '00000000-0000-4000-8000-000000000006', 'BUYER' FROM procurement.supplier WHERE code = 'BALTIC-AP'$$,
+    'SS301', 'PR 7k4a: assigning a supplier responsible needs Procurement.Supplier.Edit, in the database too');
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error(
+    $$INSERT INTO procurement.supplier_responsible (supplier_id, employee_id, assignment_role)
+      SELECT id, '00000000-0000-4000-8000-000000000006', 'KEEPER' FROM procurement.supplier WHERE code = 'BALTIC-AP'$$,
+    '23503', 'PR 7k4a: a supplier responsible has a supplier role (KEEPER belongs to warehouses)');
+
 -- Superadministrator (ADR 0028): every permission, no scope limit, but never past the database invariants or the
 -- four-eyes rule. Prepared as the owner (a pending order of the superadministrator), checked as the API login.
 RESET ROLE;

@@ -58,6 +58,7 @@
             @if (_form.Id is { } id)
             {
                 <SupplierContactsPanel SupplierId="id" MayEdit="_mayEdit" />
+                <ResponsiblesPanel Module="procurement" Segment="suppliers" Kind="supplier" RecordId="id" RecordName="@(_form.Name ?? string.Empty)" />
                 <SupplierPartsPanel SupplierId="id" Currency="@(_form.CurrencyCode ?? "EUR")" MayEdit="_mayEdit" />
             }
         }
