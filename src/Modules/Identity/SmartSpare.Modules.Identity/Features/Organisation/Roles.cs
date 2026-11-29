@@ -135,9 +135,9 @@ internal sealed class RoleAdministration(
             return RoleErrors.NotFound;
         }
 
-        if (source.Code == AppRoles.Superadministrator)
+        if (OrganisationPolicy.RoleCopy(source.Code) is { } refusal)
         {
-            return RoleErrors.SuperadministratorRole;
+            return refusal;
         }
 
         return await Handle(
@@ -150,9 +150,10 @@ internal sealed class RoleAdministration(
         ArgumentNullException.ThrowIfNull(command);
         return ChangeAsync(command.Id, command.Version, async role =>
         {
-            if (await db.Set<PositionRole>().AsNoTracking().AnyAsync(r => r.Id == role.Id, cancellationToken).ConfigureAwait(false))
+            var held = await db.Set<PositionRole>().AsNoTracking().AnyAsync(r => r.Id == role.Id, cancellationToken).ConfigureAwait(false);
+            if (OrganisationPolicy.RoleArchive(held) is { } refusal)
             {
-                return RoleErrors.InUse;
+                return refusal;
             }
 
             return role.Archive();
@@ -172,20 +173,11 @@ internal sealed class RoleAdministration(
     private async Task<Result> SetPermissionsAsync(
         Role role, string? name, string? description, IEnumerable<string> permissions, CancellationToken cancellationToken)
     {
-        if (role.IsLocked)
-        {
-            return RoleErrors.Locked;
-        }
-
-        if (guard.HoldsRole(role.Code))
-        {
-            return RoleErrors.OwnRole;
-        }
-
         var wanted = permissions.ToHashSet(StringComparer.Ordinal);
-        if (await guard.ConflictForRoleAsync(role.Id, wanted, cancellationToken).ConfigureAwait(false) is { } pair)
+        var conflict = await guard.ConflictForRoleAsync(role.Id, wanted, cancellationToken).ConfigureAwait(false);
+        if (OrganisationPolicy.RoleChange(role.IsLocked, guard.HoldsRole(role.Code), conflict) is { } refusal)
         {
-            return RoleErrors.DutyConflict(pair);
+            return refusal;
         }
 
         var changed = role.Update(name, description, wanted, Permissions.Exists);

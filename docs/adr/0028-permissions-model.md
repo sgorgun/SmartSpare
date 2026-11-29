@@ -1,6 +1,6 @@
 # ADR 0028: Permissions model
 
-- Status: Accepted
+- Status: Accepted; amended (seeded roles; the rights rules as a pure policy, see the amendments)
 - Date: 2026-11-28
 - Amends: [ADR 0026](0026-employee-derived-authorization.md) (roles from positions now bundle permissions), [ADR 0012](0012-evolvability-principles.md) (claims-based authorization: permission claims)
 - Relates to: [STAGE_7_PLAN.md](../stage-7/STAGE_7_PLAN.md) section 1.8, PRs 7x1–7x4
@@ -78,4 +78,22 @@ Product owner decision, following the usual ERP practice:
 
 - A new screen or document adds permission constants, seeds them in a migration and gives them to the default roles that should have them, with a test. No role list is edited in code.
 - The golden access matrix records permissions instead of policies. Its endpoint probes stayed identical through PR 7x1.
-- Until PR 7x2, SQL functions still check role codes from the session; the parity test keeps those roles equal to the default holders of each permission.
+- Until PR 7x2, SQL functions still check role codes from the session; the parity test keeps those roles equal to the default holders of each permission.
+
+## Amendment, 29 November 2026: the rights rules as a pure policy
+
+The rules that protect rights when positions and roles change were checked inline in the Identity handlers, interleaved with database lookups:
+- a locked position or role;
+- one's own position or role;
+- a conflict of duties;
+- the last administrator;
+- a position or role still in use;
+- never copying the Superadministrator role.
+
+From PR 7k4b they are decided by `OrganisationPolicy` (Identity `Domain/Organisation`). It is a pure class: the handlers gather the facts (the current employee, the conflicting pair, who stays administrator), and the policy returns the first rule a change breaks, in the order the API has always answered. The decision is now one readable place, unit-tested rule by rule and for its precedence, and independent of EF Core.
+
+Behaviour is unchanged:
+- the golden access matrix stays identical at every step;
+- the database keeps its own checks (the SS301 triggers, and `util.trg_require_write_permission` from #232).
+
+Part 2 (employees and accounts: own position, Superadministrator only) follows in a later PR of the coverage plan (STAGE_7_PLAN 12.3).

@@ -106,28 +106,20 @@ internal sealed class PositionAdministration(
 
         return await ChangeAsync(command.Id, command.Version, async position =>
         {
-            if (position.IsLocked)
-            {
-                return RoleErrors.PositionLocked;
-            }
-
-            // ADR 0028: nobody changes the role template of their own position.
-            if (await guard.CurrentEmployeeAsync(cancellationToken).ConfigureAwait(false) is { } me && me.PositionId == position.Id)
-            {
-                return RoleErrors.OwnPosition;
-            }
-
-            if (await guard.ConflictAsync(roles.Value, cancellationToken).ConfigureAwait(false) is { } pair)
-            {
-                return RoleErrors.DutyConflict(pair);
-            }
-
+            // The facts the rights rules depend on (ADR 0028); OrganisationPolicy decides.
+            var me = await guard.CurrentEmployeeAsync(cancellationToken).ConfigureAwait(false);
             var wasAdministrator = await administrators.GrantsAdministratorAsync(position.RoleIds, cancellationToken).ConfigureAwait(false);
             var staysAdministrator = await administrators.GrantsAdministratorAsync(roles.Value, cancellationToken).ConfigureAwait(false);
-            if (wasAdministrator && !staysAdministrator
-                && !await administrators.AnotherAdministratorExistsAsync(null, position.Id, cancellationToken).ConfigureAwait(false))
+            var facts = new PositionChangeFacts(
+                position.IsLocked,
+                me is { } current && current.PositionId == position.Id,
+                await guard.ConflictAsync(roles.Value, cancellationToken).ConfigureAwait(false),
+                wasAdministrator,
+                staysAdministrator,
+                wasAdministrator && !staysAdministrator && await administrators.AnotherAdministratorExistsAsync(null, position.Id, cancellationToken).ConfigureAwait(false));
+            if (OrganisationPolicy.PositionChange(facts) is { } refusal)
             {
-                return OrganisationErrors.LastAdministrator;
+                return refusal;
             }
 
             var changed = position.Update(command.Request.Name, command.Request.Description, roles.Value);
@@ -148,14 +140,10 @@ internal sealed class PositionAdministration(
     public Task<Result<PositionSummary>> Handle(ArchivePositionCommand command, CancellationToken cancellationToken) =>
         ChangeAsync(command.Id, command.Version, async position =>
         {
-            if (position.IsLocked)
+            var held = await db.Set<Employee>().AsNoTracking().AnyAsync(e => e.PositionId == position.Id && !e.IsArchived, cancellationToken).ConfigureAwait(false);
+            if (OrganisationPolicy.PositionArchive(position.IsLocked, held) is { } refusal)
             {
-                return RoleErrors.PositionLocked;
-            }
-
-            if (await db.Set<Employee>().AsNoTracking().AnyAsync(e => e.PositionId == position.Id && !e.IsArchived, cancellationToken).ConfigureAwait(false))
-            {
-                return OrganisationErrors.PositionInUse;
+                return refusal;
             }
 
             position.Archive(clock.GetUtcNow(), currentUser.UserId);
