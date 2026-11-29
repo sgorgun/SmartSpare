@@ -571,7 +571,7 @@ The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no
 
 **7m is split in three (30 November 2026),** as the large PRs before it, each green and merged before the next; all belong to #166:
 - **7m1:** the service work catalogue: `fleet.service_work` and its standard kit `fleet.service_work_part`, the four `Fleet.ServiceWork` permissions, the archive guard, service works as a reason not to archive a machine model, the API with CSV and history, and two demo works;
-- **7m2:** plans and orders carry works (4.3 items 1–3 and 5): `fleet.maintenance_plan_work`, the data migration after which `fleet.maintenance_plan_part` is a view with the same kits, `fleet.service_order_work` written by `create_service_order_draft`, works and norm hours on the plans and orders endpoints, T001 kits identical, the due-calculation parity test and the kit flow unchanged;
+- **7m2:** plans and orders carry works (4.3 items 1–3 and 5): `fleet.maintenance_plan_work`, the data migration after which `fleet.maintenance_plan_part` is a view with the same kits (norm hours from T001 for the two known plan kinds; any other converted work marked "norm hours need review" until an administrator confirms or edits it, product owner, 30 November 2026, ADR 0025 amendment), `fleet.service_order_work` written by `create_service_order_draft`, works and norm hours on the plans and orders endpoints, T001 kits identical, the due-calculation parity test and the kit flow unchanged;
 - **7m3:** repairs from works (4.3 item 4, `serviceWorkIds`) and the screens: the service work catalogue with its kit, and works on plans and orders.
 
 **As built, 7m1 (part of #166; STAGE_7_PLAN 3.5; ADR 0025 amendment of 30 November 2026):**
