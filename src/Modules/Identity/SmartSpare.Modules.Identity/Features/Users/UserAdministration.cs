@@ -12,28 +12,12 @@ using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Identity.Domain;
+using SmartSpare.Modules.Identity.Domain.Organisation;
 using SmartSpare.Modules.Identity.Infrastructure.Persistence;
 using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.SharedKernel;
 
 namespace SmartSpare.Modules.Identity.Features.Users;
-
-internal static class UserErrors
-{
-    public static readonly Error NotFound = Error.NotFound("Identity.UserNotFound", "The user does not exist.");
-
-    public static readonly Error OwnAdministration = Error.BusinessRule(
-        "Identity.OwnAdministration", "You cannot deactivate yourself or remove your own Administrator role.");
-
-    public static readonly Error UserNameTaken = Error.Conflict("Identity.UserNameTaken", "This user name or e-mail address is already used.");
-
-    public static readonly Error WrongPassword = Error.Validation("Identity.WrongPassword", "The current password is not correct.");
-
-    public static readonly Error Anonymised = Error.BusinessRule("Identity.Anonymised", "The user was anonymised and cannot be changed.");
-
-    public static Error PasswordRejected(IEnumerable<IdentityError> errors) =>
-        Error.Validation("Identity.PasswordRejected", string.Join(" ", errors.Select(e => e.Description)));
-}
 
 // ---- Queries -----------------------------------------------------------------------------------------------------
 
@@ -65,7 +49,7 @@ internal static class PasswordChecks
             errors.AddRange(result.Errors);
         }
 
-        return errors.Count == 0 ? null : UserErrors.PasswordRejected(errors);
+        return errors.Count == 0 ? null : UserErrors.PasswordRejected(errors.Select(e => e.Description));
     }
 }
 
@@ -94,14 +78,10 @@ internal sealed class UserAdministration(
     public async Task<Result<UserSummary>> Handle(DeactivateUserCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command.Id == currentUser.UserId)
+        var own = command.Id == currentUser.UserId;
+        if (OrganisationPolicy.AccountDeactivate(own, !own && await LosesLastSuperadministratorAsync(command.Id, cancellationToken).ConfigureAwait(false)) is { } refused)
         {
-            return UserErrors.OwnAdministration;
-        }
-
-        if (await LosesLastSuperadministratorAsync(command.Id, cancellationToken).ConfigureAwait(false))
-        {
-            return RoleErrors.LastSuperadministrator;
+            return refused;
         }
 
         return await ChangeAsync(command.Id, user => user.Deactivate(clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
@@ -122,9 +102,12 @@ internal sealed class UserAdministration(
             return UserErrors.NotFound;
         }
 
-        if (await guard.LosesLastSuperadministratorAsync(employee.Value, cancellationToken).ConfigureAwait(false))
+        if (OrganisationPolicy.EmployeeLeave(
+                isOwnAccount: false,
+                losesLastAdministrator: false,
+                losesLastSuperadministrator: await guard.LosesLastSuperadministratorAsync(employee.Value, cancellationToken).ConfigureAwait(false)) is { } refused)
         {
-            return RoleErrors.LastSuperadministrator;
+            return refused;
         }
 
         await admin.EnterAsync(cancellationToken).ConfigureAwait(false);
@@ -149,9 +132,9 @@ internal sealed class UserAdministration(
             return UserErrors.NotFound;
         }
 
-        if (user.AnonymisedAt is not null)
+        if (OrganisationPolicy.AccountChange(user.AnonymisedAt is not null) is { } refused)
         {
-            return UserErrors.Anonymised;
+            return refused;
         }
 
         change(user);

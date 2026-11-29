@@ -692,6 +692,13 @@ The Identity policy, part 2 (12.3) follows as its own refactoring PR, so that no
 - **Coverage:** 72.8 % → 73.1 % (gate 71 %). The gain is small, because the handlers still gather the facts; the decisions are now covered.
 - **Next:** part 2 (employees and accounts) follows in a later PR.
 
+**As built, Identity policy part 2 (after 7l3b; coverage plan 12.3; ADR 0028 amendment):**
+- **Pure policy:** `OrganisationPolicy` also decides the rules of employees and accounts: hiring (available position, the Superadministrator position only by a superadministrator), uniqueness (code before e-mail), moving an employee (own employee, available position, the Superadministrator position, last superadministrator, last administrator), leaving and anonymising (oneself, last administrator, last superadministrator), opening an account, deactivating an account and no change to an anonymised account. `UserErrors` moved into the domain.
+- **Handlers:** they gather the facts and ask the policy; the answers and their order are unchanged.
+- **Evidence:** the golden access matrix is unchanged; the Identity integration tests (35) and the identity host tests (99: access matrix, organisation rules, roles, superadministrator, user administration, employee copy, sign-in and session checks, positions and employees) pass.
+- **Tests:** `EmployeeAccountPolicyTests` cover every rule and their precedence.
+- **Coverage:** 74.1 % → 74.4 % (6,572 of 8,828 lines; gate 71 %). That is +44 covered lines against the planned +150: as in part 1, the handlers still gather the facts through the database, so only the decisions became unit-testable. The ≥ 75 % target for the end of stage 7 needs about 50 lines more, from 7m–7p's own code at 80 % or more and their handler guards as pure checks.
+
 **As built, 7k4a (closes the supplier part of #164; STAGE_7_PLAN 3.7):**
 - **7k4 split (29 November 2026):** 7k4a holds supplier responsibles, moved from 7k2; 7k4b holds the Identity policy, part 1 (12.3).
 - **Supplier responsibles:**
@@ -1370,7 +1377,7 @@ Identity policy part 2 is the next lever, and 7l3's bUnit tests do not count tow
 
 **Open questions:** none.
 
-*Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Next: Identity policy part 2, then 7m.
+*Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Identity policy part 2 moves the employee and account rules into `OrganisationPolicy` (as built above). Next: 7m.
 
 ## 13. Exit criteria, risk, dates and the cut order
 

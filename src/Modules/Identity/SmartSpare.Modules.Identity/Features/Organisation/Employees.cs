@@ -76,15 +76,12 @@ internal sealed class EmployeeAdministration(
     {
         ArgumentNullException.ThrowIfNull(command);
         var request = command.Request;
-        if (await PositionErrorAsync(request.PositionId, cancellationToken).ConfigureAwait(false) is { } positionError)
+        if (OrganisationPolicy.EmployeeHire(
+                await PositionArchivedAsync(request.PositionId, cancellationToken).ConfigureAwait(false),
+                await guard.IsSuperadministratorPositionAsync(request.PositionId, cancellationToken).ConfigureAwait(false),
+                guard.HoldsRole(AppRoles.Superadministrator)) is { } refused)
         {
-            return positionError;
-        }
-
-        if (await guard.IsSuperadministratorPositionAsync(request.PositionId, cancellationToken).ConfigureAwait(false)
-            && !guard.HoldsRole(AppRoles.Superadministrator))
-        {
-            return RoleErrors.SuperadministratorOnly;
+            return refused;
         }
 
         var created = Employee.Create(Guid.NewGuid(), request.Code, new EmployeeDetails(request.FullName, request.Email, request.Phone, request.PositionId, request.HiredOn));
@@ -94,14 +91,11 @@ internal sealed class EmployeeAdministration(
         }
 
         var employee = created.Value;
-        if (await db.Set<Employee>().AsNoTracking().AnyAsync(e => e.Code == employee.Code, cancellationToken).ConfigureAwait(false))
+        if (OrganisationPolicy.EmployeeUnique(
+                await db.Set<Employee>().AsNoTracking().AnyAsync(e => e.Code == employee.Code, cancellationToken).ConfigureAwait(false),
+                await EmailTakenAsync(employee.Email, null, cancellationToken).ConfigureAwait(false)) is { } duplicate)
         {
-            return OrganisationErrors.CodeTaken;
-        }
-
-        if (await EmailTakenAsync(employee.Email, null, cancellationToken).ConfigureAwait(false))
-        {
-            return OrganisationErrors.EmailTaken;
+            return duplicate;
         }
 
         await admin.EnterAsync(cancellationToken).ConfigureAwait(false);
@@ -117,34 +111,21 @@ internal sealed class EmployeeAdministration(
             var request = command.Request;
             if (request.PositionId != employee.PositionId)
             {
-                // ADR 0028: nobody moves their own employee to another position (someone else must grant rights).
-                if (account is not null && account.Id == currentUser.UserId)
-                {
-                    return RoleErrors.OwnPosition;
-                }
-
-                if (await PositionErrorAsync(request.PositionId, cancellationToken).ConfigureAwait(false) is { } positionError)
-                {
-                    return positionError;
-                }
-
-                // ADR 0028: only a superadministrator moves someone into or out of the Superadministrator position, and
-                // the last active one stays.
+                // ADR 0028: the handler gathers the facts and OrganisationPolicy decides: never one's own employee, an
+                // available position, the Superadministrator position only by a superadministrator, and the last
+                // superadministrator and administrator stay.
                 var leavesSuper = await guard.IsSuperadministratorPositionAsync(employee.PositionId, cancellationToken).ConfigureAwait(false);
-                if ((leavesSuper || await guard.IsSuperadministratorPositionAsync(request.PositionId, cancellationToken).ConfigureAwait(false))
-                    && !guard.HoldsRole(AppRoles.Superadministrator))
+                var move = new EmployeeMoveFacts(
+                    IsOwnAccount: account is not null && account.Id == currentUser.UserId,
+                    TargetPositionArchived: await PositionArchivedAsync(request.PositionId, cancellationToken).ConfigureAwait(false),
+                    LeavesSuperadministratorPosition: leavesSuper,
+                    EntersSuperadministratorPosition: await guard.IsSuperadministratorPositionAsync(request.PositionId, cancellationToken).ConfigureAwait(false),
+                    ActorIsSuperadministrator: guard.HoldsRole(AppRoles.Superadministrator),
+                    LosesLastSuperadministrator: leavesSuper && await guard.LosesLastSuperadministratorAsync(employee.Id, cancellationToken).ConfigureAwait(false),
+                    LosesLastAdministrator: await LosesLastAdministratorAsync(employee, cancellationToken).ConfigureAwait(false));
+                if (OrganisationPolicy.EmployeeMove(move) is { } refused)
                 {
-                    return RoleErrors.SuperadministratorOnly;
-                }
-
-                if (leavesSuper && await guard.LosesLastSuperadministratorAsync(employee.Id, cancellationToken).ConfigureAwait(false))
-                {
-                    return RoleErrors.LastSuperadministrator;
-                }
-
-                if (await LosesLastAdministratorAsync(employee, cancellationToken).ConfigureAwait(false))
-                {
-                    return OrganisationErrors.LastAdministrator;
+                    return refused;
                 }
             }
 
@@ -171,19 +152,12 @@ internal sealed class EmployeeAdministration(
     public Task<Result<EmployeeSummary>> Handle(ArchiveEmployeeCommand command, CancellationToken cancellationToken) =>
         ChangeAsync(command.Id, command.Version, async (employee, account) =>
         {
-            if (account?.Id == currentUser.UserId)
+            if (OrganisationPolicy.EmployeeLeave(
+                    account?.Id == currentUser.UserId,
+                    await LosesLastAdministratorAsync(employee, cancellationToken).ConfigureAwait(false),
+                    await guard.LosesLastSuperadministratorAsync(employee.Id, cancellationToken).ConfigureAwait(false)) is { } refused)
             {
-                return UserErrors.OwnAdministration;
-            }
-
-            if (await LosesLastAdministratorAsync(employee, cancellationToken).ConfigureAwait(false))
-            {
-                return OrganisationErrors.LastAdministrator;
-            }
-
-            if (await guard.LosesLastSuperadministratorAsync(employee.Id, cancellationToken).ConfigureAwait(false))
-            {
-                return RoleErrors.LastSuperadministrator;
+                return refused;
             }
 
             var archived = employee.Archive(command.Request.LeftOn, clock.GetUtcNow(), currentUser.UserId);
@@ -198,9 +172,9 @@ internal sealed class EmployeeAdministration(
     public Task<Result<EmployeeSummary>> Handle(RestoreEmployeeCommand command, CancellationToken cancellationToken) =>
         ChangeAsync(command.Id, command.Version, async (employee, account) =>
         {
-            if (await PositionErrorAsync(employee.PositionId, cancellationToken).ConfigureAwait(false) is { } positionError)
+            if (OrganisationPolicy.PositionAvailable(await PositionArchivedAsync(employee.PositionId, cancellationToken).ConfigureAwait(false)) is { } unavailable)
             {
-                return positionError;
+                return unavailable;
             }
 
             var restored = employee.Restore();
@@ -222,14 +196,11 @@ internal sealed class EmployeeAdministration(
             return OrganisationErrors.EmployeeNotFound;
         }
 
-        if (!employee.IsActive)
+        if (OrganisationPolicy.AccountOpen(
+                employee.IsActive,
+                await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.EmployeeId == employee.Id, cancellationToken).ConfigureAwait(false)) is { } refused)
         {
-            return OrganisationErrors.EmployeeInactive;
-        }
-
-        if (await db.Set<AppUser>().AsNoTracking().AnyAsync(u => u.EmployeeId == employee.Id, cancellationToken).ConfigureAwait(false))
-        {
-            return OrganisationErrors.AccountExists;
+            return refused;
         }
 
         var userName = UserName.Create(command.Request.UserName);
@@ -267,19 +238,13 @@ internal sealed class EmployeeAdministration(
             return OrganisationErrors.EmployeeNotFound;
         }
 
-        if (employee.AnonymisedAt is not null)
+        var anonymised = employee.AnonymisedAt is not null;
+        if (OrganisationPolicy.EmployeeAnonymise(
+                anonymised,
+                !anonymised && await LosesLastAdministratorAsync(employee, cancellationToken).ConfigureAwait(false),
+                !anonymised && await guard.LosesLastSuperadministratorAsync(employee.Id, cancellationToken).ConfigureAwait(false)) is { } refused)
         {
-            return OrganisationErrors.EmployeeAnonymised;
-        }
-
-        if (await LosesLastAdministratorAsync(employee, cancellationToken).ConfigureAwait(false))
-        {
-            return OrganisationErrors.LastAdministrator;
-        }
-
-        if (await guard.LosesLastSuperadministratorAsync(employee.Id, cancellationToken).ConfigureAwait(false))
-        {
-            return RoleErrors.LastSuperadministrator;
+            return refused;
         }
 
         await admin.EnterAsync(cancellationToken).ConfigureAwait(false);
@@ -321,17 +286,10 @@ internal sealed class EmployeeAdministration(
         return await reader.Handle(new GetEmployeeQuery(id), cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Error?> PositionErrorAsync(short positionId, CancellationToken cancellationToken)
-    {
-        var archived = await db.Set<Position>().AsNoTracking().Where(p => p.Id == positionId).Select(p => (bool?)p.IsArchived)
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return archived switch
-        {
-            null => OrganisationErrors.PositionNotFound,
-            true => OrganisationErrors.PositionArchived,
-            _ => null,
-        };
-    }
+    /// <summary>Whether the position is archived; <see langword="null"/> when it does not exist.</summary>
+    private Task<bool?> PositionArchivedAsync(short positionId, CancellationToken cancellationToken) =>
+        db.Set<Position>().AsNoTracking().Where(p => p.Id == positionId).Select(p => (bool?)p.IsArchived)
+            .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Whether this employee is an active administrator and no other one would remain.</summary>
     private async Task<bool> LosesLastAdministratorAsync(Employee employee, CancellationToken cancellationToken)
