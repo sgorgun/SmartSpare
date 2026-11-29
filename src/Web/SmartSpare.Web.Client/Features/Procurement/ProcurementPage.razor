@@ -1,9 +1,35 @@
 @page "/procurement"
 @attribute [Authorize]
 @inject IStringLocalizer<SharedResource> Text
+@inject IAuthorizationService Authorization
 
 <PageTitle>@Text["Nav.Procurement"]</PageTitle>
 
+<ProcurementTabs />
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
 <MudText Class="mb-4">@Text["Module.Procurement"]</MudText>
-<MudAlert Severity="Severity.Info">@Text["Module.ComingInStage", 7].Value</MudAlert>
+@if (_mayRead)
+{
+    <LeadTimePolicyCard MayEdit="_mayEdit" />
+}
+<MudAlert Severity="Severity.Info" data-testid="purchase-orders-coming">@Text["Procurement.OrdersComing"]</MudAlert>
+
+@code {
+    private bool _mayRead;
+    private bool _mayEdit;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationState is null)
+        {
+            return;
+        }
+
+        var user = (await AuthenticationState).User;
+        _mayRead = (await Authorization.AuthorizeAsync(user, Permissions.Procurement.Supplier.View)).Succeeded;
+        _mayEdit = (await Authorization.AuthorizeAsync(user, Permissions.Procurement.Supplier.Edit)).Succeeded;
+    }
+}

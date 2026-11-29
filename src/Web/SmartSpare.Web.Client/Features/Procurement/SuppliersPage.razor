@@ -1,0 +1,159 @@
+@page "/procurement/suppliers"
+@attribute [Authorize(Policy = Permissions.Procurement.Supplier.View)]
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject CatalogClient Catalog
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
+
+@* Suppliers (STAGE_7_PLAN 3.4, PR 7k3d) on the shared catalogue components: list, archive, history and CSV. Editing a
+   supplier shows its contact persons and the parts it offers with their prices. Every role reads; only a supplier
+   maintainer (the Administrator by default, ADR 0030 decision 6) changes anything, and the server checks every rule. *@
+<PageTitle>@Text["Suppliers.Title"]</PageTitle>
+
+<ProcurementTabs />
+<CatalogPage @ref="_page" TItem="SupplierDto" Route="@Route" Title="@Text["Suppliers.Title"]" Intro="@Text["Suppliers.Intro"]"
+             NewLabel="@Text["Suppliers.New"]" MayEdit="_mayEdit" OnEdit="StartEdit" HasCsv="true"
+             IdOf="s => s.Id" NameOf="s => s.Name" VersionOf="s => s.Version" IsArchivedOf="s => s.IsArchived">
+    <Columns>
+        <PropertyColumn T="SupplierDto" TProperty="string" Property="s => s.Code" Title="@Text["Suppliers.Code"]" />
+        <PropertyColumn T="SupplierDto" TProperty="string" Property="s => s.Name" Title="@Text["Suppliers.Name"]" />
+        <PropertyColumn T="SupplierDto" TProperty="string" Property="s => s.CountryCode" Title="@Text["Suppliers.Country"]" />
+        <PropertyColumn T="SupplierDto" TProperty="string" Property="s => s.CurrencyCode" Title="@Text["Suppliers.Currency"]" />
+        <PropertyColumn T="SupplierDto" TProperty="short" Property="s => s.DefaultLeadTimeDays" Title="@Text["Suppliers.LeadTime"]" />
+    </Columns>
+    <Editor>
+        @if (_form is not null)
+        {
+            <CatalogEditor Title="@(_form.Id is null ? Text["Suppliers.New"] : Text["Suppliers.Edit", _form.Code ?? string.Empty])"
+                           Error="@_formError" Notice="@_notice" Busy="_busy" OnSave="SaveAsync" OnCancel="() => _form = null">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.Code" Label="@Text["Suppliers.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Disabled="_form.Id is not null" HelperText="@Text["Suppliers.CodeHelp"]" data-testid="supplier-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_form.Name" Label="@Text["Suppliers.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="supplier-name" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.CountryCode" Label="@Text["Suppliers.Country"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      HelperText="@Text["Suppliers.CountryHelp"]" data-testid="supplier-country" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_form.OrderEmail" Label="@Text["Suppliers.OrderEmail"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      InputType="InputType.Email" HelperText="@Text["Suppliers.OrderEmailHelp"]" data-testid="supplier-email" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="short" @bind-Value="_form.DefaultLeadTimeDays" Label="@Text["Suppliers.LeadTime"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         Min="1" Max="365" data-testid="supplier-lead-time" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.CurrencyCode" Label="@Text["Suppliers.Currency"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      HelperText="@Text["Suppliers.CurrencyHelp"]" data-testid="supplier-currency" />
+                    </MudItem>
+                </MudGrid>
+            </CatalogEditor>
+            @if (_form.Id is { } id)
+            {
+                <SupplierContactsPanel SupplierId="id" MayEdit="_mayEdit" />
+                <SupplierPartsPanel SupplierId="id" Currency="@(_form.CurrencyCode ?? "EUR")" MayEdit="_mayEdit" />
+            }
+        }
+    </Editor>
+</CatalogPage>
+
+@code {
+    private const string Route = "api/v1/procurement/suppliers";
+
+    private CatalogPage<SupplierDto>? _page;
+    private SupplierForm? _form;
+    private string? _formError;
+    private string? _notice;
+    private bool _busy;
+    private bool _mayEdit;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationState is not null)
+        {
+            _mayEdit = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Procurement.Supplier.Edit)).Succeeded;
+        }
+    }
+
+    private void StartEdit(SupplierDto? supplier)
+    {
+        _formError = null;
+        _notice = null;
+        _form = supplier is null ? new SupplierForm() : SupplierForm.From(supplier);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var body = new SupplierWrite(form.Code ?? string.Empty, form.Name ?? string.Empty, form.CountryCode ?? string.Empty, form.OrderEmail,
+            form.DefaultLeadTimeDays, form.CurrencyCode ?? string.Empty);
+        var validation = new SupplierWriteValidator().Validate(body);
+        if (!validation.IsValid)
+        {
+            _formError = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id
+            ? await Catalog.UpdateAsync<SupplierWrite, SupplierDto>(Route, id, body, form.Version!)
+            : await Catalog.CreateAsync<SupplierWrite, SupplierDto>(Route, body);
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            Snackbar.Add(Text["Suppliers.Saved", result.Value!.Name], Severity.Success);
+            _form = form.Id is null ? SupplierForm.From(result.Value) : null;   // a new supplier stays open for its contacts and parts
+            await _page!.ReloadAsync();
+            return;
+        }
+
+        if (result.Problem!.Status == 409 && form.Id is { } changedId && await Catalog.GetAsync<SupplierDto>(Route, changedId) is { IsSuccess: true } current)
+        {
+            _form = SupplierForm.From(current.Value!);
+            _formError = null;
+            _notice = Text["Catalog.ChangedMeanwhile"];
+            return;
+        }
+
+        _formError = Messages.Describe(result.Problem);
+    }
+
+    private sealed class SupplierForm
+    {
+        public int? Id { get; init; }
+
+        public string? Code { get; set; }
+
+        public string? Name { get; set; }
+
+        public string? CountryCode { get; set; }
+
+        public string? OrderEmail { get; set; }
+
+        public short DefaultLeadTimeDays { get; set; } = 30;
+
+        public string? CurrencyCode { get; set; } = "EUR";
+
+        public string? Version { get; init; }
+
+        public static SupplierForm From(SupplierDto supplier) => new()
+        {
+            Id = supplier.Id, Code = supplier.Code, Name = supplier.Name, CountryCode = supplier.CountryCode, OrderEmail = supplier.OrderEmail,
+            DefaultLeadTimeDays = supplier.DefaultLeadTimeDays, CurrencyCode = supplier.CurrencyCode, Version = supplier.Version,
+        };
+    }
+}

@@ -1,0 +1,172 @@
+@using SmartSpare.ApiContracts.Procurement
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+
+@* The contact persons of a supplier (ADR 0030 decision 7, PR 7k3d). They are personal data: anonymising erases them
+   for good, so it asks first, and an anonymised contact can no longer be changed. *@
+<section aria-labelledby="@_headingId" class="mt-4" data-testid="contacts-panel">
+    <MudText Typo="Typo.h6" HtmlTag="h2" id="@_headingId" Class="mb-1">@Text["Contacts.Title"]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["Contacts.Intro"]</MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" data-testid="contacts-error">@_error</MudAlert>
+    }
+
+    <MudSimpleTable Dense="true" Hover="true" Class="mb-2" data-testid="contacts-table">
+        <thead>
+            <tr>
+                <th scope="col">@Text["Contacts.Name"]</th>
+                <th scope="col">@Text["Contacts.JobTitle"]</th>
+                <th scope="col">@Text["Contacts.Email"]</th>
+                <th scope="col">@Text["Contacts.Phone"]</th>
+                <th scope="col">@Text["Contacts.Actions"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var contact in _contacts)
+            {
+                var anonymised = contact.AnonymisedAt is not null;
+                <tr data-testid="contact-row">
+                    <td>@contact.FullName</td>
+                    <td>@contact.JobTitle</td>
+                    <td>@contact.Email</td>
+                    <td>@contact.Phone</td>
+                    <td>
+                        @if (anonymised)
+                        {
+                            <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.VisibilityOff" data-testid="contact-anonymised">@Text["Contacts.Anonymised"]</MudChip>
+                        }
+                        else if (MayEdit)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(contact)" data-testid="contact-edit">@Text["Contacts.Edit"]</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _confirm = contact" data-testid="contact-anonymise">@Text["Contacts.Anonymise"]</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    @if (_confirm is { } pending)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-2" data-testid="contact-confirm">
+            @Text["Contacts.ConfirmAnonymise", pending.FullName]
+            <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Class="ml-2" OnClick="() => AnonymiseAsync(pending)" data-testid="contact-confirm-yes">@Text["Contacts.Anonymise"]</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => _confirm = null">@Text["Catalog.Cancel"]</MudButton>
+        </MudAlert>
+    }
+
+    @if (MayEdit && _form is not null)
+    {
+        <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="contact-form">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4"><MudTextField T="string" @bind-Value="_form.FullName" Label="@Text["Contacts.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="contact-name" /></MudItem>
+                <MudItem xs="12" sm="4"><MudTextField T="string" @bind-Value="_form.JobTitle" Label="@Text["Contacts.JobTitle"]" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12" sm="4"><MudTextField T="string" @bind-Value="_form.Email" Label="@Text["Contacts.Email"]" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Email" data-testid="contact-email" /></MudItem>
+                <MudItem xs="12" sm="4"><MudTextField T="string" @bind-Value="_form.Phone" Label="@Text["Contacts.Phone"]" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Telephone" /></MudItem>
+                <MudItem xs="12" sm="8"><MudTextField T="string" @bind-Value="_form.Note" Label="@Text["Contacts.Note"]" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+            </MudGrid>
+            <div class="mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" Class="mr-2 touch-target" data-testid="contact-save">@Text["Catalog.Save"]</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="() => _form = null" Class="touch-target">@Text["Catalog.Cancel"]</MudButton>
+            </div>
+        </MudPaper>
+    }
+    else if (MayEdit)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="() => _form = new ContactForm()" Class="touch-target" data-testid="contact-new">@Text["Contacts.New"]</MudButton>
+    }
+</section>
+
+@code {
+    private readonly string _headingId = "contacts-" + Guid.NewGuid().ToString("N")[..8];
+    private IReadOnlyList<SupplierContactDto> _contacts = [];
+    private ContactForm? _form;
+    private SupplierContactDto? _confirm;
+    private string? _error;
+    private bool _busy;
+
+    [Parameter, EditorRequired]
+    public int SupplierId { get; set; }
+
+    /// <summary>Whether the user may change contacts (UX only; the server checks Procurement.Supplier.Edit).</summary>
+    [Parameter]
+    public bool MayEdit { get; set; }
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await Procurement.ListContactsAsync(SupplierId);
+        (_contacts, _error) = result.IsSuccess ? (result.Value!, null) : (_contacts, Messages.Describe(result.Problem!));
+    }
+
+    private void StartEdit(SupplierContactDto contact) => _form = new ContactForm
+    {
+        Id = contact.Id, Version = contact.Version, FullName = contact.FullName, JobTitle = contact.JobTitle, Email = contact.Email, Phone = contact.Phone, Note = contact.Note,
+    };
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var body = new SupplierContactWrite(form.FullName ?? string.Empty, form.JobTitle, form.Email, form.Phone, form.Note);
+        var validation = new SupplierContactWriteValidator().Validate(body);
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id ? await Procurement.ChangeContactAsync(SupplierId, id, body, form.Version!) : await Procurement.AddContactAsync(SupplierId, body);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        Snackbar.Add(Text["Contacts.Saved", result.Value!.FullName], Severity.Success);
+        _form = null;
+        _error = null;
+        await LoadAsync();
+    }
+
+    private async Task AnonymiseAsync(SupplierContactDto contact)
+    {
+        _confirm = null;
+        var result = await Procurement.AnonymiseContactAsync(SupplierId, contact.Id);
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        Snackbar.Add(Text["Contacts.AnonymisedDone"], Severity.Success);
+        await LoadAsync();
+    }
+
+    private sealed class ContactForm
+    {
+        public long? Id { get; init; }
+
+        public string? Version { get; init; }
+
+        public string? FullName { get; set; }
+
+        public string? JobTitle { get; set; }
+
+        public string? Email { get; set; }
+
+        public string? Phone { get; set; }
+
+        public string? Note { get; set; }
+    }
+}
