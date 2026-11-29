@@ -65,6 +65,8 @@ public sealed class FleetCatalogPagesTests : ClientTestContext
         page.FindAll("[data-testid=customer-anonymise]").ShouldBeEmpty();
 
         page.FindAll("[data-testid=catalog-edit]")[1].Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=customer-code], [data-testid=customer-code] input").HasAttribute("disabled").ShouldBeTrue("the code never changes");
         page.Find("input[data-testid=customer-name-input], [data-testid=customer-name-input] input").Change("Jonas Petraitis Jr.");
         page.Find("[data-testid=catalog-save]").Click();
@@ -80,7 +82,7 @@ public sealed class FleetCatalogPagesTests : ClientTestContext
 
         page.WaitForAssertion(() => page.FindAll("[data-testid=customer-anonymise]").ShouldHaveSingleItem());
         page.Find("[data-testid=customer-anonymise]").Click();
-        page.Find("[data-testid=customer-anonymise-confirm]").TextContent.ShouldContain("CUST-000142");
+        page.WaitForAssertion(() => page.Find("[data-testid=customer-anonymise-confirm]").TextContent.ShouldContain("CUST-000142"));
         _fleet.Anonymised.ShouldBeEmpty("nothing is erased before the confirmation");
 
         page.Find("[data-testid=customer-anonymise-yes]").Click();
@@ -99,6 +101,8 @@ public sealed class FleetCatalogPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=catalog-edit]").Count.ShouldBe(2));
 
         page.FindAll("[data-testid=catalog-edit]")[0].Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("[data-testid=catalog-save]").Click();
 
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor-notice]").ShouldNotBeNull());
@@ -115,6 +119,8 @@ public sealed class FleetCatalogPagesTests : ClientTestContext
         _fleet.TypeCalls.ShouldBe(1);
 
         page.Find("[data-testid=catalog-edit]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=machine-model-code], [data-testid=machine-model-code] input").HasAttribute("disabled").ShouldBeTrue();
         page.Find("input[data-testid=machine-model-name], [data-testid=machine-model-name] input").Change("Lexion 8900 TT");
         page.Find("[data-testid=catalog-save]").Click();
@@ -130,6 +136,8 @@ public sealed class FleetCatalogPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=catalog-edit]").ShouldHaveSingleItem());
 
         page.Find("[data-testid=catalog-edit]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("[data-testid=catalog-save]").Click();
 
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor-error]").TextContent.ShouldBe("This brand already has a model with that name."));

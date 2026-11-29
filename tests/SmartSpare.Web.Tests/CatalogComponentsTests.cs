@@ -62,6 +62,8 @@ public sealed class CatalogComponentsTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-new]"));
 
         page.Find("[data-testid=catalog-new]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("[data-testid=catalog-save]").Click();
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor-error]").TextContent.ShouldContain("2 to 30"));
         _catalog.Creates.ShouldBeEmpty();
@@ -83,6 +85,8 @@ public sealed class CatalogComponentsTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=catalog-edit]").Count.ShouldBe(2));
 
         page.FindAll("[data-testid=catalog-edit]")[1].Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));   // the click's render may finish after Click() returns
         page.Find("input[data-testid=reason-name], [data-testid=reason-name] input").Change("Broken");
         page.Find("[data-testid=catalog-save]").Click();
 
