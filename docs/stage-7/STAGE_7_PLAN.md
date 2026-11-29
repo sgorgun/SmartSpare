@@ -561,6 +561,22 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k3c2 (part of #164; ADR 0030 decision 4):**
+- **Default lead time:** `procurement.lead_time_policy`, one row (CHECK `id = 1`), starting at 30 days. The `LeadTimePolicy` aggregate, `GET`/`PUT /api/v1/procurement/lead-time-policy` with `If-Match`. Audited; the write-permission trigger requires `Procurement.Supplier.Edit`.
+- **Events** (`Procurement.Contracts`):
+  - `PrimarySupplierChanged` (per part: the primary supplier and its lead time, or none) is queued in the same transaction when a part supplier is offered as primary, made primary, archived while primary, or changes its lead time while primary, and for every part a CSV import touches.
+  - `LeadTimeDefaultChanged` is queued when the default changes.
+- **Publish job** `procurement.lead-time-publish` sends both for the initial fill and as a repair tool; added to #85.
+- **Forecasting:**
+  - `forecast.primary_supplier_copy` and `forecast.lead_time_default_copy`, written only by the SECURITY DEFINER apply functions (newest event wins), with their consumers;
+  - `ILeadTimes` resolves a part's lead time through the pure `LeadTimeResolution`: the primary's, else the default, else none while no copy has arrived;
+  - Forecasting now references `Procurement.Contracts`, and its deploy workflow was regenerated.
+- **Tests:**
+  - SQL T03 +4 (208 assertions);
+  - `LeadTimeCopyTests` (2 host integration tests: the copy follows offer, change and archive; the default reaches Forecasting);
+  - a new `SmartSpare.Modules.Forecasting.UnitTests` (5) and Procurement lead-time unit tests (policy, snapshots, publication, validator, version guard).
+- **Coverage:** 72.1 % (gate 71 %). This PR's new lines are about 72 % covered; the remainder is the handlers' database paths and the publish job.
+
 **As built, 7k3c1 (coverage plan 12.3):**
 - **Pure checks:** `WarehouseRouteCsv.Check` and `PartAnalogueCsv.Check` check every row against loaded data without the database. Open transfers come per pair from one query, `WarehouseRouteHandler.OpenTransfersByPairAsync`. `PartKey` and `PartKeys` became internal records.
 - **Unit tests:** `CatalogCsvRuleTests` (19), covering references, archived records, duplicates, open transfers (`IN_USE`), retyping (`RETYPE`) and the analogue rules.
