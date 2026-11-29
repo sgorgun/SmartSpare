@@ -486,3 +486,6 @@
 +\bprocurement\.lead_time_policy\b
 +\bforecast\.(primary_supplier_copy|lead_time_default_copy|apply_primary_suppliers|apply_lead_time_default)\b
 +^BEGIN INSERT INTO forecast\.(lead_time_default_copy|primary_supplier_copy) AS c
+# PR 7k4a (STAGE_7_PLAN 3.7): responsible employees of suppliers on the shared pattern, with audit and permission triggers.
++\bprocurement\.supplier_responsible(_id_seq)?\b
++\b(uq|ix)_supplier_responsible(_employee)?\b

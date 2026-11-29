@@ -517,6 +517,94 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierResponsible", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by")
+                        .HasComment("User who assigned it.");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id")
+                        .HasComment("Employee (iam.employee); no FK across modules.");
+
+                    b.Property<string>("RecordKind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("supplier")
+                        .HasColumnName("record_kind")
+                        .HasComment("Always 'supplier'; part of the FK to ref.assignment_role.");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("assignment_role")
+                        .HasComment("ref.assignment_role.code for suppliers.");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_supplier_responsible");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_supplier_responsible_employee");
+
+                    b.HasIndex("SupplierId", "EmployeeId", "Role")
+                        .IsUnique()
+                        .HasDatabaseName("uq_supplier_responsible");
+
+                    b.ToTable("supplier_responsible", "procurement", t =>
+                        {
+                            t.HasComment("Responsible employees of a supplier with their assignment role (ADR 0026); the employee is an id of the Identity module. No role grants rights.");
+
+                            t.HasCheckConstraint("ck_supplier_responsible_kind", "record_kind = 'supplier'");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.Configurations.RefAssignmentRole", b =>
+                {
+                    b.Property<string>("RecordKind")
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("record_kind");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("GrantsScope")
+                        .HasColumnType("boolean")
+                        .HasColumnName("grants_scope");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.HasKey("RecordKind", "Code")
+                        .HasName("pk_assignment_role");
+
+                    b.ToTable("assignment_role", "ref", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.EmployeeSnapshot", b =>
                 {
                     b.Property<Guid>("EmployeeId")
@@ -968,6 +1056,22 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_supplier_part_supplier");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierResponsible", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_responsible_supplier");
+
+                    b.HasOne("SmartSpare.Modules.Procurement.Infrastructure.Persistence.Configurations.RefAssignmentRole", null)
+                        .WithMany()
+                        .HasForeignKey("RecordKind", "Role")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_supplier_responsible_role");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", b =>

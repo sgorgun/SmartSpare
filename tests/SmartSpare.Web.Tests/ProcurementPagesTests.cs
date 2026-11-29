@@ -5,7 +5,10 @@ using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
+using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.ApiContracts.Procurement;
+using SmartSpare.Web.Client.Features.Identity;
+using SmartSpare.Web.Client.Features.Inventory;
 using SmartSpare.Web.Client.Features.MasterData;
 using SmartSpare.Web.Client.Features.Procurement;
 using SmartSpare.Web.Client.Http;
@@ -21,11 +24,14 @@ public sealed class ProcurementPagesTests : ClientTestContext
 {
     private readonly FakeSupplierCatalog _catalog = new();
     private readonly FakeProcurementClient _procurement = new();
+    private readonly FakeSupplierResponsiblesClient _responsibles = new();
 
     public ProcurementPagesTests()
     {
         Services.AddScoped<CatalogClient>(_ => _catalog);
         Services.AddScoped<ProcurementClient>(_ => _procurement);
+        Services.AddScoped<InventoryClient>(_ => _responsibles);
+        Services.AddScoped<IdentityClient>(_ => new FakeOrganisationClient());
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)));
         Services.AddLogging();
         Services.AddPermissionAuthorization();
@@ -63,6 +69,7 @@ public sealed class ProcurementPagesTests : ClientTestContext
         page.Find("[data-testid=catalog-save]").Click();
         page.WaitForAssertion(() => _catalog.Creates.ShouldHaveSingleItem().CurrencyCode.ShouldBe("EUR"));
         page.WaitForAssertion(() => page.Find("[data-testid=contacts-panel]").ShouldNotBeNull("a new supplier stays open for its contacts and parts"));
+        page.WaitForAssertion(() => _responsibles.Loaded.ShouldContain(("procurement", "suppliers", 9L), "the responsibles come from the Procurement API"));
     }
 
     [Fact]
@@ -265,5 +272,20 @@ public sealed class FakeProcurementClient() : ProcurementClient(new HttpClient()
     {
         PolicyChanges.Add((request.DefaultLeadTimeDays, version));
         return Task.FromResult(ApiResult.Success(new LeadTimePolicyDto(request.DefaultLeadTimeDays, "8")));
+    }
+}
+
+/// <summary>An <see cref="InventoryClient"/> for the shared responsibles panel on a supplier: the supplier roles, no responsibles yet.</summary>
+public sealed class FakeSupplierResponsiblesClient() : InventoryClient(new HttpClient())
+{
+    public List<(string Module, string Segment, long Id)> Loaded { get; } = [];
+
+    public override Task<ApiResult<IReadOnlyList<AssignmentRoleDto>>> ListAssignmentRolesAsync(string kind, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success<IReadOnlyList<AssignmentRoleDto>>([new AssignmentRoleDto("supplier", "BUYER", "Buyer", false)]));
+
+    public override Task<ApiResult<IReadOnlyList<ResponsibleDto>>> GetResponsiblesAsync(string module, string segment, long id, CancellationToken cancellationToken = default)
+    {
+        Loaded.Add((module, segment, id));
+        return Task.FromResult(ApiResult.Success<IReadOnlyList<ResponsibleDto>>([]));
     }
 }

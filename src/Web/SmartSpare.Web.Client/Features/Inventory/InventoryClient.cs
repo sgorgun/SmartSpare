@@ -77,14 +77,15 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
             new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/assignment-roles?kind=" + Uri.EscapeDataString(kind)), cancellationToken);
 
     /// <summary><paramref name="segment"/> is <c>brands</c> or <c>warehouses</c>.</summary>
-    public virtual Task<ApiResult<IReadOnlyList<ResponsibleDto>>> GetResponsiblesAsync(string segment, long id, CancellationToken cancellationToken = default) =>
+    /// <summary>The responsible employees of a record of <paramref name="module"/> (inventory or procurement) under its API segment.</summary>
+    public virtual Task<ApiResult<IReadOnlyList<ResponsibleDto>>> GetResponsiblesAsync(string module, string segment, long id, CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<ResponsibleDto>>(
-            new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/{segment}/{id}/responsibles")), cancellationToken);
+            new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/v1/{module}/{segment}/{id}/responsibles")), cancellationToken);
 
     public virtual Task<ApiResult<IReadOnlyList<ResponsibleDto>>> ReplaceResponsiblesAsync(
-        string segment, long id, ResponsiblesRequest request, CancellationToken cancellationToken = default) =>
+        string module, string segment, long id, ResponsiblesRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<IReadOnlyList<ResponsibleDto>>(
-            new HttpRequestMessage(HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/{segment}/{id}/responsibles"))
+            new HttpRequestMessage(HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"api/v1/{module}/{segment}/{id}/responsibles"))
             {
                 Content = JsonContent.Create(request),
             },

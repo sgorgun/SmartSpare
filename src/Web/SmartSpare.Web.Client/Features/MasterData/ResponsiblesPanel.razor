@@ -73,6 +73,10 @@
     private bool _busy;
     private bool _changed;
 
+    /// <summary>The module whose API holds the record: <c>inventory</c> (default) or <c>procurement</c>.</summary>
+    [Parameter]
+    public string Module { get; set; } = "inventory";
+
     /// <summary><c>brands</c> or <c>warehouses</c> (the API segment).</summary>
     [Parameter, EditorRequired]
     public string Segment { get; set; } = null!;
@@ -102,7 +106,7 @@
 
     private async Task LoadAsync()
     {
-        var result = await Inventory.GetResponsiblesAsync(Segment, RecordId);
+        var result = await Inventory.GetResponsiblesAsync(Module, Segment, RecordId);
         _error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
         _entries = result.IsSuccess
             ? [.. result.Value!.Select(r => new Entry(r.EmployeeId, r.EmployeeName, r.EmployeeActive, r.Role, r.RoleName, r.GrantsScope))]
@@ -140,7 +144,7 @@
     private async Task SaveAsync()
     {
         _busy = true;
-        var result = await Inventory.ReplaceResponsiblesAsync(Segment, RecordId, new ResponsiblesRequest([.. _entries.Select(e => new ResponsibleEntry(e.EmployeeId, e.Role))]));
+        var result = await Inventory.ReplaceResponsiblesAsync(Module, Segment, RecordId, new ResponsiblesRequest([.. _entries.Select(e => new ResponsibleEntry(e.EmployeeId, e.Role))]));
         _busy = false;
         if (!result.IsSuccess)
         {
