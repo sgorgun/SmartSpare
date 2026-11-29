@@ -53,12 +53,38 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
     {
         var suppliers = await ProcurementCsv.SuppliersAsync(db, cancellationToken).ConfigureAwait(false);
         var parts = await ProcurementCsv.PartsAsync(db, cancellationToken).ConfigureAwait(false);
-        var existing = (await db.Set<SupplierPart>().ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(sp => (sp.SupplierId, sp.PartId));
+        var existing = await db.Set<SupplierPart>().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var check = Check(file, suppliers, parts, existing);
+        db.AddRange(check.Created);
+
+        // One active primary per part at any moment: the first save holds the demotions, the second the promotions.
+        return await ProcurementCsv.FinishAsync(db, file, check.Errors, (check.Created.Count, check.Updated, check.Unchanged), () =>
+        {
+            foreach (var sp in check.Promoted)
+            {
+                sp.MakePrimary();
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Checks every row against the loaded suppliers, parts and part suppliers, without the database: changes the tracked
+    /// part suppliers, demotes the other primaries of promoted parts, and returns the new rows and the rows to promote in
+    /// the second save.
+    /// </summary>
+    public static PartSupplierImport Check(
+        CsvFile.Parsed file, IReadOnlyDictionary<string, Supplier> suppliers, IReadOnlyDictionary<(string Brand, string Oem), PartSnapshot> parts,
+        IReadOnlyCollection<SupplierPart> existingRows)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(existingRows);
+        var existing = existingRows.ToDictionary(sp => (sp.SupplierId, sp.PartId));
         var seen = new Dictionary<(int, long), int>();
         var primaryOf = new Dictionary<long, int>();
         var promoted = new List<SupplierPart>();
+        var newRows = new List<SupplierPart>();
         var errors = new List<CatalogImportError>();
-        int created = 0, updated = 0, unchanged = 0;
+        int updated = 0, unchanged = 0;
 
         foreach (var (line, values) in file.Rows)
         {
@@ -140,8 +166,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
                 promoted.Add(candidate.Value);
             }
 
-            db.Add(candidate.Value);
-            created++;
+            newRows.Add(candidate.Value);
         }
 
         // One active primary per part at any moment: the first save demotes every other primary of a promoted part, the
@@ -152,13 +177,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
             other.Demote();
         }
 
-        return await ProcurementCsv.FinishAsync(db, file, errors, (created, updated, unchanged), () =>
-        {
-            foreach (var sp in promoted)
-            {
-                sp.MakePrimary();
-            }
-        }, cancellationToken).ConfigureAwait(false);
+        return new PartSupplierImport(errors, newRows, promoted, updated, unchanged);
     }
 
     private static string Column(SmartSpare.SharedKernel.Error error) => error.Code switch
@@ -170,3 +189,6 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db) : IProcurementCsv
 
     private static string Number(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 }
+
+/// <summary>What a part-supplier import does: row errors, new part suppliers, the ones to promote in the second save, and the counts.</summary>
+internal sealed record PartSupplierImport(List<CatalogImportError> Errors, List<SupplierPart> Created, List<SupplierPart> Promoted, int Updated, int Unchanged);
