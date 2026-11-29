@@ -48,7 +48,7 @@ The database criteria are in [DATABASE_DESIGN.md §0](docs/database/DATABASE_DES
 | Security | Cookie BFF, ES256 internal tokens, policies, antiforgery, rate limit, CSP ([ADR 0014](docs/adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](docs/adr/0016-authentication-behind-the-gateway.md)); `tests/SmartSpare.Host.IntegrationTests` | done |
 | Error handling, logging, tracing | ProblemDetails with a trace id; OpenTelemetry → Grafana stack ([TRACING.md](docs/operations/TRACING.md), [ADR 0018](docs/adr/0018-observability-with-the-grafana-stack.md)) | done |
 | Monitoring and alerting | Dashboards and 7 alert rules in [`infra/observability`](infra/observability) (local Grafana), provisioned to Grafana Cloud by Terraform in [`infra/grafana`](infra/grafana); test alert delivered by e-mail | done; production traffic from stage 10 (#85) |
-| Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 71 % of business logic (72.0 % on 29 November 2026; plan ≥ 78 % by the 15 December freeze, the gate rising behind it). Database rules: 211 SQL assertions + concurrency test, not in the .NET figure | done |
+| Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 71 % of business logic (72.0 % on 29 November 2026; plan ≥ 78 % by the 15 December freeze, the gate rising behind it). Database rules: 216 SQL assertions + concurrency test, not in the .NET figure | done |
 | Static analysis | SonarQube C# rules (`SonarAnalyzer.CSharp`) fail the build like the .NET analyzers; `tools/check.sh duplication` (jscpd) fails above 3 % duplicated lines. Results: the build log and the "Check duplication" step of the CI job "Build and test" (JSON report in `TestResults/duplication`) | done |
 | CI/CD | `.github/workflows/ci.yml` (gates, integration, E2E, topology, images), `deploy-<service>.yml`, Bicep in [`infra/`](infra) | CI done; first deployment in stage 10 (#85) |
 | No secrets in the repository | user-secrets, Key Vault references; gitleaks scan of the whole history ([`.gitleaksignore`](.gitleaksignore)) | done |
@@ -302,7 +302,7 @@ db/
   sql/<module>/                         SQL parts of the EF migrations: triggers, functions, views, grants, seed
                                         (embedded in the module assembly, applied by migrationBuilder.Sql — ADR 0004)
   testdata/T001__demo_dataset.sql       deterministic synthetic dataset (dev/test only)
-  tests/                                SQL test suite (211 assertions) + concurrency test
+  tests/                                SQL test suite (216 assertions) + concurrency test
   scripts/                              reset_local.sh, load_testdata.sh, env.sh (credentials from .env)
   baseline/v016_schema.sql              frozen schema of the former SQL-built database (input of tools/schema_diff.sh)
   ddl/smartspare_schema.sql             complete DDL of the EF-built database (generated)
@@ -341,7 +341,7 @@ cp .env.example .env                              # then set your own passwords 
 docker compose up -d                              # PostgreSQL 17 on localhost:5432
 db/scripts/reset_local.sh                         # drop + MigrationRunner: bootstrap + all EF migrations
 db/scripts/load_testdata.sh                       # demo dataset T001 (2,000 SKUs, ~30 s) + demo-user passwords
-db/tests/run_tests.sh                             # SQL test suite (211 assertions)
+db/tests/run_tests.sh                             # SQL test suite (216 assertions)
 db/tests/concurrency_test.sh                      # row-lock test (NFR03)
 ```
 

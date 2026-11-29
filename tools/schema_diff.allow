@@ -492,3 +492,6 @@
 # PR 7l1a (ADR 0029 amendment 2): Fleet's read-only employee copy for the names in its catalogues' history, written only
 # by fleet.apply_employees (newest event wins), as Inventory's and Procurement's.
 +\bfleet\.(employee_snapshot|apply_employees)\b
+# Security fix (STAGE_7_PLAN 12.1): app_read reads the employee copies and the supplier contacts without their
+# personal columns (column grants), and supplier contacts masked through a view, as employees.
++\bprocurement\.v_supplier_contact_masked\b
