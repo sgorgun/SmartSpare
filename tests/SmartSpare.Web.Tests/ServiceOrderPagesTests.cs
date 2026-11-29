@@ -100,7 +100,7 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-start]"));
 
         page.Find("[data-testid=action-start]").Click();
-        page.Find("[data-testid=confirm-text]").TextContent.ShouldBe("Start the work on SO-2026-000501?");
+        page.WaitForElement("[data-testid=confirm-text]").TextContent.ShouldBe("Start the work on SO-2026-000501?");
         page.Find("[data-testid=confirm]").Click();
 
         page.WaitForAssertion(() => page.FindAll("[aria-label='Status: In progress']").ShouldHaveSingleItem());
@@ -131,9 +131,9 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-cancel]"));
 
         page.Find("[data-testid=action-cancel]").Click();
-        page.Find("[data-testid=confirm]").Click();
+        page.WaitForElement("[data-testid=confirm]").Click();
 
-        page.Find("[data-testid=action-error]").TextContent.ShouldBe("Give a reason for the cancellation (at most 300 characters).");
+        page.WaitForElement("[data-testid=action-error]").TextContent.ShouldBe("Give a reason for the cancellation (at most 300 characters).");
         _fleet.Actions.ShouldBeEmpty();
 
         page.Find("textarea[data-testid=cancel-reason]").Change("Customer sold the machine");
@@ -154,7 +154,7 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-start]"));
 
         page.Find("[data-testid=action-start]").Click();
-        page.Find("[data-testid=confirm]").Click();
+        page.WaitForElement("[data-testid=confirm]").Click();
 
         page.WaitForAssertion(() => page.FindAll("[aria-label='Status: Cancelled']").ShouldHaveSingleItem());
         page.FindAll("[data-testid=order-actions]").ShouldBeEmpty("the order moved on: no action is left");
@@ -285,7 +285,7 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=kind-repair]"));
 
         page.Find("input[data-testid=kind-repair]").Click();
-        page.Find("[data-testid=new-create]").Click();
+        page.WaitForElement("[data-testid=new-create]").Click();
 
         page.WaitForAssertion(() => page.Find("[data-testid=new-error]").TextContent.ShouldBe("Add at least one part to the repair."));
         _fleet.Created.ShouldBeEmpty();
@@ -316,9 +316,9 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-editLines]"));
 
         page.Find("[data-testid=action-editLines]").Click();
-        page.Find("input[data-testid=kit-qty-1203]").Change("25");
+        page.WaitForElement("input[data-testid=kit-qty-1203]").Change("25");
         page.Find("[data-testid=kit-remove-1210]").Click();
-        page.Find("[data-testid=kit-save]").Click();
+        page.WaitForElement("[data-testid=kit-save]").Click();
 
         page.WaitForAssertion(() => _fleet.KitEdits.ShouldHaveSingleItem().Lines.ShouldBe([new CreateServiceOrderLine(1203, 25)]));
         page.WaitForAssertion(() => page.FindAll("[aria-label='Status: Reserving parts…']").ShouldHaveSingleItem());
@@ -335,9 +335,9 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-editLines]"));
         page.Find("[data-testid=action-editLines]").Click();
 
-        page.Find("input[data-testid=kit-qty-1203]").Change("0");
+        page.WaitForElement("input[data-testid=kit-qty-1203]").Change("0");
         page.Find("[data-testid=kit-save]").Click();
-        page.Find("[data-testid=kit-error]").TextContent.ShouldStartWith("Enter a quantity greater than zero");
+        page.WaitForElement("[data-testid=kit-error]").TextContent.ShouldStartWith("Enter a quantity greater than zero");
         _fleet.KitEdits.ShouldBeEmpty();
 
         _fleet.NextKitEdit = ApiResult.Failure<ServiceOrderDetails>(new ProblemInfo(

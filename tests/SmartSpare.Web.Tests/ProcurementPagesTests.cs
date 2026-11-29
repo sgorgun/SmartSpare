@@ -83,7 +83,7 @@ public sealed class ProcurementPagesTests : ClientTestContext
         panel.FindAll("[data-testid=contact-anonymised]").ShouldHaveSingleItem();
 
         panel.Find("[data-testid=contact-anonymise]").Click();
-        panel.Find("[data-testid=contact-confirm]").TextContent.ShouldContain("Anna Muster");
+        panel.WaitForElement("[data-testid=contact-confirm]").TextContent.ShouldContain("Anna Muster");
         _procurement.Anonymised.ShouldBeEmpty();
         panel.Find("[data-testid=contact-confirm-yes]").Click();
         panel.WaitForAssertion(() => _procurement.Anonymised.ShouldBe([11L]));
@@ -96,7 +96,7 @@ public sealed class ProcurementPagesTests : ClientTestContext
         panel.WaitForAssertion(() => panel.FindAll("[data-testid=contact-row]").Count.ShouldBe(2));
 
         panel.Find("[data-testid=contact-new]").Click();
-        panel.Find("input[data-testid=contact-name], [data-testid=contact-name] input").Change("Jonas");
+        panel.WaitForElement("input[data-testid=contact-name], [data-testid=contact-name] input").Change("Jonas");
         panel.Find("input[data-testid=contact-email], [data-testid=contact-email] input").Change("not-an-address");
         panel.Find("[data-testid=contact-save]").Click();
         panel.WaitForAssertion(() => panel.Find("[data-testid=contacts-error]").TextContent.ShouldContain("e-mail address"));

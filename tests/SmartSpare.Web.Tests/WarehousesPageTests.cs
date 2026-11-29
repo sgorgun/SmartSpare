@@ -77,7 +77,7 @@ public sealed class WarehousesPageTests : ClientTestContext
         panel.FindAll("[data-testid=route-archive]")[0].HasAttribute("disabled").ShouldBeTrue();
 
         panel.Find("[data-testid=route-new]").Click();
-        panel.Find("[data-testid=route-to]").ShouldNotBeNull();
+        panel.WaitForElement("[data-testid=route-to]").ShouldNotBeNull();
         panel.Find("input[data-testid=route-distance], [data-testid=route-distance] input").Change("90");
         panel.Find("input[data-testid=route-transit], [data-testid=route-transit] input").Change("2");
         panel.Find("input[data-testid=route-cost], [data-testid=route-cost] input").Change("40");

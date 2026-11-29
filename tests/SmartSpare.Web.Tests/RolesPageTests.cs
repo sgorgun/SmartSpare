@@ -77,14 +77,14 @@ public sealed class RolesPageTests : ClientTestContext
         // Edit buttons: the clerk and the planner (the locked Administrator has none).
         page.FindAll("[data-testid=edit-role]").Count.ShouldBe(2);
         page.FindAll("[data-testid=edit-role]")[1].Click();
-        page.Find("[data-testid=role-editor-default]").TextContent.ShouldContain("differ from the default");
+        page.WaitForElement("[data-testid=role-editor-default]").TextContent.ShouldContain("differ from the default");
         page.Find("input[data-testid=role-editor-name], [data-testid=role-editor-name] input").Change("Stock planner");
         page.Find("[data-testid=role-editor-save]").Click();
         page.WaitForAssertion(() => _identity.Updates.ShouldHaveSingleItem().Request.Name.ShouldBe("Stock planner"));
 
         page.WaitForAssertion(() => page.FindAll("[data-testid=edit-role]").Count.ShouldBe(2));
         page.FindAll("[data-testid=edit-role]")[1].Click();
-        page.Find("[data-testid=reset-role]").Click();
+        page.WaitForElement("[data-testid=reset-role]").Click();
         page.WaitForAssertion(() => _identity.Resets.ShouldHaveSingleItem().ShouldBe(((short)4, "12")));
     }
 
@@ -95,7 +95,7 @@ public sealed class RolesPageTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=role-upgraded]").TextContent.ShouldContain("Changed by upgrade v0.7.0"));
 
         page.FindAll("[data-testid=edit-role]")[1].Click();
-        page.Find("[data-testid=role-editor-upgrade]").TextContent.ShouldContain("v0.7.0");
+        page.WaitForElement("[data-testid=role-editor-upgrade]").TextContent.ShouldContain("v0.7.0");
         page.Find("[data-testid=confirm-upgrade]").Click();
 
         page.WaitForAssertion(() => _identity.Confirmations.ShouldHaveSingleItem().ShouldBe(((short)4, "12")));
@@ -108,7 +108,7 @@ public sealed class RolesPageTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=copy-role]").Count.ShouldBe(3));
 
         page.FindAll("[data-testid=copy-role]")[0].Click();
-        page.Find("input[data-testid=role-copy-name], [data-testid=role-copy-name] input").GetAttribute("value").ShouldBe("Administrator (copy)");
+        page.WaitForElement("input[data-testid=role-copy-name], [data-testid=role-copy-name] input").GetAttribute("value").ShouldBe("Administrator (copy)");
         page.Find("input[data-testid=role-copy-code], [data-testid=role-copy-code] input").Change("deputy_admin");
         page.Find("[data-testid=role-copy-save]").Click();
 

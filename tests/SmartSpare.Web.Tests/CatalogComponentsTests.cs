@@ -104,7 +104,7 @@ public sealed class CatalogComponentsTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=catalog-archive]").Count.ShouldBe(2));
 
         page.FindAll("[data-testid=catalog-archive]")[0].Click();
-        page.Find("[data-testid=catalog-archive-confirm]").TextContent.ShouldContain("Archive Stock count correction?");
+        page.WaitForElement("[data-testid=catalog-archive-confirm]").TextContent.ShouldContain("Archive Stock count correction?");
         _catalog.Actions.ShouldBeEmpty("nothing is archived before the confirmation");
         page.Find("[data-testid=catalog-archive-yes]").Click();
 

@@ -87,7 +87,7 @@ public sealed class TransferPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-approve]"));
 
         page.Find("[data-testid=action-approve]").Click();
-        page.Find("[data-testid=confirm]").Click();
+        page.WaitForElement("[data-testid=confirm]").Click();
 
         page.WaitForAssertion(() => page.Find("[data-testid=action-error]").TextContent
             .ShouldBe("Donor warehouse 3 would fall below its safety stock for part 1042 Reference: ref-201"));
@@ -100,7 +100,7 @@ public sealed class TransferPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=action-cancel]"));
 
         page.Find("[data-testid=action-cancel]").Click();
-        page.Find("[data-testid=confirm]").Click();
+        page.WaitForElement("[data-testid=confirm]").Click();
         page.WaitForAssertion(() => page.Find("[data-testid=action-error]").TextContent.ShouldContain("Reason"));
         _inventory.Steps.ShouldBeEmpty();
 
