@@ -1033,6 +1033,18 @@ SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (bran
 INSERT INTO iam.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
 SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
 
+-- Service works (STAGE_7_PLAN 3.5, PR 7m1): a pre-season inspection for any machine, and an engine oil change for every
+-- CLAAS machine with its standard kit from Fleet's part copy. The maintenance plans' works follow in 7m2.
+INSERT INTO fleet.service_work (code, name, norm_hours, model_id, brand_id) VALUES
+    ('INSP-PRESEASON', 'Pre-season inspection', 1.50, NULL, NULL),
+    ('CL-ENG-OIL', 'Engine oil and filter change (CLAAS)', 1.75, NULL, (SELECT id FROM catalog.brand WHERE code = 'CLAAS'));
+INSERT INTO fleet.service_work_part (service_work_id, part_id, quantity)
+SELECT w.id, s.part_id, k.quantity
+FROM fleet.service_work w
+JOIN (VALUES ('0011534571', 1::numeric), ('0001970050', 18::numeric)) AS k (oem, quantity) ON true
+JOIN fleet.part_snapshot s ON s.brand_code = 'CLAAS' AND s.oem_part_number = k.oem
+WHERE w.code = 'CL-ENG-OIL';
+
 -- Fleet's and Identity's copies of the warehouses and Inventory's projection of Fleet's hub references (ADR 0029), as if
 -- inventory.warehouse-catalog-publish and fleet.hub-reference-publish had run; dated at the epoch, so any real event is newer.
 INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
@@ -1065,6 +1077,7 @@ UNION ALL SELECT 'warehouse_parts (series)', count(*) FROM inventory.warehouse_p
 UNION ALL SELECT 'stock movements', count(*) FROM inventory.stock_movement
 UNION ALL SELECT 'fleet part snapshots', count(*) FROM fleet.part_snapshot
 UNION ALL SELECT 'machines', count(*) FROM fleet.machine
+UNION ALL SELECT 'service works', count(*) FROM fleet.service_work
 UNION ALL SELECT 'engine-hour readings', count(*) FROM fleet.engine_hours_reading
 UNION ALL SELECT 'service orders', count(*) FROM fleet.service_order
 UNION ALL SELECT 'reservations', count(*) FROM inventory.stock_reservation

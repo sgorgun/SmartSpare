@@ -67,3 +67,14 @@ This replaces the masked form of the personal-data amendment above. One rule hol
   - for a caller who sees masked data, search covers the code and companies' names (`MaskedSearchFilter`).
 - **Record history:** names the colleague who made a change by first name and initial ("Rasa K."). The audit trail must identify which colleague did what, which is the employer's legitimate interest, and masking protects external people. An anonymised employee stays "Anonymised Employee"; the reporting role sees initials in its views (#246). Customers' and contacts' names stay out of the audit trail (product owner, 29 November 2026, after #252).
 - **CSV references:** a catalogue CSV may resolve codes through reference sets (`LoadReferences`), so files name other records by code. The customer CSV gives the regional hub as `region_warehouse_code`.
+
+## Amendment (PR 7m1, 30 November 2026): a catalogue record with child rows
+
+Service works (`fleet.service_work`, STAGE_7_PLAN 3.5) are the first catalogue whose record owns child rows, its standard kit (`fleet.service_work_part`). The mechanism stays as it is:
+- **One write, the whole record:** the kit is part of the write body and replaces the stored kit in the same transaction. It is mapped as an owned collection, so the mechanism's load, update and save handle it without a hook. A part that stays keeps its row (the key is work and part); a quantity change is an update, not a delete and insert.
+- **Permissions:** the kit table carries `util.trg_require_write_permission` too. An insert needs Create or Edit (a new work writes its kit under Create), a change or delete needs Edit.
+- **References:** the kit takes parts from Fleet's part copy (a real FK inside the module) and only active ones (SS500, `fleet.trg_service_work_part_active`); a kit keeps a part that becomes inactive later. A work applies to one model, one brand, or any machine; an archived model or brand cannot be chosen (SS500).
+- **CSV:** one row per work. The model and the brand are codes, and the kit is one column of `BRAND/OEM-NUMBER*QUANTITY` entries separated by semicolons, because an OEM number alone is not unique across brands.
+- **History:** the record history shows the work's own row; kit changes are in the audit trail of the kit table.
+- **Data migration in 7m2 (STAGE_7_PLAN 4.3):** every existing plan kit becomes one service work named after its plan. Its norm hours come from the values T001 uses for its two plan kinds (engine service and transmission and hydraulic service), and a fixed default for any other plan. That is how "norm hours from T001" is read for a database that was not built from T001.
+

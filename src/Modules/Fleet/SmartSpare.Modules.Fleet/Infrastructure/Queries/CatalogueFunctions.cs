@@ -50,3 +50,15 @@ internal static class MachineArchiveReasons
                 "SELECT fleet.machine_archive_reasons(@id) AS \"Value\"", new NpgsqlParameter<long>("id", machineId))
             .SingleAsync(cancellationToken).ConfigureAwait(false)) ?? [];
 }
+
+/// <summary>
+/// What still uses a service work (PR 7m1), from <c>fleet.service_work_archive_reasons</c>, the function the archive
+/// trigger calls too (SS501).
+/// </summary>
+internal static class ServiceWorkArchiveReasons
+{
+    public static async Task<IReadOnlyList<string>> LoadAsync(FleetDbContext db, int serviceWorkId, CancellationToken cancellationToken) =>
+        (await db.Database.SqlQueryRaw<string[]>(
+                "SELECT fleet.service_work_archive_reasons(@id) AS \"Value\"", new NpgsqlParameter<int>("id", serviceWorkId))
+            .SingleAsync(cancellationToken).ConfigureAwait(false)) ?? [];
+}

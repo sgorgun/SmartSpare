@@ -727,6 +727,124 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWork", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(7);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(8)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<short?>("BrandId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("brand_id")
+                        .HasColumnOrder(5)
+                        .HasComment("Brand it applies to (Inventory brand id, named by fleet.brand_snapshot), or NULL; both NULL = any machine.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Operation code, e.g. ENG-OIL; fixed after creation except for an administrator.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(9)
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived instead of deleted: kept on plans and orders, cannot be chosen (SS500).");
+
+                    b.Property<int?>("ModelId")
+                        .HasColumnType("integer")
+                        .HasColumnName("model_id")
+                        .HasColumnOrder(4)
+                        .HasComment("Machine model it applies to (fleet.machine_model), or NULL.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(2)
+                        .HasComment("Name, e.g. Engine oil and filter change.");
+
+                    b.Property<decimal>("NormHours")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("norm_hours")
+                        .HasColumnOrder(3)
+                        .HasComment("Norm hours of a mechanic.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(10)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_service_work");
+
+                    b.HasIndex("ModelId")
+                        .HasDatabaseName("ix_service_work_model");
+
+                    b.HasIndex(new[] { "Code" }, "ix_service_work_code_trgm")
+                        .HasDatabaseName("ix_service_work_code_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Code" }, "ix_service_work_code_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Code" }, "ix_service_work_code_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Name" }, "ix_service_work_name_trgm")
+                        .HasDatabaseName("ix_service_work_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "ix_service_work_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "ix_service_work_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Code" }, "uq_service_work_code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_service_work_code");
+
+                    b.ToTable("service_work", "fleet", t =>
+                        {
+                            t.HasComment("Service work: an operation of a maintenance plan or a repair with norm hours and a standard kit; a catalogue of the shared master-data mechanism.");
+
+                            t.HasCheckConstraint("ck_service_work_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_service_work_code", "((code)::text ~ '^[A-Z0-9-]{2,20}$'::text)");
+
+                            t.HasCheckConstraint("ck_service_work_model_or_brand", "((model_id IS NULL) OR (brand_id IS NULL))");
+
+                            t.HasCheckConstraint("ck_service_work_norm_hours", "((norm_hours > (0)::numeric) AND (norm_hours <= 999.99))");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.ServiceOrders.ServiceOrder", b =>
                 {
                     b.Property<long>("Id")
@@ -1264,6 +1382,62 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_maintenance_plan_part_plan");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWork", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Machines.MachineModel", null)
+                        .WithMany()
+                        .HasForeignKey("ModelId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_service_work_model");
+
+                    b.OwnsMany("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWorkPart", "Parts", b1 =>
+                        {
+                            b1.Property<int>("ServiceWorkId")
+                                .HasColumnType("integer")
+                                .HasColumnName("service_work_id")
+                                .HasColumnOrder(0)
+                                .HasComment("Reference to fleet.service_work.");
+
+                            b1.Property<long>("PartId")
+                                .HasColumnType("bigint")
+                                .HasColumnName("part_id")
+                                .HasColumnOrder(1)
+                                .HasComment("Inventory part id, from fleet.part_snapshot.");
+
+                            b1.Property<decimal>("Quantity")
+                                .HasColumnType("numeric(12,3)")
+                                .HasColumnName("quantity")
+                                .HasColumnOrder(2)
+                                .HasComment("Quantity of the part in the standard kit.");
+
+                            b1.HasKey("ServiceWorkId", "PartId")
+                                .HasName("pk_service_work_part");
+
+                            b1.HasIndex("PartId")
+                                .HasDatabaseName("ix_service_work_part_part");
+
+                            b1.ToTable("service_work_part", "fleet", t =>
+                                {
+                                    t.HasComment("Standard kit of a service work: one row per part with its quantity.");
+
+                                    t.HasCheckConstraint("ck_service_work_part_qty", "(quantity > (0)::numeric)");
+                                });
+
+                            b1.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.PartSnapshot", null)
+                                .WithMany()
+                                .HasForeignKey("PartId")
+                                .OnDelete(DeleteBehavior.NoAction)
+                                .IsRequired()
+                                .HasConstraintName("fk_service_work_part_part");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ServiceWorkId")
+                                .HasConstraintName("fk_service_work_part_work");
+                        });
+
+                    b.Navigation("Parts");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.ServiceOrders.ServiceOrder", b =>

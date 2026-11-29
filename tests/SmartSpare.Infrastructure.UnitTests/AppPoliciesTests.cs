@@ -80,6 +80,9 @@ public sealed class AppPoliciesTests
             [Permissions.Fleet.Machine.Create, Permissions.Fleet.Machine.Edit, Permissions.Fleet.Machine.Archive]),
         ("7l1c: supplier contacts unmasked", [AppRoles.Administrator, AppRoles.BrandManager, AppRoles.InventoryPlanner],
             [Permissions.Procurement.Supplier.ViewPersonalData]),
+        ("7m1: read service works", [.. AppRoles.All], [Permissions.Fleet.ServiceWork.View]),
+        ("7m1: service work maintenance", [AppRoles.Administrator, AppRoles.ServiceEngineer],
+            [Permissions.Fleet.ServiceWork.Create, Permissions.Fleet.ServiceWork.Edit, Permissions.Fleet.ServiceWork.Archive]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()
