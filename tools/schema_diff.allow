@@ -565,3 +565,10 @@
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Machine % cannot be decommissioned
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (machine\(s\) in service|open service order\(s\))'
 +ADD CONSTRAINT ck_machine_(archived|archived_decommissioned|fleet_label) CHECK
+# Integrity fix (STAGE_7_PLAN 12.1, inventory/0031): expire_soft_reservations and release_service_kit lock the stock
+# balances of their holds first, in (part_id, warehouse_id) order, as every kit function does (no deadlock with completions).
++^-- 1\. The balances of the (overdue holds|open holds of these lines), locked in \(part_id, warehouse_id\) order
++^-- 2\. The holds, as before
++^BEGIN -- 1\. The balances of the open holds of these lines
++^BEGIN IF p_now IS NULL THEN RAISE EXCEPTION 'The expiry job needs its clock time'
++^v_(parts|warehouses|released)\s+(bigint|smallint|integer)(\[\])?;$
