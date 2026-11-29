@@ -481,3 +481,8 @@
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Part supplier % cannot be archived
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('ordered on %s open purchase order\(s\)'
 +^IF v_sp\.is_archived THEN RAISE EXCEPTION 'Supplier % no longer offers part % \(archived\)'
+# PR 7k3c2 (ADR 0030 decision 4): the default lead time in procurement.lead_time_policy (one row, audited, permission
+# trigger) and Forecasting's lead-time copies with their write functions.
++\bprocurement\.lead_time_policy\b
++\bforecast\.(primary_supplier_copy|lead_time_default_copy|apply_primary_suppliers|apply_lead_time_default)\b
++^BEGIN INSERT INTO forecast\.(lead_time_default_copy|primary_supplier_copy) AS c

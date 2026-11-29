@@ -11,6 +11,7 @@ using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Domain.Suppliers;
+using SmartSpare.Modules.Procurement.Features.LeadTimes;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
@@ -135,6 +136,7 @@ internal sealed class PartSupplierHandler(
         {
             created.Value.MakePrimary();
             await functions.DemotePrimaryAsync(request.PartId, 0, cancellationToken).ConfigureAwait(false);
+            LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimePublication.After(created.Value)]);
         }
 
         db.Add(created.Value);
@@ -191,6 +193,7 @@ internal sealed class PartSupplierHandler(
         }
 
         db.Entry(supplierPart).Property<uint>("xmin").OriginalValue = version.Value;
+        var wasPrimary = supplierPart.IsPrimary;
         var changed = change(supplierPart);
         if (changed.IsFailure)
         {
@@ -200,6 +203,11 @@ internal sealed class PartSupplierHandler(
         if (action == SupplierPartAction.MakePrimary && changed.Value)
         {
             await functions.DemotePrimaryAsync(supplierPart.PartId, supplierPart.Id, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (changed.Value && LeadTimePublication.Matters(wasPrimary, supplierPart))
+        {
+            LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimePublication.After(supplierPart)]);
         }
 
         db.Entry(supplierPart).Property(sp => sp.UpdatedAt).IsModified = true;   // checks If-Match and gives a new version even if nothing changed

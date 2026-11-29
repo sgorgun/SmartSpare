@@ -332,6 +332,47 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.LeadTimeDefaultCopy", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Always 1: one default.");
+
+                    b.Property<short>("DefaultLeadTimeDays")
+                        .HasColumnType("smallint")
+                        .HasColumnName("default_lead_time_days")
+                        .HasColumnOrder(1)
+                        .HasComment("Default lead time in days.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(2)
+                        .HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(3)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_time_default_copy");
+
+                    b.ToTable("lead_time_default_copy", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of Procurement's default lead time, fed by LeadTimeDefaultChanged. Written only by forecast.apply_lead_time_default.");
+
+                            t.HasCheckConstraint("ck_lead_time_default_copy_days", "((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))");
+
+                            t.HasCheckConstraint("ck_lead_time_default_copy_single", "(id = 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", b =>
                 {
                     b.Property<int>("Id")
@@ -485,6 +526,51 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_ml_model_version_sha", "((artifact_sha256 IS NULL) OR (artifact_sha256 ~ '^[0-9a-f]{64}$'::text))");
 
                             t.HasCheckConstraint("ck_ml_model_version_training", "(training_to > training_from)");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PrimarySupplierCopy", b =>
+                {
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory part id; no cross-module FK.");
+
+                    b.Property<short?>("LeadTimeDays")
+                        .HasColumnType("smallint")
+                        .HasColumnName("lead_time_days")
+                        .HasColumnOrder(2)
+                        .HasComment("Lead time of the primary supplier in days; NULL = none (the default applies).");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(3)
+                        .HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+
+                    b.Property<int?>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Procurement supplier id of the primary supplier; NULL = none.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(4)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("PartId")
+                        .HasName("pk_primary_supplier_copy");
+
+                    b.ToTable("primary_supplier_copy", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of each part's primary supplier and lead time in Procurement, fed by PrimarySupplierChanged. Written only by forecast.apply_primary_suppliers.");
+
+                            t.HasCheckConstraint("ck_primary_supplier_copy_lead_time", "((lead_time_days IS NULL) OR ((lead_time_days >= 1) AND (lead_time_days <= 365)))");
                         });
                 });
 

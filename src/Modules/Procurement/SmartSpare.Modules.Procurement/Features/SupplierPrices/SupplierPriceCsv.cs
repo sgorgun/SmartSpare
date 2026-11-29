@@ -16,7 +16,7 @@ namespace SmartSpare.Modules.Procurement.Features.SupplierPrices;
 /// unchanged, a different price on a day that already has one is an error (prices are never changed; a correction is a
 /// new price from today), and a new price never starts in the past. The part supplier must exist and be active.
 /// </summary>
-internal sealed class SupplierPriceCsv(ProcurementDbContext db, ICurrentUser user, TimeProvider clock) : IProcurementCsv
+internal sealed class SupplierPriceCsv(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, TimeProvider clock) : IProcurementCsv
 {
     public const string ValidFrom = "valid_from";
     public const string UnitPrice = "unit_price";
@@ -56,7 +56,7 @@ internal sealed class SupplierPriceCsv(ProcurementDbContext db, ICurrentUser use
         var prices = await db.Set<SupplierPrice>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
         var check = Check(file, suppliers, parts, offers, prices, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), user.UserId);
         db.AddRange(check.Created);
-        return await ProcurementCsv.FinishAsync(db, file, check.Errors, (check.Created.Count, 0, check.Unchanged), null, cancellationToken).ConfigureAwait(false);
+        return await ProcurementCsv.FinishAsync(unitOfWork, file, check.Errors, (check.Created.Count, 0, check.Unchanged), null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Checks every row against the loaded suppliers, parts, part suppliers and prices, without the database; returns the new prices.</summary>

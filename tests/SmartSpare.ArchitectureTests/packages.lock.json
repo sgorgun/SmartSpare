@@ -622,7 +622,8 @@
         "type": "Project",
         "dependencies": {
           "SmartSpare.Infrastructure": "[1.0.0, )",
-          "SmartSpare.Modules.Forecasting.Contracts": "[1.0.0, )"
+          "SmartSpare.Modules.Forecasting.Contracts": "[1.0.0, )",
+          "SmartSpare.Modules.Procurement.Contracts": "[1.0.0, )"
         }
       },
       "smartspare.modules.forecasting.contracts": {

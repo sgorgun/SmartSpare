@@ -133,6 +133,47 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.LeadTimePolicy", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Always 1: one policy.");
+
+                    b.Property<short>("DefaultLeadTimeDays")
+                        .HasColumnType("smallint")
+                        .HasColumnName("default_lead_time_days")
+                        .HasColumnOrder(1)
+                        .HasComment("Lead time in days of a part without a primary supplier (1 to 365).");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(2)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lead_time_policy");
+
+                    b.ToTable("lead_time_policy", "procurement", t =>
+                        {
+                            t.HasComment("The default lead time of a part without a primary supplier (ADR 0030); exactly one row.");
+
+                            t.HasCheckConstraint("ck_lead_time_policy_days", "((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))");
+
+                            t.HasCheckConstraint("ck_lead_time_policy_single", "(id = 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", b =>
                 {
                     b.Property<int>("Id")

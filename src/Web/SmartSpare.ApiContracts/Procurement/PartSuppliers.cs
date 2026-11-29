@@ -100,3 +100,19 @@ public static class PriceStates
     public const string Current = "current";
     public const string Future = "future";
 }
+
+/// <summary>The default lead time (ADR 0030 decision 4).</summary>
+[Description("The lead time of a part without a primary supplier.")]
+public sealed record LeadTimePolicyDto(
+    [property: Description("Default lead time in days, 1 to 365.")] short DefaultLeadTimeDays,
+    [property: Description("Concurrency version; send it back as If-Match.")] string Version);
+
+/// <summary>Body of changing the default lead time.</summary>
+[Description("A new default lead time.")]
+public sealed record LeadTimePolicyWrite([property: Description("Default lead time in days, 1 to 365.")] short DefaultLeadTimeDays);
+
+public sealed class LeadTimePolicyWriteValidator : AbstractValidator<LeadTimePolicyWrite>
+{
+    public LeadTimePolicyWriteValidator() =>
+        RuleFor(p => p.DefaultLeadTimeDays).InclusiveBetween((short)1, (short)365).WithMessage("The default lead time is 1 to 365 days.");
+}
