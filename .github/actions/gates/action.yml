@@ -64,7 +64,8 @@ runs:
       run: tools/check.sh architecture-debug
 
     # Line coverage of business logic (#63: Domain and Features of the modules, SharedKernel, handler pipeline,
-    # ApiContracts; not Infrastructure) must be at least 70 %. All code is reported next to it.
+    # ApiContracts; not Infrastructure) must reach the gate in tools/check.sh (71 %, raised behind the coverage plan), printed
+    # next to the SQL suite count. All code is reported next to it.
     - name: Coverage gate
       shell: bash
       run: tools/check.sh coverage
