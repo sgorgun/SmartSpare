@@ -78,8 +78,10 @@ Product owner decision, following the usual ERP practice:
 
 - A new screen or document adds permission constants, seeds them in a migration and gives them to the default roles that should have them, with a test. No role list is edited in code.
 - The golden access matrix records permissions instead of policies. Its endpoint probes stayed identical through PR 7x1.
-- Until PR 7x2, SQL functions still check role codes from the session; the parity test keeps those roles equal to the default holders of each permission.
-
+- Until PR 7x2, SQL functions still check role codes from the session; the parity test keeps those roles equal to the default holders of each permission.
+
+
+
 ## Amendment, 29 November 2026: the rights rules as a pure policy
 
 The rules that protect rights when positions and roles change were checked inline in the Identity handlers, interleaved with database lookups:
@@ -91,6 +93,8 @@ The rules that protect rights when positions and roles change were checked inlin
 - never copying the Superadministrator role.
 
 From PR 7k4b they are decided by `OrganisationPolicy` (Identity `Domain/Organisation`). It is a pure class: the handlers gather the facts (the current employee, the conflicting pair, who stays administrator), and the policy returns the first rule a change breaks, in the order the API has always answered. The decision is now one readable place, unit-tested rule by rule and for its precedence, and independent of EF Core.
+
+Part 2 (PR after 7l3b, STAGE_7_PLAN 12.3) moved the rules of employees and accounts there too: hiring into an available position (the Superadministrator position only by a superadministrator), a free code before a free e-mail, moving an employee (never one's own, an available position, the Superadministrator position only by a superadministrator, the last superadministrator and administrator stay), leaving and anonymising (never oneself, never the last administrator, then the last superadministrator), opening an account (an active employee without one), deactivating an account (never one's own, never the last superadministrator's) and no change to an anonymised account. `UserErrors` moved into the domain for this.
 
 Behaviour is unchanged:
 - the golden access matrix stays identical at every step;

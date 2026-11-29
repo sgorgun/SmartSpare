@@ -7,6 +7,7 @@ using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Identity;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Messaging;
+using SmartSpare.Modules.Identity.Domain;
 using SmartSpare.SharedKernel;
 
 namespace SmartSpare.Modules.Identity.Features.Users;
