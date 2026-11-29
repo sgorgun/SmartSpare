@@ -76,6 +76,8 @@ public sealed class AppPoliciesTests
         ("7l2a: read machine models", [.. AppRoles.All], [Permissions.Fleet.MachineModel.View]),
         ("7l2a: machine model maintenance", [AppRoles.Administrator, AppRoles.ServiceEngineer],
             [Permissions.Fleet.MachineModel.Create, Permissions.Fleet.MachineModel.Edit, Permissions.Fleet.MachineModel.Archive]),
+        ("7l2b: machine maintenance", [AppRoles.Administrator, AppRoles.ServiceEngineer],
+            [Permissions.Fleet.Machine.Create, Permissions.Fleet.Machine.Edit, Permissions.Fleet.Machine.Archive]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

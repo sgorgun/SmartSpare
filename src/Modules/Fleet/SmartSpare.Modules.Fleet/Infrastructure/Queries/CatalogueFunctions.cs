@@ -38,3 +38,15 @@ internal static class MachineModelArchiveReasons
                 "SELECT fleet.machine_model_archive_reasons(@id) AS \"Value\"", new NpgsqlParameter<int>("id", modelId))
             .SingleAsync(cancellationToken).ConfigureAwait(false)) ?? [];
 }
+
+/// <summary>
+/// What still uses a machine (PR 7l2b), from <c>fleet.machine_archive_reasons</c>, the function the archive trigger calls
+/// too (SS501): open service orders.
+/// </summary>
+internal static class MachineArchiveReasons
+{
+    public static async Task<IReadOnlyList<string>> LoadAsync(FleetDbContext db, long machineId, CancellationToken cancellationToken) =>
+        (await db.Database.SqlQueryRaw<string[]>(
+                "SELECT fleet.machine_archive_reasons(@id) AS \"Value\"", new NpgsqlParameter<long>("id", machineId))
+            .SingleAsync(cancellationToken).ConfigureAwait(false)) ?? [];
+}

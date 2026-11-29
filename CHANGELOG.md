@@ -79,6 +79,15 @@ API changes an existing client must follow; each merge until the API expert revi
   constraint `uq_machine_model_brand_name` became a unique index of the same name. Writes need the
   `Fleet.MachineModel.*` permissions (SS301); an archived brand is refused (SS500) and archiving a model that machines
   use too (SS501). New endpoints under `/api/v1/fleet/machine-models`.
+- **Machines in SQL** (PR 7l2b, STAGE_7_PLAN 3.5, ADR 0025 amendment): `fleet.machine` gains `name` (model and year, set by
+  a trigger), `fleet_label` (unique per customer) and the archive columns, with `is_archived = (status = 'decommissioned')`
+  enforced; archiving sets `decommissioned` and restoring `active`. An inactive machine now accepts readings (SS102 only
+  for a decommissioned one), and `fleet.fn_maintenance_due` and `fleet.v_machine_maintenance_status` (new last column
+  `machine_status`) cover inactive machines. Writes need the `Fleet.Machine.*` permissions (SS301); no application role
+  may update `vin` or `name` (42501); an archived model or customer is refused (SS500) and decommissioning a machine with
+  open service orders too (SS501). `fleet.customer_archive_reasons` counts every machine in service ("machine(s) in
+  service"). In the API: the due list includes inactive machines (`machineInactive`), and `MachineSummary`,
+  `MachineDetails` and `DueMaintenanceRow` gain fields; new write endpoints under `/api/v1/fleet/machines`.
 
 ### Changed
 

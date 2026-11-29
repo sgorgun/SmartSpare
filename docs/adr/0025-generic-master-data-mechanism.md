@@ -45,3 +45,13 @@ The catalogue keeps the personal columns out of the audit trail (`audit.trg_row_
 - a masked view;
 - a write trigger requiring the same permission;
 - an anonymisation function.
+
+## Amendment (product owner, 29 November 2026, PR 7l2b): machines, archive and status
+
+Machines are a catalogue whose records already had a lifecycle (`active`, `inactive`, `decommissioned`):
+- **Archiving is decommissioning.** The database sets the status `decommissioned` on archive and `active` on restore, in the same write, and `ck_machine_archived_decommissioned` keeps `is_archived = (status = 'decommissioned')`. Restore always gives `active`; the user sets `inactive` separately (status `active` or `inactive` in the machine's write).
+- **Inactive is not decommissioned.** Agricultural machines are seasonal, and an idle machine is still in service. It behaves exactly as an active one: it accepts engine-hours readings, readings draft service orders as usual, and manual service orders are allowed. Its calendar and engine-hour maintenance is still computed, and the due list flags it "inactive". Kit holds still expire after 7 days, so an idle machine cannot tie up stock for long. Only a decommissioned machine refuses readings, drafts and orders.
+- **Decommissioning is refused while the machine has open service orders** (SS501, `fleet.machine_archive_reasons`, called by the API guard and the trigger).
+- **The name is derived.** The database sets the name from the model and the year on every write and refreshes it when a model is renamed; no client sends it. An optional fleet label (e.g. "Combine #2"), unique per customer when set, is shown instead when set, and search covers the VIN, the name and the label.
+
+Two optional definition hooks serve this: `MapList` (off: the catalogue keeps its own richer list, as `MapDetail` keeps a detail) and `SearchFilter` (what a search text matches beyond the code and the name).

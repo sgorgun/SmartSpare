@@ -350,6 +350,24 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at")
+                        .HasColumnOrder(16);
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by")
+                        .HasColumnOrder(17)
+                        .HasComment("User who archived the record (iam.app_user).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("vin")
+                        .HasColumnOrder(1)
+                        .HasComment("Vehicle / product identification number (unique).");
+
                     b.Property<DateOnly?>("CommissionedOn")
                         .HasColumnType("date")
                         .HasColumnName("commissioned_on")
@@ -383,11 +401,24 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(8)
                         .HasComment("Time of the engine hours read event.");
 
+                    b.Property<string>("FleetLabel")
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("fleet_label")
+                        .HasColumnOrder(14)
+                        .HasComment("The customer's own name for the machine, e.g. Combine #2; unique per customer when set; shown instead of the name.");
+
                     b.Property<short>("HomeWarehouseId")
                         .HasColumnType("smallint")
                         .HasColumnName("home_warehouse_id")
                         .HasColumnOrder(5)
                         .HasComment("Nearest depot where service kits are reserved.");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(15)
+                        .HasDefaultValueSql("false")
+                        .HasComment("Archived = decommissioned (ck_machine_archived_decommissioned).");
 
                     b.Property<short>("ManufactureYear")
                         .HasColumnType("smallint")
@@ -400,6 +431,13 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(2)
                         .HasComment("Reference to fleet.machine_model.");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(13)
+                        .HasComment("Model name and year, e.g. Lexion 8700 (2022); set by the database, never by a client.");
+
                     b.Property<short>("OperatingConditionId")
                         .HasColumnType("smallint")
                         .HasColumnName("operating_condition_id")
@@ -411,7 +449,7 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasColumnName("status")
                         .HasColumnOrder(9)
                         .HasDefaultValueSql("'active'::fleet.machine_status")
-                        .HasComment("Workflow status (state machine guarded by trigger).");
+                        .HasComment("active, inactive (idle, e.g. out of season) or decommissioned (= archived).");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -420,13 +458,6 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(12)
                         .HasDefaultValueSql("now()")
                         .HasComment("Time of the last change (maintained by trigger).");
-
-                    b.Property<string>("Vin")
-                        .IsRequired()
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("vin")
-                        .HasColumnOrder(1)
-                        .HasComment("Vehicle / product identification number (unique).");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
@@ -437,8 +468,14 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_machine");
 
-                    b.HasAlternateKey("Vin")
+                    b.HasAlternateKey("Code")
                         .HasName("uq_machine_vin");
+
+                    b.HasIndex("Code")
+                        .HasDatabaseName("ix_machine_vin_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Code"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Code"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_machine_customer");
@@ -453,19 +490,30 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                     b.HasIndex("OperatingConditionId")
                         .HasDatabaseName("ix_machine_condition");
 
-                    b.HasIndex("Vin")
-                        .HasDatabaseName("ix_machine_vin_trgm");
+                    b.HasIndex(new[] { "Name" }, "ix_machine_name_trgm")
+                        .HasDatabaseName("ix_machine_name_trgm");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Vin"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Vin"), new[] { "gin_trgm_ops" });
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Name" }, "ix_machine_name_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Name" }, "ix_machine_name_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "CustomerId", "FleetLabel" }, "uq_machine_customer_fleet_label")
+                        .IsUnique()
+                        .HasDatabaseName("uq_machine_customer_fleet_label")
+                        .HasFilter("(fleet_label IS NOT NULL)");
 
                     b.ToTable("machine", "fleet", t =>
                         {
-                            t.HasComment("Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger.");
+                            t.HasComment("Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger; archived = decommissioned.");
+
+                            t.HasCheckConstraint("ck_machine_archived", "((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))");
+
+                            t.HasCheckConstraint("ck_machine_archived_decommissioned", "(is_archived = (status = 'decommissioned'::fleet.machine_status))");
 
                             t.HasCheckConstraint("ck_machine_commissioned", "((commissioned_on IS NULL) OR (EXTRACT(year FROM commissioned_on) >= (manufacture_year)::numeric))");
 
                             t.HasCheckConstraint("ck_machine_engine_hours", "((current_engine_hours >= (0)::numeric) AND (current_engine_hours <= (100000)::numeric))");
+
+                            t.HasCheckConstraint("ck_machine_fleet_label", "((fleet_label IS NULL) OR (length(btrim((fleet_label)::text)) >= 1))");
 
                             t.HasCheckConstraint("ck_machine_vin", "((vin)::text ~ '^[A-Z0-9]{8,20}$'::text)");
 

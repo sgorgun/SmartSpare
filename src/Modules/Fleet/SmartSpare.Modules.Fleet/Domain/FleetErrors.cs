@@ -21,7 +21,7 @@ internal static class FleetErrors
         "SS101", "Implausible reading: the engine cannot run more hours than have passed since the last reading.");
 
     public static readonly Error MachineNotActive = Error.BusinessRule(
-        "SS102", "The machine is not active.");
+        "SS102", "The machine is decommissioned: it takes no readings or service orders. Restore it first.");
 
     public static readonly Error ReadingOutOfOrder = Error.BusinessRule(
         "SS103", "The reading time must be after the last reading.");

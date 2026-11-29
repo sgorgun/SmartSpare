@@ -11,7 +11,7 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Queries;
 // MaintenanceDueCalculator. The unit-test metric of business logic covers Domain and Features, so this code is measured
 // by the integration tests.
 
-/// <summary>One active plan on one active machine with everything the due calculation needs.</summary>
+/// <summary>One active plan on one machine in service (active or inactive) with everything the due calculation needs.</summary>
 internal sealed record MachinePlanDueInput(long MachineId, int MaintenancePlanId, string PlanName, MaintenanceDueInput Input);
 
 /// <summary>
@@ -36,7 +36,7 @@ internal static class MaintenanceDueInputs
             FROM fleet.service_order so
             WHERE so.machine_id = m.id AND so.maintenance_plan_id = mp.id
         ) served ON true
-        WHERE m.status = 'active'
+        WHERE m.status <> 'decommissioned'
           AND (@machines IS NULL OR m.id = ANY (@machines))
           AND (@warehouse IS NULL OR m.home_warehouse_id = @warehouse)
         ORDER BY m.id, mp.interval_hours
@@ -47,13 +47,13 @@ internal static class MaintenanceDueInputs
         SELECT r.machine_id, r.read_at, r.reading_hours
         FROM fleet.engine_hours_reading r
         JOIN fleet.machine m ON m.id = r.machine_id
-        WHERE m.status = 'active'
+        WHERE m.status <> 'decommissioned'
           AND (@machines IS NULL OR m.id = ANY (@machines))
           AND (@warehouse IS NULL OR m.home_warehouse_id = @warehouse)
         ORDER BY r.machine_id, r.read_at
         """;
 
-    /// <summary>Every active plan of the active machines, optionally limited to some machines or one home hub.</summary>
+    /// <summary>Every active plan of the machines in service, optionally limited to some machines or one home hub.</summary>
     public static async Task<IReadOnlyList<MachinePlanDueInput>> LoadAsync(
         FleetDbContext db, IReadOnlyCollection<long>? machineIds, short? warehouseId, CancellationToken cancellationToken)
     {

@@ -302,7 +302,7 @@ SELECT pg_temp.expect_error($$UPDATE fleet.customer SET customer_code = 'CUST-99
                             'PR 7l1b: the customer code never changes, for administrators too');
 SELECT pg_temp.expect_error_containing(
     $$UPDATE fleet.customer SET is_archived = true, archived_at = now() WHERE id = (SELECT customer_id FROM fleet.machine WHERE status = 'active' LIMIT 1)$$,
-    'SS501', 'active machine', 'PR 7l1b: a customer with active machines cannot be archived, in the database too');
+    'SS501', 'machine(s) in service', 'PR 7l1b: a customer with machines in service cannot be archived, in the database too');
 RESET ROLE;
 INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
 VALUES (-7303, 'T03A', 'T03 archived hub', false, true, now());
@@ -340,13 +340,54 @@ SELECT pg_temp.expect_error_containing(
       WHERE id = (SELECT model_id FROM fleet.machine WHERE status <> 'decommissioned' LIMIT 1)$$,
     'SS501', 'machine(s) in use', 'PR 7l2a: a machine model that machines use cannot be archived, in the database too');
 
+-- PR 7l2b (ADR 0025 amendment): archived = decommissioned; an inactive machine behaves as an active one.
+RESET ROLE;
+CREATE TEMP TABLE t03_machine ON COMMIT DROP AS
+SELECT m.id FROM fleet.machine m
+WHERE m.status = 'active' AND NOT EXISTS (SELECT 1 FROM fleet.service_order so WHERE so.machine_id = m.id AND so.status IN ('draft', 'parts_reserved', 'in_progress'))
+ORDER BY m.id LIMIT 1;
+GRANT SELECT ON t03_machine TO PUBLIC;
+UPDATE fleet.machine SET status = 'inactive' WHERE id = (SELECT id FROM t03_machine);
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.ok((SELECT m.name = mm.model_name || ' (' || m.manufacture_year || ')' FROM fleet.machine m JOIN fleet.machine_model mm ON mm.id = m.model_id
+                   WHERE m.id = (SELECT id FROM t03_machine)),
+                  'PR 7l2b: a machine''s name is its model and year');
+SELECT pg_temp.act_as('mantas.petrauskas');
+SELECT pg_temp.ok((SELECT count(*) >= 0 FROM fleet.log_engine_hours((SELECT id FROM t03_machine),
+                      (SELECT current_engine_hours FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)), now(), 'manual')),
+                  'ADR 0025 amendment: an inactive machine accepts an engine-hours reading');
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error($$UPDATE fleet.machine SET vin = 'T03VIN0000001' WHERE id = (SELECT id FROM t03_machine)$$, '42501',
+                            'PR 7l2b: the VIN never changes, for administrators too');
+RESET ROLE;
+INSERT INTO fleet.customer (customer_code, region_warehouse_id, name, is_archived, archived_at)
+SELECT 'CUST-999303', min(id), 'T03 archived customer', true, now() FROM inventory.warehouse;
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.expect_error($$UPDATE fleet.machine SET customer_id = (SELECT id FROM fleet.customer WHERE customer_code = 'CUST-999303')
+                              WHERE id = (SELECT id FROM t03_machine)$$, 'SS500',
+                            'PR 7l2b: an archived customer cannot be chosen for a machine, in the database too');
+UPDATE fleet.machine SET is_archived = true, archived_at = now() WHERE id = (SELECT id FROM t03_machine);
+SELECT pg_temp.ok((SELECT status = 'decommissioned' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)),
+                  'ADR 0025 amendment: archiving a machine decommissions it');
+SELECT pg_temp.act_as('mantas.petrauskas');
+SELECT pg_temp.expect_error($$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t03_machine), 999999, now(), 'manual')$$, 'SS102',
+                            'ADR 0025 amendment: a decommissioned machine takes no reading');
+SELECT pg_temp.act_as('admin.smartspare');
+UPDATE fleet.machine SET is_archived = false, archived_at = NULL, archived_by = NULL WHERE id = (SELECT id FROM t03_machine);
+SELECT pg_temp.ok((SELECT status = 'active' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)),
+                  'ADR 0025 amendment: restoring a machine makes it active');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE fleet.machine SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT machine_id FROM fleet.service_order WHERE status IN ('draft', 'parts_reserved', 'in_progress') LIMIT 1)$$,
+    'SS501', 'open service order', 'ADR 0025 amendment: a machine with open service orders cannot be decommissioned, in the database too');
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its catalogue permission in the database', t))
 FROM unnest(ARRAY['inventory.adjustment_reason', 'catalog.brand', 'catalog.manufacturer', 'catalog.part', 'inventory.warehouse',
-                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer', 'fleet.machine_model']) AS t;
+                  'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer', 'fleet.machine_model', 'fleet.machine']) AS t;
 SET LOCAL ROLE app_admin;                                -- Identity's administrative writes run as app_admin (#46)
 SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its permission in the database', t))

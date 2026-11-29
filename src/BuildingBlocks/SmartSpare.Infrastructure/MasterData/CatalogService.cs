@@ -336,8 +336,13 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
         var pattern = "%" + text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal)
             .Replace("_", @"\_", StringComparison.Ordinal) + "%";
         // A caller who sees names masked must not find records by their real name.
-        return Masked
-            ? query.Where(r => EF.Functions.ILike(r.Code, pattern))
+        if (Masked)
+        {
+            return query.Where(r => EF.Functions.ILike(r.Code, pattern));
+        }
+
+        return definition.SearchFilter is { } filter
+            ? query.Where(filter(pattern))
             : query.Where(r => EF.Functions.ILike(r.Code, pattern) || EF.Functions.ILike(r.Name, pattern));
     }
 
