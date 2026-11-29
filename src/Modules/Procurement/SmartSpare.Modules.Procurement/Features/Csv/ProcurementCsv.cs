@@ -104,7 +104,7 @@ internal static class ProcurementCsv
             .ToDictionary(p => (p.BrandCode, p.OemPartNumber));
 
     /// <summary>The supplier a row names, or an error on the row.</summary>
-    public static Supplier? Supplier(CsvRow row, Dictionary<string, Supplier> suppliers)
+    public static Supplier? Supplier(CsvRow row, IReadOnlyDictionary<string, Supplier> suppliers)
     {
         var code = row.Text(SupplierCode)?.ToUpperInvariant();
         if (code is null)
@@ -129,7 +129,7 @@ internal static class ProcurementCsv
     }
 
     /// <summary>The part a row names by brand and OEM number, or an error on the row.</summary>
-    public static PartSnapshot? Part(CsvRow row, Dictionary<(string Brand, string Oem), PartSnapshot> parts)
+    public static PartSnapshot? Part(CsvRow row, IReadOnlyDictionary<(string Brand, string Oem), PartSnapshot> parts)
     {
         var brand = row.Text(BrandCode)?.ToUpperInvariant();
         var oem = row.Text(OemPartNumber)?.ToUpperInvariant();

@@ -52,13 +52,27 @@ internal sealed class SupplierPriceCsv(ProcurementDbContext db, ICurrentUser use
     {
         var suppliers = await ProcurementCsv.SuppliersAsync(db, cancellationToken).ConfigureAwait(false);
         var parts = await ProcurementCsv.PartsAsync(db, cancellationToken).ConfigureAwait(false);
-        var offers = (await db.Set<SupplierPart>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(sp => (sp.SupplierId, sp.PartId));
-        var prices = (await db.Set<SupplierPrice>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false))
-            .ToDictionary(p => (p.SupplierPartId, p.ValidFrom));
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var offers = await db.Set<SupplierPart>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var prices = await db.Set<SupplierPrice>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var check = Check(file, suppliers, parts, offers, prices, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), user.UserId);
+        db.AddRange(check.Created);
+        return await ProcurementCsv.FinishAsync(db, file, check.Errors, (check.Created.Count, 0, check.Unchanged), null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Checks every row against the loaded suppliers, parts, part suppliers and prices, without the database; returns the new prices.</summary>
+    public static PriceImport Check(
+        CsvFile.Parsed file, IReadOnlyDictionary<string, Supplier> suppliers, IReadOnlyDictionary<(string Brand, string Oem), PartSnapshot> parts,
+        IReadOnlyCollection<SupplierPart> offerRows, IReadOnlyCollection<SupplierPrice> priceRows, DateOnly today, Guid? userId)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(offerRows);
+        ArgumentNullException.ThrowIfNull(priceRows);
+        var offers = offerRows.ToDictionary(sp => (sp.SupplierId, sp.PartId));
+        var prices = priceRows.ToDictionary(p => (p.SupplierPartId, p.ValidFrom));
         var seen = new Dictionary<(long, DateOnly), int>();
         var errors = new List<CatalogImportError>();
-        int created = 0, unchanged = 0;
+        var newRows = new List<SupplierPrice>();
+        var unchanged = 0;
 
         foreach (var (line, values) in file.Rows)
         {
@@ -128,17 +142,19 @@ internal sealed class SupplierPriceCsv(ProcurementDbContext db, ICurrentUser use
                 continue;
             }
 
-            db.Add(new SupplierPrice
+            newRows.Add(new SupplierPrice
             {
                 SupplierPartId = offer.Id,
                 ValidFrom = price.Value.ValidFrom,
                 UnitPrice = price.Value.UnitPrice,
                 CurrencyCode = price.Value.CurrencyCode,
-                CreatedBy = user.UserId,
+                CreatedBy = userId,
             });
-            created++;
         }
 
-        return await ProcurementCsv.FinishAsync(db, file, errors, (created, 0, unchanged), null, cancellationToken).ConfigureAwait(false);
+        return new PriceImport(errors, newRows, unchanged);
     }
 }
+
+/// <summary>What a price import does: row errors, new prices and the rows equal to a stored price.</summary>
+internal sealed record PriceImport(List<CatalogImportError> Errors, List<SupplierPrice> Created, int Unchanged);
