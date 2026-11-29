@@ -561,6 +561,14 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 **7j2 is split in three (28 November 2026),** as the large PRs before it: **7j2a** the warehouse catalogue with its permissions, archive guard and publication; **7j2b** transport routes (API, database guard, CSV); **7j2c** the warehouses screen with routes and the responsibles panel. All belong to #163.
 
+**As built, 7k4b (coverage plan 12.3; ADR 0028 amendment of 29 November 2026):**
+- **Pure policy:** the rights rules of positions and roles are decided by `OrganisationPolicy` (Identity `Domain/Organisation`): position change (locked, own position, conflict of duties, last administrator), position archive (locked, held by an active employee), role change (locked, held by the user, conflict), role archive (held by a template) and role copy (never the Superadministrator).
+- **Handlers:** they gather the facts and ask the policy. The answers and their order are unchanged.
+- **Evidence:** the golden access matrix is unchanged; the Identity integration tests (35) and the role, position, organisation, employee and superadministrator host tests (76) pass.
+- **Tests:** `OrganisationPolicyTests` cover every rule and their precedence.
+- **Coverage:** 72.8 % → 73.1 % (gate 71 %). The gain is small, because the handlers still gather the facts; the decisions are now covered.
+- **Next:** part 2 (employees and accounts) follows in a later PR.
+
 **As built, 7k4a (closes the supplier part of #164; STAGE_7_PLAN 3.7):**
 - **7k4 split (29 November 2026):** 7k4a holds supplier responsibles, moved from 7k2; 7k4b holds the Identity policy, part 1 (12.3).
 - **Supplier responsibles:**
