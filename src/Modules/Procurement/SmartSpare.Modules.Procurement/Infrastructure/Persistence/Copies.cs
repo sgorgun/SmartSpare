@@ -37,6 +37,22 @@ internal sealed class WarehouseSnapshot
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>Row of <c>procurement.brand_snapshot</c>: Procurement's copy of an Inventory brand (#53, ADR 0029).</summary>
+internal sealed class BrandSnapshot
+{
+    public short BrandId { get; set; }
+
+    public string Code { get; set; } = null!;
+
+    public string Name { get; set; } = null!;
+
+    public bool IsArchived { get; set; }
+
+    public DateTimeOffset SourceOccurredAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 /// <summary>An Identity employee as Procurement copies it (ADR 0029 amendment 2); written only through <c>procurement.apply_employees</c>.</summary>
 internal sealed class EmployeeSnapshot
 {
@@ -117,5 +133,27 @@ internal sealed class WarehouseSnapshotConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.IsArchived).HasColumnName("is_archived").HasColumnOrder(3).HasColumnType("boolean").HasComment("TRUE = archived in Inventory; no new purchase order may use it (SS500).");
         builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(4).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(5).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change.");
+    }
+}
+
+/// <summary>
+/// <c>procurement.brand_snapshot</c> (#53, ADR 0029): Procurement's read-only copy of Inventory's brands with the same ids,
+/// so the brand scope of purchase orders compares brand ids, as the ss:brand claims carry them. Grants and the write
+/// function: <c>db/sql/procurement/0016_brand_copy_and_scope.sql</c>.
+/// </summary>
+internal sealed class BrandSnapshotConfiguration : IEntityTypeConfiguration<BrandSnapshot>
+{
+    public void Configure(EntityTypeBuilder<BrandSnapshot> builder)
+    {
+        builder.ToTable("brand_snapshot", "procurement", t =>
+            t.HasComment("Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by procurement.apply_brands."));
+        builder.HasKey(x => x.BrandId).HasName("pk_brand_snapshot");
+        builder.Property(x => x.BrandId).HasColumnName("brand_id").HasColumnOrder(0).HasColumnType("smallint").ValueGeneratedNever().HasComment("Inventory brand id (catalog.brand.id); no cross-module FK.");
+        builder.Property(x => x.Code).HasColumnName("code").HasColumnOrder(1).HasColumnType("character varying(10)").HasComment("Brand code, e.g. JD; the part copy names brands by it.");
+        builder.Property(x => x.Name).HasColumnName("name").HasColumnOrder(2).HasColumnType("character varying(120)").HasComment("Brand name.");
+        builder.Property(x => x.IsArchived).HasColumnName("is_archived").HasColumnOrder(3).HasColumnType("boolean").HasComment("TRUE = archived in Inventory.");
+        builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(4).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+        builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(5).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change.");
+        builder.HasIndex(x => x.Code).HasDatabaseName("ix_brand_snapshot_code");
     }
 }

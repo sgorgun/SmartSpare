@@ -561,7 +561,13 @@ CREATE FUNCTION pg_temp.t001_act_as(p_user uuid) RETURNS void LANGUAGE sql AS $$
                                                      FROM iam.app_user u
                                                      JOIN iam.employee_responsibility r ON r.employee_id = u.employee_id AND r.record_kind = 'warehouse'
                                                      JOIN ref.assignment_role ar ON ar.record_kind = r.record_kind AND ar.code = r.assignment_role AND ar.grants_scope
-                                                     WHERE u.id = p_user), ''), false);
+                                                     WHERE u.id = p_user), ''), false),
+           -- #53: the brand scope of brand-scoped actions, from the same assignments as the ss:brand claims.
+           set_config('app.brand_ids', coalesce((SELECT string_agg(DISTINCT r.record_id::text, ',')
+                                                 FROM iam.app_user u
+                                                 JOIN iam.employee_responsibility r ON r.employee_id = u.employee_id AND r.record_kind = 'brand'
+                                                 JOIN ref.assignment_role ar ON ar.record_kind = r.record_kind AND ar.code = r.assignment_role AND ar.grants_scope
+                                                 WHERE u.id = p_user), ''), false);
 $$;
 
 -- UC02: Mantas logs 512 h on the Lexion -> 500 h service drafted (its kit is soft-reserved at Panevėžys below)
@@ -963,12 +969,15 @@ DECLARE
     v_pack  numeric;
 BEGIN
     FOR r IN SELECT rc.id, rc.kind, rc.recommended_qty, rc.part_id, rc.supplier_id,
-                    (SELECT oem_part_number FROM catalog.part WHERE id = rc.part_id) AS oem
+                    (SELECT oem_part_number FROM catalog.part WHERE id = rc.part_id) AS oem,
+                    (SELECT b.code FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id WHERE p.id = rc.part_id) AS brand
              FROM forecast.recommendation rc ORDER BY rc.id LOOP
         v_i := v_i + 1;
-        PERFORM pg_temp.t001_act_as((CASE v_i % 3 WHEN 0 THEN '00000000-0000-4000-8000-000000000001'
-                                                      WHEN 1 THEN '00000000-0000-4000-8000-000000000002'
-                                                      ELSE '00000000-0000-4000-8000-000000000009' END)::uuid);
+        -- The manager of the part's brand decides most of them, the planner (any brand) the rest: brand scope is checked
+        -- in the database too since #53, so a brand manager never decides for another brand.
+        PERFORM pg_temp.t001_act_as((CASE WHEN v_i % 3 <> 2 AND r.brand IN ('CLAAS', 'LEMKEN') THEN '00000000-0000-4000-8000-000000000001'
+                                          WHEN v_i % 3 <> 2 AND r.brand IN ('JD', 'VAD') THEN '00000000-0000-4000-8000-000000000002'
+                                          ELSE '00000000-0000-4000-8000-000000000009' END)::uuid);
         BEGIN
             IF r.oem = 'CP-4821' THEN
                 PERFORM pg_temp.t001_act_as('00000000-0000-4000-8000-000000000001');   -- Tomas, UC01 step 10
@@ -1040,6 +1049,9 @@ UPDATE catalog.part SET manufacturer_id = (SELECT id FROM catalog.manufacturer W
 INSERT INTO fleet.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
 SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
 INSERT INTO iam.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
+SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
+-- Procurement's brand copy (#53): the brand scope of purchase orders compares brand ids.
+INSERT INTO procurement.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
 SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
 
 -- Service works (STAGE_7_PLAN 3.5, PR 7m1): a pre-season inspection for any machine, and an engine oil change for every

@@ -37,6 +37,31 @@ public sealed partial class PolicySqlPermissionParityTests
 
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlySet<string>>> SqlExecuteGrants = new(ReadExecuteGrants);
 
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> SqlBodies = new(ReadLatestBodies);
+
+    /// <summary>
+    /// Brand-scoped functions whose database check is still to come, with the stage that builds it (#53). Forecasting's
+    /// decision is redefined in stage 8, when recommendations move to the event flow; it gets the check then.
+    /// </summary>
+    private static readonly Dictionary<string, string> BrandScopePending = new(StringComparer.Ordinal)
+    {
+        ["forecast.decide_recommendation"] = "stage 8",
+    };
+
+    public static TheoryData<string, string> BrandScopedFunctions()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var (permission, requirement) in BrandScopeRequirements.ByPermission)
+        {
+            foreach (var function in Fronts[permission])
+            {
+                data.Add(requirement.AnyBrandPermission, function);
+            }
+        }
+
+        return data;
+    }
+
     public static TheoryData<string, string> MappedFunctions()
     {
         var data = new TheoryData<string, string>();
@@ -93,6 +118,27 @@ public sealed partial class PolicySqlPermissionParityTests
         SqlRoles.Value.Count.ShouldBeGreaterThanOrEqualTo(Fronts.Values.Sum(f => f.Length));
     }
 
+    /// <summary>
+    /// The guard of #53 (the fourth "API checked, database did not", STAGE_7_PLAN 12.1): every SQL function behind a
+    /// brand-scoped action checks the brand scope too, with util.require_brand_scope and the action's own "any brand"
+    /// permission, in its latest definition; a new brand-scoped action without the database twin fails the build.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BrandScopedFunctions))]
+    public void A_brand_scoped_sql_function_checks_the_brand_scope_in_the_database(string anyBrandPermission, string function)
+    {
+        if (BrandScopePending.TryGetValue(function, out var stage))
+        {
+            SqlBodies.Value[function].ShouldNotContain("util.require_brand_scope", Case.Insensitive,
+                $"{function} checks the brand scope now: remove it from the pending list ({stage})");
+            return;
+        }
+
+        SqlBodies.Value.ShouldContainKey(function);
+        SqlBodies.Value[function].ShouldContain($"util.require_brand_scope('{anyBrandPermission}'", Case.Sensitive,
+            $"{function} must call util.require_brand_scope('{anyBrandPermission}', <its line brands>) (#53)");
+    }
+
     [Theory]
     [MemberData(nameof(BrandScopedPolicies))]
     public void A_brand_scoped_action_refines_its_own_permission(string permission) =>
@@ -123,6 +169,25 @@ public sealed partial class PolicySqlPermissionParityTests
                 {
                     result[starts[i].Groups["name"].Value] = roles;     // a later file redefines the function
                 }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Function name → the text of its latest <c>CREATE FUNCTION</c> in db/sql/ (a later file redefines it).</summary>
+    private static Dictionary<string, string> ReadLatestBodies()
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Solution.RootDirectory, "db", "sql"), "*.sql", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
+        {
+            var text = File.ReadAllText(file);
+            var starts = CreateFunction().Matches(text).ToList();
+            for (var i = 0; i < starts.Count; i++)
+            {
+                var end = i + 1 < starts.Count ? starts[i + 1].Index : text.Length;
+                result[starts[i].Groups["name"].Value] = text[starts[i].Index..end];
             }
         }
 

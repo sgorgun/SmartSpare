@@ -39,6 +39,23 @@ public sealed class SessionContextTests(MigratedDatabaseFixture database)
     }
 
     [Fact]
+    public async Task The_brand_claims_become_the_brand_scope_of_the_database()
+    {
+        // #53: util.require_brand_scope reads the user's brands from app.brand_ids, as the API reads the ss:brand claims.
+        var request = Request("SmartSpare.Cookie", [AppRoles.BrandManager]);
+        var identity = (ClaimsIdentity)request.User.Identity!;
+        identity.AddClaim(new Claim(AppClaimTypes.Brand, "7"));
+        identity.AddClaim(new Claim(AppClaimTypes.Brand, "2"));
+        await using var context = CreateContext(request);
+        await using var transaction = await context.Database.BeginTransactionAsync(Ct);
+
+        var session = await SessionAsync(context);
+
+        session.Brands.ShouldBe("2,7");
+        session.BrandFunction.ShouldBe("{2,7}");
+    }
+
+    [Fact]
     public async Task A_role_missing_from_the_claims_fails_the_database_check()
     {
         await using var context = CreateContext(Request("SmartSpare.Cookie", [AppRoles.ServiceEngineer]));
@@ -70,6 +87,7 @@ public sealed class SessionContextTests(MigratedDatabaseFixture database)
         var none = await SessionAsync(anonymous);
         none.Roles.ShouldBeEmpty();
         none.WarehouseFunction.ShouldBe("{}");
+        none.BrandFunction.ShouldBe("{}");
         var error = await Should.ThrowAsync<PostgresException>(() => RequireSponsorAsync(anonymous));
         error.SqlState.ShouldBe("SS301");
     }
@@ -168,7 +186,9 @@ public sealed class SessionContextTests(MigratedDatabaseFixture database)
                    current_setting('app.user_roles', true)        AS "Roles",
                    current_setting('app.warehouse_ids', true)     AS "Warehouses",
                    util.current_warehouse_ids()::text             AS "WarehouseFunction",
-                   current_setting('app.user_permissions', true)  AS "Permissions"
+                   current_setting('app.user_permissions', true)  AS "Permissions",
+                   current_setting('app.brand_ids', true)         AS "Brands",
+                   util.current_brand_ids()::text                 AS "BrandFunction"
             """).SingleAsync(Ct);
 
     private static Task<string> RequireSponsorAsync(DbContext context) =>
@@ -176,5 +196,6 @@ public sealed class SessionContextTests(MigratedDatabaseFixture database)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed record Session(string? UserId, string? Reason, string? Roles, string? Warehouses, string? WarehouseFunction, string? Permissions);
+    private sealed record Session(
+        string? UserId, string? Reason, string? Roles, string? Warehouses, string? WarehouseFunction, string? Permissions, string? Brands, string? BrandFunction);
 }

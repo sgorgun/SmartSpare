@@ -48,23 +48,24 @@ public sealed class BrandCopyTests(IdentityDatabaseFixture database) : IAsyncLif
     {
         await RunPublishJobAsync();
 
-        await EventuallyAsync(async () => await CopiesAsync() == ($"Brand {_code}", $"Brand {_code}"));
+        await EventuallyAsync(async () => await CopiesAsync() == ($"Brand {_code}", $"Brand {_code}", $"Brand {_code}"));
 
         // A late event from before the publish is ignored by both copies.
         var stale = new BrandCatalogChanged([new BrandSnapshot(_brandId, _code, "Stale name", false)]) { OccurredAt = DateTimeOffset.UtcNow.AddDays(-1) };
         await DeliverAsync(stale);
-        (await CopiesAsync()).ShouldBe(($"Brand {_code}", $"Brand {_code}"));
+        (await CopiesAsync()).ShouldBe(($"Brand {_code}", $"Brand {_code}", $"Brand {_code}"));
 
         // A newer one wins in both.
         var renamed = new BrandCatalogChanged([new BrandSnapshot(_brandId, _code, "Renamed", true)]) { OccurredAt = DateTimeOffset.UtcNow.AddMinutes(1) };
         await DeliverAsync(renamed);
-        (await CopiesAsync()).ShouldBe(("Renamed", "Renamed"));
+        (await CopiesAsync()).ShouldBe(("Renamed", "Renamed", "Renamed"));
         (await database.ScalarAsync<bool>("SELECT is_archived FROM iam.brand_snapshot WHERE brand_id = @id", ("id", _brandId))).ShouldBeTrue();
     }
 
     [Theory]
     [InlineData("fleet")]
     [InlineData("iam")]
+    [InlineData("procurement")]
     public async Task The_copies_are_read_only_for_the_application_login(string schema)
     {
         await using var connection = new NpgsqlConnection(database.ApiConnectionString);
@@ -123,9 +124,10 @@ public sealed class BrandCopyTests(IdentityDatabaseFixture database) : IAsyncLif
         }
     }
 
-    private async Task<(string? Fleet, string? Identity)> CopiesAsync() => (
+    private async Task<(string? Fleet, string? Identity, string? Procurement)> CopiesAsync() => (
         await database.ScalarAsync<string?>("SELECT name::text FROM fleet.brand_snapshot WHERE brand_id = @id", ("id", _brandId)),
-        await database.ScalarAsync<string?>("SELECT name::text FROM iam.brand_snapshot WHERE brand_id = @id", ("id", _brandId)));
+        await database.ScalarAsync<string?>("SELECT name::text FROM iam.brand_snapshot WHERE brand_id = @id", ("id", _brandId)),
+        await database.ScalarAsync<string?>("SELECT name::text FROM procurement.brand_snapshot WHERE brand_id = @id", ("id", _brandId)));   // #53
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
     {
