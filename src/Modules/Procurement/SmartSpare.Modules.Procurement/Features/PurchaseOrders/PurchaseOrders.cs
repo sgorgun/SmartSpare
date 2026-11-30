@@ -301,7 +301,9 @@ internal sealed class PurchaseOrderReader(ProcurementDbContext db, ICurrentUser 
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var facts = await OrderFactsLoader.LoadAsync(db, id, cancellationToken).ConfigureAwait(false);
-        var allowed = facts is { } f ? OrderDecisions.Allowed(f.Facts, OrderFactsLoader.Actor(user), row.Order.Number) : [];
+        var actor = OrderFactsLoader.Actor(user);
+        var allowed = facts is { } f ? OrderDecisions.Allowed(f.Facts, actor, row.Order.Number) : [];
+        var approveBlockedBy = facts is { } g ? OrderDecisions.ApproveBlockedBy(g.Facts, actor, row.Order.Number) : null;
         IReadOnlyList<PurchaseOrderPriceChange> changes = [];
         if (row.Order.Status is PoStatus.Draft or PoStatus.PendingApproval)
         {
@@ -311,7 +313,7 @@ internal sealed class PurchaseOrderReader(ProcurementDbContext db, ICurrentUser 
                 .Select(c => new PurchaseOrderPriceChange(c.PartId, lines.First(l => l.PartId == c.PartId).OemPartNumber, c.LinePrice, c.CurrentPrice))];
         }
 
-        return new PurchaseOrderDetails(Summary(row), row.Order.UrgentReason, lines, allowed, changes);
+        return new PurchaseOrderDetails(Summary(row), row.Order.UrgentReason, lines, allowed, changes, approveBlockedBy);
     }
 
     /// <summary>The supplier's price in effect today for each part, by part.</summary>
@@ -378,6 +380,25 @@ internal static class PurchaseOrderEndpoints
     private static readonly PurchaseOrderDetails Example = new(
         ExampleSummary, null, [new PurchaseOrderLineResponse(9021, 1042, "JD", "RE504836", "Engine oil filter", 40, 46.00m, 1840.00m, 0)]);
 
+    /// <summary>An order above the threshold, read by its author: no approve, and the four-eyes sentence says why (PR 7r1).</summary>
+    private static readonly PurchaseOrderDetails AuthorsPendingExample = Example with
+    {
+        Order = ExampleSummary with
+        {
+            Status = PurchaseOrderStatuses.PendingApproval,
+            TotalAmount = 6440.00m,
+            ApprovalRequired = true,
+            ReleaseKind = null,
+            ReleasedAt = null,
+            ReleaseNote = null,
+            ExpectedArrivalDate = null,
+        },
+        Lines = [new PurchaseOrderLineResponse(9021, 1042, "JD", "RE504836", "Engine oil filter", 140, 46.00m, 6440.00m, 0)],
+        AllowedActions = [PurchaseOrderActions.Cancel],
+        PriceChanges = [new PurchaseOrderPriceChange(1042, "RE504836", 46.00m, 47.50m)],
+        ApproveBlockedBy = OrderDecisions.FourEyes("PO-2026-000412").Description,
+    };
+
     public static void Map(IEndpointRouteBuilder v1)
     {
         v1.MapGet("/purchase-orders", async (
@@ -412,12 +433,16 @@ internal static class PurchaseOrderEndpoints
             .WithTags("Purchase orders")
             .WithName("GetPurchaseOrder")
             .WithSummary("Reads a purchase order with its lines.")
-            .WithDescription("Its release as in the list, and the lines with the prices fixed at their creation. Permission Procurement.PurchaseOrder.View.")
+            .WithDescription(
+                "Its release as in the list, and the lines with the prices fixed at their creation. For the current user: "
+                + "allowedActions (the screen offers exactly these), priceChanges (both prices, before release) and approveBlockedBy, "
+                + "the reason approve is not offered on an order waiting for approval: the four-eyes sentence (SS301) for its author, "
+                + "or the brand-scope sentence for an approver whose brands do not cover every line. Permission Procurement.PurchaseOrder.View.")
             .Produces<PurchaseOrderDetails>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .WithResponseExample(StatusCodes.Status200OK, Example)
+            .WithResponseExample(StatusCodes.Status200OK, AuthorsPendingExample)
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound));
 
         v1.MapPost("/purchase-orders", async (

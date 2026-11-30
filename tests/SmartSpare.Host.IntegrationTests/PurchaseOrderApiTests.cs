@@ -274,6 +274,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 200)]), JdManager);
         var pending = await SubmitAsync(draft.Order.Id, JdManager);
         pending.AllowedActions.ShouldNotBeNull().ShouldNotContain(PurchaseOrderActions.Approve, "the author never sees Approve");
+        pending.ApproveBlockedBy.ShouldBe($"Four-eyes rule: purchase order {pending.Order.Number} must be approved by someone other than its author.");
 
         using (var own = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/approve", null, JdManager, pending.Order.Version))
         {
@@ -289,6 +290,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
 
         var forSponsor = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", Sponsor);
         forSponsor.AllowedActions.ShouldNotBeNull().ShouldContain(PurchaseOrderActions.Approve);
+        forSponsor.ApproveBlockedBy.ShouldBeNull("another approver within scope may approve");
         var approved = await StepAsync(draft.Order.Id, "approve", null, Sponsor, forSponsor.Order.Version);
         approved.Order.Status.ShouldBe(PurchaseOrderStatuses.Approved);
         approved.Order.ReleaseKind.ShouldBe(ReleaseKinds.Approved);
@@ -310,6 +312,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
 
         var view = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", JdManager);
         view.AllowedActions.ShouldNotBeNull().ShouldBeEmpty("a CLAAS line takes the order out of the JD manager's scope");
+        view.ApproveBlockedBy.ShouldBe("Every part of the purchase order must belong to one of your brands.", "the words of the refusal below");
         using var approve = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/approve", null, JdManager, pending.Order.Version);
         approve.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await Problem.ReadAsync(approve)).Detail.ShouldBe("Every part of the purchase order must belong to one of your brands.");
