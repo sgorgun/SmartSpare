@@ -14,6 +14,7 @@ using SmartSpare.Modules.Inventory.Domain;
 using SmartSpare.Modules.Inventory.Domain.Transfers;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 using SmartSpare.Modules.Inventory.Domain.Catalog;
 
 namespace SmartSpare.Modules.Inventory.Features.Transfers;
@@ -24,7 +25,7 @@ internal static class TransferErrors
         "Inventory.NoRoute", "There is no transport route between these hubs.");
 
     public static readonly Error UnknownPart = Error.BusinessRule(
-        "Inventory.UnknownPart", "Every line needs an active part of the catalogue.");
+        "Inventory.UnknownPart", "Every line needs a part of the catalogue.");
 }
 
 /// <summary>Proposes a transfer between two hubs (written through the aggregate; triggers guard the tables).</summary>
@@ -53,18 +54,37 @@ internal sealed class CreateTransferCommandHandler(
             return TransferErrors.NoRoute;
         }
 
+        // Plan 4.1: both hubs must be active (trg_transfer_order_warehouses_active repeats the rule with the same sentence).
+        var hubIds = new[] { request.FromWarehouseId, request.ToWarehouseId };
+        var hubs = await db.Set<Warehouse>().AsNoTracking().Where(w => hubIds.Contains(w.Id))
+            .Select(w => new { w.Id, Reference = new ChosenReference("warehouse", w.Code, w.IsArchived) })
+            .ToDictionaryAsync(w => w.Id, w => w.Reference, cancellationToken).ConfigureAwait(false);
+        var activeHubs = ActiveReferences.Require([hubs[request.FromWarehouseId], hubs[request.ToWarehouseId]]);
+        if (activeHubs.IsFailure)
+        {
+            return activeHubs.Error;
+        }
+
         // PR 7j2b: an archived route gets no new transfers; trg_transfer_route_not_archived repeats the rule.
         if (routeArchived.Value)
         {
-            return SmartSpare.SharedKernel.MasterData.CatalogErrors.Archived("transport route");
+            return CatalogErrors.Archived("transport route");
         }
 
         var partIds = request.Lines.Select(l => l.PartId).ToArray();
-        var activeParts = await db.Set<Domain.Catalog.Part>().AsNoTracking().CountAsync(p => partIds.Contains(p.Id) && !p.IsArchived, cancellationToken)
-            .ConfigureAwait(false);
-        if (activeParts != partIds.Length)
+        var parts = await db.Set<Domain.Catalog.Part>().AsNoTracking().Where(p => partIds.Contains(p.Id))
+            .Select(p => new { p.Id, Reference = new ChosenReference("part", p.Code, p.IsArchived) })
+            .ToDictionaryAsync(p => p.Id, p => p.Reference, cancellationToken).ConfigureAwait(false);
+        if (parts.Count != partIds.Distinct().Count())
         {
             return TransferErrors.UnknownPart;
+        }
+
+        // Plan 4.1: every line's part must be active (trg_transfer_line_part_active), checked in line order.
+        var activeParts = ActiveReferences.Require(partIds.Select(id => parts[id]));
+        if (activeParts.IsFailure)
+        {
+            return activeParts.Error;
         }
 
         var order = TransferOrder.Propose(
@@ -217,7 +237,8 @@ internal static class TransferCommandEndpoints
             .WithDescription(
                 "Creates a proposed transfer order with 1 to 50 lines, each part once, on an existing route. The number "
                 + "(TR-YYYY-NNNNNN) is assigned by the database. Nothing is reserved until the order is approved. An unknown "
-                + "route gives 422 Inventory.NoRoute, an archived one 422 SS500; an unknown or deactivated part 422 Inventory.UnknownPart. Returns 201 "
+                + "route gives 422 Inventory.NoRoute and an unknown part 422 Inventory.UnknownPart. An archived hub, route or part is "
+                + "refused with 422 SS500 naming it, in the API and the database (only new transfers are checked). Returns 201 "
                 + "with the order and its Location. Permission Inventory.Transfer.Create.")
             .Accepts<CreateTransferRequest>("application/json")
             .Produces<TransferDetails>(StatusCodes.Status201Created)

@@ -28,6 +28,14 @@ public static class CatalogErrors
     /// <summary>SS500: a write refers to an archived record, which new documents and records cannot choose.</summary>
     public static Error Archived(string what) => Error.BusinessRule("SS500", $"The {what} is archived and cannot be chosen.");
 
+    /// <summary>
+    /// SS500 naming the record: a document write chose an archived <paramref name="what"/> with this
+    /// <paramref name="code"/> (STAGE_7_PLAN 4.1). The SQL twin is <c>util.raise_archived_reference</c>, which raises the
+    /// same sentence, so the API and the database answer alike.
+    /// </summary>
+    public static Error ArchivedReference(string what, string code) =>
+        Error.BusinessRule("SS500", $"The {what} {code} is archived and cannot be chosen.");
+
     /// <summary>SS501: the catalogue's guard refused to archive; the reasons say what still uses the record.</summary>
     public static ArchiveBlockedError ArchiveBlocked(IReadOnlyList<string> reasons) => new(reasons);
 }

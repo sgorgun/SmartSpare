@@ -463,6 +463,47 @@ SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_orde
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'INSP-PRESEASON'$$,
                             'SS301', 'PR 7m3a: recording an order''s works needs Fleet.ServiceOrder.Create in the database');
 
+-- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
+-- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.
+RESET ROLE;
+INSERT INTO inventory.warehouse (code, name, city, is_archived, archived_at) VALUES ('TARC', 'T03 archived hub', 'Test', true, now());
+INSERT INTO catalog.part (brand_id, oem_part_number, description, category_id, uom_id, unit_cost, is_archived, archived_at)
+SELECT b.id, 'T03-ARCHIVED-1', 'Archived part', c.id, u.id, 1, true, now()
+FROM catalog.brand b, ref.part_category c, ref.unit_of_measure u WHERE b.code = 'JD' AND c.code = 'OIL_FILTER' AND u.code = 'PCS';
+INSERT INTO inventory.adjustment_reason (code, name, direction, requires_note, is_archived, archived_at)
+VALUES ('T03_ARCHIVED', 'T03 archived reason', 'BOTH', false, true, now());
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO inventory.transfer_order (number, from_warehouse_id, to_warehouse_id)
+      SELECT 'TR-2099-990002', f.id, t.id FROM inventory.warehouse f, inventory.warehouse t WHERE f.code = 'KLP' AND t.code = 'TARC'$$,
+    'SS500', 'The warehouse TARC is archived and cannot be chosen.', 'PR 7n1a: a new transfer cannot use an archived hub, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity)
+      SELECT o.id, p.id, 1 FROM inventory.transfer_order o, catalog.part p WHERE o.number = 'TR-2099-990001' AND p.oem_part_number = 'T03-ARCHIVED-1'$$,
+    'SS500', 'The part T03-ARCHIVED-1 is archived and cannot be chosen.', 'PR 7n1a: a transfer line cannot use an archived part, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
+      SELECT now(), w.id, (SELECT min(part_id) FROM inventory.stock_balance), 'ADJUSTMENT_IN', 1, r.id, 'T03'
+      FROM inventory.warehouse w, inventory.adjustment_reason r WHERE w.code = 'TARC' AND r.code = 'FOUND'$$,
+    'SS500', 'The warehouse TARC is archived and cannot be chosen.', 'PR 7n1a: a stock adjustment cannot use an archived hub, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
+      SELECT now(), w.id, p.id, 'ADJUSTMENT_IN', 1, r.id, 'T03'
+      FROM inventory.warehouse w, catalog.part p, inventory.adjustment_reason r
+      WHERE w.code = 'KLP' AND p.oem_part_number = 'T03-ARCHIVED-1' AND r.code = 'FOUND'$$,
+    'SS500', 'The part T03-ARCHIVED-1 is archived and cannot be chosen.', 'PR 7n1a: a stock adjustment cannot use an archived part, in the database too');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
+      SELECT now(), b.warehouse_id, b.part_id, 'ADJUSTMENT_IN', 1, r.id, 'T03'
+      FROM inventory.stock_balance b, inventory.adjustment_reason r WHERE r.code = 'T03_ARCHIVED' ORDER BY b.part_id, b.warehouse_id LIMIT 1$$,
+    'SS500', 'The adjustment reason T03_ARCHIVED is archived and cannot be chosen.',
+    'PR 7n1a: a stock adjustment cannot use an archived reason, in the database too');
+SELECT pg_temp.ok((SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN
+                   ('trg_transfer_order_warehouses_active', 'trg_transfer_line_part_active')
+                   AND pg_get_triggerdef(oid) ~ 'UPDATE OF') = 2,
+                  'Owner decision (30 Nov, 14.9): the transfer triggers check a reference only when a write inserts or changes it');
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');

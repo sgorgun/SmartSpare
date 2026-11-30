@@ -1,4 +1,5 @@
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Inventory.Domain.Stock;
 
@@ -111,7 +112,7 @@ internal sealed class StockMovement : Entity<long>
 
         if (reason.IsArchived)
         {
-            return InventoryErrors.ReasonArchived;
+            return CatalogErrors.ArchivedReference("adjustment reason", reason.Code);
         }
 
         if (!reason.Allows(signedQuantity))
