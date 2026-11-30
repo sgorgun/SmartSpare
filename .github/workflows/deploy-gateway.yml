@@ -57,7 +57,7 @@ jobs:
       - uses: ./.github/actions/gates
 
       # OIDC with a federated credential: no long-lived secret in the repository (ADR 0009).
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
