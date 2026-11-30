@@ -100,6 +100,25 @@ public sealed class OrderLineRulesTests
         Decide(order, new RequestedLine(Oil, 30)).Error.Code.ShouldBe("SS400");
     }
 
+    [Fact]
+    public void The_part_picker_offers_exactly_the_parts_a_new_line_accepts()
+    {
+        // PR 7r2, STAGE_7_PLAN 14.11 item 2: a picker never offers what the server refuses, and leaves nothing out it accepts.
+        var orderable = OrderableOffers.Select(Offers.Values, Parts, Prices, "EUR");
+
+        orderable.Select(o => o.Part.PartId).ShouldBe([Oil], "the filter's part supplier is archived, the withdrawn part inactive, the other priced in USD");
+        orderable.Single().UnitPrice.ShouldBe(46.00m);
+        foreach (var offer in Offers.Values)
+        {
+            var accepted = Decide(Draft(), new RequestedLine(offer.PartId, offer.Moq)).IsSuccess;
+            orderable.Any(o => o.Offer.Id == offer.Id).ShouldBe(accepted, $"part {offer.PartId} at its minimum quantity");
+        }
+    }
+
+    [Fact]
+    public void The_part_picker_follows_the_currency_of_the_order() =>
+        OrderableOffers.Select(Offers.Values, Parts, Prices, "USD").Select(o => o.Part.PartId).ShouldBe([Unpriced]);
+
     private static SharedKernel.Result<IReadOnlyList<PurchaseOrderLineDraft>> Decide(PurchaseOrder order, params RequestedLine[] lines) =>
         OrderLineRules.Decide(order, lines, Parts, Offers, Prices, Today);
 

@@ -35,6 +35,21 @@ public static class PurchaseOrderLimits
     public const int MaxReasonLength = 300;
 }
 
+/// <summary>A part a new line of the supplier's orders accepts today (the order editor's part picker, PR 7r2).</summary>
+[Description("A part a new purchase-order line accepts today: active, offered by an active part supplier, priced today in the supplier's currency.")]
+public sealed record OrderablePart(
+    [property: Description("Part id.")] long PartId,
+    [property: Description("Brand code, from Procurement's part copy.")] string BrandCode,
+    [property: Description("OEM part number.")] string OemPartNumber,
+    [property: Description("Part description.")] string Description,
+    [property: Description("The supplier's own part number, if any.")] string? SupplierPartNumber,
+    [property: Description("Minimum order quantity: the quantity the editor proposes.")] decimal Moq,
+    [property: Description("Pack size: a line's quantity is a whole number of packs.")] decimal PackSize,
+    [property: Description("The price a new line gets today (fixed when the line is created).")] decimal UnitPrice,
+    [property: Description("ISO 4217 currency of the price: the supplier's, so the order's.")] string CurrencyCode,
+    [property: Description("Lead time in days.")] short LeadTimeDays,
+    [property: Description("The part's primary supplier.")] bool IsPrimary);
+
 /// <summary>One wanted line: the part and the quantity; the price comes from the supplier's price list.</summary>
 [Description("A line of a purchase order: a part the supplier offers and its quantity.")]
 public sealed record PurchaseOrderLineRequest(

@@ -95,3 +95,31 @@ internal static class OrderLineRules
         return priced.IsFailure ? priced.Error : new PurchaseOrderLineDraft(line.PartId, line.Quantity, priced.Value);
     }
 }
+
+/// <summary>An offer a new purchase-order line accepts, with the price it would get today.</summary>
+internal sealed record OrderableOffer(OfferFacts Offer, PartFacts Part, decimal UnitPrice);
+
+/// <summary>
+/// The parts a new line of an order in <c>currency</c> accepts today (PR 7r2): the picker offers exactly these, so it never
+/// offers what <see cref="OrderLineRules"/> refuses (STAGE_7_PLAN 14.11 item 2). A known, active part, offered by an active
+/// part supplier, with a price in effect today in the order's currency. Quantity terms are not a filter: every offer has
+/// a valid quantity (its minimum, a multiple of the pack size), which the picker proposes.
+/// </summary>
+internal static class OrderableOffers
+{
+    public static IReadOnlyList<OrderableOffer> Select(
+        IEnumerable<OfferFacts> offers, IReadOnlyDictionary<long, PartFacts> parts, IReadOnlyDictionary<long, PriceFacts> prices, string currency)
+    {
+        ArgumentNullException.ThrowIfNull(offers);
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(prices);
+        return
+        [
+            .. offers
+                .Where(o => !o.IsArchived)
+                .Select(o => (Offer: o, Part: parts.GetValueOrDefault(o.PartId), Price: prices.GetValueOrDefault(o.Id)))
+                .Where(x => x.Part is { IsActive: true } && x.Price is { } price && string.Equals(price.CurrencyCode, currency, StringComparison.Ordinal))
+                .Select(x => new OrderableOffer(x.Offer, x.Part!, x.Price!.UnitPrice)),
+        ];
+    }
+}
