@@ -54,7 +54,14 @@ SmartSpare.Web.Client/
                             DueMaintenancePage.razor; ServiceOrdersPage.razor, ServiceOrderPage.razor,
                             NewServiceOrderPage.razor; due, order and kit status chips; EngineHoursInput.cs and
                             KitRefresh.cs (pure rules); FleetClient.cs
-    Procurement/ Forecasting/ Reporting/   area pages (placeholders until stages 7–9)
+    Procurement/            ProcurementTabs.razor (Overview, Purchase orders, Suppliers); SuppliersPage.razor with
+                            SupplierContactsPanel.razor (contacts masked as the API returns them; no form without
+                            the personal-data permission), SupplierPartsPanel.razor, SupplierPricesPanel.razor;
+                            LeadTimePolicyCard.razor; PurchaseOrdersPage.razor (status tabs, supplier and hub
+                            filters, urgent chip), PurchaseOrderPage.razor (allowedActions, release note, four-eyes
+                            and brand-scope sentence, price changes, timeline, history), PurchaseOrderStatusChip.razor;
+                            ProcurementClient.cs
+    Forecasting/ Reporting/ area pages (placeholders until stages 8–9)
   Shared/                   reusable components
     StatusChip.razor        a status as icon + text, never colour alone
     RedirectToLogin.razor   full navigation to /login?returnUrl=...
@@ -250,6 +257,35 @@ sequenceDiagram
 A retry after a lost answer sends the identical reading (same time and hours), which the server answers as a replay
 instead of storing it twice. A 409 on an order shows the server's sentence and reloads the order, so the screen shows
 the state it moved to. If the hub never answers, the page stops asking after 30 seconds and says so.
+
+### 3.9 Approving a purchase order (stage 7, PR 7r1)
+
+```mermaid
+sequenceDiagram
+  participant A as Author (planner or brand manager)
+  participant B as Brand manager of the lines' brands
+  participant D as PurchaseOrderPage
+  participant S as Procurement API
+  A->>D: opens the order they submitted (above the threshold)
+  D->>S: GET /api/v1/procurement/purchase-orders/{id}
+  S-->>D: allowedActions = [cancel], approveBlockedBy = four-eyes sentence
+  Note over D: no Approve button; the server's sentence says why<br/>(an approver outside the brands gets the brand-scope sentence)
+  B->>D: opens the same order
+  S-->>D: allowedActions = [approve, returnToDraft, cancel], priceChanges
+  Note over D: a changed supplier price is shown with both prices;<br/>only a draft is re-priced, by the audited Refresh prices
+  B->>D: Approve, then Yes
+  D->>S: POST /purchase-orders/{id}/approve, If-Match: version read
+  alt nobody changed it meanwhile
+    S-->>D: 200, released (APPROVED), history entry "Approved"
+  else changed meanwhile
+    S-->>D: 409 Database.ConcurrencyConflict
+    Note over D: the order is reloaded and the user decides again
+  end
+```
+
+An order at or below its currency's threshold is released at submit without an approver; the page shows the server's
+note, "Released automatically: below the EUR threshold", and the timeline says "Released", never "Approved". Return to
+draft and cancel ask for a reason, which the history panel shows with the colleague who gave it.
 
 ## 4. Forms and validation
 

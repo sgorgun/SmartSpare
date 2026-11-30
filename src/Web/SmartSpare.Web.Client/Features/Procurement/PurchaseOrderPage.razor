@@ -1,0 +1,293 @@
+@page "/procurement/orders/{Id:long}"
+@attribute [Authorize(Policy = Permissions.Procurement.PurchaseOrder.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+
+@* One purchase order (STAGE_7_PLAN 5.4, PR 7r1). Every rule shown here is the server's: the buttons are exactly
+   allowedActions, the release note, the four-eyes and brand-scope sentences (approveBlockedBy) and the price changes come
+   from the API in its words, and each step sends the version read as If-Match. A stale version reloads the order. *@
+<PageTitle>@(_order?.Order.Number ?? Text["PurchaseOrders.Title"].Value)</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
+<ProcurementTabs />
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="po-error">@_error</MudAlert>
+}
+
+@if (_order is null)
+{
+    @if (_error is null)
+    {
+        <MudProgressLinear Indeterminate="true" Class="my-4" aria-label="@Text["PurchaseOrder.Loading"]" />
+        <MudText>@Text["PurchaseOrder.Loading"]</MudText>
+    }
+}
+else
+{
+    var order = _order.Order;
+    var allowed = _order.AllowedActions ?? [];
+    <div class="d-flex align-center flex-wrap mb-1">
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-3" data-testid="po-number">@order.Number</MudText>
+        <span data-testid="po-status"><PurchaseOrderStatusChip Status="@order.Status" /></span>
+        @if (order.IsUrgent)
+        {
+            <span data-testid="po-urgent"><StatusChip Label="@Text["PurchaseOrders.Urgent"]" Icon="@Icons.Material.Filled.PriorityHigh" Color="Color.Error" /></span>
+        }
+    </div>
+    <MudText Class="mb-1">@Text["PurchaseOrder.SupplierHub", order.SupplierCode + " · " + order.SupplierName, order.WarehouseCode]</MudText>
+    @if (_order.UrgentReason is { } urgentReason)
+    {
+        <MudText Typo="Typo.body2" Class="mb-1">@Text["PurchaseOrder.UrgentBecause", urgentReason]</MudText>
+    }
+
+    @if (order.ReleaseNote is { } releaseNote)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="my-2" Icon="@Icons.Material.Filled.Verified" data-testid="po-release-note">@releaseNote</MudAlert>
+    }
+
+    @if (_order.ApproveBlockedBy is { } blockedBy)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="my-2" Icon="@Icons.Material.Filled.Block" data-testid="po-approve-blocked">
+            @Text["PurchaseOrder.ApproveBlocked", blockedBy]
+        </MudAlert>
+    }
+
+    @if (_order.PriceChanges is { Count: > 0 } changes)
+    {
+        <MudAlert Severity="Severity.Warning" Class="my-2" data-testid="po-price-changes">
+            <MudText Typo="Typo.body2" Class="mb-1"><b>@Text["PurchaseOrder.PricesChanged"]</b></MudText>
+            <ul class="mb-1" style="padding-left:1.25rem; margin:0;">
+                @foreach (var change in changes)
+                {
+                    <li data-testid="po-price-change">
+                        @Text["PurchaseOrder.PriceChange", change.OemPartNumber, Money(change.LinePrice, order.CurrencyCode), Money(change.CurrentPrice, order.CurrencyCode)]
+                    </li>
+                }
+            </ul>
+            @if (allowed.Contains(PurchaseOrderActions.RefreshPrices))
+            {
+                <MudButton OnClick="() => Confirm(PurchaseOrderActions.RefreshPrices)" Disabled="_busy" Variant="Variant.Outlined" Color="Color.Warning"
+                           Class="touch-target mt-1" StartIcon="@Icons.Material.Filled.Refresh" data-testid="action-refreshPrices">@Text["PurchaseOrder.Action.refreshPrices"]</MudButton>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2">@Text["PurchaseOrder.PricesKept"]</MudText>
+            }
+        </MudAlert>
+    }
+
+    @if (_stale is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="my-2" role="alert" data-testid="po-reloaded">@_stale</MudAlert>
+    }
+
+    var steps = Steps.Where(allowed.Contains).ToList();
+    @if (steps.Count > 0 || allowed.Contains(PurchaseOrderActions.Cancel) || _pending is not null)
+    {
+        <MudPaper Outlined="true" Class="pa-3 my-3" data-testid="po-actions">
+            <div class="d-flex flex-wrap align-center">
+                @foreach (var action in steps)
+                {
+                    <MudButton OnClick="() => Confirm(action)" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Class="mr-2 mb-1 touch-target"
+                               StartIcon="@ActionIcon(action)" data-testid="@("action-" + action)">@Text["PurchaseOrder.Action." + action]</MudButton>
+                }
+                @if (allowed.Contains(PurchaseOrderActions.Cancel))
+                {
+                    <MudButton OnClick="() => Confirm(PurchaseOrderActions.Cancel)" Disabled="_busy" Variant="Variant.Outlined" Color="Color.Error"
+                               Class="mr-2 mb-1 touch-target" StartIcon="@Icons.Material.Filled.Cancel" data-testid="action-cancel">@Text["PurchaseOrder.Action.cancel"]</MudButton>
+                }
+            </div>
+
+            @if (_pending is { } pending)
+            {
+                <MudDivider Class="my-3" />
+                <MudText Class="mb-2" data-testid="confirm-text">@Text["PurchaseOrder.Confirm." + pending, order.Number]</MudText>
+                @if (NeedsReason(pending))
+                {
+                    <MudTextField T="string" @bind-Value="_reason" Label="@Text["PurchaseOrder.Reason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                  MaxLength="PurchaseOrderLimits.MaxReasonLength" Counter="PurchaseOrderLimits.MaxReasonLength" Class="mb-2" data-testid="po-reason" />
+                }
+                @if (_actionError is not null)
+                {
+                    <MudText Color="Color.Error" Typo="Typo.body2" Class="mb-2" role="alert" data-testid="action-error">@_actionError</MudText>
+                }
+                <MudButton OnClick="RunAsync" Disabled="_busy" Variant="Variant.Filled" Color="@(pending == PurchaseOrderActions.Cancel ? Color.Error : Color.Primary)"
+                           Class="mr-2 touch-target" data-testid="confirm">@Text["PurchaseOrder.Yes"]</MudButton>
+                <MudButton OnClick="() => _pending = null" Disabled="_busy" Variant="Variant.Text" Class="touch-target" data-testid="confirm-no">@Text["PurchaseOrder.No"]</MudButton>
+            }
+        </MudPaper>
+    }
+
+    <MudGrid Spacing="3" Class="mt-1">
+        <MudItem xs="12" md="8">
+            <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["PurchaseOrder.Lines"]</MudText>
+            <MudText Typo="Typo.body2" Class="mb-2">@Text["PurchaseOrder.PriceSource"]</MudText>
+            @* Below the sm breakpoint each line is shown as a card with its labels. *@
+            <MudTable T="PurchaseOrderLineResponse" Items="_order.Lines" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" data-testid="po-lines">
+                <HeaderContent>
+                    <MudTh>@Text["Parts.OemPartNumber"]</MudTh>
+                    <MudTh>@Text["Parts.Description"]</MudTh>
+                    <MudTh>@Text["Position.Quantity"]</MudTh>
+                    <MudTh>@Text["PurchaseOrder.UnitPrice"]</MudTh>
+                    <MudTh>@Text["PurchaseOrder.LineAmount"]</MudTh>
+                    <MudTh>@Text["PurchaseOrder.Received"]</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@Text["Parts.OemPartNumber"]">@context.BrandCode @context.OemPartNumber</MudTd>
+                    <MudTd DataLabel="@Text["Parts.Description"]">@context.Description</MudTd>
+                    <MudTd DataLabel="@Text["Position.Quantity"]">@Number(context.Quantity)</MudTd>
+                    <MudTd DataLabel="@Text["PurchaseOrder.UnitPrice"]">@Money(context.UnitPrice, order.CurrencyCode)</MudTd>
+                    <MudTd DataLabel="@Text["PurchaseOrder.LineAmount"]">@Money(context.LineAmount, order.CurrencyCode)</MudTd>
+                    <MudTd DataLabel="@Text["PurchaseOrder.Received"]">@Number(context.ReceivedQty)</MudTd>
+                </RowTemplate>
+            </MudTable>
+            <MudText Typo="Typo.subtitle1" Align="Align.End" Class="mt-2" data-testid="po-total">@Text["PurchaseOrder.TotalIs", Money(order.TotalAmount, order.CurrencyCode)]</MudText>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">@Text["PurchaseOrder.Timeline"]</MudText>
+            <MudTimeline TimelinePosition="TimelinePosition.Start" data-testid="po-timeline">
+                @foreach (var (key, at) in Timeline(order))
+                {
+                    <MudTimelineItem Size="Size.Small">
+                        <MudText Typo="Typo.body2"><b>@Text["PurchaseOrder.Step." + key]</b></MudText>
+                        <MudText Typo="Typo.caption">@at</MudText>
+                    </MudTimelineItem>
+                }
+            </MudTimeline>
+        </MudItem>
+        <MudItem xs="12">
+            <HistoryPanel @key="_historyKey" Route="api/v1/procurement/purchase-orders" Id="order.Id" Name="@order.Number" />
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    /// <summary>The steps shown as primary buttons, in the order of the flow; cancel is shown apart, refresh prices with the price changes.</summary>
+    private static readonly string[] Steps =
+        [PurchaseOrderActions.Submit, PurchaseOrderActions.Approve, PurchaseOrderActions.ReturnToDraft, PurchaseOrderActions.Export];
+
+    [Parameter]
+    public long Id { get; set; }
+
+    private PurchaseOrderDetails? _order;
+    private string? _error;
+    private string? _pending;
+    private string? _reason;
+    private string? _actionError;
+    private string? _stale;
+    private bool _busy;
+    private int _historyKey;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Procurement.GetPurchaseOrderAsync(Id);
+        _order = result.IsSuccess ? result.Value : null;
+        _error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
+        _historyKey++;
+    }
+
+    private void Confirm(string action)
+    {
+        _pending = action;
+        _reason = null;
+        _actionError = null;
+        _stale = null;
+    }
+
+    private async Task RunAsync()
+    {
+        if (_pending is not { } action || _order is null)
+        {
+            return;
+        }
+
+        if (NeedsReason(action))
+        {
+            var invalid = new PurchaseOrderReasonRequestValidator().Validate(new PurchaseOrderReasonRequest(_reason?.Trim() ?? string.Empty));
+            if (!invalid.IsValid)
+            {
+                _actionError = string.Join(" ", invalid.Errors.Select(e => e.ErrorMessage));
+                return;
+            }
+        }
+
+        _busy = true;
+        var result = await Procurement.PurchaseOrderStepAsync(Id, action, _reason?.Trim(), _order.Order.Version);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            var problem = result.Problem!;
+            if (problem.Status == 409 && problem.Code == "Database.ConcurrencyConflict")
+            {
+                // Someone changed the order since it was read: show what it is now, then let the user decide again.
+                _pending = null;
+                await LoadAsync();
+                _stale = Text["PurchaseOrder.Reloaded", Messages.Describe(problem)].Value;
+                return;
+            }
+
+            // SS301 (four-eyes), Procurement.OutOfBrandScope, SS300 (state changed): the server's sentence, with its reference.
+            _actionError = Messages.Describe(problem);
+            return;
+        }
+
+        _order = result.Value;
+        _pending = null;
+        _reason = null;
+        _historyKey++;
+        Snackbar.Add(Text["PurchaseOrder.Done." + action, _order!.Order.Number], Severity.Success);
+    }
+
+    private static bool NeedsReason(string action) => action is PurchaseOrderActions.ReturnToDraft or PurchaseOrderActions.Cancel;
+
+    private static string ActionIcon(string action) => action switch
+    {
+        PurchaseOrderActions.Submit => Icons.Material.Filled.Send,
+        PurchaseOrderActions.Approve => Icons.Material.Filled.ThumbUp,
+        PurchaseOrderActions.ReturnToDraft => Icons.Material.Filled.Undo,
+        _ => Icons.Material.Filled.Outbox,
+    };
+
+    /// <summary>The steps the order has taken, from its own timestamps; who and why are in the history below.</summary>
+    private static IEnumerable<(string Key, string At)> Timeline(PurchaseOrderSummary order)
+    {
+        yield return ("created", Moment(order.CreatedAt));
+        if (order.SubmittedAt is { } submitted)
+        {
+            yield return ("submitted", Moment(submitted));
+        }
+
+        if (order.ReleasedAt is { } released)
+        {
+            yield return (order.ReleaseKind == ReleaseKinds.Approved ? "approved" : "released", Moment(released));
+        }
+
+        if (order.ExpectedArrivalDate is { } arrival)
+        {
+            yield return ("expected", arrival.ToString("d", CultureInfo.CurrentCulture));
+        }
+    }
+
+    private static string Moment(DateTimeOffset at) => at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+
+    private static string Money(decimal amount, string currency) => PurchaseOrdersPage.Money(amount, currency);
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+}

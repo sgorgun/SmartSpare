@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Procurement;
 using SmartSpare.Web.Client.Http;
 
@@ -62,6 +63,55 @@ public class ProcurementClient(HttpClient http) : ApiClientBase(http)
     public virtual Task<ApiResult<LeadTimePolicyDto>> ChangeLeadTimePolicyAsync(LeadTimePolicyWrite request, string version, CancellationToken cancellationToken = default) =>
         SendAsync<LeadTimePolicyDto>(WithVersion(new HttpRequestMessage(HttpMethod.Put, "api/v1/procurement/lead-time-policy") { Content = JsonContent.Create(request) }, version),
             cancellationToken);
+
+    /// <summary>Purchase orders, newest first (PR 7r1).</summary>
+    public virtual Task<ApiResult<PagedResponse<PurchaseOrderSummary>>> ListPurchaseOrdersAsync(
+        string? status, int? supplierId, short? warehouseId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var query = new List<string> { Path($"page={page}"), Path($"pageSize={pageSize}") };
+        if (status is not null)
+        {
+            query.Add("status=" + Uri.EscapeDataString(status));
+        }
+
+        if (supplierId is { } supplier)
+        {
+            query.Add(Path($"supplierId={supplier}"));
+        }
+
+        if (warehouseId is { } hub)
+        {
+            query.Add(Path($"warehouseId={hub}"));
+        }
+
+        return SendAsync<PagedResponse<PurchaseOrderSummary>>(Get("api/v1/procurement/purchase-orders?" + string.Join('&', query)), cancellationToken);
+    }
+
+    public virtual Task<ApiResult<PurchaseOrderDetails>> GetPurchaseOrderAsync(long id, CancellationToken cancellationToken = default) =>
+        SendAsync<PurchaseOrderDetails>(Get($"api/v1/procurement/purchase-orders/{id}"), cancellationToken);
+
+    /// <summary>
+    /// A step of <c>allowedActions</c> (submit, approve, returnToDraft, export, cancel, refreshPrices) with the version read as
+    /// If-Match; return to draft and cancel carry the reason.
+    /// </summary>
+    public virtual Task<ApiResult<PurchaseOrderDetails>> PurchaseOrderStepAsync(
+        long id, string action, string? reason, string version, CancellationToken cancellationToken = default)
+    {
+        var body = action is PurchaseOrderActions.ReturnToDraft or PurchaseOrderActions.Cancel ? new PurchaseOrderReasonRequest(reason ?? string.Empty) : null;
+        return SendAsync<PurchaseOrderDetails>(WithVersion(Post($"api/v1/procurement/purchase-orders/{id}/{StepPath(action)}", body), version), cancellationToken);
+    }
+
+    /// <summary>The URL segment of a step, from its <c>allowedActions</c> spelling.</summary>
+    public static string StepPath(string action) => action switch
+    {
+        PurchaseOrderActions.Submit => "submit",
+        PurchaseOrderActions.Approve => "approve",
+        PurchaseOrderActions.ReturnToDraft => "return-to-draft",
+        PurchaseOrderActions.Export => "export",
+        PurchaseOrderActions.Cancel => "cancel",
+        PurchaseOrderActions.RefreshPrices => "refresh-prices",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Not a step with its own endpoint."),
+    };
 
     private static string Path(FormattableString path) => path.ToString(CultureInfo.InvariantCulture);
 

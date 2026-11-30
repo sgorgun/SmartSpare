@@ -12,7 +12,8 @@
 {
     <LeadTimePolicyCard MayEdit="_mayEdit" />
 }
-<MudAlert Severity="Severity.Info" data-testid="purchase-orders-coming">@Text["Procurement.OrdersComing"]</MudAlert>
+<MudButton Href="procurement/orders" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ShoppingCart"
+           Class="touch-target" data-testid="open-purchase-orders">@Text["PurchaseOrders.Title"]</MudButton>
 
 @code {
     private bool _mayRead;

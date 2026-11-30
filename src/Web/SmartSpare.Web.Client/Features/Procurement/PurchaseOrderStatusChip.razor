@@ -1,0 +1,32 @@
+@using SmartSpare.ApiContracts.Procurement
+@inject IStringLocalizer<SharedResource> Text
+
+@* A purchase-order status with its icon and text, never colour alone (WCAG 2.1 AA). *@
+<StatusChip Label="@Text["PurchaseOrderStatus." + Status]" Icon="@Icon" Color="@Color" />
+
+@code {
+    [Parameter, EditorRequired]
+    public string Status { get; set; } = PurchaseOrderStatuses.Draft;
+
+    private string Icon => Status switch
+    {
+        PurchaseOrderStatuses.Draft => Icons.Material.Filled.EditNote,
+        PurchaseOrderStatuses.PendingApproval => Icons.Material.Filled.HourglassTop,
+        PurchaseOrderStatuses.Approved => Icons.Material.Filled.ThumbUp,
+        PurchaseOrderStatuses.Exported => Icons.Material.Filled.Send,
+        PurchaseOrderStatuses.PartiallyReceived => Icons.Material.Filled.Inventory2,
+        PurchaseOrderStatuses.Received => Icons.Material.Filled.Inventory,
+        _ => Icons.Material.Filled.Cancel,
+    };
+
+    private Color Color => Status switch
+    {
+        PurchaseOrderStatuses.Draft => Color.Default,
+        PurchaseOrderStatuses.PendingApproval => Color.Warning,
+        PurchaseOrderStatuses.Approved => Color.Info,
+        PurchaseOrderStatuses.Exported => Color.Info,
+        PurchaseOrderStatuses.PartiallyReceived => Color.Warning,
+        PurchaseOrderStatuses.Received => Color.Success,
+        _ => Color.Error,
+    };
+}
