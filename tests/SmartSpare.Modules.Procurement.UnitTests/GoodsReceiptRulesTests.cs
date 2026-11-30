@@ -93,6 +93,16 @@ public sealed class GoodsReceiptRulesTests
     }
 
     [Fact]
+    public void The_receipt_list_pages_from_one_with_at_most_a_hundred_receipts()
+    {
+        GoodsReceiptRules.CheckPage(1, 20).ShouldBeNull();
+        GoodsReceiptRules.CheckPage(0, 20).ShouldBe(SharedKernel.MasterData.CatalogErrors.InvalidPaging);
+        GoodsReceiptRules.CheckPage(1, 101).ShouldBe(SharedKernel.MasterData.CatalogErrors.InvalidPaging);
+        GoodsReceiptRules.MaxPageSize.ShouldBe(ApiContracts.MasterData.CatalogLimits.MaxPageSize);
+        GoodsReceiptRules.ReceivableStatuses().ShouldBe([PoStatus.Approved, PoStatus.Exported, PoStatus.PartiallyReceived], "the read and the rule agree");
+    }
+
+    [Fact]
     public void The_request_validator_refuses_what_the_rules_refuse_before_any_lookup()
     {
         var validator = new PostGoodsReceiptRequestValidator();
