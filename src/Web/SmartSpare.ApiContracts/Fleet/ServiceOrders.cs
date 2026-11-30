@@ -107,18 +107,25 @@ public sealed record CreateServiceOrderLine(
 public sealed record CreateServiceOrderRequest(
     [property: Description("Machine id.")] long MachineId,
     [property: Description("Maintenance plan of the machine's model; empty for a repair.")] int? MaintenancePlanId = null,
-    [property: Description("Parts of a repair; empty for a planned service.")] IReadOnlyList<CreateServiceOrderLine>? Lines = null);
+    [property: Description("Parts of a repair; empty for a planned service. With service works and no lines, the lines are the sum of the works' standard kits.")] IReadOnlyList<CreateServiceOrderLine>? Lines = null,
+    [property: Description("Service works of a repair (PR 7m3a): active works for the machine's model, brand or any machine; empty for a planned service.")] IReadOnlyList<int>? ServiceWorkIds = null);
 
 /// <summary>Rules of <see cref="CreateServiceOrderRequest"/>, shared by the form and the server.</summary>
 public sealed class CreateServiceOrderRequestValidator : AbstractValidator<CreateServiceOrderRequest>
 {
     public const int MaxLines = 50;
 
+    public const int MaxWorks = 20;
+
     public CreateServiceOrderRequestValidator()
     {
         RuleFor(r => r.MachineId).GreaterThan(0);
-        RuleFor(r => r).Must(r => (r.MaintenancePlanId is not null) ^ (r.Lines is { Count: > 0 }))
-            .WithName("Order").WithMessage("Give either a maintenance plan or the parts of a repair, not both.");
+        RuleFor(r => r).Must(r => (r.MaintenancePlanId is not null) ^ (r.Lines is { Count: > 0 } || r.ServiceWorkIds is { Count: > 0 }))
+            .WithName("Order").WithMessage("Give either a maintenance plan or the works or parts of a repair, not both.");
+        RuleFor(r => r.ServiceWorkIds!.Count).LessThanOrEqualTo(MaxWorks).When(r => r.ServiceWorkIds is not null).WithName("ServiceWorkIds");
+        RuleForEach(r => r.ServiceWorkIds).GreaterThan(0).WithMessage("Choose existing service works.");
+        RuleFor(r => r.ServiceWorkIds).Must(w => w!.Distinct().Count() == w!.Count).When(r => r.ServiceWorkIds is not null)
+            .WithMessage("Each service work appears only once.");
         RuleFor(r => r.Lines!.Count).LessThanOrEqualTo(MaxLines).When(r => r.Lines is not null).WithName("Lines");
         RuleForEach(r => r.Lines).ChildRules(line =>
         {
