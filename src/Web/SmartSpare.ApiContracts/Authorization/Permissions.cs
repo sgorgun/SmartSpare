@@ -197,6 +197,15 @@ public static class Permissions
             public const string Cancel = "Procurement.PurchaseOrder.Cancel";
             public const string CancelAnyBrand = "Procurement.PurchaseOrder.CancelAnyBrand";
             public const string Receive = "Procurement.PurchaseOrder.Receive";
+
+            /// <summary>See purchase orders and the approval thresholds (PR 7o1a): every role.</summary>
+            public const string View = "Procurement.PurchaseOrder.View";
+        }
+
+        /// <summary>The approval threshold per currency (STAGE_7_PLAN 14.12): its own permission, audited.</summary>
+        public static class ApprovalThreshold
+        {
+            public const string Edit = "Procurement.ApprovalThreshold.Edit";
         }
 
         public static class Supplier
@@ -321,6 +330,8 @@ public static class Permissions
         P(Fleet.ServiceWork.Create, 88, "Add service works."),
         P(Fleet.ServiceWork.Edit, 89, "Change service works and their standard kits."),
         P(Fleet.ServiceWork.Archive, 90, "Archive or restore service works."),
+        P(Procurement.PurchaseOrder.View, 91, "See purchase orders and the approval thresholds."),
+        P(Procurement.ApprovalThreshold.Edit, 92, "Set the approval threshold of a currency (audited)."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

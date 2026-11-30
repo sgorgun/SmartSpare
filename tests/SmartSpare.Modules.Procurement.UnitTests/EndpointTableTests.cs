@@ -38,9 +38,26 @@ public sealed class EndpointTableTests
         endpoint.Metadata.GetMetadata<IEndpointDescriptionMetadata>()!.Description.ShouldNotBeNullOrWhiteSpace(route);
         endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldHaveSingleItem().Policy.ShouldBeOneOf(
             Permissions.Procurement.Supplier.View, Permissions.Procurement.Supplier.Create,
-            Permissions.Procurement.Supplier.Edit, Permissions.Procurement.Supplier.Archive);
+            Permissions.Procurement.Supplier.Edit, Permissions.Procurement.Supplier.Archive,
+            Permissions.Procurement.PurchaseOrder.View, Permissions.Procurement.ApprovalThreshold.Edit);   // PR 7o1a
         endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(p => p.StatusCode)
             .ShouldContain(StatusCodes.Status401Unauthorized, route);
+    }
+
+    [Fact]
+    public void The_thresholds_are_read_by_every_role_and_set_only_with_their_own_permission()
+    {
+        // STAGE_7_PLAN 14.12 (PR 7o1a): changing a threshold needs its own permission, administrators by default.
+        var routes = Endpoints.Where(e => e.RoutePattern.RawText!.Contains("approval-thresholds", StringComparison.Ordinal))
+            .ToDictionary(Describe, e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Single().Policy);
+        routes.ShouldBe(new Dictionary<string, string?>
+        {
+            ["GET /api/v1/procurement/approval-thresholds"] = Permissions.Procurement.PurchaseOrder.View,
+            ["PUT /api/v1/procurement/approval-thresholds/{currency}"] = Permissions.Procurement.ApprovalThreshold.Edit,
+            ["DELETE /api/v1/procurement/approval-thresholds/{currency}"] = Permissions.Procurement.ApprovalThreshold.Edit,
+        }, ignoreOrder: true);
+        AppRoles.All.ShouldAllBe(r => DefaultRoles.Bundles[r].Contains(Permissions.Procurement.PurchaseOrder.View));
+        AppRoles.All.Where(r => DefaultRoles.Bundles[r].Contains(Permissions.Procurement.ApprovalThreshold.Edit)).ShouldBe([AppRoles.Administrator]);
     }
 
     [Fact]

@@ -50,6 +50,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         Features.PartSuppliers.PartSupplierEndpoints.Map(v1);
         Features.SupplierPrices.SupplierPriceEndpoints.Map(v1);
         Features.LeadTimes.LeadTimePolicyEndpoints.Map(v1);
+        Features.ApprovalThresholds.ApprovalThresholdEndpoints.Map(v1);   // PR 7o1a, plan 14.12
         Features.SupplierResponsibles.SupplierResponsibleEndpoints.Map(v1);
         Features.Csv.ProcurementCsv.Map<Features.PartSuppliers.PartSupplierCsv>(v1, "supplier-parts", "part suppliers", "SupplierParts",
             "Columns supplier_code, brand_code, oem_part_number, moq, pack_size, lead_time_days, primary (supplier_part_number optional). A row creates the "

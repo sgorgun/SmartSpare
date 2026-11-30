@@ -102,6 +102,8 @@ public sealed class PermissionBitsetTests
         [88] = "Fleet.ServiceWork.Create",
         [89] = "Fleet.ServiceWork.Edit",
         [90] = "Fleet.ServiceWork.Archive",
+        [91] = "Procurement.PurchaseOrder.View",
+        [92] = "Procurement.ApprovalThreshold.Edit",
     };
 
     [Fact]

@@ -485,6 +485,15 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM fleet.machine m JOIN fleet.customer 
                               WHERE c.is_archived AND m.status <> 'decommissioned'),
                   'Owner decision (30 Nov, 14.10): an archived customer has only decommissioned machines, so readings and drafts are refused through the machine');
 
+-- PR 7o1a (plan 14.12): the approval threshold has its own permission, in the database too; Procurement's warehouse
+-- copy is written only through procurement.apply_warehouses, never by an application role directly.
+SELECT pg_temp.act_as('egle.stankeviciute');             -- a warehouse keeper holds no threshold permission
+SELECT pg_temp.expect_error($$UPDATE procurement.approval_threshold SET amount = amount WHERE currency_code = 'EUR'$$, 'SS301',
+                            'Owner decision (30 Nov, 14.12): changing an approval threshold needs Procurement.ApprovalThreshold.Edit in the database');
+SELECT pg_temp.ok(NOT has_function_privilege('app_write', 'procurement.apply_warehouses(timestamptz, smallint[], text[], text[], boolean[])', 'EXECUTE')
+                  AND NOT has_table_privilege('app_write', 'procurement.warehouse_snapshot', 'INSERT'),
+                  'PR 7o1a: Procurement''s warehouse copy is read-only for the application roles; only the module''s logins apply events');
+
 -- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
 -- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.
 RESET ROLE;

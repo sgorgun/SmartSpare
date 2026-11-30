@@ -83,6 +83,8 @@ public sealed class AppPoliciesTests
         ("7m1: read service works", [.. AppRoles.All], [Permissions.Fleet.ServiceWork.View]),
         ("7m1: service work maintenance", [AppRoles.Administrator, AppRoles.ServiceEngineer],
             [Permissions.Fleet.ServiceWork.Create, Permissions.Fleet.ServiceWork.Edit, Permissions.Fleet.ServiceWork.Archive]),
+        ("7o1a: read purchase orders and thresholds", [.. AppRoles.All], [Permissions.Procurement.PurchaseOrder.View]),
+        ("7o1a: set approval thresholds (plan 14.12)", [AppRoles.Administrator], [Permissions.Procurement.ApprovalThreshold.Edit]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()
