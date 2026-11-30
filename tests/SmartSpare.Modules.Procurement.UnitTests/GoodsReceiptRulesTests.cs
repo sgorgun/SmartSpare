@@ -106,17 +106,23 @@ public sealed class GoodsReceiptRulesTests
     }
 
     [Fact]
-    public void The_event_carries_each_lines_remaining_open_quantity_and_each_orders_revision()
+    public void The_event_carries_the_received_lines_and_each_orders_open_state_after_posting()
     {
         var at = new DateTimeOffset(2026, 12, 2, 8, 40, 0, TimeSpan.Zero);
         var receipt = new PostedReceipt(512, "GR-2026-000041", Supplier, Vln,
             [new PostedReceiptLine(1204, 1001, 20, 520, 2m, 3.10m), new PostedReceiptLine(1203, 1000, 10, 510, 20m, 46.00m)]);
+        OrderAfterReceipt[] orders =
+        [
+            new(1001, "PO-2026-000413", 4, null, [new OrderLineAfterReceipt(20, 520, 2m, 2m)]),
+            new(1000, "PO-2026-000412", 7, new DateOnly(2026, 12, 14), [new OrderLineAfterReceipt(10, 510, 40m, 20m), new OrderLineAfterReceipt(11, 505, 5m, 0m)]),
+        ];
 
-        var posted = GoodsReceiptEvents.Posted(receipt, new Dictionary<long, decimal> { [10] = 20m, [20] = 0m },
-            [new GoodsReceiptOrderRevision(1001, 4), new GoodsReceiptOrderRevision(1000, 7)], Guid.Empty, at);
+        var posted = GoodsReceiptEvents.Posted(receipt, orders, Guid.Empty, at);
 
-        posted.Lines.Select(l => (l.ReceiptLineId, l.RemainingOpenQuantity)).ShouldBe([(1203L, 20m), (1204L, 0m)], "in receipt line order");
-        posted.Orders.Select(o => o.PurchaseOrderId).ShouldBe([1000L, 1001L], "in order id order");
+        posted.Lines.Select(l => l.ReceiptLineId).ShouldBe([1203L, 1204L], "in receipt line order");
+        posted.Orders.Select(o => (o.PurchaseOrderId, o.Revision)).ShouldBe([(1000L, 7), (1001L, 4)], "in order id order");
+        posted.Orders[0].OpenLines.Select(l => (l.LineId, l.OpenQuantity)).ShouldBe([(11L, 5m), (10L, 20m)], "every line still open, in part order");
+        posted.Orders[1].OpenLines.ShouldBeEmpty("a received order has nothing open: Inventory closes it");
         posted.OccurredAt.ShouldBe(at);
     }
 

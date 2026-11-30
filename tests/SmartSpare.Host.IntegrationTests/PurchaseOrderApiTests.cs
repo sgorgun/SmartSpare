@@ -426,7 +426,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
 
         var revision = await database.ScalarAsync<int>("SELECT revision FROM procurement.purchase_order WHERE id = @id", ("id", order.Order.Id));
         (await database.ScalarAsync<string>(
-            "SELECT string_agg(((payload -> 'lines' -> 0 ->> 'remainingOpenQuantity')::numeric)::int || '@' || (payload -> 'orders' -> 0 ->> 'revision'), ', '"
+            "SELECT string_agg(coalesce(((payload -> 'orders' -> 0 -> 'openLines' -> 0 ->> 'openQuantity')::numeric)::int, 0) || '@' || (payload -> 'orders' -> 0 ->> 'revision'), ', '"
             + " ORDER BY (payload -> 'orders' -> 0 ->> 'revision')::int) FROM procurement.outbox_message"
             + " WHERE type LIKE '%.GoodsReceiptPosted,%' AND (payload -> 'orders' -> 0 ->> 'purchaseOrderId')::bigint = @id", ("id", order.Order.Id)))
             .ShouldBe($"25@{revision - 1}, 0@{revision}", "each receipt raises the revision, also when the status stays partially received");
