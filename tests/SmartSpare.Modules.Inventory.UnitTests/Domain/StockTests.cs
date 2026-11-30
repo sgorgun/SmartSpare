@@ -194,7 +194,9 @@ public sealed class StockTests
         var reason = Reason(AdjustmentReason.Out);
         reason.Archive(Now, User);
 
-        StockMovement.Adjust(1, 101, -1, 1, reason, null, User, Now).Error.Code.ShouldBe("SS500");
+        var error = StockMovement.Adjust(1, 101, -1, 1, reason, null, User, Now).Error;
+        error.Code.ShouldBe("SS500");
+        error.Description.ShouldBe($"The adjustment reason {reason.Code} is archived and cannot be chosen.");
     }
 
     private static AdjustmentReason Reason(string direction, bool requiresNote = false) =>

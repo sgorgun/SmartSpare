@@ -623,3 +623,18 @@
 +^SELECT m\.model_id, mm\.brand_id INTO v_model, v_brand FROM fleet\.service_order so
 +^v_brand smallint;$
 +^v_model integer;$
+
+# PR 7n1a (STAGE_7_PLAN 4.1, 14.9, 14.10): documents refuse archived references in the database too. One sentence for
+# the API and the database (util.raise_archived_reference, the twin of CatalogErrors.ArchivedReference); transfers refuse
+# an archived hub or part, stock adjustments an archived hub, part or reason. A trigger checks a reference only when a
+# write inserts or changes it (new writes only).
++\butil\.raise_archived_reference\b
++\binventory\.trg_transfer_order_warehouses_active\b
++\binventory\.trg_transfer_line_part_active\b
++\binventory\.trg_stock_adjustment_references_active\b
++^BEGIN IF NEW\.movement_type_code NOT IN \('ADJUSTMENT_IN', 'ADJUSTMENT_OUT'\) THEN RETURN NEW;$
++^BEGIN IF TG_OP = 'INSERT' OR NEW\.from_warehouse_id IS DISTINCT FROM OLD\.from_warehouse_id THEN SELECT w\.code INTO v_code FROM inventory\.warehouse w WHERE w\.id = NEW\.from_warehouse_id AND w\.is_archived;$
++^BEGIN IF TG_OP = 'INSERT' OR NEW\.part_id IS DISTINCT FROM OLD\.part_id THEN SELECT p\.oem_part_number INTO v_number FROM catalog\.part p WHERE p\.id = NEW\.part_id AND p\.is_archived;$
++^IF TG_OP = 'INSERT' OR NEW\.to_warehouse_id IS DISTINCT FROM OLD\.to_warehouse_id THEN SELECT w\.code INTO v_code FROM inventory\.warehouse w WHERE w\.id = NEW\.to_warehouse_id AND w\.is_archived;$
++^SELECT p\.oem_part_number INTO v_code FROM catalog\.part p WHERE p\.id = NEW\.part_id AND p\.is_archived;$
++^SELECT w\.code INTO v_code FROM inventory\.warehouse w WHERE w\.id = NEW\.warehouse_id AND w\.is_archived;$

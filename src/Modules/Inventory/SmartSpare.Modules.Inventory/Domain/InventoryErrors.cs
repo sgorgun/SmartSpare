@@ -1,5 +1,4 @@
 using SmartSpare.SharedKernel;
-using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Inventory.Domain;
 
@@ -40,8 +39,6 @@ internal static class InventoryErrors
         "Inventory.InvalidReasonDirection", "The direction is IN (surplus), OUT (shortage) or BOTH.");
 
     public static readonly Error ReasonNotFound = Error.NotFound("Inventory.ReasonNotFound", "The adjustment reason does not exist.");
-
-    public static readonly Error ReasonArchived = CatalogErrors.Archived("adjustment reason");
 
     public static readonly Error ReasonDirection = Error.BusinessRule(
         "Inventory.ReasonDirection", "This reason does not allow a correction in this direction (surplus or shortage).");

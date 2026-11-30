@@ -16,6 +16,7 @@ using SmartSpare.Modules.Inventory.Domain.Stock;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 using SmartSpare.Modules.Inventory.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Inventory.Features.Stock;
 
@@ -150,10 +151,20 @@ internal sealed class AdjustStockCommandHandler(
             return InventoryErrors.ReasonNotFound;
         }
 
-        var unitCost = await db.Set<Domain.Catalog.Part>().AsNoTracking().Where(p => p.Id == command.PartId).Select(p => p.UnitCost)
-            .SingleAsync(cancellationToken).ConfigureAwait(false);
+        // Plan 4.1: a new adjustment chooses an active hub and part (the reason is checked by Adjust), in the order of
+        // trg_stock_adjustment_references_active, which repeats the rule with the same sentence.
+        var warehouse = await db.Set<Domain.Catalog.Warehouse>().AsNoTracking().Where(w => w.Id == command.WarehouseId)
+            .Select(w => new ChosenReference("warehouse", w.Code, w.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false);
+        var part = await db.Set<Domain.Catalog.Part>().AsNoTracking().Where(p => p.Id == command.PartId)
+            .Select(p => new { p.Code, p.IsArchived, p.UnitCost }).SingleAsync(cancellationToken).ConfigureAwait(false);
+        var active = ActiveReferences.Require([warehouse, new ChosenReference("part", part.Code, part.IsArchived)]);
+        if (active.IsFailure)
+        {
+            return active.Error;
+        }
+
         var movement = StockMovement.Adjust(
-            command.WarehouseId, command.PartId, command.Quantity, unitCost, reason, command.Note,
+            command.WarehouseId, command.PartId, command.Quantity, part.UnitCost, reason, command.Note,
             user.UserId ?? throw new InvalidOperationException("A stock adjustment needs a signed-in user."), clock.GetUtcNow());
         if (movement.IsFailure)
         {
@@ -189,7 +200,8 @@ internal static class AdjustStockEndpoint
             .WithSummary("Posts a stock count correction in a hub.")
             .WithDescription(
                 "A positive quantity posts ADJUSTMENT_IN (surplus), a negative one ADJUSTMENT_OUT (shortage, scrap). The reason "
-                + "(GET /adjustment-reasons/lookup) must be active (422 SS500) and allow the direction (422 Inventory.ReasonDirection); "
+                + "(GET /adjustment-reasons/lookup) must be active and allow the direction (422 Inventory.ReasonDirection); an archived "
+                + "hub, part or reason is refused with 422 SS500 naming it, in the API and the database; "
                 + "a note is needed when the reason says so. A keeper may correct only the own hub (403, code SS302). A shortage larger than the available "
                 + "stock is refused by the ledger with 409, code SS200. Returns the movement id and the position after it. "
                 + "Permission Inventory.Stock.Adjust.")
@@ -204,7 +216,7 @@ internal static class AdjustStockEndpoint
             .WithRequestExample(new StockAdjustmentRequest(WarehouseId: 3, PartId: 1042, Quantity: -2, ReasonId: 2, Note: "Forklift damage, scrapped"))
             .WithResponseExample(StatusCodes.Status201Created, new StockAdjustmentResponse(884213, InventoryExamples.StockRow))
             .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem("ReasonId", "Choose an adjustment reason."))
-            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, InventoryExamples.Problem(InventoryErrors.ReasonDirection))
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, InventoryExamples.Problem(CatalogErrors.ArchivedReference("part", "AL38025")))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized)
             .WithResponseExample(StatusCodes.Status403Forbidden, InventoryExamples.Problem(InventoryErrors.NotYourWarehouse))
             .WithResponseExample(StatusCodes.Status404NotFound, InventoryExamples.Problem(InventoryErrors.StockPositionNotFound))

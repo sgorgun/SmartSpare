@@ -12,6 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
 
+- **Transfers and stock adjustments refuse archived references with SS500** (PR 7n1a, STAGE_7_PLAN 4.1).
+  `POST /api/v1/inventory/transfers` answers `422 SS500` for an archived source or destination hub and for an archived
+  part on a line; an archived part was `422 Inventory.UnknownPart` before, which now means only a part that does not
+  exist. `POST /api/v1/inventory/stock-adjustments` answers `422 SS500` for an archived hub or part too (an archived
+  reason already did). The detail names the record ("The part AL38025 is archived and cannot be chosen."). SQL writers
+  of `inventory.transfer_order`, `inventory.transfer_order_line` and adjustment rows of `inventory.stock_movement` get
+  the same SS500 and sentence from the new triggers. Only new writes are checked: an open transfer keeps its references.
+
 - **`fleet.maintenance_plan_part` is a view** (PR 7m2, STAGE_7_PLAN 4.3). It keeps its name and columns and sums the
   standard kits of the plan's service works (`fleet.maintenance_plan_work`, `fleet.service_work_part`). `app_write` can no
   longer insert, change or delete plan kit rows; plans stay reference data maintained by migrations and the demo data,
