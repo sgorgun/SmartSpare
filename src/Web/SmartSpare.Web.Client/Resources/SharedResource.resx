@@ -2490,4 +2490,7 @@
   <data name="NewOrder.NeedWorksOrParts" xml:space="preserve">
     <value>Add at least one service work or part for the repair.</value>
   </data>
+  <data name="Contacts.MaskedNote" xml:space="preserve">
+    <value>Contact details hidden: supplier contacts' personal data. Viewing them, or adding and changing contacts, requires the 'View supplier contact personal data' permission.</value>
+  </data>
 </root>

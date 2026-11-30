@@ -18,7 +18,7 @@ namespace SmartSpare.Web.Tests;
 /// <summary>
 /// The supplier screens (PR 7k3d): the supplier list on the catalogue components, contact persons with anonymisation,
 /// part suppliers with the primary supplier, the append-only price history with its correction hint (ADR 0030 amendment
-/// 2) and the default lead time.
+/// 2) and the default lead time; masked contacts offer no form without the personal-data permission (PR 7r1).
 /// </summary>
 public sealed class ProcurementPagesTests : ClientTestContext
 {
@@ -77,7 +77,7 @@ public sealed class ProcurementPagesTests : ClientTestContext
     [Fact]
     public void Anonymising_a_contact_asks_first_and_an_anonymised_contact_offers_no_editing()
     {
-        var panel = Render<SupplierContactsPanel>(p => p.Add(x => x.SupplierId, 1).Add(x => x.MayEdit, true));
+        var panel = Render<SupplierContactsPanel>(p => p.Add(x => x.SupplierId, 1).Add(x => x.MayEdit, true).Add(x => x.MayViewPersonalData, true));
         panel.WaitForAssertion(() => panel.FindAll("[data-testid=contact-row]").Count.ShouldBe(2));
         panel.FindAll("[data-testid=contact-edit]").ShouldHaveSingleItem("the anonymised contact has no edit");
         panel.FindAll("[data-testid=contact-anonymised]").ShouldHaveSingleItem();
@@ -90,9 +90,23 @@ public sealed class ProcurementPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void Masked_contacts_offer_no_form_and_say_why()
+    {
+        _procurement.MaskContacts = true;
+
+        var panel = Render<SupplierContactsPanel>(p => p.Add(x => x.SupplierId, 1).Add(x => x.MayEdit, true).Add(x => x.MayViewPersonalData, false));
+
+        panel.WaitForAssertion(() => panel.Find("[data-testid=contacts-masked]").TextContent.ShouldContain("'View supplier contact personal data'"));
+        panel.Find("[data-testid=contact-row]").TextContent.ShouldContain("A. M.");
+        panel.Find("[data-testid=contact-row]").TextContent.ShouldNotContain("anna@");
+        panel.FindAll("[data-testid=contact-edit]").ShouldBeEmpty("changing a contact needs the personal-data permission (STAGE_7_PLAN 14.7)");
+        panel.FindAll("[data-testid=contact-new]").ShouldBeEmpty("adding one too");
+    }
+
+    [Fact]
     public void A_contact_is_checked_with_the_shared_validator()
     {
-        var panel = Render<SupplierContactsPanel>(p => p.Add(x => x.SupplierId, 1).Add(x => x.MayEdit, true));
+        var panel = Render<SupplierContactsPanel>(p => p.Add(x => x.SupplierId, 1).Add(x => x.MayEdit, true).Add(x => x.MayViewPersonalData, true));
         panel.WaitForAssertion(() => panel.FindAll("[data-testid=contact-row]").Count.ShouldBe(2));
 
         panel.Find("[data-testid=contact-new]").Click();
@@ -214,12 +228,17 @@ public sealed class FakeProcurementClient() : ProcurementClient(new HttpClient()
 
     public List<(short Days, string Version)> PolicyChanges { get; } = [];
 
+    /// <summary>Answer the contacts as the server masks them without Procurement.Supplier.ViewPersonalData (STAGE_7_PLAN 14.7).</summary>
+    public bool MaskContacts { get; set; }
+
     public override Task<ApiResult<List<SupplierContactDto>>> ListContactsAsync(int supplierId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(ApiResult.Success(new List<SupplierContactDto>
-        {
-            new(11, supplierId, "Anna Muster", "Buyer", "anna@claas-parts.example", null, null, null, "3"),
-            new(12, supplierId, "Anonymised Contact", null, null, null, null, DateTimeOffset.UnixEpoch, "4"),
-        }));
+        Task.FromResult(ApiResult.Success(MaskContacts
+            ? new List<SupplierContactDto> { new(11, supplierId, "A. M.", null, null, null, null, null, "3", Masked: true) }
+            : new List<SupplierContactDto>
+            {
+                new(11, supplierId, "Anna Muster", "Buyer", "anna@claas-parts.example", null, null, null, "3"),
+                new(12, supplierId, "Anonymised Contact", null, null, null, null, DateTimeOffset.UnixEpoch, "4"),
+            }));
 
     public override Task<ApiResult<SupplierContactDto>> AddContactAsync(int supplierId, SupplierContactWrite request, CancellationToken cancellationToken = default)
     {

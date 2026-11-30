@@ -57,7 +57,7 @@
             </CatalogEditor>
             @if (_form.Id is { } id)
             {
-                <SupplierContactsPanel SupplierId="id" MayEdit="_mayEdit" />
+                <SupplierContactsPanel SupplierId="id" MayEdit="_mayEdit" MayViewPersonalData="_mayViewPersonalData" />
                 <ResponsiblesPanel Module="procurement" Segment="suppliers" Kind="supplier" RecordId="id" RecordName="@(_form.Name ?? string.Empty)" />
                 <SupplierPartsPanel SupplierId="id" Currency="@(_form.CurrencyCode ?? "EUR")" MayEdit="_mayEdit" />
             }
@@ -74,6 +74,7 @@
     private string? _notice;
     private bool _busy;
     private bool _mayEdit;
+    private bool _mayViewPersonalData;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -83,6 +84,7 @@
         if (AuthenticationState is not null)
         {
             _mayEdit = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Procurement.Supplier.Edit)).Succeeded;
+            _mayViewPersonalData = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Procurement.Supplier.ViewPersonalData)).Succeeded;
         }
     }
 

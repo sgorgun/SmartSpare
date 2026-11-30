@@ -5,10 +5,16 @@
 @inject ISnackbar Snackbar
 
 @* The contact persons of a supplier (ADR 0030 decision 7, PR 7k3d). They are personal data: anonymising erases them
-   for good, so it asks first, and an anonymised contact can no longer be changed. *@
+   for good, so it asks first, and an anonymised contact can no longer be changed. Without the personal-data permission the
+   server masks them (initials; job title, e-mail, phone and note hidden; STAGE_7_PLAN 14.7), and adding or changing one
+   needs that permission too, so the form is not offered (PR 7r1). *@
 <section aria-labelledby="@_headingId" class="mt-4" data-testid="contacts-panel">
     <MudText Typo="Typo.h6" HtmlTag="h2" id="@_headingId" Class="mb-1">@Text["Contacts.Title"]</MudText>
     <MudText Typo="Typo.body2" Class="mb-2">@Text["Contacts.Intro"]</MudText>
+    @if (_contacts.Any(c => c.Masked))
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2" Icon="@Icons.Material.Filled.VisibilityOff" data-testid="contacts-masked">@Text["Contacts.MaskedNote"]</MudAlert>
+    }
 
     @if (_error is not null)
     {
@@ -29,7 +35,7 @@
             @foreach (var contact in _contacts)
             {
                 var anonymised = contact.AnonymisedAt is not null;
-                <tr data-testid="contact-row">
+                <tr data-testid="contact-row" data-masked="@(contact.Masked ? "true" : "false")">
                     <td>@contact.FullName</td>
                     <td>@contact.JobTitle</td>
                     <td>@contact.Email</td>
@@ -41,7 +47,10 @@
                         }
                         else if (MayEdit)
                         {
-                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(contact)" data-testid="contact-edit">@Text["Contacts.Edit"]</MudButton>
+                            @if (MayWrite && !contact.Masked)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(contact)" data-testid="contact-edit">@Text["Contacts.Edit"]</MudButton>
+                            }
                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _confirm = contact" data-testid="contact-anonymise">@Text["Contacts.Anonymise"]</MudButton>
                         }
                     </td>
@@ -59,7 +68,7 @@
         </MudAlert>
     }
 
-    @if (MayEdit && _form is not null)
+    @if (MayWrite && _form is not null)
     {
         <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="contact-form">
             <MudGrid Spacing="2">
@@ -75,7 +84,7 @@
             </div>
         </MudPaper>
     }
-    else if (MayEdit)
+    else if (MayWrite)
     {
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="() => _form = new ContactForm()" Class="touch-target" data-testid="contact-new">@Text["Contacts.New"]</MudButton>
     }
@@ -95,6 +104,15 @@
     /// <summary>Whether the user may change contacts (UX only; the server checks Procurement.Supplier.Edit).</summary>
     [Parameter]
     public bool MayEdit { get; set; }
+
+    /// <summary>
+    /// Whether the user sees contacts unmasked (Procurement.Supplier.ViewPersonalData). Adding or changing a contact needs it
+    /// as well as <see cref="MayEdit"/> (STAGE_7_PLAN 14.7; the API and the database check the same).
+    /// </summary>
+    [Parameter]
+    public bool MayViewPersonalData { get; set; }
+
+    private bool MayWrite => MayEdit && MayViewPersonalData;
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
