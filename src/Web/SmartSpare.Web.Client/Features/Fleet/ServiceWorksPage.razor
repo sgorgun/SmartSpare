@@ -1,0 +1,278 @@
+@page "/fleet/service-works"
+@attribute [Authorize(Policy = Permissions.Fleet.ServiceWork.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Fleet
+@using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject CatalogClient Catalog
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+@inject IAuthorizationService Authorization
+
+@* The service work catalogue (STAGE_7_PLAN 3.5 and 4.3, PR 7m3b) on the shared catalogue components: operation code,
+   name, norm hours, the machines it applies to and its standard kit, saved in one write. A work converted from a plan
+   of an unknown kind is marked "norm hours need review" until someone saves it (owner decision, 30 November 2026). *@
+<PageTitle>@Text["ServiceWorks.Title"]</PageTitle>
+
+<FleetTabs />
+<CatalogPage @ref="_page" TItem="ServiceWorkDto" Route="@Route" Title="@Text["ServiceWorks.Title"]" Intro="@Text["ServiceWorks.Intro"]"
+             NewLabel="@Text["ServiceWorks.New"]" MayEdit="_mayEdit" OnEdit="StartEditAsync" HasCsv="true"
+             IdOf="w => w.Id" NameOf="w => w.Name" VersionOf="w => w.Version" IsArchivedOf="w => w.IsArchived">
+    <Columns>
+        <PropertyColumn T="ServiceWorkDto" TProperty="string" Property="w => w.Code" Title="@Text["ServiceWorks.Code"]" />
+        <PropertyColumn T="ServiceWorkDto" TProperty="string" Property="w => w.Name" Title="@Text["ServiceWorks.Name"]" />
+        <TemplateColumn T="ServiceWorkDto" Title="@Text["ServiceWorks.NormHours"]">
+            <CellTemplate>
+                <span data-testid="work-norm-hours">@Hours(context.Item.NormHours)</span>
+                @if (context.Item.NormHoursReview)
+                {
+                    <MudTooltip Text="@Text["ServiceWorks.ReviewNote"]">
+                        <span data-testid="work-review">
+                            <StatusChip Label="@Text["ServiceWorks.Review"]" Icon="@Icons.Material.Filled.RateReview" Color="Color.Warning" />
+                        </span>
+                    </MudTooltip>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn T="ServiceWorkDto" TProperty="string" Property="w => ScopeOf(w)" Title="@Text["ServiceWorks.AppliesTo"]" />
+        <PropertyColumn T="ServiceWorkDto" TProperty="string" Property="w => KitCount(w)" Title="@Text["ServiceWorks.Kit"]" />
+    </Columns>
+    <Editor>
+        @if (_form is not null)
+        {
+            <CatalogEditor Title="@(_form.Id is null ? Text["ServiceWorks.New"] : Text["ServiceWorks.Edit", _form.Code ?? string.Empty])"
+                           Error="@_formError" Notice="@_notice" Busy="_busy" OnSave="SaveAsync" OnCancel="() => _form = null">
+                @if (_form.Review)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3" data-testid="work-review-note">@Text["ServiceWorks.ReviewNote"]</MudAlert>
+                }
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="3">
+                        <MudTextField T="string" @bind-Value="_form.Code" Label="@Text["ServiceWorks.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      Disabled="_form.Id is not null" HelperText="@Text["ServiceWorks.CodeHelp"]" data-testid="work-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_form.Name" Label="@Text["ServiceWorks.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      data-testid="work-name" />
+                    </MudItem>
+                    <MudItem xs="12" sm="3">
+                        <MudNumericField T="decimal" @bind-Value="_form.NormHours" Label="@Text["ServiceWorks.NormHours"]" Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" Min="0.01m" Max="999.99m" Step="0.25m" HideSpinButtons="true" data-testid="work-norm-hours-input" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <MudRadioGroup T="string" @bind-Value="_form.Scope" aria-label="@Text["ServiceWorks.AppliesTo"]" data-testid="work-scope">
+                            <MudRadio T="string" Value="@AnyScope" Color="Color.Primary">@Text["ServiceWorks.Any"]</MudRadio>
+                            <MudRadio T="string" Value="@ModelScope" Color="Color.Primary">@Text["ServiceWorks.Model"]</MudRadio>
+                            <MudRadio T="string" Value="@BrandScope" Color="Color.Primary">@Text["ServiceWorks.Brand"]</MudRadio>
+                        </MudRadioGroup>
+                    </MudItem>
+                    <MudItem xs="12" sm="8">
+                        @if (_form.Scope == ModelScope)
+                        {
+                            <CatalogAutocomplete Route="api/v1/fleet/machine-models" Label="@Text["ServiceWorks.Model"]" @bind-Value="_form.Model" Required="true" TestId="work-model" />
+                        }
+                        else if (_form.Scope == BrandScope)
+                        {
+                            <CatalogAutocomplete Route="api/v1/inventory/brands" Label="@Text["ServiceWorks.Brand"]" @bind-Value="_form.Brand" Required="true" TestId="work-brand" />
+                        }
+                    </MudItem>
+                </MudGrid>
+
+                <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mt-3 mb-1">@Text["ServiceWorks.Kit"]</MudText>
+                <MudText Typo="Typo.body2" Class="mb-2">@Text["ServiceWorks.KitHelp"]</MudText>
+                @foreach (var line in _form.Kit)
+                {
+                    <div class="d-flex flex-wrap align-end gap-2 mb-1" data-testid="work-kit-line">
+                        <div class="flex-grow-1" style="min-width: 240px">
+                            <CatalogAutocomplete Route="api/v1/inventory/parts" Label="@Text["ServiceWorks.Part"]" @bind-Value="line.Part" TestId="work-kit-part" />
+                        </div>
+                        <div style="width: 120px">
+                            <MudNumericField T="decimal" @bind-Value="line.Quantity" Label="@Text["NewOrder.Quantity"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                             Min="0.001m" HideSpinButtons="true" data-testid="work-kit-quantity" />
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="() => _form.Kit.Remove(line)" aria-label="@Text["ServiceWorks.RemoveLine"].Value"
+                                       Class="mb-1" data-testid="work-kit-remove" />
+                    </div>
+                }
+                <MudButton OnClick="() => _form.Kit.Add(new KitRow())" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                           Class="touch-target mt-1" data-testid="work-kit-add">@Text["ServiceWorks.AddLine"]</MudButton>
+            </CatalogEditor>
+        }
+    </Editor>
+</CatalogPage>
+
+@code {
+    private const string Route = "api/v1/fleet/service-works";
+    private const string AnyScope = "any";
+    private const string ModelScope = "model";
+    private const string BrandScope = "brand";
+
+    private CatalogPage<ServiceWorkDto>? _page;
+    private WorkForm? _form;
+    private string? _formError;
+    private string? _notice;
+    private bool _busy;
+    private bool _mayEdit;
+    private Dictionary<short, BrandDto> _brands = [];
+    private Dictionary<int, MachineModelDto> _models = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _brands = await FleetNames.BrandsAsync(Catalog);
+        var models = await Catalog.ListAsync<MachineModelDto>("api/v1/fleet/machine-models", null, false, 1, CatalogLimits.MaxPageSize);
+        _models = models.IsSuccess ? models.Value!.Items.ToDictionary(m => m.Id) : [];
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthenticationState is not null)
+        {
+            _mayEdit = (await Authorization.AuthorizeAsync((await AuthenticationState).User, Permissions.Fleet.ServiceWork.Edit)).Succeeded;
+        }
+    }
+
+    private string ScopeOf(ServiceWorkDto work) => work switch
+    {
+        { ModelId: { } model } => _models.TryGetValue(model, out var m) ? $"{m.Code} · {m.Name}" : FleetNames.Unknown(model),
+        { BrandId: { } brand } => _brands.TryGetValue(brand, out var b) ? b.Name : FleetNames.Unknown(brand),
+        _ => Text["ServiceWorks.Any"],
+    };
+
+    private static string ScopeKind(ServiceWorkDto work)
+    {
+        if (work.ModelId is not null)
+        {
+            return ModelScope;
+        }
+
+        return work.BrandId is not null ? BrandScope : AnyScope;
+    }
+
+    private string KitCount(ServiceWorkDto work) => Text["ServiceWorks.KitCount", work.Kit.Count];
+
+    private static string Hours(decimal value) => value.ToString("0.##", CultureInfo.CurrentCulture) + " h";
+
+    private async Task StartEditAsync(ServiceWorkDto? work)
+    {
+        _formError = null;
+        _notice = null;
+        _form = work is null ? new WorkForm() : await FormOfAsync(work);
+    }
+
+    /// <summary>The form of a stored work: the pickers show code and name of its model, brand and kit parts.</summary>
+    private async Task<WorkForm> FormOfAsync(ServiceWorkDto work)
+    {
+        var form = new WorkForm
+        {
+            Id = work.Id,
+            Code = work.Code,
+            Name = work.Name,
+            NormHours = work.NormHours,
+            Review = work.NormHoursReview,
+            Version = work.Version,
+            Scope = ScopeKind(work),
+            Model = work.ModelId is { } model && _models.TryGetValue(model, out var m) ? new CatalogLookupItem(m.Id, m.Code, m.Name, null) : null,
+            Brand = work.BrandId is { } brand && _brands.TryGetValue(brand, out var b) ? new CatalogLookupItem(b.Id, b.Code, b.Name, null) : null,
+        };
+        foreach (var line in work.Kit)
+        {
+            var part = await Catalog.GetAsync<PartDto>("api/v1/inventory/parts", line.PartId);
+            form.Kit.Add(new KitRow
+            {
+                Part = part.IsSuccess
+                    ? new CatalogLookupItem(line.PartId, $"{part.Value!.BrandCode} {part.Value.OemPartNumber}", part.Value.Description, null)
+                    : new CatalogLookupItem(line.PartId, FleetNames.Unknown(line.PartId), FleetNames.Unknown(line.PartId), null),
+                Quantity = line.Quantity,
+            });
+        }
+
+        return form;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is not { } form)
+        {
+            return;
+        }
+
+        var body = form.ToWrite();
+        var validation = new ServiceWorkWriteValidator().Validate(body);
+        if (!validation.IsValid || form.Kit.Any(l => l.Part is null) || (form.Scope != AnyScope && body.ModelId is null && body.BrandId is null))
+        {
+            _formError = validation.IsValid ? Text["ServiceWorks.Incomplete"] : string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = form.Id is { } id
+            ? await Catalog.UpdateAsync<ServiceWorkWrite, ServiceWorkDto>(Route, id, body, form.Version!)
+            : await Catalog.CreateAsync<ServiceWorkWrite, ServiceWorkDto>(Route, body);
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            Snackbar.Add(Text["ServiceWorks.Saved", result.Value!.Code], Severity.Success);
+            _form = null;
+            await _page!.ReloadAsync();
+            return;
+        }
+
+        if (FleetNames.IsStale(result.Problem!) && form.Id is { } changedId && await Catalog.GetAsync<ServiceWorkDto>(Route, changedId) is { IsSuccess: true } current)
+        {
+            _form = await FormOfAsync(current.Value!);
+            _formError = null;
+            _notice = Text["Catalog.ChangedMeanwhile"];
+            return;
+        }
+
+        _formError = Messages.Describe(result.Problem!);
+    }
+
+    private sealed class WorkForm
+    {
+        public int? Id { get; init; }
+
+        public string? Code { get; set; }
+
+        public string? Name { get; set; }
+
+        public decimal NormHours { get; set; } = 1;
+
+        public bool Review { get; init; }
+
+        public string Scope { get; set; } = AnyScope;
+
+        public CatalogLookupItem? Model { get; set; }
+
+        public CatalogLookupItem? Brand { get; set; }
+
+        public List<KitRow> Kit { get; } = [];
+
+        public string? Version { get; init; }
+
+        public ServiceWorkWrite ToWrite() => new(
+            Code ?? string.Empty,
+            Name ?? string.Empty,
+            NormHours,
+            Scope == ModelScope ? (int?)Model?.Id : null,
+            Scope == BrandScope ? (short?)Brand?.Id : null,
+            [.. Kit.Where(l => l.Part is not null).Select(l => new ServiceWorkPartDto(l.Part!.Id, l.Quantity))]);
+    }
+
+    private sealed class KitRow
+    {
+        public CatalogLookupItem? Part { get; set; }
+
+        public decimal Quantity { get; set; } = 1;
+    }
+}
