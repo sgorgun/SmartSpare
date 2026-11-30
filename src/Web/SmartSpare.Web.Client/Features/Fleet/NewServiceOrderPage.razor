@@ -3,6 +3,8 @@
 @using System.Globalization
 @using SmartSpare.ApiContracts.Fleet
 @using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
 @inject IStringLocalizer<SharedResource> Text
 @inject FleetClient Fleet
 @inject InventoryClient Inventory
@@ -55,6 +57,24 @@
         }
         else
         {
+            @* PR 7m3b: a repair may name its service works; without parts below, its kit is the works' standard kits (STAGE_7_PLAN 4.3). *@
+            <div class="d-flex flex-wrap align-end mt-2 gap-2">
+                <div class="flex-grow-1" style="min-width: 240px">
+                    <CatalogAutocomplete Route="api/v1/fleet/service-works" Label="@Text["NewOrder.Work"]" @bind-Value="_work"
+                                         HelperText="@Text["NewOrder.WorkHelp"]" TestId="new-work" />
+                </div>
+                <MudButton OnClick="AddWork" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Class="touch-target mb-1"
+                           data-testid="new-add-work">@Text["NewOrder.AddWork"]</MudButton>
+            </div>
+            @if (_works.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-1 mt-2" data-testid="new-works">
+                    @foreach (var work in _works)
+                    {
+                        <MudChip T="string" OnClose="() => _works.Remove(work)" CloseIcon="@Icons.Material.Filled.Close" data-testid="new-work-chip">@work.Code · @work.Name</MudChip>
+                    }
+                </div>
+            }
             <div class="d-flex flex-wrap align-end mt-2 gap-2">
                 <div class="flex-grow-1" style="min-width: 240px">
                     <MudAutocomplete T="PartDto" @bind-Value="_part" SearchFunc="SearchPartsAsync"
@@ -107,6 +127,8 @@
     private const InputMode DecimalInput = InputMode.@decimal;
 
     private readonly List<(PartDto Part, decimal Quantity)> _lines = [];
+    private readonly List<CatalogLookupItem> _works = [];
+    private CatalogLookupItem? _work;
     private MachineSummary? _machineSummary;
     private MachineDetails? _machine;
     private bool _repair;
@@ -172,6 +194,35 @@
         _problem = null;
     }
 
+    /// <summary>A repair: its works and, if any, its own parts; the server takes the works' kits when no parts are given.</summary>
+    private CreateServiceOrderRequest RepairRequest(long machineId)
+    {
+        List<CreateServiceOrderLine>? lines = null;
+        if (_lines.Count > 0)
+        {
+            lines = [.. _lines.Select(l => new CreateServiceOrderLine(l.Part.Id, l.Quantity))];
+        }
+
+        List<int>? works = null;
+        if (_works.Count > 0)
+        {
+            works = [.. _works.Select(w => (int)w.Id)];
+        }
+
+        return new CreateServiceOrderRequest(machineId, Lines: lines, ServiceWorkIds: works);
+    }
+
+    private void AddWork()
+    {
+        _problem = null;
+        if (_work is { } work && _works.TrueForAll(w => w.Id != work.Id))
+        {
+            _works.Add(work);
+        }
+
+        _work = null;
+    }
+
     private void AddLine()
     {
         _problem = null;
@@ -200,13 +251,11 @@
             return;
         }
 
-        var request = _repair
-            ? new CreateServiceOrderRequest(_machine.Machine.Id, Lines: [.. _lines.Select(l => new CreateServiceOrderLine(l.Part.Id, l.Quantity))])
-            : new CreateServiceOrderRequest(_machine.Machine.Id, MaintenancePlanId: _planId);
+        var request = _repair ? RepairRequest(_machine.Machine.Id) : new CreateServiceOrderRequest(_machine.Machine.Id, MaintenancePlanId: _planId);
         var invalid = new CreateServiceOrderRequestValidator().Validate(request);
         if (!invalid.IsValid)
         {
-            _problem = Text[_repair ? "NewOrder.NeedParts" : "NewOrder.NeedPlan"].Value;
+            _problem = Text[_repair ? "NewOrder.NeedWorksOrParts" : "NewOrder.NeedPlan"].Value;
             return;
         }
 

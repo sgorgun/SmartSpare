@@ -10,6 +10,8 @@ using SmartSpare.ApiContracts.Fleet;
 using SmartSpare.Web.Client.Features.Fleet;
 using SmartSpare.Web.Client.Features.Inventory;
 using SmartSpare.Web.Client.Http;
+using SmartSpare.ApiContracts.MasterData;
+using SmartSpare.Web.Client.Features.MasterData;
 
 namespace SmartSpare.Web.Tests;
 
@@ -28,12 +30,15 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
 
     private readonly FakeWarehouses _inventory = new();
 
+    private readonly FakeWorkLookup _catalog = new();
+
     private readonly FakeTimeProvider _time = new(Now);
 
     public ServiceOrderPagesTests()
     {
         Services.AddScoped<FleetClient>(_ => _fleet);
         Services.AddScoped<InventoryClient>(_ => _inventory);
+        Services.AddScoped<CatalogClient>(_ => _catalog);   // PR 7m3b: the repair form picks service works
         Services.AddSingleton<TimeProvider>(_time);
         Services.AddLogging();
         Services.AddPermissionAuthorization();
@@ -278,7 +283,7 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
     }
 
     [Fact]
-    public void A_repair_without_parts_is_refused_before_anything_is_sent()
+    public void A_repair_without_works_or_parts_is_refused_before_anything_is_sent()
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo("fleet/service-orders/new?machineId=7");
         var page = Render<NewServiceOrderPage>();
@@ -287,7 +292,7 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.Find("input[data-testid=kind-repair]").Click();
         page.WaitForElement("[data-testid=new-create]").Click();
 
-        page.WaitForAssertion(() => page.Find("[data-testid=new-error]").TextContent.ShouldBe("Add at least one part to the repair."));
+        page.WaitForAssertion(() => page.Find("[data-testid=new-error]").TextContent.ShouldBe("Add at least one service work or part for the repair."));
         _fleet.Created.ShouldBeEmpty();
     }
 
@@ -360,6 +365,24 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
         page.FindAll("[data-testid=action-editLines]").ShouldBeEmpty();
     }
 
+    /// <summary>PR 7m3b: the order shows its service works with the norm hours of the day it was drafted, and their total.</summary>
+    [Fact]
+    public void The_order_shows_its_works_with_norm_hours_and_their_total()
+    {
+        var order = FakeFleetClient.Order(ServiceOrderStatuses.Draft, KitStatuses.Reserved, []);
+        _fleet.OrderAnswers.Enqueue(ApiResult.Success(order with
+        {
+            Order = order.Order with { TotalNormHours = 3.25m },
+            Works = [new WorkLine(12, "PLAN-12", "Engine service", 2.5m), new WorkLine(80, "INSP-PRESEASON", "Pre-season inspection", 0.75m)],
+        }));
+
+        var page = RenderOrder();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=order-works]").TextContent.ShouldContain("PLAN-12 · Engine service"));
+        page.Find("[data-testid=order-works]").TextContent.ShouldContain("0.75 h");
+        page.Find("[data-testid=order-total-norm-hours]").TextContent.ShouldBe("3.25 h");
+    }
+
     private IRenderedComponent<ServiceOrderPage> RenderOrder() =>
         Render<ServiceOrderPage>(p => p.Add(x => x.Id, 501L).AddCascadingValue(State(User("engineer", AppRoles.ServiceEngineer))));
 }
@@ -393,4 +416,13 @@ public sealed class KitRefreshTests
     [Fact]
     public void A_cancelled_order_is_never_pending() =>
         KitRefresh.Pending(FakeFleetClient.Order(ServiceOrderStatuses.Cancelled, KitStatuses.Released, []), Now).ShouldBeFalse();
+}
+
+/// <summary>A <see cref="CatalogClient"/> whose service work lookup offers two works (PR 7m3b).</summary>
+public sealed class FakeWorkLookup() : CatalogClient(new HttpClient())
+{
+    public override Task<ApiResult<List<CatalogLookupItem>>> LookupAsync(string route, string? search, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success(route == "api/v1/fleet/service-works"
+            ? new List<CatalogLookupItem> { new(12, "ENG-OIL", "Engine oil change", null), new(13, "INSP-PRESEASON", "Pre-season inspection", null) }
+            : []));
 }

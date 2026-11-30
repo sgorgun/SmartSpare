@@ -2388,4 +2388,94 @@
   <data name="MachineEditor.Reload" xml:space="preserve">
     <value>Reload</value>
   </data>
+  <data name="Fleet.Tab.ServiceWorks" xml:space="preserve">
+    <value>Service works</value>
+  </data>
+  <data name="ServiceWorks.Title" xml:space="preserve">
+    <value>Service works</value>
+  </data>
+  <data name="ServiceWorks.Intro" xml:space="preserve">
+    <value>Operations of maintenance plans and repairs, with norm hours and a standard kit. A changed kit applies to the next service orders, never to existing ones. A work that active plans use cannot be archived.</value>
+  </data>
+  <data name="ServiceWorks.New" xml:space="preserve">
+    <value>New service work</value>
+  </data>
+  <data name="ServiceWorks.Edit" xml:space="preserve">
+    <value>Edit service work {0}</value>
+  </data>
+  <data name="ServiceWorks.Code" xml:space="preserve">
+    <value>Operation code</value>
+  </data>
+  <data name="ServiceWorks.CodeHelp" xml:space="preserve">
+    <value>2 to 20 capital letters, digits or hyphens, e.g. ENG-OIL.</value>
+  </data>
+  <data name="ServiceWorks.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="ServiceWorks.NormHours" xml:space="preserve">
+    <value>Norm hours</value>
+  </data>
+  <data name="ServiceWorks.Review" xml:space="preserve">
+    <value>Norm hours need review</value>
+  </data>
+  <data name="ServiceWorks.ReviewNote" xml:space="preserve">
+    <value>Norm hours need review: this work was converted from a maintenance plan whose norm hours were not known, so the value is a placeholder. Check it and save the work to confirm it.</value>
+  </data>
+  <data name="ServiceWorks.AppliesTo" xml:space="preserve">
+    <value>Applies to</value>
+  </data>
+  <data name="ServiceWorks.Any" xml:space="preserve">
+    <value>Any machine</value>
+  </data>
+  <data name="ServiceWorks.Model" xml:space="preserve">
+    <value>Machine model</value>
+  </data>
+  <data name="ServiceWorks.Brand" xml:space="preserve">
+    <value>Brand</value>
+  </data>
+  <data name="ServiceWorks.Kit" xml:space="preserve">
+    <value>Standard kit</value>
+  </data>
+  <data name="ServiceWorks.KitCount" xml:space="preserve">
+    <value>{0} part(s)</value>
+  </data>
+  <data name="ServiceWorks.KitHelp" xml:space="preserve">
+    <value>The parts every order of this work needs; each part once, active parts only.</value>
+  </data>
+  <data name="ServiceWorks.Part" xml:space="preserve">
+    <value>Part</value>
+  </data>
+  <data name="ServiceWorks.AddLine" xml:space="preserve">
+    <value>Add part</value>
+  </data>
+  <data name="ServiceWorks.RemoveLine" xml:space="preserve">
+    <value>Remove this part</value>
+  </data>
+  <data name="ServiceWorks.Incomplete" xml:space="preserve">
+    <value>Choose a part for every kit line, and the model or brand the work applies to.</value>
+  </data>
+  <data name="ServiceWorks.Saved" xml:space="preserve">
+    <value>Saved the service work {0}.</value>
+  </data>
+  <data name="Order.Works" xml:space="preserve">
+    <value>Service works</value>
+  </data>
+  <data name="Order.NormHours" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="Order.TotalNormHours" xml:space="preserve">
+    <value>Total norm hours</value>
+  </data>
+  <data name="NewOrder.Work" xml:space="preserve">
+    <value>Service work</value>
+  </data>
+  <data name="NewOrder.WorkHelp" xml:space="preserve">
+    <value>Without parts below, the repair's kit is the standard kits of its works.</value>
+  </data>
+  <data name="NewOrder.AddWork" xml:space="preserve">
+    <value>Add work</value>
+  </data>
+  <data name="NewOrder.NeedWorksOrParts" xml:space="preserve">
+    <value>Add at least one service work or part for the repair.</value>
+  </data>
 </root>
