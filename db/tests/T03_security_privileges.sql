@@ -452,9 +452,10 @@ INSERT INTO fleet.service_work (code, name, norm_hours, brand_id)
 SELECT 'T03-FOREIGN', 'T03 work of another brand', 1.00, min(b.id) FROM catalog.brand b WHERE b.id <> (SELECT brand_id FROM t03_order) AND NOT b.is_archived;
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+SELECT pg_temp.expect_error_containing($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'T03-ARCH'$$,
-                            'SS500', 'PR 7m3a: an archived service work cannot join an order, in the database too');
+                            'SS500', 'The service work T03-ARCH is archived and cannot be chosen.',
+                            'PR 7m3a, 7n1b: an archived service work cannot join an order, in the database too, in the API''s words');
 SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'T03-FOREIGN'$$,
                             'SS500', 'PR 7m3a: a service work for another brand than the machine''s cannot join its order, in the database too');
@@ -462,6 +463,27 @@ SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'INSP-PRESEASON'$$,
                             'SS301', 'PR 7m3a: recording an order''s works needs Fleet.ServiceOrder.Create in the database');
+
+-- PR 7n1b (plan 4.1, 14.10): service orders refuse a decommissioned machine, an archived customer and an inactive part
+-- in the database too, in the API's words; the drafting function and the demo data (the table owner) are exempt.
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO fleet.service_order_line (service_order_id, part_id, qty_required) VALUES ((SELECT id FROM t03_order), -7305, 1)$$,
+    'SS500', 'The part T03-INACTIVE is archived and cannot be chosen.',
+    'PR 7n1b: a service-order line cannot use a part that Fleet''s copy marks inactive, in the database too');
+UPDATE fleet.machine SET is_archived = true, archived_at = now() WHERE id = (SELECT id FROM t03_machine);
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO fleet.service_order (machine_id, warehouse_id) SELECT id, home_warehouse_id FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)$$,
+    'SS102', 'The machine is decommissioned: it takes no readings or service orders. Restore it first.',
+    'PR 7n1b (12.1): a decommissioned machine gets no service order in the database either, not only in the API');
+UPDATE fleet.machine SET is_archived = false, archived_at = NULL, archived_by = NULL WHERE id = (SELECT id FROM t03_machine);
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE fleet.customer SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT customer_id FROM fleet.machine WHERE status <> 'decommissioned' ORDER BY id LIMIT 1)$$,
+    'SS501', 'machine', 'Owner decision (30 Nov, 14.10): a customer with machines in service cannot be archived, whoever writes it');
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM fleet.machine m JOIN fleet.customer c ON c.id = m.customer_id
+                              WHERE c.is_archived AND m.status <> 'decommissioned'),
+                  'Owner decision (30 Nov, 14.10): an archived customer has only decommissioned machines, so readings and drafts are refused through the machine');
 
 -- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
 -- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.

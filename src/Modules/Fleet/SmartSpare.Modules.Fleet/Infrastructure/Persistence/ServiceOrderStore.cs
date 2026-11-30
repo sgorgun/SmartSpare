@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSpare.Modules.Fleet.Domain.Customers;
 using SmartSpare.Modules.Fleet.Domain.Machines;
 using SmartSpare.Modules.Fleet.Domain.Maintenance;
 using SmartSpare.Modules.Fleet.Domain.ServiceOrders;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence;
 
@@ -46,10 +48,15 @@ internal sealed class ServiceOrderStore(FleetDbContext db)
     public void AddWorks(long orderId, IEnumerable<ServiceWork> works) =>
         db.AddRange(works.Select(w => new ServiceOrderWork { ServiceOrderId = orderId, ServiceWorkId = w.Id, NormHours = w.NormHours }));
 
-    /// <summary>The ids among <paramref name="partIds"/> that are active parts of Fleet's catalogue copy.</summary>
-    public async Task<IReadOnlySet<long>> ActivePartsAsync(IReadOnlyCollection<long> partIds, CancellationToken cancellationToken) =>
-        (await db.Set<PartSnapshot>().AsNoTracking().Where(p => partIds.Contains(p.PartId) && p.IsActive).Select(p => p.PartId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+    /// <summary>The parts among <paramref name="partIds"/> that Fleet's catalogue copy knows, with their OEM number and archive state.</summary>
+    public async Task<IReadOnlyDictionary<long, ChosenReference>> PartReferencesAsync(IReadOnlyCollection<long> partIds, CancellationToken cancellationToken) =>
+        await db.Set<PartSnapshot>().AsNoTracking().Where(p => partIds.Contains(p.PartId))
+            .ToDictionaryAsync(p => p.PartId, p => new ChosenReference("part", p.OemPartNumber, !p.IsActive), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The customer of a machine as a chosen reference: its code (never the name, which is personal data) and archive state.</summary>
+    public Task<ChosenReference> CustomerAsync(long customerId, CancellationToken cancellationToken) =>
+        db.Set<Customer>().AsNoTracking().Where(c => c.Id == customerId)
+            .Select(c => new ChosenReference("customer", c.Code, c.IsArchived)).SingleAsync(cancellationToken);
 
     /// <summary><c>fleet.create_service_order_draft</c>: the order and its kit from the plan, at threshold <paramref name="due"/>.</summary>
     public async Task<long> DraftFromPlanAsync(long machineId, int planId, decimal due, CancellationToken cancellationToken) =>

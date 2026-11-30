@@ -16,6 +16,7 @@ using SmartSpare.Modules.Fleet.Domain.ServiceOrders;
 using SmartSpare.Modules.Fleet.Infrastructure.Persistence;
 using SmartSpare.Modules.Fleet.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Fleet.Features.ServiceOrders;
 
@@ -76,6 +77,13 @@ internal sealed class CreateServiceOrderCommandHandler(
             return FleetErrors.HubArchived;
         }
 
+        // Plan 4.1, 14.10: the machine's customer must be active; trg_service_order_machine_active repeats both rules.
+        var customer = await store.CustomerAsync(machine.CustomerId, cancellationToken).ConfigureAwait(false);
+        if (OrderReferences.CheckMachine(machine.InService, customer) is { } refusedMachine)
+        {
+            return refusedMachine;
+        }
+
         long orderId;
         if (request.MaintenancePlanId is { } planId)
         {
@@ -111,10 +119,11 @@ internal sealed class CreateServiceOrderCommandHandler(
             IReadOnlyList<ServiceOrderLineDraft> lines = request.Lines is { Count: > 0 } given
                 ? [.. given.Select(l => new ServiceOrderLineDraft(l.PartId, l.Quantity))]
                 : RepairWorks.Kit(works);
-            var active = await store.ActivePartsAsync([.. lines.Select(l => l.PartId)], cancellationToken).ConfigureAwait(false);
-            if (lines.Any(l => !active.Contains(l.PartId)))
+            var partIds = lines.Select(l => l.PartId).ToList();
+            var parts = await store.PartReferencesAsync(partIds, cancellationToken).ConfigureAwait(false);
+            if (OrderReferences.CheckParts(partIds, parts) is { } refusedPart)
             {
-                return FleetErrors.UnknownPart;
+                return refusedPart;
             }
 
             var repair = ServiceOrder.DraftRepair(machine.Id, machine.HomeWarehouseId, machine.CurrentEngineHours, user.UserId ?? Guid.Empty, lines);
@@ -298,10 +307,11 @@ internal sealed class ChangeServiceOrderLinesCommandHandler(ServiceOrderStore st
         var newParts = command.Lines.Select(l => l.PartId).Where(p => !current.Contains(p)).ToList();
         if (newParts.Count > 0)
         {
-            var active = await store.ActivePartsAsync(newParts, cancellationToken).ConfigureAwait(false);
-            if (newParts.Any(p => !active.Contains(p)))
+            // New writes only (14.9): parts the order already has keep working; added parts must be active.
+            var parts = await store.PartReferencesAsync(newParts, cancellationToken).ConfigureAwait(false);
+            if (OrderReferences.CheckParts(newParts, parts) is { } refusedPart)
             {
-                return FleetErrors.UnknownPart;
+                return refusedPart;
             }
         }
 
@@ -396,7 +406,9 @@ internal static class ServiceOrderEndpoints
                 + "(404 Fleet.ServiceWorkNotFound), be active (422 SS500) and apply to the machine's model or brand, or to any machine "
                 + "(422 Fleet.ServiceWorkNotApplicable); the order keeps them with today's norm hours, and without lines its kit is the "
                 + "sum of their standard kits (STAGE_7_PLAN 4.3). Parts come from Fleet's catalogue copy (422 Fleet.UnknownPart "
-                + "otherwise). Either way the order starts as a draft whose kit Inventory reserves right after "
+                + "otherwise; an inactive part 422 SS500 naming it). A decommissioned machine gets no order (422 SS102) and an archived "
+                + "customer none either (422 SS500); the database refuses both too. Either way the order starts as a draft whose kit "
+                + "Inventory reserves right after "
                 + "(kitStatus reserving). A machine whose home hub is archived in Inventory gets no new order (422 SS500, checked "
                 + "against Fleet's warehouse copy and again by the database). Permission Fleet.ServiceOrder.Create, the roles of "
                 + "fleet.create_service_order_draft.")
@@ -503,7 +515,8 @@ internal static class ServiceOrderEndpoints
                 + "parts are added and reserved; a part whose quantity changed is replaced by a new line, released and reserved again. "
                 + "With new lines the kit is reserving again (kitStatus reserving; an order that was partsReserved returns to draft). "
                 + "Sending the same kit again changes nothing. A repair keeps at least one line (400 Fleet.NoLines); a planned "
-                + "service may lose all. Each part once (400), parts must be active in the catalogue (422 Fleet.UnknownPart). Once "
+                + "service may lose all. Each part once (400), parts must be in the catalogue (422 Fleet.UnknownPart), and an added part must be active (422 SS500 naming it, in the "
+                + "API and the database; parts the order already has stay). Once "
                 + "the work has started, completed or cancelled the kit is fixed: 409 with code SS300. Permission Fleet.ServiceOrder.Edit.")
             .Accepts<ChangeServiceOrderLinesRequest>("application/json")
             .Produces<ServiceOrderDetails>()
@@ -520,7 +533,7 @@ internal static class ServiceOrderEndpoints
             .WithResponseExample(StatusCodes.Status403Forbidden, FleetExamples.Forbidden)
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(FleetErrors.ServiceOrderNotFound))
             .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(FleetErrors.InvalidTransition(ServiceOrderStatus.InProgress, "changed")))
-            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OpenApiConventions.Problem(FleetErrors.UnknownPart));
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OpenApiConventions.Problem(CatalogErrors.ArchivedReference("part", "RE504836")));
 
         group.MapPost("/service-orders/{id:long}/cancel", async (
                 [Description("Service order id.")] long id,

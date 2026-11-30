@@ -36,6 +36,7 @@ public sealed class RepairWorksTests
 
         RepairWorks.Check([1, 7], [archived], Model, Brand).ShouldBe(RepairWorks.NotFound);
         RepairWorks.Check([1], [archived], Model, Brand)!.Code.ShouldBe("SS500", "archived before out of scope");
+        RepairWorks.Check([1], [archived], Model, Brand)!.Description.ShouldBe("The service work W-1 is archived and cannot be chosen.");
         RepairWorks.Check([2], [Work(2, null, 3)], Model, Brand).ShouldBe(RepairWorks.NotApplicable);
     }
 

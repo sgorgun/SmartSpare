@@ -64,7 +64,7 @@ internal static class FleetErrors
         "Fleet.ServiceOrderExists", "The plan already has an open service order for this machine.");
 
     public static readonly Error UnknownPart = Error.BusinessRule(
-        "Fleet.UnknownPart", "A part of the repair is not an active part of the catalogue.");
+        "Fleet.UnknownPart", "A part of the order is not in the catalogue.");
 
     public static readonly Error MaintenancePlanNotFound = Error.NotFound(
         "Fleet.MaintenancePlanNotFound", "The maintenance plan does not exist or does not belong to the machine's model.");

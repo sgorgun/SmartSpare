@@ -638,3 +638,12 @@
 +^IF TG_OP = 'INSERT' OR NEW\.to_warehouse_id IS DISTINCT FROM OLD\.to_warehouse_id THEN SELECT w\.code INTO v_code FROM inventory\.warehouse w WHERE w\.id = NEW\.to_warehouse_id AND w\.is_archived;$
 +^SELECT p\.oem_part_number INTO v_code FROM catalog\.part p WHERE p\.id = NEW\.part_id AND p\.is_archived;$
 +^SELECT w\.code INTO v_code FROM inventory\.warehouse w WHERE w\.id = NEW\.warehouse_id AND w\.is_archived;$
+
+# PR 7n1b (STAGE_7_PLAN 4.1, 14.10; 12.1): service orders refuse a decommissioned machine (SS102, only the API did
+# before) and an archived customer (SS500); lines refuse a part that Fleet's copy marks inactive (SS500; a part missing
+# from the copy passes, Inventory checks the real part). Both triggers exempt the table owner (the drafting function).
++\bfleet\.trg_service_order_machine_active\b
++\bfleet\.trg_service_order_line_part_active\b
++^IF NOT FOUND THEN RETURN NEW;   \-\- the FK reports a missing machine END IF;$
++^IF TG_OP = 'INSERT' OR NEW\.machine_id IS DISTINCT FROM OLD\.machine_id THEN SELECT m\.status, c\.customer_code, c\.is_archived AS customer_archived INTO v_machine FROM fleet\.machine m JOIN fleet\.customer c ON c\.id = m\.customer_id WHERE m\.id = NEW\.machine_id;$
++^IF v_machine\.status = 'decommissioned' THEN RAISE EXCEPTION 'The machine is decommissioned: it takes no readings or service orders\. Restore it first\.' USING ERRCODE = 'SS102';$
