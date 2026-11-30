@@ -20,21 +20,9 @@ internal sealed class PurchaseOrderReleasedConsumer(InventoryDbContext db) : IIn
     public Task Handle(PurchaseOrderReleased integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
-        return db.Database.ExecuteSqlRawAsync(
-            "SELECT inventory.apply_purchase_order_released(@occurred_at, @id, @number, @supplier, @warehouse, @expected, @revision, @lines, @parts, @open)",
-            [
-                new NpgsqlParameter<DateTimeOffset>("occurred_at", integrationEvent.OccurredAt),
-                new NpgsqlParameter<long>("id", integrationEvent.PurchaseOrderId),
-                new NpgsqlParameter<string>("number", integrationEvent.Number),
-                new NpgsqlParameter<int>("supplier", integrationEvent.SupplierId),
-                new NpgsqlParameter<short>("warehouse", integrationEvent.WarehouseId),
-                new NpgsqlParameter("expected", NpgsqlTypes.NpgsqlDbType.Date) { Value = (object?)integrationEvent.ExpectedArrivalDate ?? DBNull.Value },
-                new NpgsqlParameter<int>("revision", integrationEvent.Revision),
-                new NpgsqlParameter<long[]>("lines", [.. integrationEvent.Lines.Select(l => l.LineId)]),
-                new NpgsqlParameter<long[]>("parts", [.. integrationEvent.Lines.Select(l => l.PartId)]),
-                new NpgsqlParameter<decimal[]>("open", [.. integrationEvent.Lines.Select(l => l.OpenQuantity)]),
-            ],
-            cancellationToken);
+        return ExpectedReceiptRelease.ApplyAsync(
+            db, integrationEvent.OccurredAt, integrationEvent.PurchaseOrderId, integrationEvent.Number, integrationEvent.SupplierId,
+            integrationEvent.WarehouseId, integrationEvent.ExpectedArrivalDate, integrationEvent.Revision, integrationEvent.Lines, cancellationToken);
     }
 }
 
@@ -75,6 +63,29 @@ internal static class ExpectedReceiptClosure
                 new NpgsqlParameter<long>("id", purchaseOrderId),
                 new NpgsqlParameter<string>("number", number),
                 new NpgsqlParameter<int>("revision", revision),
+            ],
+            cancellationToken);
+}
+
+/// <summary><c>inventory.apply_purchase_order_released</c>: the order's open lines replace its expected receipts if the revision is newer.</summary>
+internal static class ExpectedReceiptRelease
+{
+    public static Task ApplyAsync(
+        InventoryDbContext db, DateTimeOffset occurredAt, long purchaseOrderId, string number, int supplierId, short warehouseId,
+        DateOnly? expectedArrivalDate, int revision, IReadOnlyList<PurchaseOrderOpenLine> lines, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync(
+            "SELECT inventory.apply_purchase_order_released(@occurred_at, @id, @number, @supplier, @warehouse, @expected, @revision, @lines, @parts, @open)",
+            [
+                new NpgsqlParameter<DateTimeOffset>("occurred_at", occurredAt),
+                new NpgsqlParameter<long>("id", purchaseOrderId),
+                new NpgsqlParameter<string>("number", number),
+                new NpgsqlParameter<int>("supplier", supplierId),
+                new NpgsqlParameter<short>("warehouse", warehouseId),
+                new NpgsqlParameter("expected", NpgsqlTypes.NpgsqlDbType.Date) { Value = (object?)expectedArrivalDate ?? DBNull.Value },
+                new NpgsqlParameter<int>("revision", revision),
+                new NpgsqlParameter<long[]>("lines", [.. lines.Select(l => l.LineId)]),
+                new NpgsqlParameter<long[]>("parts", [.. lines.Select(l => l.PartId)]),
+                new NpgsqlParameter<decimal[]>("open", [.. lines.Select(l => l.OpenQuantity)]),
             ],
             cancellationToken);
 }

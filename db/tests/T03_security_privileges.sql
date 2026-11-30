@@ -203,6 +203,15 @@ SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                   = ARRAY['audit.v_audit_log_masked', 'forecast.v_recommendation_explained', 'mart.v_data_quality'],
                   'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit view and one TRANSITIONAL view');
 
+-- PR 7q2 (MODULE_MAPPING X12, ADR 0031 decision 8): no Procurement function writes another module's schema; the goods
+-- receipt reaches Inventory's stock only through GoodsReceiptPosted.
+SELECT pg_temp.ok((SELECT coalesce(string_agg(p.proname, ', '), '') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = 'procurement' AND p.prosrc ~* '(insert\s+into|update|delete\s+from)\s+(inventory|catalog|fleet|iam|forecast)\.') = '',
+                  'PR 7q2 (X12): no Procurement function writes another module''s schema');
+SELECT pg_temp.expect_denied($$INSERT INTO inventory.goods_receipt_posting (goods_receipt_line_id, goods_receipt_id, receipt_number, purchase_order_line_id,
+                                 warehouse_id, part_id, quantity, unit_cost, movement_occurred_at) VALUES (-1, -1, 'GR-2099-000001', -1, 1, 1, 1, 1, now())$$,
+                             'PR 7q2: the posting table is written only by inventory.post_goods_receipt');
+
 -- PR 7j2 (plan 12.2): warehouses on the catalogue mechanism. A new warehouse is writable only with "any hub"
 -- (Organisation.Scope.AllHubs) until a keeper is assigned; the code is fixed for everyone; archiving is refused in the
 -- database for the API's reasons; an archived hub with open Fleet references shows in the detection view.

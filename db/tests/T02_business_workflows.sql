@@ -331,6 +331,34 @@ SELECT pg_temp.expect_error(
     'SS503', 'PR 7q1 (ADR 0031): a posted goods receipt is final, for the owner too');
 SELECT pg_temp.ok(EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'GOODS_RECEIPT_ERROR' AND direction = 'BOTH' AND requires_note AND NOT is_archived),
                   'PR 7q1 (ADR 0031): a wrong receipt is corrected by an adjustment with the reason GOODS_RECEIPT_ERROR, seeded everywhere');
+-- PR 7q2 (ADR 0031 decision 7): Inventory posts the receipt from GoodsReceiptPosted, one RECEIPT_PO per receipt line,
+-- guaranteed by the key of inventory.goods_receipt_posting; a redelivery under another message id moves nothing.
+CREATE TEMP TABLE t_gr_stock AS
+SELECT coalesce((SELECT b.on_hand_qty FROM inventory.stock_balance b JOIN procurement.goods_receipt_line l ON l.part_id = b.part_id
+                 WHERE l.goods_receipt_id = (SELECT id FROM t_gr_id) AND b.warehouse_id = (SELECT warehouse_id FROM t_gr)), 0) AS before;
+CREATE TEMP TABLE t_gr_post (round int, moved int);
+INSERT INTO t_gr_post
+SELECT 1, inventory.post_goods_receipt(gr.received_at, gr.id, gr.number, gr.warehouse_id, array_agg(l.id), array_agg(l.purchase_order_line_id),
+                                       array_agg(l.part_id), array_agg(l.quantity), array_agg(l.unit_cost))
+FROM procurement.goods_receipt gr JOIN procurement.goods_receipt_line l ON l.goods_receipt_id = gr.id WHERE gr.id = (SELECT id FROM t_gr_id) GROUP BY gr.id;
+INSERT INTO t_gr_post
+SELECT 2, inventory.post_goods_receipt(gr.received_at, gr.id, gr.number, gr.warehouse_id, array_agg(l.id), array_agg(l.purchase_order_line_id),
+                                       array_agg(l.part_id), array_agg(l.quantity), array_agg(l.unit_cost))
+FROM procurement.goods_receipt gr JOIN procurement.goods_receipt_line l ON l.goods_receipt_id = gr.id WHERE gr.id = (SELECT id FROM t_gr_id) GROUP BY gr.id;
+SELECT pg_temp.ok((SELECT moved = 1 FROM t_gr_post WHERE round = 1) AND (SELECT moved = 0 FROM t_gr_post WHERE round = 2)
+                  AND (SELECT count(*) = 1 FROM inventory.stock_movement m JOIN procurement.goods_receipt gr ON gr.number = m.external_doc_ref
+                       WHERE gr.id = (SELECT id FROM t_gr_id) AND m.movement_type_code = 'RECEIPT_PO')
+                  AND (SELECT b.on_hand_qty = (SELECT before + 1 FROM t_gr_stock) FROM inventory.stock_balance b
+                       JOIN procurement.goods_receipt_line l ON l.part_id = b.part_id
+                       WHERE l.goods_receipt_id = (SELECT id FROM t_gr_id) AND b.warehouse_id = (SELECT warehouse_id FROM t_gr)),
+                  'PR 7q2 (ADR 0031): a receipt line gives exactly one RECEIPT_PO; posting it again moves nothing');
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.goods_receipt_posting WHERE goods_receipt_id = (SELECT id FROM t_gr_id)),
+    $$INSERT INTO inventory.goods_receipt_posting (goods_receipt_line_id, goods_receipt_id, receipt_number, purchase_order_line_id, warehouse_id,
+                                                  part_id, quantity, unit_cost, movement_occurred_at)
+      SELECT goods_receipt_line_id, goods_receipt_id, receipt_number, purchase_order_line_id, warehouse_id, part_id, quantity, unit_cost, now()
+      FROM inventory.goods_receipt_posting WHERE goods_receipt_id = (SELECT id FROM t_gr_id)$$,
+    '23505', 'PR 7q2 (ADR 0031 decision 7): the database key refuses a second posting of the same receipt line, not only the inbox');
 
 -- ---------------------------------------------------------------------------
 -- Model registry (KPI-02)

@@ -61,6 +61,13 @@ API changes an existing client must follow; each merge until the API expert revi
   - A posted receipt is final (SS503). Correct a wrong one with a stock adjustment, reason `GOODS_RECEIPT_ERROR`.
   - Every receipt raises the order's revision, also when the order stays partially received.
   - `trg_po_revision` accepts an explicit raise, always by exactly one.
+
+- **Received stock is posted by Inventory** (PR 7q2, ADR 0031, MODULE_MAPPING X12).
+  - `procurement.post_goods_receipt` no longer writes `inventory.stock_movement`.
+  - Inventory posts one `RECEIPT_PO` per receipt line from `GoodsReceiptPosted` (`inventory.post_goods_receipt`, keyed by
+    `inventory.goods_receipt_posting`), with the receipt number as `external_doc_ref`.
+  - A SQL writer that posts a receipt directly must call `inventory.post_goods_receipt` as the consumer does, or the
+    stock does not move.
   - Lines change only in a draft (SS300, formerly also while pending approval). The SS300, SS400, SS401 and SS402
     messages are the API's sentences; SS400 names the nearest valid quantity in the message instead of the hint.
   - Existing orders were backfilled: one an author approved at or below EUR 5,000 became an automatic release, and any

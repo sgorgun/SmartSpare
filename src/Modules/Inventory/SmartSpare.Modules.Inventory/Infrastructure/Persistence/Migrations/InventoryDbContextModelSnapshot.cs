@@ -2220,6 +2220,85 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.GoodsReceiptPosting", b =>
+                {
+                    b.Property<long>("GoodsReceiptLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("goods_receipt_line_id")
+                        .HasColumnOrder(0)
+                        .HasComment("procurement.goods_receipt_line.id; no cross-module FK.");
+
+                    b.Property<long>("GoodsReceiptId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("goods_receipt_id")
+                        .HasColumnOrder(1)
+                        .HasComment("procurement.goods_receipt.id; no cross-module FK.");
+
+                    b.Property<DateTimeOffset>("MovementOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("movement_occurred_at")
+                        .HasColumnOrder(8)
+                        .HasComment("occurred_at of the RECEIPT_PO movement (the ledger's partition key).");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(5)
+                        .HasComment("The part received.");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at")
+                        .HasColumnOrder(9)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("When Inventory posted the line.");
+
+                    b.Property<long>("PurchaseOrderLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_line_id")
+                        .HasColumnOrder(3)
+                        .HasComment("procurement.purchase_order_line.id, the movement's lineage.");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity")
+                        .HasColumnOrder(6)
+                        .HasComment("Quantity received and moved into stock.");
+
+                    b.Property<string>("ReceiptNumber")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("receipt_number")
+                        .HasColumnOrder(2)
+                        .HasComment("GR-YYYY-NNNNNN, the movement's document reference.");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_cost")
+                        .HasColumnOrder(7)
+                        .HasComment("The purchase price, the movement's cost.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(4)
+                        .HasComment("The receiving hub.");
+
+                    b.HasKey("GoodsReceiptLineId")
+                        .HasName("pk_goods_receipt_posting");
+
+                    b.HasIndex("GoodsReceiptId")
+                        .HasDatabaseName("ix_goods_receipt_posting_receipt");
+
+                    b.ToTable("goods_receipt_posting", "inventory", t =>
+                        {
+                            t.HasComment("One row per goods-receipt line posted into stock; its key makes a second RECEIPT_PO for the line impossible (ADR 0031). Written only by inventory.post_goods_receipt.");
+
+                            t.HasCheckConstraint("ck_goods_receipt_posting_qty", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ImportBatch", b =>
                 {
                     b.Property<long>("Id")
@@ -2820,6 +2899,23 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_expected_receipt_warehouse");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.GoodsReceiptPosting", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Part", null)
+                        .WithMany()
+                        .HasForeignKey("PartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_posting_part");
+
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_posting_warehouse");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ImportError", b =>
