@@ -75,7 +75,8 @@ public sealed record PurchaseOrderSummary(
     [property: Description("Decided and stored at submit: whether it needs approval; null before.")] bool? ApprovalRequired,
     [property: Description("One of ReleaseKinds once released, otherwise null.")] string? ReleaseKind,
     [property: Description("When it was released.")] DateTimeOffset? ReleasedAt,
-    [property: Description("How the release reads, e.g. \"Released automatically: below the EUR threshold\".")] string? ReleaseNote);
+    [property: Description("How the release reads, e.g. \"Released automatically: below the EUR threshold\".")] string? ReleaseNote,
+    [property: Description("Concurrency version; send it as If-Match with every step (PR 7o2).")] string Version = "");
 
 /// <summary>A line of a purchase order as read.</summary>
 [Description("A line of a purchase order.")]
@@ -95,7 +96,39 @@ public sealed record PurchaseOrderLineResponse(
 public sealed record PurchaseOrderDetails(
     [property: Description("The order.")] PurchaseOrderSummary Order,
     [property: Description("Why it is urgent, if it is.")] string? UrgentReason,
-    [property: Description("The lines.")] IReadOnlyList<PurchaseOrderLineResponse> Lines);
+    [property: Description("The lines.")] IReadOnlyList<PurchaseOrderLineResponse> Lines,
+    [property: Description("The steps the current user may take now (OrderActions): editLines, refreshPrices, submit, approve, returnToDraft, export, cancel.")] IReadOnlyList<string>? AllowedActions = null,
+    [property: Description("Lines whose supplier price in effect now differs from the line's price, shown with both prices (ADR 0030); only for an order not yet released.")] IReadOnlyList<PurchaseOrderPriceChange>? PriceChanges = null);
+
+/// <summary>A line whose supplier price changed since the line was created (ADR 0030 amendment 1).</summary>
+[Description("A line whose supplier price in effect now differs from its own price.")]
+public sealed record PurchaseOrderPriceChange(
+    [property: Description("Part id.")] long PartId,
+    [property: Description("OEM part number.")] string OemPartNumber,
+    [property: Description("The price fixed on the line.")] decimal LinePrice,
+    [property: Description("The supplier's price in effect now.")] decimal CurrentPrice);
+
+/// <summary>The steps of a purchase order, as <c>allowedActions</c> spells them.</summary>
+public static class PurchaseOrderActions
+{
+    public const string EditLines = "editLines";
+    public const string RefreshPrices = "refreshPrices";
+    public const string Submit = "submit";
+    public const string Approve = "approve";
+    public const string ReturnToDraft = "returnToDraft";
+    public const string Export = "export";
+    public const string Cancel = "cancel";
+}
+
+/// <summary>Body of a step that needs a reason (return to draft, cancel).</summary>
+[Description("Why the step is taken; recorded in the audit trail.")]
+public sealed record PurchaseOrderReasonRequest([property: Description("1 to 300 characters.")] string Reason);
+
+public sealed class PurchaseOrderReasonRequestValidator : AbstractValidator<PurchaseOrderReasonRequest>
+{
+    public PurchaseOrderReasonRequestValidator() =>
+        RuleFor(r => r.Reason).NotEmpty().MaximumLength(PurchaseOrderLimits.MaxReasonLength).WithMessage("Give a reason of at most 300 characters.");
+}
 
 public sealed class PurchaseOrderLineRequestValidator : AbstractValidator<PurchaseOrderLineRequest>
 {

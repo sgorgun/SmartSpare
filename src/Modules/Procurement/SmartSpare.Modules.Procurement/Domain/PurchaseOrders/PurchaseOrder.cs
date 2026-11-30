@@ -177,6 +177,31 @@ internal sealed class PurchaseOrder
         return new LineChanges(removed, added, changed);
     }
 
+    /// <summary>
+    /// The audited "refresh prices" step of a draft (ADR 0030 amendment 1): every line whose part has a different price in
+    /// effect now takes it; the only way a line is re-priced. Returns the lines that changed.
+    /// </summary>
+    public Result<IReadOnlyList<PurchaseOrderLine>> RefreshPrices(IReadOnlyDictionary<long, decimal> currentPrices)
+    {
+        ArgumentNullException.ThrowIfNull(currentPrices);
+        if (Status != PoStatus.Draft)
+        {
+            return OrderErrors.NotDraft(Status);
+        }
+
+        var changed = new List<PurchaseOrderLine>();
+        foreach (var line in _lines)
+        {
+            if (currentPrices.TryGetValue(line.PartId, out var price) && price != line.UnitPrice)
+            {
+                line.ChangePrice(price);
+                changed.Add(line);
+            }
+        }
+
+        return changed;
+    }
+
     /// <summary>The price a part's line has on this order, or <see langword="null"/> if the part is not on it yet.</summary>
     public decimal? PriceOf(long partId) => _lines.Find(l => l.PartId == partId)?.UnitPrice;
 
@@ -254,4 +279,6 @@ internal sealed class PurchaseOrderLine
     public string? OverrideReason { get; private set; }
 
     internal void ChangeQuantity(decimal quantity) => Quantity = quantity;
+
+    internal void ChangePrice(decimal unitPrice) => UnitPrice = unitPrice;
 }

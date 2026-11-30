@@ -336,6 +336,12 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(3)
                         .HasComment("Reference to inventory.warehouse.");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id")
                         .HasName("pk_purchase_order");
 

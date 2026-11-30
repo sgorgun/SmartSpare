@@ -58,25 +58,16 @@ internal sealed class PurchaseOrderCommandHandler(
         ArgumentNullException.ThrowIfNull(command);
         var request = command.Request;
         var supplier = await db.Set<Supplier>().AsNoTracking().Where(s => s.Id == request.SupplierId)
-            .Select(s => new { s.Code, s.IsArchived, s.CurrencyCode }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (supplier is null)
-        {
-            return OrderErrors.UnknownSupplier;
-        }
-
-        // Plan 4.1: an active supplier and hub (trg_purchase_order_references_active repeats it); a hub missing from the copy passes.
+            .Select(s => new SupplierFacts(s.Code, s.IsArchived, s.CurrencyCode)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var hub = await db.Set<WarehouseSnapshot>().AsNoTracking().Where(w => w.WarehouseId == request.WarehouseId)
-            .Select(w => new ChosenReference("warehouse", w.Code, w.IsArchived)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        ChosenReference[] references = hub == default
-            ? [new("supplier", supplier.Code, supplier.IsArchived)]
-            : [new("supplier", supplier.Code, supplier.IsArchived), hub];
-        var active = ActiveReferences.Require(references);
-        if (active.IsFailure)
+            .Select(w => (ChosenReference?)new ChosenReference("warehouse", w.Code, w.IsArchived)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var currency = NewOrderReferences.Check(supplier, hub);
+        if (currency.IsFailure)
         {
-            return active.Error;
+            return currency.Error;
         }
 
-        var order = PurchaseOrder.Draft(request.SupplierId, request.WarehouseId, supplier.CurrencyCode, request.IsUrgent, request.UrgentReason, CurrentUser());
+        var order = PurchaseOrder.Draft(request.SupplierId, request.WarehouseId, currency.Value, request.IsUrgent, request.UrgentReason, CurrentUser());
         if (order.IsFailure)
         {
             return order.Error;
@@ -189,8 +180,77 @@ internal static class OrderLines
     }
 }
 
+/// <summary>The rules of the purchase-order list query: paging bounds and a known status (pure, PR 7o2).</summary>
+internal static class PurchaseOrderListFilter
+{
+    /// <summary>The status to filter by (none if empty), or the error of a bad page or status.</summary>
+    public static Result<PoStatus?> Parse(string? status, int page, int pageSize)
+    {
+        if (page < 1 || pageSize is < 1 or > CatalogLimits.MaxPageSize)
+        {
+            return CatalogErrors.InvalidPaging;
+        }
+
+        if (string.IsNullOrEmpty(status))
+        {
+            return (PoStatus?)null;
+        }
+
+        return PurchaseOrderStatusNames.Parse(status) is { } parsed ? parsed : PurchaseOrderStatusNames.InvalidStatus;
+    }
+}
+
+/// <summary>How an order reads in lists: the API's status spelling and the words of its release (pure, PR 7o2).</summary>
+internal static class PurchaseOrderSummaries
+{
+    public static PurchaseOrderSummary Of(PurchaseOrder o, string supplierCode, string supplierName, string warehouseCode, uint version)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        return new PurchaseOrderSummary(
+            o.Id, o.Number, o.SupplierId, supplierCode, supplierName, o.WarehouseId, warehouseCode,
+            PurchaseOrderStatusNames.Of(o.Status), o.IsUrgent, o.CurrencyCode, o.TotalAmount, o.ExpectedArrivalDate, o.CreatedAt,
+            o.SubmittedAt, o.ApprovalRequired, o.ReleaseKind, o.ReleasedAt, OrderReleases.Note(o.ReleaseKind, o.CurrencyCode),
+            Versions.Format(version));
+    }
+}
+
+/// <summary>
+/// Loads what the step decisions need about an order: its row with the version, the brands of its lines by id (part copy,
+/// brand copy; a brand not copied yet counts as -1, which no one manages, as in the database) and whether anything was
+/// received. The user's side comes from the request (permissions and brands, as the session context carries them).
+/// </summary>
+internal static class OrderFactsLoader
+{
+    public static async Task<(PurchaseOrder Order, uint Version, OrderFacts Facts)?> LoadAsync(ProcurementDbContext db, long id, CancellationToken cancellationToken)
+    {
+        var row = await db.Set<PurchaseOrder>().AsNoTracking().Where(o => o.Id == id)
+            .Select(o => new { Order = o, Version = EF.Property<uint>(o, "xmin") }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var lines = await db.Set<PurchaseOrderLine>().AsNoTracking().Where(l => l.PurchaseOrderId == id)
+            .Select(l => new { l.PartId, l.ReceivedQty }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var partIds = lines.Select(l => l.PartId).ToList();
+        var brands = await (from p in db.Set<PartSnapshot>().AsNoTracking().Where(p => partIds.Contains(p.PartId))
+                            join b in db.Set<BrandSnapshot>() on p.BrandCode equals b.Code
+                            select new { p.PartId, b.BrandId })
+            .ToDictionaryAsync(b => b.PartId, b => b.BrandId, cancellationToken).ConfigureAwait(false);
+        var brandIds = OrderBrands.Of(partIds, brands);
+        var facts = new OrderFacts(row.Order.Status, row.Order.ApprovalRequired, row.Order.CreatedBy, lines.Exists(l => l.ReceivedQty > 0), brandIds);
+        return (row.Order, row.Version, facts);
+    }
+
+    public static ActorFacts Actor(ICurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return new ActorFacts(user.UserId ?? Guid.Empty, user.Permissions.ToHashSet(StringComparer.Ordinal), user.BrandIds.ToHashSet());
+    }
+}
+
 /// <summary>Reads purchase orders with their supplier, hub and part copies, filtering and ordering before projecting.</summary>
-internal sealed class PurchaseOrderReader(ProcurementDbContext db)
+internal sealed class PurchaseOrderReader(ProcurementDbContext db, ICurrentUser user, TimeProvider clock)
     : IQueryHandler<GetPurchaseOrderQuery, PurchaseOrderDetails>,
       IQueryHandler<ListPurchaseOrdersQuery, PagedResponse<PurchaseOrderSummary>>
 {
@@ -203,22 +263,13 @@ internal sealed class PurchaseOrderReader(ProcurementDbContext db)
     public async Task<Result<PagedResponse<PurchaseOrderSummary>>> Handle(ListPurchaseOrdersQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (query.Page < 1 || query.PageSize is < 1 or > CatalogLimits.MaxPageSize)
+        var filter = PurchaseOrderListFilter.Parse(query.Status, query.Page, query.PageSize);
+        if (filter.IsFailure)
         {
-            return CatalogErrors.InvalidPaging;
+            return filter.Error;
         }
 
-        PoStatus? status = null;
-        if (query.Status is { Length: > 0 } wanted)
-        {
-            if (PurchaseOrderStatusNames.Parse(wanted) is not { } parsed)
-            {
-                return PurchaseOrderStatusNames.InvalidStatus;
-            }
-
-            status = parsed;
-        }
-
+        var status = filter.Value;
         var orders = db.Set<PurchaseOrder>().AsNoTracking()
             .Where(o => status == null || o.Status == status)
             .Where(o => query.SupplierId == null || o.SupplierId == query.SupplierId)
@@ -245,7 +296,31 @@ internal sealed class PurchaseOrderReader(ProcurementDbContext db)
                                l.Id, l.PartId, p == null ? string.Empty : p.BrandCode, p == null ? l.PartId.ToString(System.Globalization.CultureInfo.InvariantCulture) : p.OemPartNumber,
                                p == null ? string.Empty : p.Description, l.Quantity, l.UnitPrice, l.LineAmount ?? 0, l.ReceivedQty))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new PurchaseOrderDetails(Summary(row), row.Order.UrgentReason, lines);
+
+        var facts = await OrderFactsLoader.LoadAsync(db, id, cancellationToken).ConfigureAwait(false);
+        var allowed = facts is { } f ? OrderDecisions.Allowed(f.Facts, OrderFactsLoader.Actor(user), row.Order.Number) : [];
+        IReadOnlyList<PurchaseOrderPriceChange> changes = [];
+        if (row.Order.Status is PoStatus.Draft or PoStatus.PendingApproval)
+        {
+            // ADR 0030 amendment 1: before release, the approver sees both prices when a different price has taken effect.
+            var current = await CurrentPricesAsync(row.Order.SupplierId, [.. lines.Select(l => l.PartId)], cancellationToken).ConfigureAwait(false);
+            changes = [.. LinePriceChanges.Find(lines.Select(l => (l.PartId, l.UnitPrice)), current, row.Order.CurrencyCode)
+                .Select(c => new PurchaseOrderPriceChange(c.PartId, lines.First(l => l.PartId == c.PartId).OemPartNumber, c.LinePrice, c.CurrentPrice))];
+        }
+
+        return new PurchaseOrderDetails(Summary(row), row.Order.UrgentReason, lines, allowed, changes);
+    }
+
+    /// <summary>The supplier's price in effect today for each part, by part.</summary>
+    internal async Task<IReadOnlyDictionary<long, PriceFacts>> CurrentPricesAsync(int supplierId, IReadOnlyCollection<long> partIds, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var rows = await (from sp in db.Set<SupplierPart>().AsNoTracking().Where(sp => sp.SupplierId == supplierId && partIds.Contains(sp.PartId))
+                          join pr in db.Set<SupplierPrice>().AsNoTracking().Where(p => p.ValidFrom <= today) on sp.Id equals pr.SupplierPartId
+                          select new { sp.PartId, pr.ValidFrom, pr.UnitPrice, pr.CurrencyCode })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(r => r.PartId).ToDictionary(g => g.Key, g => g.MaxBy(r => r.ValidFrom)!)
+            .ToDictionary(e => e.Key, e => new PriceFacts(e.Value.UnitPrice, e.Value.CurrencyCode));
     }
 
     private IQueryable<OrderRow> Rows(IQueryable<PurchaseOrder> orders) =>
@@ -253,18 +328,12 @@ internal sealed class PurchaseOrderReader(ProcurementDbContext db)
         join s in db.Set<Supplier>() on o.SupplierId equals s.Id
         join w in db.Set<WarehouseSnapshot>() on o.WarehouseId equals w.WarehouseId into hubs
         from w in hubs.DefaultIfEmpty()
-        select new OrderRow(o, s.Code, s.Name, w == null ? string.Empty : w.Code);
+        select new OrderRow(o, s.Code, s.Name, w == null ? string.Empty : w.Code, EF.Property<uint>(o, "xmin"));
 
-    private static PurchaseOrderSummary Summary(OrderRow row)
-    {
-        var o = row.Order;
-        return new PurchaseOrderSummary(
-            o.Id, o.Number, o.SupplierId, row.SupplierCode, row.SupplierName, o.WarehouseId, row.WarehouseCode,
-            PurchaseOrderStatusNames.Of(o.Status), o.IsUrgent, o.CurrencyCode, o.TotalAmount, o.ExpectedArrivalDate, o.CreatedAt,
-            o.SubmittedAt, o.ApprovalRequired, o.ReleaseKind, o.ReleasedAt, OrderReleases.Note(o.ReleaseKind, o.CurrencyCode));
-    }
+    private static PurchaseOrderSummary Summary(OrderRow row) =>
+        PurchaseOrderSummaries.Of(row.Order, row.SupplierCode, row.SupplierName, row.WarehouseCode, row.Version);
 
-    private sealed record OrderRow(PurchaseOrder Order, string SupplierCode, string SupplierName, string WarehouseCode);
+    private sealed record OrderRow(PurchaseOrder Order, string SupplierCode, string SupplierName, string WarehouseCode, uint Version);
 }
 
 /// <summary>The API spelling of <see cref="PoStatus"/> (<see cref="PurchaseOrderStatuses"/>).</summary>

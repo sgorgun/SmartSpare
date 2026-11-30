@@ -26,7 +26,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Fleet.ServiceOrder.Complete] = ["fleet.complete_service_order"],
         [Permissions.Fleet.ServiceOrder.Create] = ["fleet.create_service_order_draft"],
         [Permissions.Fleet.ServiceOrder.Cancel] = ["fleet.cancel_service_order"],
-        [Permissions.Procurement.PurchaseOrder.Approve] = ["procurement.approve_purchase_order"],
+        [Permissions.Procurement.PurchaseOrder.Approve] = ["procurement.approve_purchase_order", "procurement.return_purchase_order_to_draft"],
         [Permissions.Procurement.PurchaseOrder.Cancel] = ["procurement.cancel_purchase_order"],
         [Permissions.Forecasting.Recommendation.Decide] = ["forecast.decide_recommendation"],
         [Permissions.Procurement.Supplier.Edit] = ["procurement.anonymise_supplier_contact"],

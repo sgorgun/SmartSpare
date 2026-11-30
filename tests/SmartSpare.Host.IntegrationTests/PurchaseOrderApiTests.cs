@@ -24,6 +24,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
 
     private static readonly TestUser Planner = TestUser.Create("po.planner", [AppRoles.InventoryPlanner]);
     private static readonly TestUser Keeper = TestUser.Create("po.keeper", [AppRoles.WarehouseKeeper]);
+    private static readonly TestUser Sponsor = TestUser.Create("po.sponsor", [AppRoles.Sponsor]);
 
     private readonly string _tag = "PO" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3));
     private readonly long _oil = -RandomNumberGenerator.GetInt32(1_000_000, 2_000_000);
@@ -32,6 +33,8 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     private readonly long _notOffered = -RandomNumberGenerator.GetInt32(4_000_001, 5_000_000);
 
     private HostFactory _host = null!;
+    private short _jd;
+    private TestUser JdManager = null!;   // one user per test: TestUser.Create gives a new id each call
     private int _supplier;
     private int _plnSupplier;
     private short _hub;
@@ -42,6 +45,11 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     {
         _host = new HostFactory { ConnectionString = database.ApiConnectionString };
         _hub = await database.ScalarAsync<short>("SELECT id FROM inventory.warehouse WHERE code = 'KLP'");
+        _jd = (await database.BrandIdsAsync("JD")).Single();
+        JdManager = TestUser.Create("po.jd.manager", [AppRoles.BrandManager], brands: [_jd]);
+        // Procurement's brand copy (#53): the brand scope of approvals compares brand ids.
+        await database.ExecuteAsync(
+            "INSERT INTO procurement.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at) SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING");
         await database.ExecuteAsync(
             """
             INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at) VALUES
@@ -231,9 +239,127 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         (await list.Content.ReadFromJsonAsync<PagedResponse<PurchaseOrderSummary>>(Ct))!.Items.ShouldContain(o => o.Id == order.Order.Id);
     }
 
-    private async Task<PurchaseOrderDetails> CreateAsync(CreatePurchaseOrderRequest request)
+
+    [Fact]
+    public async Task An_order_above_the_threshold_is_approved_by_someone_else_within_scope_with_if_match()
     {
-        using var response = await SendAsync(HttpMethod.Post, "/api/v1/procurement/purchase-orders", request, Planner);
+        // The JD manager both creates and may approve JD orders: four-eyes refuses the own order (14.12 item 4).
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 200)]), JdManager);
+        var pending = await SubmitAsync(draft.Order.Id, JdManager);
+        pending.AllowedActions.ShouldNotBeNull().ShouldNotContain(PurchaseOrderActions.Approve, "the author never sees Approve");
+
+        using (var own = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/approve", null, JdManager, pending.Order.Version))
+        {
+            own.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await Problem.ReadAsync(own)).Code.ShouldBe("SS301");
+        }
+
+        using (var noVersion = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/approve", null, Sponsor))
+        {
+            noVersion.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            (await Problem.ReadAsync(noVersion)).Code.ShouldBe("Procurement.VersionRequired");
+        }
+
+        var forSponsor = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", Sponsor);
+        forSponsor.AllowedActions.ShouldNotBeNull().ShouldContain(PurchaseOrderActions.Approve);
+        var approved = await StepAsync(draft.Order.Id, "approve", null, Sponsor, forSponsor.Order.Version);
+        approved.Order.Status.ShouldBe(PurchaseOrderStatuses.Approved);
+        approved.Order.ReleaseKind.ShouldBe(ReleaseKinds.Approved);
+
+        // A second approval with the version read before: 409, never a double approval (14.12 item 6).
+        using var second = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/approve", null, Sponsor, forSponsor.Order.Version);
+        second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await database.ScalarAsync<long>(
+            "SELECT count(*) FROM audit.audit_log WHERE table_name = 'procurement.purchase_order' AND record_id = @id AND new_values ->> 'release_kind' = 'APPROVED'",
+            ("id", draft.Order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)))).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_brand_manager_approves_and_cancels_only_orders_of_their_brands()
+    {
+        await database.ExecuteAsync("UPDATE procurement.part_snapshot SET brand_code = 'CLAAS' WHERE part_id = @p", ("p", _filter));
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 200), new(_filter, 1)]));
+        var pending = await SubmitAsync(draft.Order.Id);
+
+        var view = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", JdManager);
+        view.AllowedActions.ShouldNotBeNull().ShouldBeEmpty("a CLAAS line takes the order out of the JD manager's scope");
+        using var approve = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/approve", null, JdManager, pending.Order.Version);
+        approve.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await Problem.ReadAsync(approve)).Detail.ShouldBe("Every part of the purchase order must belong to one of your brands.");
+        using var cancel = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/cancel",
+            new PurchaseOrderReasonRequest("Not mine"), JdManager, pending.Order.Version);
+        cancel.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Return_to_draft_clears_the_release_and_resubmission_decides_again()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        var released = await SubmitAsync(draft.Order.Id);
+        released.Order.ReleaseKind.ShouldBe(ReleaseKinds.AutoBelowThreshold);
+
+        var returned = await StepAsync(draft.Order.Id, "return-to-draft", new PurchaseOrderReasonRequest("Add the spring order"), Sponsor, released.Order.Version);
+
+        returned.Order.Status.ShouldBe(PurchaseOrderStatuses.Draft);
+        returned.Order.ApprovalRequired.ShouldBeNull("the decision of submit is cleared (14.12 item 5)");
+        returned.Order.ReleaseKind.ShouldBeNull();
+        (await database.ScalarAsync<bool>(
+            "SELECT released_by IS NULL AND approved_by IS NULL AND expected_arrival_date IS NULL FROM procurement.purchase_order WHERE id = @id",
+            ("id", draft.Order.Id))).ShouldBeTrue();
+
+        await LinesAsync(draft.Order.Id, [new(_oil, 200)]);
+        var resubmitted = await SubmitAsync(draft.Order.Id);
+        resubmitted.Order.Status.ShouldBe(PurchaseOrderStatuses.PendingApproval, "the larger order is decided again: it now needs approval");
+    }
+
+    [Fact]
+    public async Task A_released_order_is_exported_and_cancelling_needs_a_reason()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        var released = await SubmitAsync(draft.Order.Id);
+
+        var exported = await StepAsync(draft.Order.Id, "export", null, Planner, released.Order.Version);
+        exported.Order.Status.ShouldBe(PurchaseOrderStatuses.Exported);
+
+        using (var noReason = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/cancel",
+                   new PurchaseOrderReasonRequest(" "), Sponsor, exported.Order.Version))
+        {
+            noReason.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        var cancelled = await StepAsync(draft.Order.Id, "cancel", new PurchaseOrderReasonRequest("Supplier cannot deliver"), Sponsor, exported.Order.Version);
+        cancelled.Order.Status.ShouldBe(PurchaseOrderStatuses.Cancelled);
+    }
+
+    [Fact]
+    public async Task A_changed_price_is_shown_with_both_prices_and_refreshed_only_on_request()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        await database.ExecuteAsync(
+            "INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code) "
+            + "SELECT sp.id, current_date, 50.00, 'EUR' FROM procurement.supplier_part sp WHERE sp.supplier_id = @s AND sp.part_id = @oil",
+            ("s", _supplier), ("oil", _oil));
+
+        var read = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", Planner);
+        read.PriceChanges.ShouldNotBeNull().ShouldHaveSingleItem().ShouldBe(new PurchaseOrderPriceChange(_oil, $"{_tag}-OIL", 46.00m, 50.00m));
+        read.Lines.Single().UnitPrice.ShouldBe(46.00m, "never refreshed silently");
+
+        var refreshed = await StepAsync(draft.Order.Id, "refresh-prices", null, Planner, read.Order.Version);
+
+        refreshed.Lines.Single().UnitPrice.ShouldBe(50.00m);
+        refreshed.PriceChanges.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
+    private async Task<PurchaseOrderDetails> StepAsync(long id, string step, object? body, TestUser user, string version)
+    {
+        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{id}/{step}", body, user, version);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
+    }
+
+    private async Task<PurchaseOrderDetails> CreateAsync(CreatePurchaseOrderRequest request, TestUser? user = null)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/api/v1/procurement/purchase-orders", request, user ?? Planner);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
     }
@@ -245,9 +371,9 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         return await Problem.ReadAsync(response);
     }
 
-    private async Task<PurchaseOrderDetails> SubmitAsync(long id)
+    private async Task<PurchaseOrderDetails> SubmitAsync(long id, TestUser? user = null)
     {
-        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{id}/submit", null, Planner);
+        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{id}/submit", null, user ?? Planner);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
     }
@@ -259,9 +385,9 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
     }
 
-    private async Task<T> GetAsync<T>(string path)
+    private async Task<T> GetAsync<T>(string path, TestUser? user = null)
     {
-        using var response = await SendAsync(HttpMethod.Get, path, null, Planner);
+        using var response = await SendAsync(HttpMethod.Get, path, null, user ?? Planner);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<T>(Ct))!;
     }
@@ -283,11 +409,16 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         return DatabaseErrorMapper.ToError(exception).ShouldNotBeNull();
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, TestUser user)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, TestUser user, string? version = null)
     {
         using var browser = _host.NewBrowser();
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = body is null ? null : JsonContent.Create(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _host.Token(user.Principal()));
+        if (version is not null)
+        {
+            request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
+        }
+
         var response = await browser.Client.SendAsync(request, Ct);
         await response.Content.LoadIntoBufferAsync(Ct);
         return response;

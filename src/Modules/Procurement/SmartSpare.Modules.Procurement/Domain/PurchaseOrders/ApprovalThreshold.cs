@@ -1,4 +1,5 @@
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 
@@ -63,6 +64,23 @@ internal sealed class ApprovalThreshold
     /// conversion; the safe default). <c>procurement.approval_required</c> answers the same in the database.
     /// </summary>
     public static bool Requires(decimal total, decimal? threshold) => threshold is not { } limit || total > limit;
+
+    /// <summary>
+    /// Setting a currency's threshold: a new currency needs no version; changing an existing threshold needs the version
+    /// read (If-Match), so a concurrent change is never overwritten.
+    /// </summary>
+    public static Error? CheckSet(bool exists, uint? version) => exists && version is null ? CatalogErrors.VersionRequired : null;
+
+    /// <summary>Removing a currency's threshold: it must exist, and the version read is required.</summary>
+    public static Error? CheckRemove(bool exists, uint? version)
+    {
+        if (!exists)
+        {
+            return NotFound;
+        }
+
+        return version is null ? CatalogErrors.VersionRequired : null;
+    }
 
     private static bool Valid(decimal amount) =>
         amount is > 0 and <= MaxAmount && decimal.Round(amount, 2) == amount;

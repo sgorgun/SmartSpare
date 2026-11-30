@@ -55,6 +55,11 @@ internal sealed partial class ApprovalThresholdHandler(ProcurementDbContext db, 
         }
 
         var threshold = await db.Set<ApprovalThreshold>().SingleOrDefaultAsync(t => t.CurrencyCode == currency, cancellationToken).ConfigureAwait(false);
+        if (ApprovalThreshold.CheckSet(threshold is not null, command.Version) is { } refused)
+        {
+            return refused;
+        }
+
         if (threshold is null)
         {
             var created = ApprovalThreshold.Create(currency, command.Request.Amount);
@@ -67,13 +72,8 @@ internal sealed partial class ApprovalThresholdHandler(ProcurementDbContext db, 
         }
         else
         {
-            // Changing an existing threshold needs the version read, so a concurrent change is never overwritten.
-            if (command.Version is not { } version)
-            {
-                return CatalogErrors.VersionRequired;
-            }
-
-            db.Entry(threshold).Property<uint>("xmin").OriginalValue = version;
+            // The version read: a concurrent change fails the UPDATE (409).
+            db.Entry(threshold).Property<uint>("xmin").OriginalValue = command.Version!.Value;
             var changed = threshold.Change(command.Request.Amount);
             if (changed.IsFailure)
             {
@@ -94,20 +94,15 @@ internal sealed partial class ApprovalThresholdHandler(ProcurementDbContext db, 
         var threshold = currency is null
             ? null
             : await db.Set<ApprovalThreshold>().SingleOrDefaultAsync(t => t.CurrencyCode == currency, cancellationToken).ConfigureAwait(false);
-        if (threshold is null)
+        if (ApprovalThreshold.CheckRemove(threshold is not null, command.Version) is { } refused)
         {
-            return ApprovalThreshold.NotFound;
+            return refused;
         }
 
-        if (command.Version is not { } version)
-        {
-            return CatalogErrors.VersionRequired;
-        }
-
-        db.Entry(threshold).Property<uint>("xmin").OriginalValue = version;
-        db.Remove(threshold);
+        db.Entry(threshold!).Property<uint>("xmin").OriginalValue = command.Version!.Value;
+        db.Remove(threshold!);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return threshold.CurrencyCode;
+        return threshold!.CurrencyCode;
     }
 
     /// <summary>The currency code in upper case, or <see langword="null"/> if it is not three letters.</summary>
