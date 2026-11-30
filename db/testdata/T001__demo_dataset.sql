@@ -1053,6 +1053,11 @@ SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (bran
 -- Procurement's brand copy (#53): the brand scope of purchase orders compares brand ids.
 INSERT INTO procurement.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
 SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
+-- Procurement's part copy (PR 7o2), as if inventory.part-catalog-publish had run: without it every order line has no
+-- brand (-1), so the brand scope of purchase orders refused every brand manager and the #53 assertions held vacuously.
+INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at)
+SELECT p.id, b.code, p.oem_part_number, p.description, NOT p.is_archived, 'epoch'
+FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id ON CONFLICT (part_id) DO NOTHING;
 
 -- Service works (STAGE_7_PLAN 3.5, PR 7m1): a pre-season inspection for any machine, and an engine oil change for every
 -- CLAAS machine with its standard kit from Fleet's part copy. The maintenance plans' works follow in 7m2.
@@ -1097,6 +1102,7 @@ SELECT 'parts' AS item, count(*) FROM catalog.part
 UNION ALL SELECT 'warehouse_parts (series)', count(*) FROM inventory.warehouse_part
 UNION ALL SELECT 'stock movements', count(*) FROM inventory.stock_movement
 UNION ALL SELECT 'fleet part snapshots', count(*) FROM fleet.part_snapshot
+UNION ALL SELECT 'procurement part snapshots', count(*) FROM procurement.part_snapshot
 UNION ALL SELECT 'machines', count(*) FROM fleet.machine
 UNION ALL SELECT 'service works', count(*) FROM fleet.service_work
 UNION ALL SELECT 'engine-hour readings', count(*) FROM fleet.engine_hours_reading

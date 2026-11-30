@@ -102,6 +102,8 @@ SELECT pg_temp.ok((SELECT count(*) = 12 AND bool_and(coalesce(pg_temp.identity_v
                   'app_write: reads the Identity V3 hashes of the demo users for login (PBKDF2-HMAC-SHA512, >= 220,000 iterations)');
 SELECT pg_temp.act_as('jonas.balciunas');
 SELECT pg_temp.expect_error($$SELECT procurement.approve_purchase_order(1)$$, 'SS301', 'DB-level RBAC: a service engineer cannot approve POs');
+SELECT pg_temp.expect_error($$SELECT procurement.return_purchase_order_to_draft(1, 'T03')$$, 'SS301',
+                            'PR 7o2: returning a purchase order to draft needs Procurement.PurchaseOrder.Approve in the database too');
 -- X1 (#11), ADR 0028: util.require_permission trusts the session permissions set by SessionContextInterceptor, not
 -- iam (MODULE_MAPPING 3.6), and never a role code.
 SELECT pg_temp.act_as('vida.mockute');                    -- SPONSOR in iam
@@ -170,7 +172,8 @@ SELECT pg_temp.ok((SELECT count(*) = 0 FROM pg_proc p JOIN pg_namespace n ON n.o
                   'ADR 0028: no business function checks a role code any more');
 -- Only Identity and Reporting SQL reads iam (MODULE_MAPPING 3.6, STAGE_3_PLAN exit criterion 4): no function outside
 -- iam names it (the suite's own pg_temp helpers aside), and the only views on it are Reporting's masked audit view,
--- Reporting's data-quality view (it counts parked events in iam.outbox_message, #31) and two TRANSITIONAL views (#13, #14).
+-- Reporting's data-quality view (it counts parked events in iam.outbox_message, #31) and one TRANSITIONAL view (#14);
+-- Procurement's overview became module-local in PR 7o2 (X14).
 SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                      SELECT n.nspname || '.' || p.proname
                        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -181,9 +184,8 @@ SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                        JOIN pg_class v ON v.oid = r.ev_class JOIN pg_namespace vn ON vn.oid = v.relnamespace
                        JOIN pg_class t ON t.oid = d.refobjid JOIN pg_namespace tn ON tn.oid = t.relnamespace
                       WHERE tn.nspname = 'iam' AND vn.nspname <> 'iam') s(obj))
-                  = ARRAY['audit.v_audit_log_masked', 'forecast.v_recommendation_explained', 'mart.v_data_quality',
-                          'procurement.v_purchase_order_overview'],
-                  'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit view and two TRANSITIONAL views');
+                  = ARRAY['audit.v_audit_log_masked', 'forecast.v_recommendation_explained', 'mart.v_data_quality'],
+                  'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit view and one TRANSITIONAL view');
 
 -- PR 7j2 (plan 12.2): warehouses on the catalogue mechanism. A new warehouse is writable only with "any hub"
 -- (Organisation.Scope.AllHubs) until a keeper is assigned; the code is fixed for everyone; archiving is refused in the
@@ -243,7 +245,7 @@ SELECT s.id, sp.part_id, 'T03-' || sp.part_id, sp.moq, sp.pack_size, sp.lead_tim
 FROM procurement.supplier s, procurement.supplier_part sp
 WHERE s.code = 'T03-SUP' AND sp.part_id = (SELECT min(part_id) FROM procurement.supplier_part) LIMIT 1;
 INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at)
-SELECT min(part_id), 'T03', 'T03', 'T03 part', true, now() FROM procurement.supplier_part;
+SELECT min(part_id), 'T03', 'T03', 'T03 part', true, now() FROM procurement.supplier_part ON CONFLICT (part_id) DO NOTHING;
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error_containing($$UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE code = 'T03-SUP'$$,
@@ -527,9 +529,20 @@ SELECT pg_temp.expect_error_containing($$SELECT inventory.approve_transfer((SELE
     'SS301', 'Every part of the transfer must belong to one of your brands.', '#53: a brand manager cannot approve a transfer of another brand in the database either');
 SELECT pg_temp.expect_error_containing($$SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'), 'T03')$$,
     'SS301', 'Every part of the transfer must belong to one of your brands.', '#53: a brand manager cannot cancel a transfer of another brand in the database either');
+-- An open order with a CLAAS line (from Procurement's part copy); the guard keeps the next assertions from passing on a
+-- missing order, as they did before PR 7o2 (an empty brand set is refused before the order is looked up).
+CREATE TEMP TABLE t03_claas_po AS
+SELECT min(po.id) AS id FROM procurement.purchase_order po
+JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id
+JOIN procurement.part_snapshot p ON p.part_id = l.part_id
+WHERE p.brand_code = 'CLAAS' AND po.status IN ('pending_approval', 'approved');
+SELECT pg_temp.ok((SELECT id IS NOT NULL FROM t03_claas_po), '#53: the demo data has an open purchase order with a CLAAS line');
 SELECT pg_temp.expect_error_containing(
-    $$SELECT procurement.cancel_purchase_order((SELECT min(po.id) FROM procurement.purchase_order po WHERE po.is_urgent AND po.status = 'pending_approval'), 'T03')$$,
+    $$SELECT procurement.cancel_purchase_order((SELECT id FROM t03_claas_po), 'T03')$$,
     'SS301', 'Every part of the purchase order must belong to one of your brands.', '#53: a brand manager cannot cancel a purchase order of another brand in the database either');
+SELECT pg_temp.expect_error_containing(
+    $$SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t03_claas_po), 'T03')$$,
+    'SS301', 'Every part of the purchase order must belong to one of your brands.', 'PR 7o2: returning a purchase order to draft is brand-scoped in the database');
 SELECT pg_temp.act_as('tomas.radzevicius');
 SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'), 'T03: in scope');
 SELECT pg_temp.ok((SELECT status = 'cancelled' FROM inventory.transfer_order WHERE number = 'TR-2099-990053'),
