@@ -1109,6 +1109,9 @@ INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, 
 SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
 INSERT INTO iam.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
 SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
+-- Procurement's copy too (PR 7o1a): purchase orders and receipts name their hub from it (found by the 7s layout check).
+INSERT INTO procurement.warehouse_snapshot (warehouse_id, code, name, is_archived, source_occurred_at)
+SELECT id, code, name, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
 INSERT INTO inventory.fleet_hub_reference (record_kind, record_id, warehouse_id, is_open, source_occurred_at)
 SELECT 'machine', id, home_warehouse_id, status = 'active', 'epoch'::timestamptz FROM fleet.machine
 UNION ALL
@@ -1135,6 +1138,7 @@ UNION ALL SELECT 'warehouse_parts (series)', count(*) FROM inventory.warehouse_p
 UNION ALL SELECT 'stock movements', count(*) FROM inventory.stock_movement
 UNION ALL SELECT 'fleet part snapshots', count(*) FROM fleet.part_snapshot
 UNION ALL SELECT 'procurement part snapshots', count(*) FROM procurement.part_snapshot
+UNION ALL SELECT 'procurement warehouse snapshots', count(*) FROM procurement.warehouse_snapshot
 UNION ALL SELECT 'expected receipts', count(*) FROM inventory.expected_receipt
 UNION ALL SELECT 'goods receipts', count(*) FROM procurement.goods_receipt
 UNION ALL SELECT 'machines', count(*) FROM fleet.machine
