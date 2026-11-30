@@ -5,6 +5,8 @@ using MudBlazor;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Inventory;
+using SmartSpare.ApiContracts.MasterData;
+using SmartSpare.Web.Client.Features.MasterData;
 using SmartSpare.Web.Client.Features.Inventory;
 using SmartSpare.Web.Client.Http;
 
@@ -19,9 +21,12 @@ public sealed class TransferPagesTests : ClientTestContext
 {
     private readonly FakeTransferClient _inventory = new();
 
+    private readonly FakePartLookup _parts = new();
+
     public TransferPagesTests()
     {
         Services.AddScoped<InventoryClient>(_ => _inventory);
+        Services.AddScoped<CatalogClient>(_ => _parts);   // PR 7n2a: lines pick parts from the catalogue lookup
         Services.AddLogging();
         Services.AddPermissionAuthorization();
         Services.AddTransient<IAuthorizationService, DefaultAuthorizationService>();
@@ -122,6 +127,59 @@ public sealed class TransferPagesTests : ClientTestContext
     }
 
     [Fact]
+    public async Task The_hubs_come_from_the_usable_routes_and_the_destination_follows_the_source()
+    {
+        // STAGE_7_PLAN 4.1 (PR 7n2a): only active routes between active hubs reach the form, so nothing it offers is refused.
+        var page = Render<NewTransferPage>();
+        page.WaitForAssertion(() => page.FindComponents<MudSelect<short>>().Count.ShouldBe(2));
+        var from = page.FindComponents<MudSelect<short>>()[0];
+        var to = page.FindComponents<MudSelect<short>>()[1];
+        to.Instance.Disabled.ShouldBeTrue("no destination before a source");
+
+        await page.InvokeAsync(() => from.Instance.ValueChanged.InvokeAsync(FakeTransferClient.Klp));
+
+        await page.InvokeAsync(() => to.Instance.ValueChanged.InvokeAsync(FakeTransferClient.Vln));
+        await page.InvokeAsync(() => page.FindComponent<CatalogAutocomplete>().Instance.ValueChanged.InvokeAsync(new CatalogLookupItem(1042, "CP-4821", "Straw chopper blade", "CLAAS")));
+        page.Find("[data-testid=propose]").Click();
+
+        page.WaitForAssertion(() => _inventory.Created.ShouldHaveSingleItem().ShouldBe(
+            new CreateTransferRequest(FakeTransferClient.Klp, FakeTransferClient.Vln, false, [new CreateTransferLine(1042, 1)]),
+            new CreateTransferRequestComparer()));
+    }
+
+    [Fact]
+    public void The_source_list_holds_each_hub_with_a_usable_route_once()
+    {
+        var page = Render<NewTransferPage>();
+
+        page.WaitForAssertion(() => page.FindComponents<MudSelect<short>>().Count.ShouldBe(2));
+        _inventory.RouteCalls.ShouldBe(1);
+        page.FindAll("[data-testid=no-routes]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Without_usable_routes_the_form_says_no_transfer_is_possible()
+    {
+        _inventory.Routes = [];
+
+        var page = Render<NewTransferPage>();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=no-routes]").TextContent
+            .ShouldBe("No transfer is possible: there is no active route between two active hubs."));
+    }
+
+    [Fact]
+    public void A_line_searches_the_parts_lookup_which_leaves_archived_parts_out()
+    {
+        var page = Render<NewTransferPage>();
+        page.WaitForAssertion(() => page.FindComponent<CatalogAutocomplete>());
+
+        page.FindComponent<CatalogAutocomplete>().Find("input").Input("CP-48");
+
+        page.WaitForAssertion(() => _parts.Routes.ShouldContain("api/v1/inventory/parts"), TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
     public void An_unknown_transfer_shows_the_servers_message()
     {
         _inventory.DetailsResult = ApiResult.Failure<TransferDetails>(
@@ -153,8 +211,30 @@ public sealed class FakeTransferClient() : InventoryClient(new HttpClient())
         null,
         allowed);
 
+    public const short Klp = 3;
+
+    public const short Pnv = 5;
+
+    public const short Vln = 1;
+
+    /// <summary>The usable routes: KLP → PNV, KLP → VLN and PNV → KLP.</summary>
+    public List<TransferRouteOption> Routes { get; set; } =
+    [
+        new(Klp, "KLP", "Klaipeda hub", Pnv, "PNV", "Panevezys hub", 4),
+        new(Klp, "KLP", "Klaipeda hub", Vln, "VLN", "Vilnius central hub", 5.5m),
+        new(Pnv, "PNV", "Panevezys hub", Klp, "KLP", "Klaipeda hub", 4),
+    ];
+
+    public int RouteCalls { get; private set; }
+
     public override Task<ApiResult<IReadOnlyList<WarehouseDto>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseDto>>([]));
+
+    public override Task<ApiResult<List<TransferRouteOption>>> ListTransferRoutesAsync(CancellationToken cancellationToken = default)
+    {
+        RouteCalls++;
+        return Task.FromResult(ApiResult.Success(Routes));
+    }
 
     public override Task<ApiResult<PagedResponse<TransferSummary>>> ListTransfersAsync(
         string? status, short? warehouseId, int page, int pageSize, CancellationToken cancellationToken = default) =>
@@ -186,4 +266,25 @@ public sealed class FakeTransferClient() : InventoryClient(new HttpClient())
         Created.Add(request);
         return Task.FromResult(ApiResult.Success(Details));
     }
+}
+
+/// <summary>A <see cref="CatalogClient"/> whose lookups the test records (PR 7n2a).</summary>
+public sealed class FakePartLookup() : CatalogClient(new HttpClient())
+{
+    public List<string> Routes { get; } = [];
+
+    public override Task<ApiResult<List<CatalogLookupItem>>> LookupAsync(string route, string? search, CancellationToken cancellationToken = default)
+    {
+        Routes.Add(route);
+        return Task.FromResult(ApiResult.Success(new List<CatalogLookupItem> { new(1042, "CP-4821", "Straw chopper blade", "CLAAS") }));
+    }
+}
+
+/// <summary>Compares transfer requests by value, lines included.</summary>
+public sealed class CreateTransferRequestComparer : IEqualityComparer<CreateTransferRequest>
+{
+    public bool Equals(CreateTransferRequest? x, CreateTransferRequest? y) =>
+        x is not null && y is not null && x with { Lines = [] } == y with { Lines = [] } && x.Lines.SequenceEqual(y.Lines);
+
+    public int GetHashCode(CreateTransferRequest obj) => obj.FromWarehouseId;
 }

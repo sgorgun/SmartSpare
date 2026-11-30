@@ -570,6 +570,12 @@
   <data name="Transfer.Propose" xml:space="preserve">
     <value>Propose transfer</value>
   </data>
+  <data name="Transfer.NoRoutes" xml:space="preserve">
+    <value>No transfer is possible: there is no active route between two active hubs.</value>
+  </data>
+  <data name="Transfer.ToHelp" xml:space="preserve">
+    <value>Only hubs with an active route from the chosen hub.</value>
+  </data>
   <data name="Transfer.PickParts" xml:space="preserve">
     <value>Choose a part for every line.</value>
   </data>

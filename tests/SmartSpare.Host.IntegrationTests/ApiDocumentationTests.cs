@@ -85,7 +85,7 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
             "/api/v1/inventory/stock/{warehouseId}/{partId}/levels", "/api/v1/inventory/transfers", "/api/v1/inventory/transfers/{id}",
             "/api/v1/inventory/transfers/{id}/approve", "/api/v1/inventory/transfers/{id}/cancel",
             "/api/v1/inventory/transfers/{id}/dispatch", "/api/v1/inventory/transfers/{id}/receive", "/api/v1/inventory/units-of-measure",
-            "/api/v1/inventory/warehouse-routes", "/api/v1/inventory/warehouse-routes/csv", "/api/v1/inventory/warehouse-routes/csv/template",
+            "/api/v1/inventory/warehouse-routes", "/api/v1/inventory/warehouse-routes/csv", "/api/v1/inventory/warehouse-routes/csv/template", "/api/v1/inventory/warehouse-routes/lookup",
             "/api/v1/inventory/warehouse-routes/{from}/{to}", "/api/v1/inventory/warehouse-routes/{from}/{to}/archive",
             "/api/v1/inventory/warehouse-routes/{from}/{to}/restore", "/api/v1/inventory/warehouses",
             "/api/v1/inventory/warehouses/csv", "/api/v1/inventory/warehouses/csv/template", "/api/v1/inventory/warehouses/lookup",

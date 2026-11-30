@@ -10,7 +10,8 @@ public sealed record StockPositionDetails(
     [property: Description("Shelf location in the hub.")] string? BinLocation,
     [property: Description("Concurrency version of the stocking policy; send it as If-Match when changing the levels.")] string Version,
     [property: Description("Open (soft or firm) reservations, oldest first.")] IReadOnlyList<ReservationSummary> Reservations,
-    [property: Description("The latest 20 ledger movements, newest first.")] IReadOnlyList<MovementRow> RecentMovements);
+    [property: Description("The latest 20 ledger movements, newest first.")] IReadOnlyList<MovementRow> RecentMovements,
+    [property: Description("Why the position cannot be adjusted, or null: the hub or the part is archived (PR 7n2a; a stock adjustment would be refused with 422 SS500).")] string? AdjustBlockedBy = null);
 
 /// <summary>An open stock hold.</summary>
 [Description("An open stock hold.")]

@@ -137,6 +137,9 @@ public sealed class EndpointTableTests
             "GET /api/v1/inventory/warehouse-routes/csv/template",
             "GET /api/v1/inventory/warehouse-routes/csv",
             "POST /api/v1/inventory/warehouse-routes/csv",
+
+            // PR 7n2a: the routes a new transfer may use (STAGE_7_PLAN 4.1, 14.11).
+            "GET /api/v1/inventory/warehouse-routes/lookup",
         ], ignoreOrder: true);
 
     [Theory]
@@ -179,6 +182,7 @@ public sealed class EndpointTableTests
     [InlineData("PUT /api/v1/inventory/warehouse-routes/{from:int}/{to:int}", Permissions.Inventory.Warehouse.Edit)]
     [InlineData("POST /api/v1/inventory/warehouse-routes/{from:int}/{to:int}/archive", Permissions.Inventory.Warehouse.Edit)]
     [InlineData("POST /api/v1/inventory/warehouse-routes/csv", Permissions.Inventory.Warehouse.Edit)]
+    [InlineData("GET /api/v1/inventory/warehouse-routes/lookup", Permissions.Inventory.Warehouse.View)]
     [InlineData("POST /api/v1/inventory/manufacturers", Permissions.Inventory.Manufacturer.Create)]
     [InlineData("POST /api/v1/inventory/manufacturers/{id:long}/archive", Permissions.Inventory.Manufacturer.Archive)]
     [InlineData("PUT /api/v1/inventory/manufacturers/{id:int}/responsibles", Permissions.Inventory.Manufacturer.Edit)]

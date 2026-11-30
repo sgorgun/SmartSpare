@@ -138,6 +138,18 @@ public sealed class StockPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void A_position_of_an_archived_part_offers_no_adjustment_and_says_why()
+    {
+        // STAGE_7_PLAN 4.1 (PR 7n2a): the form is not offered for what the server would refuse; the sentence is the server's.
+        _inventory.NextPosition = ApiResult.Success(FakeStockClient.Position with { AdjustBlockedBy = "The part RE900001 is archived and cannot be chosen." });
+
+        var page = Position(AppRoles.WarehouseKeeper);
+
+        page.WaitForAssertion(() => page.Find("[data-testid=adjust-blocked]").TextContent.ShouldBe("The part RE900001 is archived and cannot be chosen."));
+        page.FindAll("[data-testid=adjust-form]").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void An_unknown_position_shows_the_servers_message()
     {
         _inventory.NextPosition = ApiResult.Failure<StockPositionDetails>(
