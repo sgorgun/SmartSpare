@@ -57,6 +57,12 @@ internal sealed partial class ServiceWork : MasterRecord<int>
     /// <summary>Hours a mechanic needs for the work, above 0 and at most 999.99.</summary>
     public decimal NormHours { get; private set; }
 
+    /// <summary>
+    /// Set by the 7m2 data migration on a work converted from a plan whose norm hours were not known (ADR 0025
+    /// amendment): the value is a placeholder until someone confirms or changes it. Any save clears it.
+    /// </summary>
+    public bool NormHoursReview { get; private set; }
+
     /// <summary>The machine model it applies to, or <see langword="null"/>.</summary>
     public int? ModelId { get; private set; }
 
@@ -93,7 +99,10 @@ internal sealed partial class ServiceWork : MasterRecord<int>
         return work;
     }
 
-    /// <summary>Changes everything but the code; <see langword="true"/> if anything changed.</summary>
+    /// <summary>
+    /// Changes everything but the code; <see langword="true"/> if anything changed. Saving also confirms the norm hours
+    /// of a work marked for review, so a save with the same values is a change while the mark is set.
+    /// </summary>
     public Result<bool> Update(string? name, decimal normHours, int? modelId, short? brandId, IEnumerable<KitLine> kit)
     {
         var lines = Check(normHours, modelId, brandId, kit);
@@ -110,7 +119,9 @@ internal sealed partial class ServiceWork : MasterRecord<int>
 
         modelId = NullIfZero(modelId);
         brandId = NullIfZero(brandId);
-        var changed = renamed.Value || NormHours != normHours || ModelId != modelId || BrandId != brandId;
+        // Saving the work confirms its norm hours, whether or not they changed (ADR 0025 amendment, 7m2).
+        var changed = renamed.Value || NormHours != normHours || ModelId != modelId || BrandId != brandId || NormHoursReview;
+        NormHoursReview = false;
         NormHours = normHours;
         ModelId = modelId;
         BrandId = brandId;

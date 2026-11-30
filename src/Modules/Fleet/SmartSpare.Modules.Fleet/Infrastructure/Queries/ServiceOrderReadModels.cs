@@ -21,7 +21,8 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
                so.due_engine_hours, so.created_at, so.completed_at, so.kit_reserved_at,
                (SELECT count(*)::int FROM fleet.service_order_line l WHERE l.service_order_id = so.id) AS line_count,
                (SELECT count(*)::int FROM fleet.service_order_line l WHERE l.service_order_id = so.id AND l.qty_required - l.qty_issued - l.qty_reserved > 0) AS short_lines,
-               (SELECT count(*)::int FROM fleet.service_order_line l WHERE l.service_order_id = so.id AND l.qty_reserved > 0) AS held_lines
+               (SELECT count(*)::int FROM fleet.service_order_line l WHERE l.service_order_id = so.id AND l.qty_reserved > 0) AS held_lines,
+               (SELECT coalesce(sum(w.norm_hours), 0) FROM fleet.service_order_work w WHERE w.service_order_id = so.id) AS total_norm_hours
         FROM fleet.service_order so
         JOIN fleet.machine m ON m.id = so.machine_id
         JOIN fleet.machine_model mm ON mm.id = m.model_id
@@ -55,6 +56,7 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
         var parts = await db.Set<PartSnapshot>().AsNoTracking().Where(p => partIds.Contains(p.PartId))
             .ToDictionaryAsync(p => p.PartId, cancellationToken).ConfigureAwait(false);
         var code = await due.WarehouseCodesAsync(cancellationToken).ConfigureAwait(false);
+        var works = await WorksOfOrderAsync(id, cancellationToken).ConfigureAwait(false);
 
         return new ServiceOrderDetails(
             row.ToSummary(code), order.TriggerEngineHours, order.CompletedEngineHours, order.CancelReason, order.CreatedBy, order.KitReservedAt,
@@ -66,8 +68,21 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
                         l.QtyRequired, l.QtyReserved, l.QtyIssued, l.QtyMissing);
                 }),
             ],
-            access.AllowedActions(order));
+            access.AllowedActions(order),
+            works);
     }
+
+    /// <summary>The order's works with the norm hours of the day it was drafted (PR 7m2), ordered by operation code.</summary>
+    private async Task<IReadOnlyList<WorkLine>> WorksOfOrderAsync(long orderId, CancellationToken cancellationToken) =>
+        await db.Database.SqlQueryRaw<WorkLine>(
+                """
+                SELECT ow.service_work_id, w.code, w.name, ow.norm_hours
+                FROM fleet.service_order_work ow JOIN fleet.service_work w ON w.id = ow.service_work_id
+                WHERE ow.service_order_id = @order
+                ORDER BY w.code
+                """,
+                new NpgsqlParameter<long>("order", orderId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     private async Task<List<Row>> RowsAsync(long? id, string? status, short? warehouseId, long? machineId, CancellationToken cancellationToken) =>
         await db.Database.SqlQueryRaw<Row>(
@@ -94,12 +109,13 @@ internal sealed class ServiceOrderReader(FleetDbContext db, FleetDueReader due, 
         DateTimeOffset? KitReservedAt,
         int LineCount,
         int ShortLines,
-        int HeldLines)
+        int HeldLines,
+        decimal TotalNormHours)
     {
         public ServiceOrderSummary ToSummary(Func<short, string> warehouseCode) => new(
             Id, Number, MachineId, Vin, ModelName, PlanName, WarehouseId, warehouseCode(WarehouseId), ServiceOrderMapping.ApiStatus(Status),
             ServiceOrderMapping.KitStatusName(ServiceOrderMapping.KitOf(Status, KitReservedAt, LineCount, ShortLines, HeldLines)),
-            DueEngineHours, CreatedAt, CompletedAt, MachineDisplayName);
+            DueEngineHours, CreatedAt, CompletedAt, MachineDisplayName, TotalNormHours);
     }
 }
 

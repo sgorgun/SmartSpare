@@ -68,9 +68,14 @@ public sealed class FleetTopologyTests(TopologyFixture topology)
             .ShouldBe(1, "Fleet published the draft to the broker");
     }
 
-    /// <summary>A tractor at KLP whose 500 h engine service is 60 h away; its kit (30 l oil, one filter) is stocked at KLP.</summary>
-    private async Task<long> MachineWithKitAsync() =>
-        await topology.ScalarAsync<long>(
+    /// <summary>
+    /// A tractor at KLP whose 500 h engine service is 60 h away; its kit (30 l oil, one filter) is stocked at KLP. The kit is
+    /// a second statement: since PR 7m2 the plan kit is a view whose insert trigger reads the plan, which a sibling CTE of
+    /// the same statement does not yet show.
+    /// </summary>
+    private async Task<long> MachineWithKitAsync()
+    {
+        var machine = await topology.ScalarAsync<long>(
             $"""
             WITH parts AS (
                 INSERT INTO catalog.part (brand_id, oem_part_number, description, category_id, uom_id, unit_cost)
@@ -91,10 +96,6 @@ public sealed class FleetTopologyTests(TopologyFixture topology)
                 RETURNING id),
             plan AS (
                 INSERT INTO fleet.maintenance_plan (model_id, interval_hours, name) SELECT id, 500, 'Engine service' FROM model RETURNING id),
-            kit AS (
-                INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity)
-                SELECT plan.id, parts.id, CASE WHEN parts.oem_part_number LIKE '%-OIL' THEN 30 ELSE 1 END FROM plan, parts
-                RETURNING maintenance_plan_id),
             customer AS (
                 INSERT INTO fleet.customer (customer_code, region_warehouse_id, name)
                 SELECT 'CUST-' || lpad((floor(random() * 1000000))::int::text, 6, '0'), w.id, 'Topology Farm' FROM inventory.warehouse w WHERE w.code = 'KLP'
@@ -108,6 +109,19 @@ public sealed class FleetTopologyTests(TopologyFixture topology)
             SELECT id, 440, now() - interval '20 days', 'import' FROM machine
             RETURNING machine_id
             """);
+        await topology.ScalarAsync<long>(
+            $"""
+            WITH kit AS (
+                INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity)
+                SELECT mp.id, p.id, CASE WHEN p.oem_part_number LIKE '%-OIL' THEN 30 ELSE 1 END
+                FROM fleet.maintenance_plan mp
+                JOIN fleet.machine_model mm ON mm.id = mp.model_id AND mm.model_name = 'Topology {_tag}'
+                JOIN catalog.part p ON p.oem_part_number LIKE '{_tag}-%'
+                RETURNING maintenance_plan_id)
+            SELECT count(*) FROM kit
+            """);
+        return machine;
+    }
 
     private Task<HttpClient> SignInAsync(string userName) => topology.SignInAsync(userName);
 }

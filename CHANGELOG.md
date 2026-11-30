@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
 
+- **`fleet.maintenance_plan_part` is a view** (PR 7m2, STAGE_7_PLAN 4.3). It keeps its name and columns and sums the
+  standard kits of the plan's service works (`fleet.maintenance_plan_work`, `fleet.service_work_part`). `app_write` can no
+  longer insert, change or delete plan kit rows; plans stay reference data maintained by migrations and the demo data,
+  whose inserts into the view an INSTEAD OF trigger adds to the plan's own work. The API is unchanged except for additive
+  fields (`works`, `totalNormHours`, `normHoursReview`).
+
 - **The part search endpoint is removed** (PR 7i1a, #214). `GET /api/v1/inventory/parts` is now the parts catalogue list
   of the shared master-data mechanism (ADR 0025), at the same URL. Its rows are `PartDto` instead of `PartSummary`: the
   former fields keep their names, and the reference ids and codes, the manufacturer, `isArchived` and `version` are added.

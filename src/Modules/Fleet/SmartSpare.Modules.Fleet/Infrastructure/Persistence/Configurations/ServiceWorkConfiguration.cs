@@ -45,6 +45,8 @@ internal sealed class ServiceWorkConfiguration : IEntityTypeConfiguration<Servic
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnOrder(9).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(10).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").ValueGeneratedOnAdd()
             .HasComment("Time of the last change (maintained by trigger).");
+        builder.Property(x => x.NormHoursReview).HasColumnName("norm_hours_review").HasColumnOrder(11).HasColumnType("boolean").HasDefaultValueSql("false")
+            .ValueGeneratedNever().HasComment("TRUE: the norm hours are a placeholder from the 7m2 data migration and need review; any save clears it.");
         builder.Property<uint>("xmin").IsRowVersion();
 
         builder.HasOne<MachineModel>().WithMany()
@@ -65,10 +67,12 @@ internal sealed class ServiceWorkConfiguration : IEntityTypeConfiguration<Servic
             });
             kit.WithOwner().HasForeignKey("ServiceWorkId").HasConstraintName("fk_service_work_part_work");
             kit.Property<int>("ServiceWorkId").HasColumnName("service_work_id").HasColumnOrder(0).HasColumnType("integer").HasComment("Reference to fleet.service_work.");
-            kit.Property(p => p.PartId).HasColumnName("part_id").HasColumnOrder(1).HasColumnType("bigint").HasComment("Inventory part id, from fleet.part_snapshot.");
+            kit.Property(p => p.PartId).HasColumnName("part_id").HasColumnOrder(1).HasColumnType("bigint").ValueGeneratedNever().HasComment("Inventory part id, from fleet.part_snapshot.");
             kit.Property(p => p.Quantity).HasColumnName("quantity").HasColumnOrder(2).HasColumnType("numeric(12,3)").HasComment("Quantity of the part in the standard kit.");
             kit.HasKey("ServiceWorkId", nameof(ServiceWorkPart.PartId)).HasName("pk_service_work_part");
-            kit.HasOne<PartSnapshot>().WithMany().HasForeignKey(p => p.PartId).HasConstraintName("fk_service_work_part_part").OnDelete(DeleteBehavior.NoAction);
+            // No FK to fleet.part_snapshot (PR 7m2, STAGE_7_PLAN 12.1): SQL writers fill kits before the copy (the demo data,
+            // test setups, the plan kit view), and the copy may lag the catalogue between services. The active-part trigger
+            // checks the copy when it has the part.
             kit.HasIndex(p => p.PartId).HasDatabaseName("ix_service_work_part_part");
         });
         builder.Navigation(x => x.Parts).UsePropertyAccessMode(PropertyAccessMode.Field);

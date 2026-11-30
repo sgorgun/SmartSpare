@@ -32,10 +32,11 @@ internal sealed class MaintenancePlanConfiguration : IEntityTypeConfiguration<Ma
             .HasPrincipalKey(x => x.Id)
             .HasConstraintName("fk_maintenance_plan_model").OnDelete(DeleteBehavior.Cascade);
 
+        // The kit is the view fleet.maintenance_plan_part (PR 7m2): no FK in the database.
         builder.HasMany(x => x.Parts).WithOne()
             .HasForeignKey(x => x.MaintenancePlanId)
             .HasPrincipalKey(x => x.Id)
-            .HasConstraintName("fk_maintenance_plan_part_plan").OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.NoAction);
         builder.Navigation(x => x.Parts).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Ignore(x => x.DomainEvents);
     }

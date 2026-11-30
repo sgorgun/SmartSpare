@@ -67,7 +67,8 @@ public sealed record ServiceOrderSummary(
     [property: Description("Engine-hour threshold of a planned service; null for a repair.")] decimal? DueEngineHours,
     [property: Description("Time the order was drafted.")] DateTimeOffset CreatedAt,
     [property: Description("Time the order was completed, if it was.")] DateTimeOffset? CompletedAt,
-    [property: Description("What to show for the machine: its fleet label if set, otherwise the model and year (PR 7l3b).")] string MachineDisplayName = "");
+    [property: Description("What to show for the machine: its fleet label if set, otherwise the model and year (PR 7l3b).")] string MachineDisplayName = "",
+    [property: Description("Total norm hours of the order's works (PR 7m2); 0 for an order without works.")] decimal TotalNormHours = 0);
 
 /// <summary>One part of a service order.</summary>
 [Description("One part of a service order: required, held at the hub, issued and still missing.")]
@@ -92,7 +93,8 @@ public sealed record ServiceOrderDetails(
     [property: Description("User who drafted the order.")] Guid? CreatedBy,
     [property: Description("When Inventory answered the kit reservation; null while it is pending.")] DateTimeOffset? KitReservedAt,
     [property: Description("The kit.")] IReadOnlyList<ServiceOrderLineResponse> Lines,
-    [property: Description("Actions the current user may take now: values of ServiceOrderActions.")] IReadOnlyList<string> AllowedActions);
+    [property: Description("Actions the current user may take now: values of ServiceOrderActions.")] IReadOnlyList<string> AllowedActions,
+    [property: Description("The order's service works with their norm hours when it was drafted (PR 7m2).")] IReadOnlyList<WorkLine>? Works = null);
 
 /// <summary>A part of an unplanned repair.</summary>
 [Description("A part of an unplanned repair.")]

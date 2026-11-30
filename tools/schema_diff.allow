@@ -593,3 +593,22 @@
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s active service work\(s\)'
 +^RETURN '\{\}'::text\[\];$
 +^SELECT count\(\*\) INTO v_count FROM fleet\.service_work w WHERE w\.model_id = p_model_id
+
+# PR 7m2 (STAGE_7_PLAN 4.3; ADR 0025 amendment): plans and orders carry service works. The table fleet.maintenance_plan_part
+# becomes a view with the same name and columns that sums the kits of the plan's works (an INSTEAD OF INSERT trigger keeps
+# SQL writers working through fleet.plan_service_work); fleet.maintenance_plan_work and fleet.service_order_work are new;
+# a work that active plans use cannot be archived; the kits' active-part check exempts the table owner.
+-\bfleet\.maintenance_plan_part\b
+-CREATE INDEX ix_maintenance_plan_part_part ON
++\bfleet\.(maintenance_plan_work|service_order_work)\b
++\bfleet\.(plan_service_work|trg_maintenance_plan_part_insert)\b
++(ALTER|COMMENT ON) VIEW fleet\.maintenance_plan_part\b
++CREATE TRIGGER trg_maintenance_plan_part_insert INSTEAD OF INSERT ON fleet\.maintenance_plan_part
++^BEGIN IF pg_has_role\(current_user, \(SELECT c\.relowner FROM pg_class c WHERE c\.oid = TG_RELID\), 'MEMBER'\) THEN RETURN NEW;
++^BEGIN SELECT count\(\*\) INTO v_count FROM fleet\.maintenance_plan_work pw
++^IF FOUND THEN RETURN v_work;$
++^IF NOT FOUND THEN RAISE EXCEPTION 'Maintenance plan % does not exist'
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s active maintenance plan\(s\)'
++^RETURN v_work;$
++^SELECT p\.id, p\.name, p\.model_id, m\.is_archived AS model_archived INTO v_plan FROM fleet\.maintenance_plan p
++^v_plan record;$

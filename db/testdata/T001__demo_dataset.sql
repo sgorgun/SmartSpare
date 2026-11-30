@@ -746,6 +746,15 @@ WHERE m.vin NOT IN ('LX901PNV2026', 'JD6R150VLN2019OVD', 'FT724KLP2024DEMO', 'FT
   AND h.threshold > 0
 ORDER BY m.id, mp.id;
 
+-- The imported history names the work done (STAGE_7_PLAN 4.3, PR 7m2): each such order carries its plan's works, as a
+-- draft does.
+INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+SELECT so.id, pw.service_work_id, w.norm_hours
+FROM fleet.service_order so
+JOIN fleet.maintenance_plan_work pw ON pw.maintenance_plan_id = so.maintenance_plan_id
+JOIN fleet.service_work w ON w.id = pw.service_work_id
+WHERE NOT EXISTS (SELECT 1 FROM fleet.service_order_work ow WHERE ow.service_order_id = so.id);
+
 -- The Fleet screens need every state: fail the load rather than demo an empty tab.
 DO $$
 DECLARE

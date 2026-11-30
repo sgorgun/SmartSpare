@@ -55,6 +55,10 @@ public sealed class ServiceOrderApiTests(IdentityDatabaseFixture database) : IAs
         created.Lines.Count.ShouldBe(2);
         created.CreatedBy.ShouldBe(Manager.Id);
 
+        // PR 7m2: the draft carries the plan's work with the norm hours of the day (the known "Engine service" kind: 2.5 h).
+        created.Works.ShouldNotBeNull().ShouldHaveSingleItem().ShouldBe(new WorkLine(created.Works![0].ServiceWorkId, $"PLAN-{plan}", "Engine service", 2.50m));
+        created.Order.TotalNormHours.ShouldBe(2.50m);
+
         var reserved = await EventuallyAsync(created.Order.Id, d => d.Order.KitStatus == KitStatuses.Reserved);
         reserved.Order.Status.ShouldBe(ServiceOrderStatuses.PartsReserved);
         reserved.KitReservedAt.ShouldNotBeNull();

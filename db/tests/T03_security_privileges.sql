@@ -409,6 +409,38 @@ SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error($$UPDATE fleet.service_work_part SET quantity = quantity WHERE ctid = (SELECT ctid FROM fleet.service_work_part LIMIT 1)$$, 'SS301',
                             'PR 7m1: a change to a standard kit needs Fleet.ServiceWork.Edit in the database');
 
+-- PR 7m2: plans and orders carry service works; the plan kit is a view over the works' kits.
+RESET ROLE;
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM fleet.maintenance_plan p
+                              WHERE NOT EXISTS (SELECT 1 FROM fleet.maintenance_plan_work pw JOIN fleet.service_work w ON w.id = pw.service_work_id
+                                                WHERE pw.maintenance_plan_id = p.id AND w.code = 'PLAN-' || p.id)),
+                  'PR 7m2: every maintenance plan has its own service work, whose kit is the plan kit');
+SELECT pg_temp.ok((SELECT bool_and(w.norm_hours = 2.50 AND NOT w.norm_hours_review)
+                   FROM fleet.maintenance_plan p JOIN fleet.service_work w ON w.code = 'PLAN-' || p.id WHERE p.name = 'Engine service'),
+                  'PR 7m2: a plan of a known kind gets the demo data''s norm hours, not marked for review');
+INSERT INTO fleet.maintenance_plan (model_id, interval_hours, name)
+SELECT id, 9990, 'T03 inspection' FROM fleet.machine_model WHERE model_name = 'Axion T03';
+INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity)
+SELECT p.id, (SELECT min(part_id) FROM fleet.part_snapshot WHERE is_active), 2 FROM fleet.maintenance_plan p WHERE p.name = 'T03 inspection';
+SELECT pg_temp.ok((SELECT w.norm_hours_review AND k.quantity = 2
+                   FROM fleet.maintenance_plan p JOIN fleet.service_work w ON w.code = 'PLAN-' || p.id
+                   JOIN fleet.maintenance_plan_part k ON k.maintenance_plan_id = p.id
+                   WHERE p.name = 'T03 inspection'),
+                  'Owner decision (30 Nov): a plan kit of an unknown kind becomes a work marked "norm hours need review", and the view shows the kit');
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM fleet.service_order so
+                              WHERE so.maintenance_plan_id IS NOT NULL
+                                AND NOT EXISTS (SELECT 1 FROM fleet.service_order_work ow WHERE ow.service_order_id = so.id)),
+                  'PR 7m2: every service order of a plan carries the plan''s works');
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE fleet.service_work SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT pw.service_work_id FROM fleet.maintenance_plan_work pw JOIN fleet.maintenance_plan p ON p.id = pw.maintenance_plan_id
+                  WHERE p.is_active LIMIT 1)$$,
+    'SS501', 'active maintenance plan', 'PR 7m2: a service work that active plans use cannot be archived, in the database too');
+SELECT pg_temp.expect_error($$INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity) VALUES (1, 1, 1)$$, '42501',
+                            'PR 7m2: plans stay reference data; the API login cannot write the plan kit view');
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
