@@ -12,6 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
 
+- **Service orders refuse inactive parts with SS500, and the database refuses decommissioned machines** (PR 7n1b,
+  STAGE_7_PLAN 4.1, 14.10). `POST /api/v1/fleet/service-orders` and `PUT /api/v1/fleet/service-orders/{id}/lines`
+  answer `422 SS500` naming the part ("The part RE504836 is archived and cannot be chosen.") for a part that Fleet's
+  catalogue copy marks inactive; it was `422 Fleet.UnknownPart`, which now means only a part the copy does not know.
+  An archived service work is named too ("The service work INSP-PRESEASON is archived and cannot be chosen."), and an
+  archived customer is refused with SS500. SQL writers of `fleet.service_order` that are not the table owner get SS102
+  for a decommissioned machine (only the API refused it before) and SS500 for an archived customer; writers of
+  `fleet.service_order_line` get SS500 for an inactive part. Parts already on an order stay.
 - **Transfers and stock adjustments refuse archived references with SS500** (PR 7n1a, STAGE_7_PLAN 4.1).
   `POST /api/v1/inventory/transfers` answers `422 SS500` for an archived source or destination hub and for an archived
   part on a line; an archived part was `422 Inventory.UnknownPart` before, which now means only a part that does not

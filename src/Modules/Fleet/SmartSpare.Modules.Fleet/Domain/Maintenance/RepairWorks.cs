@@ -31,9 +31,10 @@ internal static class RepairWorks
             return NotFound;
         }
 
-        if (found.Any(w => w.IsArchived))
+        // Named in the words of util.raise_archived_reference, which fleet.trg_service_order_work_valid raises (14.10).
+        if (found.FirstOrDefault(w => w.IsArchived) is { } archived)
         {
-            return CatalogErrors.Archived("service work");
+            return CatalogErrors.ArchivedReference("service work", archived.Code);
         }
 
         return found.All(w => AppliesTo(w.ModelId, w.BrandId, machineModelId, machineBrandId)) ? null : NotApplicable;
