@@ -19,11 +19,14 @@ CREATE TEMP TABLE t_m AS SELECT id FROM fleet.machine WHERE vin = 'TESTLX0000001
 
 SELECT pg_temp.ok((SELECT count(*) = 0 FROM fleet.log_engine_hours((SELECT id FROM t_m), 440, now() - interval '10 days')),
                   'UC02: first reading 440 h drafts nothing (60 h to the 500 h service)');
-SELECT pg_temp.expect_error($$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 312, now() - interval '5 days')$$,
+SELECT pg_temp.expect_error(
+    (SELECT current_engine_hours = 440 FROM fleet.machine WHERE id = (SELECT id FROM t_m)),$$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 312, now() - interval '5 days')$$,
                             'SS100', 'UC02 A1: odometer rollback 312 h < 440 h rejected');
-SELECT pg_temp.expect_error($$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 900, now() - interval '9 days')$$,
+SELECT pg_temp.expect_error(
+    (SELECT current_engine_hours = 440 FROM fleet.machine WHERE id = (SELECT id FROM t_m)),$$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 900, now() - interval '9 days')$$,
                             'SS101', 'UC02 step 3: +460 h within one day is physically implausible');
-SELECT pg_temp.expect_error($$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 500, now() - interval '11 days')$$,
+SELECT pg_temp.expect_error(
+    (SELECT current_engine_hours = 440 FROM fleet.machine WHERE id = (SELECT id FROM t_m)),$$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 500, now() - interval '11 days')$$,
                             'SS103', 'Reading older than the last reading rejected');
 
 CREATE TEMP TABLE t_so AS SELECT * FROM fleet.log_engine_hours((SELECT id FROM t_m), 512, now() - interval '1 hour');
@@ -85,14 +88,16 @@ SELECT f.id, t.id, util.current_app_user() FROM inventory.warehouse f, inventory
 CREATE TEMP TABLE t_tr AS SELECT max(id) AS id FROM inventory.transfer_order;
 INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity) SELECT (SELECT id FROM t_tr), part_id, 3 FROM t_p;
 
-SELECT pg_temp.expect_error($$SELECT inventory.dispatch_transfer((SELECT id FROM t_tr))$$, 'SS301',
+SELECT pg_temp.expect_error(
+    (SELECT status = 'proposed' FROM inventory.transfer_order WHERE id = (SELECT id FROM t_tr)),$$SELECT inventory.dispatch_transfer((SELECT id FROM t_tr))$$, 'SS301',
                             'RBAC in DB: a brand manager cannot dispatch');
 SELECT inventory.approve_transfer((SELECT id FROM t_tr));
 SELECT pg_temp.ok((SELECT reserved_qty = 3 FROM inventory.stock_balance WHERE warehouse_id = (SELECT id FROM inventory.warehouse WHERE code = 'KLP')
                    AND part_id = (SELECT part_id FROM t_p)), 'Approve: firm reservation of 3 at the donor');
 
 SELECT pg_temp.act_as('lukas.vaitkus');   -- keeper of PNV, not of the donor KLP
-SELECT pg_temp.expect_error($$SELECT inventory.dispatch_transfer((SELECT id FROM t_tr))$$, 'SS302',
+SELECT pg_temp.expect_error(
+    (SELECT status = 'approved' FROM inventory.transfer_order WHERE id = (SELECT id FROM t_tr)),$$SELECT inventory.dispatch_transfer((SELECT id FROM t_tr))$$, 'SS302',
                             'Only a keeper of the donor hub can dispatch');
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT inventory.dispatch_transfer((SELECT id FROM t_tr));
@@ -116,7 +121,8 @@ INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity)
 SELECT (SELECT max(id) FROM inventory.transfer_order), part_id,
        (SELECT available_qty FROM inventory.stock_balance WHERE warehouse_id = (SELECT id FROM inventory.warehouse WHERE code = 'KLP') AND part_id = t_p.part_id)
 FROM t_p;
-SELECT pg_temp.expect_error($$SELECT inventory.approve_transfer((SELECT max(id) FROM inventory.transfer_order))$$, 'SS201',
+SELECT pg_temp.expect_error(
+    (SELECT t.status = 'proposed' AND f.code = 'KLP' AND EXISTS (SELECT 1 FROM inventory.transfer_order_line WHERE transfer_order_id = t.id) FROM inventory.transfer_order t JOIN inventory.warehouse f ON f.id = t.from_warehouse_id WHERE t.id = (SELECT max(id) FROM inventory.transfer_order)),$$SELECT inventory.approve_transfer((SELECT max(id) FROM inventory.transfer_order))$$, 'SS201',
                             'US10: donor may not give away its safety stock');
 
 -- ---------------------------------------------------------------------------
@@ -148,7 +154,8 @@ SELECT pg_temp.ok((SELECT reserved_qty = (SELECT avail FROM t_kit) FROM t_res2)
 SELECT pg_temp.ok((SELECT reserved_qty = 0 FROM inventory.reserve_service_kit((SELECT warehouse_id FROM t_kit), ARRAY[9100000002::bigint],
                                             ARRAY[(SELECT part_id FROM t_kit)], ARRAY[1::numeric], now() + interval '7 days')),
                   'Nothing available: the line is reported with 0 reserved');
-SELECT pg_temp.expect_error($$SELECT * FROM inventory.reserve_service_kit(1::smallint, ARRAY[9100000003::bigint], ARRAY[1::bigint],
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.warehouse WHERE id = 1) AND EXISTS (SELECT 1 FROM catalog.part WHERE id = 1),$$SELECT * FROM inventory.reserve_service_kit(1::smallint, ARRAY[9100000003::bigint], ARRAY[1::bigint],
                                                                          ARRAY[1::numeric], now() - interval '1 minute')$$,
                             '22023', 'A soft hold needs an expiry in the future');
 
@@ -159,12 +166,15 @@ INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity)
 SELECT (SELECT max(id) FROM inventory.transfer_order), part_id, 1 FROM t_kit;
 SELECT pg_temp.ok((SELECT on_hand_qty >= 1 FROM inventory.stock_balance WHERE (warehouse_id, part_id) = (SELECT warehouse_id, part_id FROM t_kit)),
                   'Kit test: one unit is still on hand');
-SELECT pg_temp.expect_error($$SELECT inventory.approve_transfer((SELECT max(id) FROM inventory.transfer_order))$$, 'SS200',
+SELECT pg_temp.expect_error(
+    (SELECT t.status = 'proposed' AND EXISTS (SELECT 1 FROM inventory.transfer_order_line WHERE transfer_order_id = t.id) FROM inventory.transfer_order t WHERE t.id = (SELECT max(id) FROM inventory.transfer_order)),$$SELECT inventory.approve_transfer((SELECT max(id) FROM inventory.transfer_order))$$, 'SS200',
                             'Transfers use available stock: a unit held for a service kit cannot be transferred');
-SELECT pg_temp.expect_error($$UPDATE inventory.stock_balance SET reserved_qty = -1
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.stock_balance WHERE (warehouse_id, part_id) = (SELECT warehouse_id, part_id FROM t_kit)),$$UPDATE inventory.stock_balance SET reserved_qty = -1
                               WHERE (warehouse_id, part_id) = (SELECT warehouse_id, part_id FROM t_kit)$$,
                             '23514', 'NFR03: reserved quantity is never negative');
-SELECT pg_temp.expect_error($$UPDATE fleet.service_order_line SET qty_reserved = qty_required + 1
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.service_order_line),$$UPDATE fleet.service_order_line SET qty_reserved = qty_required + 1
                               WHERE id = (SELECT min(id) FROM fleet.service_order_line)$$,
                             '23514', 'Fleet copy: qty_reserved never exceeds qty_required');
 
@@ -176,10 +186,12 @@ INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
 SELECT s.id, w.id, util.current_app_user() FROM procurement.supplier s, inventory.warehouse w WHERE s.code = 'JD-PD' AND w.code = 'VLN';
 CREATE TEMP TABLE t_po AS SELECT max(id) AS id FROM procurement.purchase_order;
 SELECT pg_temp.expect_error(
+    (SELECT status = 'draft' FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)) AND EXISTS (SELECT 1 FROM catalog.part WHERE oem_part_number = 'RE900004'),
     $$INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity)
       SELECT (SELECT id FROM t_po), id, 7 FROM catalog.part WHERE oem_part_number = 'RE900004'$$,
     'SS400', 'US12: 7 L of oil violates MOQ 20 / pack 20');
 SELECT pg_temp.expect_error(
+    (SELECT status = 'draft' FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)) AND EXISTS (SELECT 1 FROM catalog.part WHERE oem_part_number = 'CP-4821'),
     $$INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity)
       SELECT (SELECT id FROM t_po), id, 1 FROM catalog.part WHERE oem_part_number = 'CP-4821'$$,
     'SS401', 'US12: a Claas part cannot be ordered from John Deere');
@@ -189,7 +201,8 @@ SELECT pg_temp.ok((SELECT total_amount = 800 * l.unit_price FROM procurement.pur
                    JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id WHERE po.id = (SELECT id FROM t_po)),
                   'Trigger: price taken from the valid price list and PO total maintained');
 SELECT procurement.submit_purchase_order((SELECT id FROM t_po));
-SELECT pg_temp.expect_error($$SELECT procurement.approve_purchase_order((SELECT id FROM t_po))$$, 'SS301',
+SELECT pg_temp.expect_error(
+    (SELECT status = 'pending_approval' AND approval_required AND created_by = util.current_app_user() FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),$$SELECT procurement.approve_purchase_order((SELECT id FROM t_po))$$, 'SS301',
                             'US14: author cannot approve her own PO above EUR 5,000');
 SELECT pg_temp.act_as('vida.mockute');
 SELECT procurement.approve_purchase_order((SELECT id FROM t_po));
@@ -203,9 +216,11 @@ SELECT pg_temp.ok((SELECT status = 'draft' AND approval_required IS NULL AND app
                    FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
                   'PR 7o2: return to draft clears any approval, the release and the decision of submit');
 SELECT pg_temp.act_as('rasa.kazlauskiene');
-SELECT pg_temp.expect_error_containing($$SELECT procurement.export_purchase_order((SELECT id FROM t_po))$$,
+SELECT pg_temp.expect_error_containing(
+    (SELECT status = 'draft' FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),$$SELECT procurement.export_purchase_order((SELECT id FROM t_po))$$,
     'SS300', 'A purchase order that is draft cannot be exported; only a released one can.', 'PR 7o2: only a released order is exported');
-SELECT pg_temp.expect_error_containing($$SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t_po), 'again')$$,
+SELECT pg_temp.expect_error_containing(
+    (SELECT status = 'draft' FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),$$SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t_po), 'again')$$,
     'SS300', 'A purchase order that is draft cannot be returned to draft.', 'PR 7o2: a draft is not returned to draft');
 SELECT procurement.submit_purchase_order((SELECT id FROM t_po));
 SELECT pg_temp.ok((SELECT status = 'pending_approval' AND approval_required FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
@@ -218,14 +233,15 @@ SELECT pg_temp.ok((SELECT count(*) = 1 FROM forecast.ml_model_version WHERE stat
 SELECT pg_temp.ok((SELECT status = 'rejected' FROM forecast.ml_model_version WHERE version_label = 'v1.1'),
                   'KPI-02: candidate only 4 % better than SES was rejected automatically');
 SET LOCAL ROLE smartspare_jobs;
-SELECT pg_temp.expect_error($$UPDATE forecast.ml_model_version SET status = 'retired' WHERE status = 'active'$$, '42501',
-                            'Jobs cannot activate/retire models directly — only forecast.promote_model()');
+SELECT pg_temp.expect_error(EXISTS (SELECT 1 FROM forecast.ml_model_version WHERE status = 'active'),
+    $$UPDATE forecast.ml_model_version SET status = 'retired' WHERE status = 'active'$$, '42501', 'Jobs cannot activate/retire models directly — only forecast.promote_model()');
 SET LOCAL ROLE smartspare_owner;
 
 -- ---------------------------------------------------------------------------
 -- Import pipeline: duplicate file, exceptional demand excluded from the mart
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM raw.import_batch),
     $$INSERT INTO raw.import_batch (source, file_name, file_sha256) SELECT source, 'renamed.csv', file_sha256 FROM raw.import_batch LIMIT 1$$,
     '23505', 'Deduplication: the same file content (SHA-256) cannot be imported twice');
 SELECT pg_temp.ok((SELECT error_rows = 10 AND loaded_rows = 40 AND status = 'loaded' FROM raw.import_batch WHERE file_name = 'erp_demand_corrections.csv'),

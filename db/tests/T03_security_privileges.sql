@@ -39,61 +39,48 @@ SELECT pg_temp.ok((SELECT rolpassword IS NULL OR rolpassword LIKE 'SCRAM-SHA-256
 -- app_read (reporting): business data yes, personal data only masked ----------------
 SET LOCAL ROLE smartspare_reporting;
 SELECT pg_temp.ok((SELECT count(*) > 0 FROM inventory.v_stock_overview), 'app_read: reads stock overview');
-SELECT pg_temp.expect_error($$SELECT email FROM iam.employee LIMIT 1$$, '42501', 'app_read: cannot read the employee''s e-mail column');
-SELECT pg_temp.expect_error($$SELECT password_hash FROM iam.app_user LIMIT 1$$, '42501', 'app_read: cannot read password hashes');
+SELECT pg_temp.expect_denied($$SELECT email FROM iam.employee LIMIT 1$$, 'app_read: cannot read the employee''s e-mail column');
+SELECT pg_temp.expect_denied($$SELECT password_hash FROM iam.app_user LIMIT 1$$, 'app_read: cannot read password hashes');
 SELECT pg_temp.ok((SELECT email_masked IS NULL AND full_name_masked = 'T. R.' AND phone_masked IS NULL
                    FROM iam.v_app_user_masked WHERE user_name = 'tomas.radzevicius'), 'app_read: masked name / e-mail / phone');
-SELECT pg_temp.expect_error($$UPDATE catalog.part SET unit_cost = 0 WHERE false$$, '42501', 'app_read: no write access');
-SELECT pg_temp.expect_error($$SELECT * FROM audit.audit_log LIMIT 1$$, '42501', 'app_read: no access to the audit trail');
+SELECT pg_temp.expect_denied($$UPDATE catalog.part SET unit_cost = 0 WHERE false$$, 'app_read: no write access');
+SELECT pg_temp.expect_denied($$SELECT * FROM audit.audit_log LIMIT 1$$, 'app_read: no access to the audit trail');
 SELECT pg_temp.ok((SELECT count(*) >= 0 FROM audit.record_history('inventory.adjustment_reason', '1', 1, 10)),
                   'ADR 0025: app_read reads the history of an allow-listed catalogue record');
-SELECT pg_temp.expect_error($$SELECT * FROM audit.record_history('iam.app_user', '1', 1, 10)$$, '42501',
-                            'ADR 0025: no history of a table that is not on the allow-list');
-SELECT pg_temp.expect_error($$SELECT * FROM raw.import_batch LIMIT 1$$, '42501', 'app_read: no access to the raw layer');
+SELECT pg_temp.expect_error(NOT EXISTS (SELECT 1 FROM audit.history_table WHERE table_name = 'iam.app_user'),
+    $$SELECT * FROM audit.record_history('iam.app_user', '1', 1, 10)$$, '42501', 'ADR 0025: no history of a table that is not on the allow-list');
+SELECT pg_temp.expect_denied($$SELECT * FROM raw.import_batch LIMIT 1$$, 'app_read: no access to the raw layer');
 
 -- app_write (API) ------------------------------------------------------------------------
 SET LOCAL ROLE smartspare_api;
-SELECT pg_temp.expect_error($$UPDATE inventory.stock_balance SET on_hand_qty = 999 WHERE false$$, '42501',
-                            'app_write: balances cannot be changed directly (only via ledger triggers)');
-SELECT pg_temp.expect_error($$INSERT INTO inventory.stock_reservation (warehouse_id, part_id, quantity, status, expires_at, transfer_order_line_id) VALUES (1, 1, 1, 'soft', now(), 1)$$,
-                            '42501', 'app_write: reservations only through business functions');
-SELECT pg_temp.expect_error($$UPDATE inventory.transfer_order SET status = 'received' WHERE false$$, '42501',
-                            'app_write: status column not updatable (workflow functions only)');
-SELECT pg_temp.expect_error($$DELETE FROM audit.audit_log WHERE false$$, '42501', 'app_write: cannot delete audit records');
-SELECT pg_temp.expect_error($$UPDATE inventory.stock_movement SET quantity = 1 WHERE false$$, '42501', 'app_write: ledger not updatable');
-SELECT pg_temp.expect_error($$CREATE TABLE public.hack (id int)$$, '42501', 'app_write: cannot create objects (no DDL)');
-SELECT pg_temp.expect_error($$SELECT iam.anonymise_user(gen_random_uuid())$$, '42501', 'app_write: cannot run admin-only functions');
-SELECT pg_temp.expect_error($$INSERT INTO iam.employee_responsibility (record_kind, record_id, employee_id, assignment_role) SELECT 'warehouse', 1, id, 'KEEPER' FROM iam.employee LIMIT 1$$,
-                            '42501', 'ADR 0026: rights projection not writable directly (only iam.apply_responsibilities)');
-SELECT pg_temp.expect_error($$DELETE FROM iam.employee_responsibility WHERE false$$, '42501', 'ADR 0026: rights projection rows cannot be deleted directly');
-SELECT pg_temp.expect_error($$UPDATE iam.responsibility_source SET source_occurred_at = now() WHERE false$$, '42501', 'ADR 0026: projection watermark not writable directly');
+SELECT pg_temp.expect_denied($$UPDATE inventory.stock_balance SET on_hand_qty = 999 WHERE false$$, 'app_write: balances cannot be changed directly (only via ledger triggers)');
+SELECT pg_temp.expect_denied($$INSERT INTO inventory.stock_reservation (warehouse_id, part_id, quantity, status, expires_at, transfer_order_line_id) VALUES (1, 1, 1, 'soft', now(), 1)$$, 'app_write: reservations only through business functions');
+SELECT pg_temp.expect_denied($$UPDATE inventory.transfer_order SET status = 'received' WHERE false$$, 'app_write: status column not updatable (workflow functions only)');
+SELECT pg_temp.expect_denied($$DELETE FROM audit.audit_log WHERE false$$, 'app_write: cannot delete audit records');
+SELECT pg_temp.expect_denied($$UPDATE inventory.stock_movement SET quantity = 1 WHERE false$$, 'app_write: ledger not updatable');
+SELECT pg_temp.expect_denied($$CREATE TABLE public.hack (id int)$$, 'app_write: cannot create objects (no DDL)');
+SELECT pg_temp.expect_denied($$SELECT iam.anonymise_user(gen_random_uuid())$$, 'app_write: cannot run admin-only functions');
+SELECT pg_temp.expect_denied($$INSERT INTO iam.employee_responsibility (record_kind, record_id, employee_id, assignment_role) SELECT 'warehouse', 1, id, 'KEEPER' FROM iam.employee LIMIT 1$$, 'ADR 0026: rights projection not writable directly (only iam.apply_responsibilities)');
+SELECT pg_temp.expect_denied($$DELETE FROM iam.employee_responsibility WHERE false$$, 'ADR 0026: rights projection rows cannot be deleted directly');
+SELECT pg_temp.expect_denied($$UPDATE iam.responsibility_source SET source_occurred_at = now() WHERE false$$, 'ADR 0026: projection watermark not writable directly');
 SET LOCAL ROLE smartspare_inventory;
-SELECT pg_temp.expect_error($$SELECT iam.apply_responsibilities('warehouse', 1::smallint, now(), '{}', '{}')$$, '42501',
-                            'ADR 0026: only the Identity logins may apply responsibility changes');
-SELECT pg_temp.expect_error($$SELECT fleet.apply_warehouses(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
-                            'ADR 0029: only the Fleet logins may apply warehouse changes to Fleet''s copy');
-SELECT pg_temp.expect_error($$SELECT fleet.apply_employees(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
-                            'ADR 0029 amendment 2: only the Fleet logins may apply employee changes to Fleet''s copy');
+SELECT pg_temp.expect_denied($$SELECT iam.apply_responsibilities('warehouse', 1::smallint, now(), '{}', '{}')$$, 'ADR 0026: only the Identity logins may apply responsibility changes');
+SELECT pg_temp.expect_denied($$SELECT fleet.apply_warehouses(now(), '{}', '{}', '{}', '{}', '{}')$$, 'ADR 0029: only the Fleet logins may apply warehouse changes to Fleet''s copy');
+SELECT pg_temp.expect_denied($$SELECT fleet.apply_employees(now(), '{}', '{}', '{}', '{}', '{}')$$, 'ADR 0029 amendment 2: only the Fleet logins may apply employee changes to Fleet''s copy');
 SET LOCAL ROLE smartspare_fleet;
-SELECT pg_temp.expect_error($$SELECT iam.apply_warehouses(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
-                            'ADR 0029: only the Identity logins may apply warehouse changes to Identity''s copy');
-SELECT pg_temp.expect_error($$SELECT inventory.apply_fleet_hub_references(now(), '{}', '{}', '{}', '{}')$$, '42501',
-                            'ADR 0029: only the Inventory logins may apply Fleet''s hub references');
+SELECT pg_temp.expect_denied($$SELECT iam.apply_warehouses(now(), '{}', '{}', '{}', '{}', '{}')$$, 'ADR 0029: only the Identity logins may apply warehouse changes to Identity''s copy');
+SELECT pg_temp.expect_denied($$SELECT inventory.apply_fleet_hub_references(now(), '{}', '{}', '{}', '{}')$$, 'ADR 0029: only the Inventory logins may apply Fleet''s hub references');
 SET LOCAL ROLE smartspare_api;
-SELECT pg_temp.expect_error($$INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at) VALUES (32000, 'X', 'X', false, false, now())$$,
-                            '42501', 'ADR 0029: Fleet''s warehouse copy not writable directly (only fleet.apply_warehouses)');
-SELECT pg_temp.expect_error($$UPDATE iam.warehouse_snapshot SET is_archived = true WHERE false$$,
-                            '42501', 'ADR 0029: Identity''s warehouse copy not writable directly (only iam.apply_warehouses)');
-SELECT pg_temp.expect_error($$DELETE FROM inventory.fleet_hub_reference WHERE false$$,
-                            '42501', 'ADR 0029: the Fleet hub references not writable directly (only inventory.apply_fleet_hub_references)');
-SELECT pg_temp.expect_error($$UPDATE inventory.employee_snapshot SET display_name = 'X' WHERE false$$,
-                            '42501', 'ADR 0029: Inventory''s employee copy not writable directly (only inventory.apply_employees)');
+SELECT pg_temp.expect_denied($$INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at) VALUES (32000, 'X', 'X', false, false, now())$$, 'ADR 0029: Fleet''s warehouse copy not writable directly (only fleet.apply_warehouses)');
+SELECT pg_temp.expect_denied($$UPDATE iam.warehouse_snapshot SET is_archived = true WHERE false$$, 'ADR 0029: Identity''s warehouse copy not writable directly (only iam.apply_warehouses)');
+SELECT pg_temp.expect_denied($$DELETE FROM inventory.fleet_hub_reference WHERE false$$, 'ADR 0029: the Fleet hub references not writable directly (only inventory.apply_fleet_hub_references)');
+SELECT pg_temp.expect_denied($$UPDATE inventory.employee_snapshot SET display_name = 'X' WHERE false$$, 'ADR 0029: Inventory''s employee copy not writable directly (only inventory.apply_employees)');
 SET LOCAL ROLE smartspare_identity;
-SELECT pg_temp.expect_error($$SELECT inventory.apply_employees(now(), '{}', '{}', '{}', '{}', '{}')$$, '42501',
-                            'ADR 0029: only the Inventory logins may apply employee changes to Inventory''s copy');
+SELECT pg_temp.expect_denied($$SELECT inventory.apply_employees(now(), '{}', '{}', '{}', '{}', '{}')$$, 'ADR 0029: only the Inventory logins may apply employee changes to Inventory''s copy');
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$INSERT INTO inventory.warehouse_responsible (warehouse_id, employee_id, record_kind, assignment_role)
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'UTN') AND NOT EXISTS (SELECT 1 FROM inventory.warehouse_responsible r JOIN inventory.warehouse w ON w.id = r.warehouse_id WHERE w.code = 'UTN' AND r.employee_id = '00000000-0000-4000-8000-000000000011'),$$INSERT INTO inventory.warehouse_responsible (warehouse_id, employee_id, record_kind, assignment_role)
                               SELECT w.id, '00000000-0000-4000-8000-000000000011', 'warehouse', 'KEEPER' FROM inventory.warehouse w WHERE w.code = 'UTN'$$,
                             'SS301', 'ADR 0028/0029: nobody gives themselves a rights-bearing assignment, checked in the database from the employee copy');
 SET LOCAL ROLE smartspare_api;
@@ -101,14 +88,17 @@ SELECT pg_temp.ok((SELECT count(*) = 12 AND bool_and(coalesce(pg_temp.identity_v
                    FROM iam.app_user WHERE id::text LIKE '00000000-0000-4000-8000-0000000000__' AND anonymised_at IS NULL),
                   'app_write: reads the Identity V3 hashes of the demo users for login (PBKDF2-HMAC-SHA512, >= 220,000 iterations)');
 SELECT pg_temp.act_as('jonas.balciunas');
-SELECT pg_temp.expect_error($$SELECT procurement.approve_purchase_order(1)$$, 'SS301', 'DB-level RBAC: a service engineer cannot approve POs');
-SELECT pg_temp.expect_error($$SELECT procurement.return_purchase_order_to_draft(1, 'T03')$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.PurchaseOrder.Approve') AND EXISTS (SELECT 1 FROM procurement.purchase_order WHERE id = 1),$$SELECT procurement.approve_purchase_order(1)$$, 'SS301', 'DB-level RBAC: a service engineer cannot approve POs');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.PurchaseOrder.Approve') AND EXISTS (SELECT 1 FROM procurement.purchase_order WHERE id = 1),$$SELECT procurement.return_purchase_order_to_draft(1, 'T03')$$, 'SS301',
                             'PR 7o2: returning a purchase order to draft needs Procurement.PurchaseOrder.Approve in the database too');
 -- X1 (#11), ADR 0028: util.require_permission trusts the session permissions set by SessionContextInterceptor, not
 -- iam (MODULE_MAPPING 3.6), and never a role code.
 SELECT pg_temp.act_as('vida.mockute');                    -- SPONSOR in iam
 SELECT set_config('app.user_permissions', '', false);
-SELECT pg_temp.expect_error($$SELECT util.require_permission('Procurement.PurchaseOrder.Approve')$$, 'SS301',
+SELECT pg_temp.expect_error(
+    cardinality(util.current_app_permissions()) = 0,$$SELECT util.require_permission('Procurement.PurchaseOrder.Approve')$$, 'SS301',
                             'DB-level permissions read the session: no permission in app.user_permissions, no access (#11)');
 SELECT set_config('app.user_permissions', 'Procurement.PurchaseOrder.Approve', false);
 SELECT pg_temp.ok(util.require_permission('Procurement.PurchaseOrder.Approve') = util.current_app_user(),
@@ -117,13 +107,16 @@ SELECT pg_temp.ok(util.require_permission('Procurement.PurchaseOrder.Approve') =
 -- but the database refuses their assignment write too, not only the endpoint; the administrator passes.
 SELECT pg_temp.act_as('ignas.zukauskas');                 -- INVENTORY_PLANNER
 SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Brand.ManageAssignments') AND EXISTS (SELECT 1 FROM catalog.brand) AND EXISTS (SELECT 1 FROM iam.employee),
     $$INSERT INTO catalog.brand_responsible (brand_id, employee_id, assignment_role)
       SELECT b.id, e.id, 'BRAND_MANAGER' FROM catalog.brand b, iam.employee e ORDER BY b.id, e.id LIMIT 1$$,
     'SS301', 'ADR 0028: a planner cannot write a brand-manager assignment in the database (Inventory.Brand.ManageAssignments)');
-SELECT pg_temp.expect_error($$DELETE FROM inventory.warehouse_responsible WHERE false$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Warehouse.ManageAssignments'),$$DELETE FROM inventory.warehouse_responsible WHERE false$$, 'SS301',
                             'ADR 0028: a planner cannot remove warehouse responsibles in the database (Inventory.Warehouse.ManageAssignments)');
 -- PR 7i1: the parts catalogue's database rules hold for the application login, not only behind the API.
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.stock_balance b JOIN catalog.part p ON p.id = b.part_id WHERE b.on_hand_qty > 0 AND NOT p.is_archived),
     $$UPDATE catalog.part SET is_archived = true, archived_at = now()
       WHERE id = (SELECT part_id FROM inventory.stock_balance WHERE on_hand_qty > 0 ORDER BY part_id LIMIT 1)$$,
     'SS501', 'PR 7i1: a part with stock on hand cannot be archived, whoever writes it');
@@ -143,28 +136,33 @@ FROM inventory.stock_balance b WHERE b.on_hand_qty - b.reserved_qty >= 1 ORDER B
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('ignas.zukauskas');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM catalog.part WHERE oem_part_number = 'T03-PARITY-1' AND NOT is_archived),
     $$UPDATE catalog.part SET is_archived = true, archived_at = now() WHERE oem_part_number = 'T03-PARITY-1'$$,
     'SS501', '1 open transfer(s)', 'PR 7i1: a part on an open transfer cannot be archived in the database either');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM inventory.stock_reservation WHERE service_order_line_id = 990001),
     $$UPDATE catalog.part SET is_archived = true, archived_at = now()
       WHERE id = (SELECT part_id FROM inventory.stock_reservation WHERE service_order_line_id = 990001)$$,
     'SS501', 'kit hold(s) for service orders', 'PR 7i1: a part with a kit hold cannot be archived in the database either');
 INSERT INTO catalog.brand (code, name, country_code, is_archived, archived_at) VALUES ('T03ARCH', 'Archived brand', 'DE', true, now());
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM catalog.brand WHERE code = 'T03ARCH' AND is_archived),
     $$INSERT INTO catalog.part (brand_id, oem_part_number, description, category_id, uom_id, unit_cost)
       SELECT b.id, 'T03-ARCHIVED-1', 'Part of an archived brand', c.id, u.id, 1
       FROM catalog.brand b, ref.part_category c, ref.unit_of_measure u
       WHERE b.code = 'T03ARCH' AND c.code = 'OIL_FILTER' AND u.code = 'PCS'$$,
     'SS500', 'PR 7i1: a new part cannot name an archived brand, whoever writes it');
 SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER
-SELECT pg_temp.expect_error($$DELETE FROM catalog.part_responsible WHERE false$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Part.Edit'),$$DELETE FROM catalog.part_responsible WHERE false$$, 'SS301',
                             'PR 7i1b: a keeper cannot change part responsibles in the database (Inventory.Part.Edit)');
 SELECT pg_temp.act_as('admin.smartspare');
 DELETE FROM catalog.brand_responsible WHERE false;
 SELECT pg_temp.ok(true, 'ADR 0028: the administrator holds Inventory.Brand.ManageAssignments and writes brand assignments');
 SELECT set_config('app.user_roles', 'ADMINISTRATOR', false);
 SELECT set_config('app.user_permissions', '', false);
-SELECT pg_temp.expect_error($$SELECT util.require_hub(1::smallint)$$, 'SS302',
+SELECT pg_temp.expect_error(
+    current_setting('app.user_roles') = 'ADMINISTRATOR' AND NOT pg_temp.holds('Organisation.Scope.AllHubs') AND EXISTS (SELECT 1 FROM inventory.warehouse WHERE id = 1),$$SELECT util.require_hub(1::smallint)$$, 'SS302',
                             'ADR 0028: the ADMINISTRATOR role code alone opens no hub; Organisation.Scope.AllHubs does');
 SELECT pg_temp.ok((SELECT count(*) = 0 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                    WHERE n.nspname IN ('iam', 'inventory', 'fleet', 'procurement', 'forecast') AND p.prokind = 'f'
@@ -194,14 +192,15 @@ RESET ROLE;
 INSERT INTO inventory.warehouse (code, name, city) VALUES ('TNEW', 'T03 new hub', 'Test');
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER of KLP
-SELECT pg_temp.expect_error($$SELECT util.require_hub((SELECT id FROM inventory.warehouse WHERE code = 'TNEW'))$$, 'SS302',
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'TNEW') AND NOT pg_temp.holds('Organisation.Scope.AllHubs'),$$SELECT util.require_hub((SELECT id FROM inventory.warehouse WHERE code = 'TNEW'))$$, 'SS302',
                             'PR 7j2: a keeper of another hub cannot write at a new warehouse');
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.ok(util.require_hub((SELECT id FROM inventory.warehouse WHERE code = 'TNEW')) = util.current_app_user(),
                   'PR 7j2: Organisation.Scope.AllHubs writes at a new warehouse before any keeper is assigned');
-SELECT pg_temp.expect_error($$UPDATE inventory.warehouse SET code = 'TNEX' WHERE code = 'TNEW'$$, '42501',
-                            'PR 7j2: the warehouse code is fixed for everyone (no UPDATE grant on the column)');
-SELECT pg_temp.expect_error($$UPDATE inventory.warehouse SET is_archived = true, archived_at = now() WHERE code = 'VLN'$$, 'SS501',
+SELECT pg_temp.expect_denied($$UPDATE inventory.warehouse SET code = 'TNEX' WHERE code = 'TNEW'$$, 'PR 7j2: the warehouse code is fixed for everyone (no UPDATE grant on the column)');
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'VLN' AND NOT is_archived),$$UPDATE inventory.warehouse SET is_archived = true, archived_at = now() WHERE code = 'VLN'$$, 'SS501',
                             'PR 7j2: the database refuses to archive a warehouse in use (VLN: central hub, stock, transfers)');
 UPDATE inventory.warehouse SET is_archived = true, archived_at = now() WHERE code = 'TNEW';
 SELECT pg_temp.ok((SELECT is_archived FROM inventory.warehouse WHERE code = 'TNEW'), 'PR 7j2: an unused warehouse is archived');
@@ -214,9 +213,9 @@ SELECT pg_temp.ok((SELECT active_machines = 1 FROM inventory.v_archived_hub_in_u
 
 -- PR 7j2b: a route's pair never changes, and a route with an open transfer in its direction can be neither changed nor
 -- archived (the demo data has open transfers).
-SELECT pg_temp.expect_error($$UPDATE inventory.warehouse_route SET to_warehouse_id = from_warehouse_id WHERE false$$, '42501',
-                            'PR 7j2b: the pair of a route is fixed (no UPDATE grant on the key columns)');
-SELECT pg_temp.expect_error($$UPDATE inventory.warehouse_route r SET transit_hours = r.transit_hours + 1
+SELECT pg_temp.expect_denied($$UPDATE inventory.warehouse_route SET to_warehouse_id = from_warehouse_id WHERE false$$, 'PR 7j2b: the pair of a route is fixed (no UPDATE grant on the key columns)');
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.transfer_order t JOIN inventory.warehouse_route r ON (r.from_warehouse_id, r.to_warehouse_id) = (t.from_warehouse_id, t.to_warehouse_id) WHERE t.status IN ('proposed', 'approved', 'dispatched')),$$UPDATE inventory.warehouse_route r SET transit_hours = r.transit_hours + 1
                               WHERE (r.from_warehouse_id, r.to_warehouse_id) = (SELECT t.from_warehouse_id, t.to_warehouse_id FROM inventory.transfer_order t
                                                                                 WHERE t.status IN ('proposed', 'approved', 'dispatched') ORDER BY t.id LIMIT 1)$$,
                             'SS501', 'PR 7j2b: a route with an open transfer in its direction cannot be changed, in the database too');
@@ -228,13 +227,16 @@ SELECT pg_temp.ok(NOT has_table_privilege('app_write', 'procurement.supplier_pri
 -- PR 7k2 (ADR 0030 decisions 5 to 7): suppliers are maintained only with the supplier permissions (the Administrator by
 -- default), archiving is refused while a supplier is in use, and contact persons are personal data.
 SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER: reads suppliers, maintains none
-SELECT pg_temp.expect_error($$INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-SUP', 'T03 supplier', 'DE', 10)$$,
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.Supplier.Create') AND NOT EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'T03-SUP'),$$INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-SUP', 'T03 supplier', 'DE', 10)$$,
                             'SS301', 'ADR 0030: only Procurement.Supplier.Create adds a supplier, in the database too');
-SELECT pg_temp.expect_error($$UPDATE procurement.supplier SET default_lead_time_days = 9 WHERE code = 'BALTIC-AP'$$,
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'BALTIC-AP'),$$UPDATE procurement.supplier SET default_lead_time_days = 9 WHERE code = 'BALTIC-AP'$$,
                             'SS301', 'ADR 0030: only Procurement.Supplier.Edit changes a supplier, in the database too');
 SELECT pg_temp.act_as('admin.smartspare');
 INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-SUP', 'T03 supplier', 'DE', 10);
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM procurement.purchase_order WHERE status IN ('draft', 'pending_approval', 'approved')),
     $$UPDATE procurement.supplier SET is_archived = true, archived_at = now()
       WHERE id = (SELECT po.supplier_id FROM procurement.purchase_order po WHERE po.status IN ('draft', 'pending_approval', 'approved') ORDER BY po.id LIMIT 1)$$,
     'SS501', 'open purchase order(s)', 'ADR 0030: a supplier with open purchase orders cannot be archived, in the database too');
@@ -248,7 +250,8 @@ INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, des
 SELECT min(part_id), 'T03', 'T03', 'T03 part', true, now() FROM procurement.supplier_part ON CONFLICT (part_id) DO NOTHING;
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error_containing($$UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE code = 'T03-SUP'$$,
+SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id WHERE s.code = 'T03-SUP' AND NOT s.is_archived AND sp.is_preferred),$$UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE code = 'T03-SUP'$$,
     'SS501', 'primary supplier of 1 active part', 'ADR 0030: the primary supplier of an active part cannot be archived, in the database too');
 INSERT INTO procurement.supplier_contact (supplier_id, full_name, email, phone)
 SELECT id, 'T03 Contact', 't03.contact@supplier.example', '+370 600 00000' FROM procurement.supplier WHERE code = 'T03-SUP';
@@ -256,10 +259,12 @@ SELECT procurement.anonymise_supplier_contact((SELECT max(id) FROM procurement.s
 SELECT pg_temp.ok((SELECT full_name = 'Anonymised Contact' AND email IS NULL AND phone IS NULL AND anonymised_at IS NOT NULL
                    FROM procurement.supplier_contact WHERE id = (SELECT max(id) FROM procurement.supplier_contact)),
                   'ADR 0030: anonymising a supplier contact erases its personal data and keeps the row');
-SELECT pg_temp.expect_error($$UPDATE procurement.supplier_contact SET full_name = 'Back again' WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
+SELECT pg_temp.expect_error(
+    (SELECT anonymised_at IS NOT NULL FROM procurement.supplier_contact WHERE id = (SELECT max(id) FROM procurement.supplier_contact)),$$UPDATE procurement.supplier_contact SET full_name = 'Back again' WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
                             'SS503', 'ADR 0030: an anonymised supplier contact is never changed again');
 SELECT pg_temp.act_as('egle.stankeviciute');
-SELECT pg_temp.expect_error($$SELECT procurement.anonymise_supplier_contact((SELECT max(id) FROM procurement.supplier_contact))$$,
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.supplier_contact),$$SELECT procurement.anonymise_supplier_contact((SELECT max(id) FROM procurement.supplier_contact))$$,
                             'SS301', 'ADR 0030: anonymising a supplier contact needs Procurement.Supplier.Edit');
 RESET ROLE;
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name = 'procurement.supplier_contact'
@@ -273,25 +278,24 @@ SELECT pg_temp.act_as('admin.smartspare');
 INSERT INTO procurement.supplier_contact (supplier_id, full_name, email, phone)
 SELECT id, 'Tina Contact', 'tina.contact@supplier.example', '+370 600 00042' FROM procurement.supplier WHERE code = 'T03-SUP';
 SET LOCAL ROLE smartspare_reporting;
-SELECT pg_temp.expect_error(format($$SELECT display_name FROM %s LIMIT 1$$, t), '42501',
-                            format('app_read: cannot read the employee''s display name in %s', t))
+SELECT pg_temp.expect_denied(format($$SELECT display_name FROM %s LIMIT 1$$, t), format('app_read: cannot read the employee''s display name in %s', t))
 FROM unnest(ARRAY['inventory.employee_snapshot', 'procurement.employee_snapshot', 'fleet.employee_snapshot']) AS t;
-SELECT pg_temp.expect_error($$SELECT full_name, email, phone FROM procurement.supplier_contact LIMIT 1$$, '42501',
-                            'app_read: cannot read a supplier contact''s personal data');
+SELECT pg_temp.expect_denied($$SELECT full_name, email, phone FROM procurement.supplier_contact LIMIT 1$$, 'app_read: cannot read a supplier contact''s personal data');
 SELECT pg_temp.ok((SELECT full_name_masked = 'T. C.' AND email_masked IS NULL AND phone_masked IS NULL
                    FROM procurement.v_supplier_contact_masked WHERE id = (SELECT max(c.id) FROM procurement.v_supplier_contact_masked c)),
                   'app_read: supplier contacts masked (name, e-mail, phone)');
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT set_config('app.user_permissions', 'Procurement.Supplier.View,Procurement.Supplier.Edit', false);
-SELECT pg_temp.expect_error($$UPDATE procurement.supplier_contact SET note = 'T03' WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$, 'SS301',
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Procurement.Supplier.Edit') AND NOT pg_temp.holds('Procurement.Supplier.ViewPersonalData') AND EXISTS (SELECT 1 FROM procurement.supplier_contact),$$UPDATE procurement.supplier_contact SET note = 'T03' WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$, 'SS301',
                             'Plan 14.7: changing a supplier contact needs Procurement.Supplier.ViewPersonalData too, in the database');
 
 -- PR 7l1b (STAGE_7_PLAN 14.5): a customer's name is personal data; the database refuses what the API refuses.
 -- CUST-000003 is the private farmer "Petras Kazlauskas" of T001. The reporting login sets no session user.
 SELECT set_config('app.user_id', '', false), set_config('app.user_permissions', '', false);
 SET LOCAL ROLE smartspare_reporting;
-SELECT pg_temp.expect_error($$SELECT name FROM fleet.customer LIMIT 1$$, '42501', 'Plan 14.5: app_read cannot read a customer''s name');
+SELECT pg_temp.expect_denied($$SELECT name FROM fleet.customer LIMIT 1$$, 'Plan 14.5: app_read cannot read a customer''s name');
 SELECT pg_temp.ok((SELECT name = 'CUST-000003 · P. K.' AND name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),
                   'Plan 14.7: fleet.v_customer masks a private farmer to code and initials for a session without Fleet.Customer.ViewPersonalData');
 SELECT pg_temp.ok((SELECT name = 'Derlingas Laukas 1 ŽŪB' AND NOT name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000001'),
@@ -300,15 +304,17 @@ SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('mantas.petrauskas');
 SELECT pg_temp.ok((SELECT name = 'Petras Kazlauskas' AND NOT name_masked FROM fleet.v_customer WHERE customer_code = 'CUST-000003'),
                   'Plan 14.5: a service engineer sees the name unmasked');
-SELECT pg_temp.expect_error($$SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000003'))$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Fleet.Customer.Anonymise') AND EXISTS (SELECT 1 FROM fleet.customer WHERE customer_code = 'CUST-000003' AND anonymised_at IS NULL),$$SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000003'))$$, 'SS301',
                             'Plan 14.5: anonymising a customer needs Fleet.Customer.Anonymise');
 SELECT set_config('app.user_permissions', 'Fleet.Customer.View,Fleet.Customer.Edit', false);
-SELECT pg_temp.expect_error($$UPDATE fleet.customer SET farm_size_ha = farm_size_ha WHERE customer_code = 'CUST-000003'$$, 'SS301',
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Fleet.Customer.Edit') AND NOT pg_temp.holds('Fleet.Customer.ViewPersonalData') AND EXISTS (SELECT 1 FROM fleet.customer WHERE customer_code = 'CUST-000003'),$$UPDATE fleet.customer SET farm_size_ha = farm_size_ha WHERE customer_code = 'CUST-000003'$$, 'SS301',
                             'Plan 14.5: changing a customer needs Fleet.Customer.ViewPersonalData too, so a masked name is never written back');
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$UPDATE fleet.customer SET customer_code = 'CUST-999999' WHERE customer_code = 'CUST-000003'$$, '42501',
-                            'PR 7l1b: the customer code never changes, for administrators too');
+SELECT pg_temp.expect_denied($$UPDATE fleet.customer SET customer_code = 'CUST-999999' WHERE customer_code = 'CUST-000003'$$, 'PR 7l1b: the customer code never changes, for administrators too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.machine m JOIN fleet.customer c ON c.id = m.customer_id WHERE m.status = 'active' AND NOT c.is_archived),
     $$UPDATE fleet.customer SET is_archived = true, archived_at = now() WHERE id = (SELECT customer_id FROM fleet.machine WHERE status = 'active' LIMIT 1)$$,
     'SS501', 'machine(s) in service', 'PR 7l1b: a customer with machines in service cannot be archived, in the database too');
 RESET ROLE;
@@ -316,15 +322,18 @@ INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, 
 VALUES (-7303, 'T03A', 'T03 archived hub', false, true, now());
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$UPDATE fleet.customer SET region_warehouse_id = -7303 WHERE customer_code = 'CUST-000003'$$, 'SS500',
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.customer WHERE customer_code = 'CUST-000003') AND (SELECT is_archived FROM fleet.warehouse_snapshot WHERE warehouse_id = -7303),$$UPDATE fleet.customer SET region_warehouse_id = -7303 WHERE customer_code = 'CUST-000003'$$, 'SS500',
                             'ADR 0029: a customer cannot move to an archived regional hub');
-SELECT pg_temp.expect_error($$SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000001'))$$, 'SS504',
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.customer WHERE customer_code = 'CUST-000001' AND anonymised_at IS NULL) AND pg_temp.holds('Fleet.Customer.Anonymise'),$$SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000001'))$$, 'SS504',
                             'Plan section 6: only a private farmer is anonymised; a company''s name is not personal data');
 SELECT fleet.anonymise_customer((SELECT id FROM fleet.customer WHERE customer_code = 'CUST-000003'));
 SELECT pg_temp.ok((SELECT name = 'Anonymised Customer' AND erp_ref_hash IS NULL AND anonymised_at IS NOT NULL
                    FROM fleet.customer WHERE customer_code = 'CUST-000003'),
                   'Plan 14.5: anonymising a customer erases the name and the ERP reference and keeps the row');
-SELECT pg_temp.expect_error($$UPDATE fleet.customer SET name = 'Back again' WHERE customer_code = 'CUST-000003'$$, 'SS503',
+SELECT pg_temp.expect_error(
+    (SELECT anonymised_at IS NOT NULL FROM fleet.customer WHERE customer_code = 'CUST-000003'),$$UPDATE fleet.customer SET name = 'Back again' WHERE customer_code = 'CUST-000003'$$, 'SS503',
                             'Plan 14.5: an anonymised customer is never changed again');
 RESET ROLE;
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name = 'fleet.customer'
@@ -341,9 +350,11 @@ SELECT pg_temp.ok((SELECT code = 'CLAAS-AXION-T03' FROM fleet.machine_model WHER
                   'PR 7l2a: a SQL writer that gives no code gets one from the brand and the model name');
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$UPDATE fleet.machine_model SET brand_id = -7304 WHERE model_name = 'Axion T03'$$, 'SS500',
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.machine_model WHERE model_name = 'Axion T03') AND (SELECT is_archived FROM fleet.brand_snapshot WHERE brand_id = -7304),$$UPDATE fleet.machine_model SET brand_id = -7304 WHERE model_name = 'Axion T03'$$, 'SS500',
                             'PR 7l2a: an archived brand cannot be chosen for a machine model, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.machine m JOIN fleet.machine_model mm ON mm.id = m.model_id WHERE m.status <> 'decommissioned' AND NOT mm.is_archived),
     $$UPDATE fleet.machine_model SET is_archived = true, archived_at = now()
       WHERE id = (SELECT model_id FROM fleet.machine WHERE status <> 'decommissioned' LIMIT 1)$$,
     'SS501', 'machine(s) in use', 'PR 7l2a: a machine model that machines use cannot be archived, in the database too');
@@ -365,26 +376,28 @@ SELECT pg_temp.ok((SELECT count(*) >= 0 FROM fleet.log_engine_hours((SELECT id F
                       (SELECT current_engine_hours FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)), now(), 'manual')),
                   'ADR 0025 amendment: an inactive machine accepts an engine-hours reading');
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$UPDATE fleet.machine SET vin = 'T03VIN0000001' WHERE id = (SELECT id FROM t03_machine)$$, '42501',
-                            'PR 7l2b: the VIN never changes, for administrators too');
+SELECT pg_temp.expect_denied($$UPDATE fleet.machine SET vin = 'T03VIN0000001' WHERE id = (SELECT id FROM t03_machine)$$, 'PR 7l2b: the VIN never changes, for administrators too');
 RESET ROLE;
 INSERT INTO fleet.customer (customer_code, region_warehouse_id, name, is_archived, archived_at)
 SELECT 'CUST-999303', min(id), 'T03 archived customer', true, now() FROM inventory.warehouse;
 SET LOCAL ROLE smartspare_api;
-SELECT pg_temp.expect_error($$UPDATE fleet.machine SET customer_id = (SELECT id FROM fleet.customer WHERE customer_code = 'CUST-999303')
+SELECT pg_temp.expect_error(
+    (SELECT status <> 'decommissioned' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)) AND (SELECT is_archived FROM fleet.customer WHERE customer_code = 'CUST-999303'),$$UPDATE fleet.machine SET customer_id = (SELECT id FROM fleet.customer WHERE customer_code = 'CUST-999303')
                               WHERE id = (SELECT id FROM t03_machine)$$, 'SS500',
                             'PR 7l2b: an archived customer cannot be chosen for a machine, in the database too');
 UPDATE fleet.machine SET is_archived = true, archived_at = now() WHERE id = (SELECT id FROM t03_machine);
 SELECT pg_temp.ok((SELECT status = 'decommissioned' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)),
                   'ADR 0025 amendment: archiving a machine decommissions it');
 SELECT pg_temp.act_as('mantas.petrauskas');
-SELECT pg_temp.expect_error($$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t03_machine), 999999, now(), 'manual')$$, 'SS102',
+SELECT pg_temp.expect_error(
+    (SELECT status = 'decommissioned' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)),$$SELECT * FROM fleet.log_engine_hours((SELECT id FROM t03_machine), 999999, now(), 'manual')$$, 'SS102',
                             'ADR 0025 amendment: a decommissioned machine takes no reading');
 SELECT pg_temp.act_as('admin.smartspare');
 UPDATE fleet.machine SET is_archived = false, archived_at = NULL, archived_by = NULL WHERE id = (SELECT id FROM t03_machine);
 SELECT pg_temp.ok((SELECT status = 'active' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)),
                   'ADR 0025 amendment: restoring a machine makes it active');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.service_order so JOIN fleet.machine m ON m.id = so.machine_id WHERE so.status IN ('draft', 'parts_reserved', 'in_progress') AND NOT m.is_archived),
     $$UPDATE fleet.machine SET is_archived = true, archived_at = now()
       WHERE id = (SELECT machine_id FROM fleet.service_order WHERE status IN ('draft', 'parts_reserved', 'in_progress') LIMIT 1)$$,
     'SS501', 'open service order', 'ADR 0025 amendment: a machine with open service orders cannot be decommissioned, in the database too');
@@ -398,17 +411,22 @@ VALUES (-7305, 'CLAAS', 'T03-INACTIVE', 'T03 inactive part', 'PCS', false, now()
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 INSERT INTO fleet.service_work (code, name, norm_hours, model_id) SELECT 'T03-WORK', 'T03 work', 1.00, id FROM fleet.machine_model WHERE model_name = 'Axion T03';
-SELECT pg_temp.expect_error($$UPDATE fleet.service_work SET model_id = (SELECT id FROM fleet.machine_model WHERE model_name = 'Axion T03 old') WHERE code = 'T03-WORK'$$,
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.service_work WHERE code = 'T03-WORK') AND (SELECT is_archived FROM fleet.machine_model WHERE model_name = 'Axion T03 old'),$$UPDATE fleet.service_work SET model_id = (SELECT id FROM fleet.machine_model WHERE model_name = 'Axion T03 old') WHERE code = 'T03-WORK'$$,
                             'SS500', 'PR 7m1: an archived machine model cannot be chosen for a service work, in the database too');
-SELECT pg_temp.expect_error($$UPDATE fleet.service_work SET model_id = NULL, brand_id = -7304 WHERE code = 'T03-WORK'$$,
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.service_work WHERE code = 'T03-WORK') AND (SELECT is_archived FROM fleet.brand_snapshot WHERE brand_id = -7304),$$UPDATE fleet.service_work SET model_id = NULL, brand_id = -7304 WHERE code = 'T03-WORK'$$,
                             'SS500', 'PR 7m1: an archived brand cannot be chosen for a service work, in the database too');
-SELECT pg_temp.expect_error($$INSERT INTO fleet.service_work_part (service_work_id, part_id, quantity) SELECT id, -7305, 1 FROM fleet.service_work WHERE code = 'T03-WORK'$$,
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.service_work WHERE code = 'T03-WORK') AND (SELECT NOT is_active FROM fleet.part_snapshot WHERE part_id = -7305),$$INSERT INTO fleet.service_work_part (service_work_id, part_id, quantity) SELECT id, -7305, 1 FROM fleet.service_work WHERE code = 'T03-WORK'$$,
                             'SS500', 'PR 7m1: an inactive part cannot join a standard kit, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.service_work w JOIN fleet.machine_model mm ON mm.id = w.model_id WHERE mm.model_name = 'Axion T03' AND NOT w.is_archived AND NOT mm.is_archived),
     $$UPDATE fleet.machine_model SET is_archived = true, archived_at = now() WHERE model_name = 'Axion T03'$$,
     'SS501', 'active service work', 'PR 7m1: a machine model with active service works cannot be archived, in the database too');
 SELECT pg_temp.act_as('egle.stankeviciute');
-SELECT pg_temp.expect_error($$UPDATE fleet.service_work_part SET quantity = quantity WHERE ctid = (SELECT ctid FROM fleet.service_work_part LIMIT 1)$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Fleet.ServiceWork.Edit') AND EXISTS (SELECT 1 FROM fleet.service_work_part),$$UPDATE fleet.service_work_part SET quantity = quantity WHERE ctid = (SELECT ctid FROM fleet.service_work_part LIMIT 1)$$, 'SS301',
                             'PR 7m1: a change to a standard kit needs Fleet.ServiceWork.Edit in the database');
 
 -- PR 7m2: plans and orders carry service works; the plan kit is a view over the works' kits.
@@ -436,12 +454,12 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM fleet.service_order so
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.maintenance_plan_work pw JOIN fleet.maintenance_plan p ON p.id = pw.maintenance_plan_id JOIN fleet.service_work w ON w.id = pw.service_work_id WHERE p.is_active AND NOT w.is_archived),
     $$UPDATE fleet.service_work SET is_archived = true, archived_at = now()
       WHERE id = (SELECT pw.service_work_id FROM fleet.maintenance_plan_work pw JOIN fleet.maintenance_plan p ON p.id = pw.maintenance_plan_id
                   WHERE p.is_active LIMIT 1)$$,
     'SS501', 'active maintenance plan', 'PR 7m2: a service work that active plans use cannot be archived, in the database too');
-SELECT pg_temp.expect_error($$INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity) VALUES (1, 1, 1)$$, '42501',
-                            'PR 7m2: plans stay reference data; the API login cannot write the plan kit view');
+SELECT pg_temp.expect_denied($$INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity) VALUES (1, 1, 1)$$, 'PR 7m2: plans stay reference data; the API login cannot write the plan kit view');
 
 -- PR 7m3a: a repair's works keep the API's rules in the database (RepairWorks).
 RESET ROLE;
@@ -454,15 +472,18 @@ INSERT INTO fleet.service_work (code, name, norm_hours, brand_id)
 SELECT 'T03-FOREIGN', 'T03 work of another brand', 1.00, min(b.id) FROM catalog.brand b WHERE b.id <> (SELECT brand_id FROM t03_order) AND NOT b.is_archived;
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error_containing($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.service_order WHERE id = (SELECT id FROM t03_order) AND status = 'draft') AND (SELECT is_archived FROM fleet.service_work WHERE code = 'T03-ARCH'),$$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'T03-ARCH'$$,
                             'SS500', 'The service work T03-ARCH is archived and cannot be chosen.',
                             'PR 7m3a, 7n1b: an archived service work cannot join an order, in the database too, in the API''s words');
-SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM fleet.service_order WHERE id = (SELECT id FROM t03_order) AND status = 'draft') AND (SELECT brand_id <> (SELECT brand_id FROM t03_order) AND NOT is_archived FROM fleet.service_work WHERE code = 'T03-FOREIGN'),$$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'T03-FOREIGN'$$,
                             'SS500', 'PR 7m3a: a service work for another brand than the machine''s cannot join its order, in the database too');
 SELECT pg_temp.act_as('egle.stankeviciute');
-SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Fleet.ServiceOrder.Create') AND EXISTS (SELECT 1 FROM fleet.service_order WHERE id = (SELECT id FROM t03_order)) AND EXISTS (SELECT 1 FROM fleet.service_work WHERE code = 'INSP-PRESEASON' AND NOT is_archived),$$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
                               SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'INSP-PRESEASON'$$,
                             'SS301', 'PR 7m3a: recording an order''s works needs Fleet.ServiceOrder.Create in the database');
 
@@ -470,16 +491,19 @@ SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_orde
 -- in the database too, in the API's words; the drafting function and the demo data (the table owner) are exempt.
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.service_order WHERE id = (SELECT id FROM t03_order) AND status = 'draft') AND (SELECT NOT is_active FROM fleet.part_snapshot WHERE part_id = -7305),
     $$INSERT INTO fleet.service_order_line (service_order_id, part_id, qty_required) VALUES ((SELECT id FROM t03_order), -7305, 1)$$,
     'SS500', 'The part T03-INACTIVE is archived and cannot be chosen.',
     'PR 7n1b: a service-order line cannot use a part that Fleet''s copy marks inactive, in the database too');
 UPDATE fleet.machine SET is_archived = true, archived_at = now() WHERE id = (SELECT id FROM t03_machine);
 SELECT pg_temp.expect_error_containing(
+    (SELECT status = 'decommissioned' FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)),
     $$INSERT INTO fleet.service_order (machine_id, warehouse_id) SELECT id, home_warehouse_id FROM fleet.machine WHERE id = (SELECT id FROM t03_machine)$$,
     'SS102', 'The machine is decommissioned: it takes no readings or service orders. Restore it first.',
     'PR 7n1b (12.1): a decommissioned machine gets no service order in the database either, not only in the API');
 UPDATE fleet.machine SET is_archived = false, archived_at = NULL, archived_by = NULL WHERE id = (SELECT id FROM t03_machine);
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM fleet.machine m JOIN fleet.customer c ON c.id = m.customer_id WHERE m.status <> 'decommissioned' AND NOT c.is_archived),
     $$UPDATE fleet.customer SET is_archived = true, archived_at = now()
       WHERE id = (SELECT customer_id FROM fleet.machine WHERE status <> 'decommissioned' ORDER BY id LIMIT 1)$$,
     'SS501', 'machine', 'Owner decision (30 Nov, 14.10): a customer with machines in service cannot be archived, whoever writes it');
@@ -490,7 +514,8 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM fleet.machine m JOIN fleet.customer 
 -- PR 7o1a (plan 14.12): the approval threshold has its own permission, in the database too; Procurement's warehouse
 -- copy is written only through procurement.apply_warehouses, never by an application role directly.
 SELECT pg_temp.act_as('egle.stankeviciute');             -- a warehouse keeper holds no threshold permission
-SELECT pg_temp.expect_error($$UPDATE procurement.approval_threshold SET amount = amount WHERE currency_code = 'EUR'$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.ApprovalThreshold.Edit') AND EXISTS (SELECT 1 FROM procurement.approval_threshold WHERE currency_code = 'EUR'),$$UPDATE procurement.approval_threshold SET amount = amount WHERE currency_code = 'EUR'$$, 'SS301',
                             'Owner decision (30 Nov, 14.12): changing an approval threshold needs Procurement.ApprovalThreshold.Edit in the database');
 SELECT pg_temp.ok(NOT has_function_privilege('app_write', 'procurement.apply_warehouses(timestamptz, smallint[], text[], text[], boolean[])', 'EXECUTE')
                   AND NOT has_table_privilege('app_write', 'procurement.warehouse_snapshot', 'INSERT'),
@@ -499,10 +524,12 @@ SELECT pg_temp.ok(NOT has_function_privilege('app_write', 'procurement.apply_war
 -- PR 7o1b (plan 14.12 items 4 and 8): a release is not an approval, and the author never approves, in the database too.
 RESET ROLE;
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM procurement.purchase_order WHERE release_kind = 'AUTO_BELOW_THRESHOLD' AND approved_by IS NULL),
     $$UPDATE procurement.purchase_order SET approved_by = created_by, approved_at = now()
       WHERE id = (SELECT min(id) FROM procurement.purchase_order WHERE release_kind = 'AUTO_BELOW_THRESHOLD')$$,
     '23514', 'ck_purchase_order', 'Owner decision (30 Nov, 14.12): an automatic release records no approver, and the author is never one, whoever writes it');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM procurement.purchase_order WHERE release_kind = 'AUTO_BELOW_THRESHOLD' AND approved_by IS NULL),
     $$UPDATE procurement.purchase_order SET release_kind = 'APPROVED'
       WHERE id = (SELECT min(id) FROM procurement.purchase_order WHERE release_kind = 'AUTO_BELOW_THRESHOLD')$$,
     '23514', 'ck_purchase_order_release_approved', 'Owner decision (30 Nov, 14.12): a release by approval requires an approver');
@@ -511,6 +538,7 @@ VALUES ('T03-ARCH-SUP', 'T03 archived supplier for purchase orders', 'DE', 10, '
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'T03-ARCH-SUP' AND is_archived),
     $$INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by, currency_code)
       SELECT s.id, (SELECT min(id) FROM inventory.warehouse), util.current_app_user(), 'EUR' FROM procurement.supplier s WHERE s.code = 'T03-ARCH-SUP'$$,
     'SS500', 'The supplier T03-ARCH-SUP is archived and cannot be chosen.', 'PR 7o1b: a new purchase order refuses an archived supplier, in the database too');
@@ -525,9 +553,11 @@ SELECT o.id, (SELECT min(p.id) FROM catalog.part p JOIN catalog.brand b ON b.id 
 FROM inventory.transfer_order o WHERE o.number = 'TR-2099-990053';
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('rasa.kazlauskiene');
-SELECT pg_temp.expect_error_containing($$SELECT inventory.approve_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'))$$,
+SELECT pg_temp.expect_error_containing(
+    pg_temp.holds('Inventory.Transfer.Approve') AND NOT pg_temp.holds('Inventory.Transfer.ApproveAnyBrand') AND (SELECT status = 'proposed' FROM inventory.transfer_order WHERE number = 'TR-2099-990053'),$$SELECT inventory.approve_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'))$$,
     'SS301', 'Every part of the transfer must belong to one of your brands.', '#53: a brand manager cannot approve a transfer of another brand in the database either');
-SELECT pg_temp.expect_error_containing($$SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'), 'T03')$$,
+SELECT pg_temp.expect_error_containing(
+    pg_temp.holds('Inventory.Transfer.Cancel') AND NOT pg_temp.holds('Inventory.Transfer.CancelAnyBrand') AND (SELECT status = 'proposed' FROM inventory.transfer_order WHERE number = 'TR-2099-990053'),$$SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'), 'T03')$$,
     'SS301', 'Every part of the transfer must belong to one of your brands.', '#53: a brand manager cannot cancel a transfer of another brand in the database either');
 -- An open order with a CLAAS line (from Procurement's part copy); the guard keeps the next assertions from passing on a
 -- missing order, as they did before PR 7o2 (an empty brand set is refused before the order is looked up).
@@ -538,9 +568,11 @@ JOIN procurement.part_snapshot p ON p.part_id = l.part_id
 WHERE p.brand_code = 'CLAAS' AND po.status IN ('pending_approval', 'approved');
 SELECT pg_temp.ok((SELECT id IS NOT NULL FROM t03_claas_po), '#53: the demo data has an open purchase order with a CLAAS line');
 SELECT pg_temp.expect_error_containing(
+    pg_temp.holds('Procurement.PurchaseOrder.Cancel') AND NOT pg_temp.holds('Procurement.PurchaseOrder.CancelAnyBrand') AND (SELECT id IS NOT NULL FROM t03_claas_po),
     $$SELECT procurement.cancel_purchase_order((SELECT id FROM t03_claas_po), 'T03')$$,
     'SS301', 'Every part of the purchase order must belong to one of your brands.', '#53: a brand manager cannot cancel a purchase order of another brand in the database either');
 SELECT pg_temp.expect_error_containing(
+    pg_temp.holds('Procurement.PurchaseOrder.Approve') AND NOT pg_temp.holds('Procurement.PurchaseOrder.ApproveAnyBrand') AND (SELECT id IS NOT NULL FROM t03_claas_po),
     $$SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t03_claas_po), 'T03')$$,
     'SS301', 'Every part of the purchase order must belong to one of your brands.', 'PR 7o2: returning a purchase order to draft is brand-scoped in the database');
 SELECT pg_temp.act_as('tomas.radzevicius');
@@ -560,25 +592,30 @@ VALUES ('T03_ARCHIVED', 'T03 archived reason', 'BOTH', false, true, now());
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'TARC' AND is_archived) AND EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'KLP' AND NOT is_archived),
     $$INSERT INTO inventory.transfer_order (number, from_warehouse_id, to_warehouse_id)
       SELECT 'TR-2099-990002', f.id, t.id FROM inventory.warehouse f, inventory.warehouse t WHERE f.code = 'KLP' AND t.code = 'TARC'$$,
     'SS500', 'The warehouse TARC is archived and cannot be chosen.', 'PR 7n1a: a new transfer cannot use an archived hub, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM inventory.transfer_order WHERE number = 'TR-2099-990001') AND EXISTS (SELECT 1 FROM catalog.part WHERE oem_part_number = 'T03-ARCHIVED-1' AND is_archived),
     $$INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity)
       SELECT o.id, p.id, 1 FROM inventory.transfer_order o, catalog.part p WHERE o.number = 'TR-2099-990001' AND p.oem_part_number = 'T03-ARCHIVED-1'$$,
     'SS500', 'The part T03-ARCHIVED-1 is archived and cannot be chosen.', 'PR 7n1a: a transfer line cannot use an archived part, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'TARC' AND is_archived) AND EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'FOUND' AND NOT is_archived),
     $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
       SELECT now(), w.id, (SELECT min(part_id) FROM inventory.stock_balance), 'ADJUSTMENT_IN', 1, r.id, 'T03'
       FROM inventory.warehouse w, inventory.adjustment_reason r WHERE w.code = 'TARC' AND r.code = 'FOUND'$$,
     'SS500', 'The warehouse TARC is archived and cannot be chosen.', 'PR 7n1a: a stock adjustment cannot use an archived hub, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM catalog.part WHERE oem_part_number = 'T03-ARCHIVED-1' AND is_archived) AND EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'FOUND' AND NOT is_archived),
     $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
       SELECT now(), w.id, p.id, 'ADJUSTMENT_IN', 1, r.id, 'T03'
       FROM inventory.warehouse w, catalog.part p, inventory.adjustment_reason r
       WHERE w.code = 'KLP' AND p.oem_part_number = 'T03-ARCHIVED-1' AND r.code = 'FOUND'$$,
     'SS500', 'The part T03-ARCHIVED-1 is archived and cannot be chosen.', 'PR 7n1a: a stock adjustment cannot use an archived part, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'T03_ARCHIVED' AND is_archived) AND EXISTS (SELECT 1 FROM inventory.stock_balance),
     $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
       SELECT now(), b.warehouse_id, b.part_id, 'ADJUSTMENT_IN', 1, r.id, 'T03'
       FROM inventory.stock_balance b, inventory.adjustment_reason r WHERE r.code = 'T03_ARCHIVED' ORDER BY b.part_id, b.warehouse_id LIMIT 1$$,
@@ -592,26 +629,33 @@ SELECT pg_temp.ok((SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tg
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
-SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
+SELECT pg_temp.expect_error(
+    pg_temp.has_rows(t),format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its catalogue permission in the database', t))
 FROM unnest(ARRAY['inventory.adjustment_reason', 'catalog.brand', 'catalog.manufacturer', 'catalog.part', 'inventory.warehouse',
                   'inventory.warehouse_route', 'procurement.supplier', 'fleet.customer', 'fleet.machine_model', 'fleet.machine',
                   'fleet.service_work']) AS t;
 SET LOCAL ROLE app_admin;                                -- Identity's administrative writes run as app_admin (#46)
-SELECT pg_temp.expect_error(format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
+SELECT pg_temp.expect_error(
+    pg_temp.has_rows(t),format($$UPDATE %s SET updated_at = updated_at WHERE ctid = (SELECT ctid FROM %s LIMIT 1)$$, t, t), 'SS301',
                             format('#232: a write to %s needs its permission in the database', t))
 FROM unnest(ARRAY['iam.position', 'iam.employee']) AS t;
-SELECT pg_temp.expect_error($$UPDATE iam.role SET name = name WHERE code = 'WAREHOUSE_KEEPER'$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Organisation.Role.Edit') AND EXISTS (SELECT 1 FROM iam.role WHERE code = 'WAREHOUSE_KEEPER'),$$UPDATE iam.role SET name = name WHERE code = 'WAREHOUSE_KEEPER'$$, 'SS301',
                             '#232: a write to iam.role needs Organisation.Role.Edit in the database');
-SELECT pg_temp.expect_error($$DELETE FROM iam.role_permission WHERE ctid = (SELECT ctid FROM iam.role_permission LIMIT 1)$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Organisation.Role.Edit') AND EXISTS (SELECT 1 FROM iam.role_permission),$$DELETE FROM iam.role_permission WHERE ctid = (SELECT ctid FROM iam.role_permission LIMIT 1)$$, 'SS301',
                             '#232: changing a role''s permissions needs Organisation.Role.Edit in the database');
-SELECT pg_temp.expect_error($$DELETE FROM iam.position_role WHERE ctid = (SELECT ctid FROM iam.position_role LIMIT 1)$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Organisation.Position.Create') AND NOT pg_temp.holds('Organisation.Position.Edit') AND EXISTS (SELECT 1 FROM iam.position_role),$$DELETE FROM iam.position_role WHERE ctid = (SELECT ctid FROM iam.position_role LIMIT 1)$$, 'SS301',
                             '#232: changing a position''s role templates needs Organisation.Position.Create or .Edit in the database');
 SET LOCAL ROLE smartspare_api;
-SELECT pg_temp.expect_error($$UPDATE procurement.supplier_contact SET updated_at = updated_at WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.supplier_contact),$$UPDATE procurement.supplier_contact SET updated_at = updated_at WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
                             'SS301', '#232: a write to procurement.supplier_contact needs Procurement.Supplier.Edit in the database');
 SELECT set_config('app.user_id', '', false), set_config('app.user_permissions', '', false);
-SELECT pg_temp.expect_error($$UPDATE procurement.supplier SET updated_at = updated_at WHERE code = 'BALTIC-AP'$$, 'SS301',
+SELECT pg_temp.expect_error(
+    current_setting('app.user_id') = '' AND cardinality(util.current_app_permissions()) = 0 AND EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'BALTIC-AP'),$$UPDATE procurement.supplier SET updated_at = updated_at WHERE code = 'BALTIC-AP'$$, 'SS301',
                             '#232: a session without an application user is refused too (no "no session user, so allowed")');
 SELECT pg_temp.act_as('admin.smartspare');
 WITH u AS (UPDATE catalog.brand SET updated_at = updated_at WHERE code = 'CLAAS' RETURNING 1)
@@ -647,6 +691,7 @@ SELECT pg_temp.act_as('admin.smartspare');
 INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES ('T03-ARC', 'T03 archived supplier', 'DE', 10);
 UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE code = 'T03-ARC';
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'T03-ARC' AND is_archived),
     $$INSERT INTO procurement.supplier_part (supplier_id, part_id, moq, pack_size, lead_time_days)
       SELECT s.id, (SELECT min(part_id) FROM procurement.supplier_part), 1, 1, 10 FROM procurement.supplier s WHERE s.code = 'T03-ARC'$$,
     'SS500', 'ADR 0030: an archived supplier offers no new part, in the database too');
@@ -656,10 +701,12 @@ VALUES (-7301, 'T03', 'T03-ARCH', 'T03 archived part', false, now());
 SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error(
+    (SELECT NOT is_active FROM procurement.part_snapshot WHERE part_id = -7301) AND EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'BALTIC-AP' AND NOT is_archived),
     $$INSERT INTO procurement.supplier_part (supplier_id, part_id, moq, pack_size, lead_time_days)
       SELECT id, -7301, 1, 1, 10 FROM procurement.supplier WHERE code = 'BALTIC-AP'$$,
     'SS500', 'ADR 0030: an archived part gets no new supplier, in the database too');
 SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM procurement.supplier_part sp JOIN procurement.purchase_order po ON po.supplier_id = sp.supplier_id AND po.status IN ('draft', 'pending_approval', 'approved') JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id AND l.part_id = sp.part_id WHERE NOT sp.is_archived),
     $$UPDATE procurement.supplier_part sp SET is_archived = true, archived_at = now(), is_preferred = false
       WHERE sp.id = (SELECT sp2.id FROM procurement.supplier_part sp2
                      JOIN procurement.purchase_order po ON po.supplier_id = sp2.supplier_id AND po.status IN ('draft', 'pending_approval', 'approved')
@@ -667,10 +714,12 @@ SELECT pg_temp.expect_error_containing(
                      ORDER BY sp2.id LIMIT 1)$$,
     'SS501', 'open purchase order(s)', 'ADR 0030: a part supplier on open purchase-order lines cannot be archived, in the database too');
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM procurement.supplier_part),
     $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
       SELECT id, current_date - 1, 9.99, 'EUR' FROM procurement.supplier_part ORDER BY id LIMIT 1$$,
     'SS503', 'ADR 0030: a new price never starts in the past (the price of a past day never changes)');
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM procurement.supplier_part sp WHERE NOT sp.is_preferred AND NOT sp.is_archived AND EXISTS (SELECT 1 FROM procurement.supplier_part o WHERE o.part_id = sp.part_id AND o.is_preferred AND NOT o.is_archived)),
     $$UPDATE procurement.supplier_part SET is_preferred = true
       WHERE id = (SELECT sp.id FROM procurement.supplier_part sp
                   WHERE NOT sp.is_preferred AND NOT sp.is_archived
@@ -684,12 +733,14 @@ SELECT id, (SELECT min(part_id) FROM procurement.supplier_part), 1, 1, 10, true,
 INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
 SELECT s.id, (SELECT min(id) FROM inventory.warehouse), '00000000-0000-4000-8000-000000000002' FROM procurement.supplier s WHERE s.code = 'T03-OFF';
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM procurement.purchase_order po JOIN procurement.supplier s ON s.id = po.supplier_id WHERE s.code = 'T03-OFF' AND po.status = 'draft') AND NOT EXISTS (SELECT 1 FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id WHERE s.code = 'T03-OFF' AND NOT sp.is_archived) AND EXISTS (SELECT 1 FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id WHERE s.code = 'T03-OFF'),
     $$INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity, unit_price)
       SELECT po.id, sp.part_id, 1, 1 FROM procurement.purchase_order po
       JOIN procurement.supplier s ON s.id = po.supplier_id AND s.code = 'T03-OFF'
       JOIN procurement.supplier_part sp ON sp.supplier_id = s.id$$,
     'SS500', 'ADR 0030: a purchase-order line refuses an archived part supplier');
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id WHERE s.code = 'T03-OFF' AND sp.is_archived),
     $$INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
       SELECT sp.id, current_date + 1, 9.99, 'EUR' FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id AND s.code = 'T03-OFF'$$,
     'SS500', 'ADR 0030: an archived part supplier gets no new price');
@@ -697,13 +748,14 @@ SET LOCAL ROLE smartspare_api;
 
 -- PR 7k3c2 (ADR 0030 decision 4): the default lead time and Forecasting's lead-time copies.
 SELECT pg_temp.act_as('egle.stankeviciute');
-SELECT pg_temp.expect_error($$UPDATE procurement.lead_time_policy SET default_lead_time_days = 20$$, 'SS301',
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.lead_time_policy),$$UPDATE procurement.lead_time_policy SET default_lead_time_days = 20$$, 'SS301',
                             'ADR 0030: only Procurement.Supplier.Edit changes the default lead time, in the database too');
 SELECT pg_temp.act_as('admin.smartspare');
-SELECT pg_temp.expect_error($$UPDATE procurement.lead_time_policy SET default_lead_time_days = 0$$, '23514',
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.lead_time_policy),$$UPDATE procurement.lead_time_policy SET default_lead_time_days = 0$$, '23514',
                             'ADR 0030: the default lead time is 1 to 365 days');
-SELECT pg_temp.expect_error($$INSERT INTO forecast.primary_supplier_copy (part_id, lead_time_days, source_occurred_at) VALUES (-1, 10, now())$$, '42501',
-                            'ADR 0030: the lead-time copy is written only by forecast.apply_primary_suppliers');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.primary_supplier_copy (part_id, lead_time_days, source_occurred_at) VALUES (-1, 10, now())$$, 'ADR 0030: the lead-time copy is written only by forecast.apply_primary_suppliers');
 SELECT forecast.apply_primary_suppliers(now(), ARRAY[-7302]::bigint[], ARRAY[1]::integer[], ARRAY[14]::smallint[]);
 SELECT forecast.apply_primary_suppliers(now() - interval '1 hour', ARRAY[-7302]::bigint[], ARRAY[2]::integer[], ARRAY[40]::smallint[]);
 SELECT pg_temp.ok((SELECT lead_time_days = 14 AND supplier_id = 1 FROM forecast.primary_supplier_copy WHERE part_id = -7302),
@@ -712,11 +764,13 @@ SELECT pg_temp.ok((SELECT lead_time_days = 14 AND supplier_id = 1 FROM forecast.
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'BALTIC-AP'),
     $$INSERT INTO procurement.supplier_responsible (supplier_id, employee_id, assignment_role)
       SELECT id, '00000000-0000-4000-8000-000000000006', 'BUYER' FROM procurement.supplier WHERE code = 'BALTIC-AP'$$,
     'SS301', 'PR 7k4a: assigning a supplier responsible needs Procurement.Supplier.Edit, in the database too');
 SELECT pg_temp.act_as('admin.smartspare');
 SELECT pg_temp.expect_error(
+    pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.supplier WHERE code = 'BALTIC-AP') AND EXISTS (SELECT 1 FROM ref.assignment_role WHERE code = 'KEEPER' AND record_kind <> 'supplier') AND NOT EXISTS (SELECT 1 FROM ref.assignment_role WHERE code = 'KEEPER' AND record_kind = 'supplier'),
     $$INSERT INTO procurement.supplier_responsible (supplier_id, employee_id, assignment_role)
       SELECT id, '00000000-0000-4000-8000-000000000006', 'KEEPER' FROM procurement.supplier WHERE code = 'BALTIC-AP'$$,
     '23503', 'PR 7k4a: a supplier responsible has a supplier role (KEEPER belongs to warehouses)');
@@ -733,9 +787,11 @@ SELECT pg_temp.ok((SELECT count(*) FROM iam.permission) = cardinality(util.curre
 SELECT pg_temp.ok(util.require_hub((SELECT max(id) FROM inventory.warehouse)) = util.current_app_user(),
                   'ADR 0028: the superadministrator writes at every hub without an assignment');
 SELECT pg_temp.expect_error(
+    (SELECT created_by = util.current_app_user() AND approval_required FROM procurement.purchase_order WHERE id = (SELECT min(id) FROM procurement.purchase_order WHERE status = 'pending_approval')),
     $$SELECT procurement.approve_purchase_order((SELECT min(id) FROM procurement.purchase_order WHERE status = 'pending_approval'))$$,
     'SS301', 'ADR 0028: the four-eyes rule binds the superadministrator too (own order above the threshold)');
 SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM inventory.stock_balance) AND EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'LOST' AND NOT is_archived),
     $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, note, adjustment_reason_id, created_by)
       SELECT now(), b.warehouse_id, b.part_id, 'ADJUSTMENT_OUT', b.on_hand_qty + 1000, 'superadmin probe',
              (SELECT id FROM inventory.adjustment_reason WHERE code = 'LOST'), util.current_app_user()
@@ -746,6 +802,6 @@ SELECT pg_temp.expect_error(
 SET LOCAL ROLE smartspare_jobs;
 CALL mart.refresh_all();
 SELECT pg_temp.ok((SELECT status = 'ok' FROM mart.refresh_log ORDER BY id DESC LIMIT 1), 'app_ml: refreshes data marts (concurrently) and logs the load');
-SELECT pg_temp.expect_error($$UPDATE iam.app_user SET is_active = false WHERE false$$, '42501', 'app_ml: no access to user administration');
+SELECT pg_temp.expect_denied($$UPDATE iam.app_user SET is_active = false WHERE false$$, 'app_ml: no access to user administration');
 
 ROLLBACK;

@@ -13,10 +13,17 @@ BEGIN
     END IF;
 END $$;
 
--- Executes p_sql and asserts that it fails with SQLSTATE p_state.
-CREATE OR REPLACE FUNCTION pg_temp.expect_error(p_sql text, p_state text, p_label text) RETURNS void
+-- Refusal assertions (rule after PR 7o2, STAGE_7_PLAN 12.1): a refusal proves something only if the row it is about
+-- exists and is in the state the label claims. A missing fixture often fails with the same SQLSTATE for another reason
+-- (an empty brand set, a permission checked before the lookup), so every refusal states its fixture as p_fixture, a
+-- condition evaluated before the statement; a fixture that is false or NULL fails the assertion. There is no form
+-- without it. Only a privilege refusal (expect_denied) has none: PostgreSQL checks privileges before reading any row.
+CREATE OR REPLACE FUNCTION pg_temp.expect_error(p_fixture boolean, p_sql text, p_state text, p_label text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
+    IF p_fixture IS NOT TRUE THEN
+        RAISE EXCEPTION 'FAIL  %: the fixture is missing or not in the expected state (%)', p_label, coalesce(p_fixture::text, 'NULL');
+    END IF;
     BEGIN
         EXECUTE p_sql;
     EXCEPTION WHEN others THEN
@@ -30,9 +37,12 @@ BEGIN
 END $$;
 
 -- Like expect_error, and the message must contain p_text (a guard that lists its reasons).
-CREATE OR REPLACE FUNCTION pg_temp.expect_error_containing(p_sql text, p_state text, p_text text, p_label text) RETURNS void
+CREATE OR REPLACE FUNCTION pg_temp.expect_error_containing(p_fixture boolean, p_sql text, p_state text, p_text text, p_label text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
+    IF p_fixture IS NOT TRUE THEN
+        RAISE EXCEPTION 'FAIL  %: the fixture is missing or not in the expected state (%)', p_label, coalesce(p_fixture::text, 'NULL');
+    END IF;
     BEGIN
         EXECUTE p_sql;
     EXCEPTION WHEN others THEN
@@ -43,6 +53,36 @@ BEGIN
         RAISE EXCEPTION 'FAIL  %: expected SQLSTATE % with "%", got % (%)', p_label, p_state, p_text, SQLSTATE, SQLERRM;
     END;
     RAISE EXCEPTION 'FAIL  %: expected SQLSTATE %, but the statement succeeded', p_label, p_state;
+END $$;
+
+-- A privilege refusal: SQLSTATE 42501 with PostgreSQL's own "permission denied", raised before any row is read, so it
+-- needs no fixture. A function's own SS301 (util.require_permission) is not this: it uses expect_error with a fixture.
+CREATE OR REPLACE FUNCTION pg_temp.expect_denied(p_sql text, p_label text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+    BEGIN
+        EXECUTE p_sql;
+    EXCEPTION WHEN others THEN
+        IF SQLSTATE = '42501' AND SQLERRM LIKE 'permission denied%' THEN
+            RAISE NOTICE 'PASS  %  [% %]', p_label, SQLSTATE, left(SQLERRM, 110);
+            RETURN;
+        END IF;
+        RAISE EXCEPTION 'FAIL  %: expected a privilege refusal (42501 permission denied), got % (%)', p_label, SQLSTATE, SQLERRM;
+    END;
+    RAISE EXCEPTION 'FAIL  %: expected a privilege refusal, but the statement succeeded', p_label;
+END $$;
+
+-- Fixture helpers: whether the acting user holds a permission (the session's app.user_permissions, as
+-- util.require_permission reads it), and whether a table has a row (for refusals built over a list of tables).
+CREATE OR REPLACE FUNCTION pg_temp.holds(p_permission text) RETURNS boolean
+LANGUAGE sql STABLE AS $$ SELECT p_permission = ANY (util.current_app_permissions()) $$;
+
+CREATE OR REPLACE FUNCTION pg_temp.has_rows(p_table text) RETURNS boolean
+LANGUAGE plpgsql AS $$
+DECLARE v_found boolean;
+BEGIN
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s)', p_table) INTO v_found;
+    RETURN v_found;
 END $$;
 
 -- Asserts that the plan of p_sql uses the index p_index (EXPLAIN, no execution).
