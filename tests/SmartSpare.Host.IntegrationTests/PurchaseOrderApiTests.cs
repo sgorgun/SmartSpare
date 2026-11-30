@@ -305,6 +305,35 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     }
 
     [Fact]
+    public async Task The_part_picker_offers_exactly_what_a_new_line_accepts()
+    {
+        // PR 7r2: active parts by active part suppliers, priced today in the supplier's currency; the withdrawn part and an
+        // archived part supplier are left out, as a new line refuses them (SS500).
+        await database.ExecuteAsync(
+            "UPDATE procurement.supplier_part SET is_archived = true, archived_at = now() WHERE supplier_id = @s AND part_id = @filter",
+            ("s", _supplier), ("filter", _filter));
+
+        var offered = await GetAsync<List<OrderablePart>>($"/api/v1/procurement/suppliers/{_supplier}/orderable-parts");
+
+        offered.Select(p => p.PartId).ShouldBe([_oil]);
+        offered.Single().ShouldBe(new OrderablePart(_oil, "JD", $"{_tag}-OIL", "Engine oil", null, 20, 20, 46.00m, "EUR", 14, false));
+        foreach (var refused in new[] { _filter, _inactive })
+        {
+            (await RefusedAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(refused, 1)]))).Code.ShouldBe("SS500");
+        }
+
+        (await GetAsync<List<OrderablePart>>($"/api/v1/procurement/suppliers/{_plnSupplier}/orderable-parts"))
+            .Select(p => (p.PartId, p.CurrencyCode)).ShouldBe([(_filter, "PLN"), (_oil, "PLN")], ignoreOrder: true);
+        using (var keeper = await SendAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{_supplier}/orderable-parts", null, Keeper))
+        {
+            keeper.StatusCode.ShouldBe(HttpStatusCode.Forbidden, "only a buyer picks parts for an order");
+        }
+
+        using var missing = await SendAsync(HttpMethod.Get, "/api/v1/procurement/suppliers/999999/orderable-parts", null, Planner);
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Approve_blocked_by_names_four_eyes_for_the_author_scope_for_an_approver_and_nothing_for_others()
     {
         // Plan 14.16 item 2, confirmed by the product owner on 1 December 2026: the three cases end to end.

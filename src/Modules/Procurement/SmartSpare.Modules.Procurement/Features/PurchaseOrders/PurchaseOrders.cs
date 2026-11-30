@@ -445,6 +445,27 @@ internal static class PurchaseOrderEndpoints
             .WithResponseExample(StatusCodes.Status200OK, AuthorsPendingExample)
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound));
 
+        v1.MapGet("/suppliers/{id:int}/orderable-parts", async (
+                [Description("Supplier id.")] int id,
+                IQueryHandler<ListOrderablePartsQuery, IReadOnlyList<OrderablePart>> handler, CancellationToken cancellationToken) =>
+                (await handler.Handle(new ListOrderablePartsQuery(id), cancellationToken).ConfigureAwait(false)).ToHttpResult())
+            .RequireAuthorization(Permissions.Procurement.PurchaseOrder.Create)
+            .WithTags("Purchase orders")
+            .WithName("ListOrderableParts")
+            .WithSummary("Lists the parts a new line of the supplier's purchase orders accepts today.")
+            .WithDescription(
+                "The order editor's part picker (PR 7r2, STAGE_7_PLAN 14.11 item 2: a picker never offers what the server refuses): "
+                + "parts active in the catalogue, offered by an active part supplier, with a price in effect today in the supplier's "
+                + "currency, which is the order's; the same rules a new line meets (OrderLineRules), by brand and OEM number. Each "
+                + "carries the price a new line gets, the minimum quantity and the pack size; any quantity at or above the minimum "
+                + "that is a whole number of packs is accepted (422 SS400 otherwise). Permission Procurement.PurchaseOrder.Create.")
+            .Produces<IReadOnlyList<OrderablePart>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithResponseExample(StatusCodes.Status200OK, new[] { new OrderablePart(1042, "JD", "RE504836", "Engine oil filter", "JD-OF-836", 10, 5, 46.00m, "EUR", 14, true) })
+            .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(Features.PartSuppliers.PartSupplierErrors.SupplierNotFound));
+
         v1.MapPost("/purchase-orders", async (
                 CreatePurchaseOrderRequest request, ICommandHandler<CreatePurchaseOrderCommand, PurchaseOrderDetails> handler, CancellationToken cancellationToken) =>
             {
