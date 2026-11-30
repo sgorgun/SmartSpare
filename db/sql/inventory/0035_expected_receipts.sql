@@ -8,7 +8,12 @@
 --   order; a closed order keeps a tombstone with its revision. So Released -> ReturnedToDraft -> Released arriving in any
 --   order ends with the newest state, never with live receipts deleted or dead ones revived.
 -- * The real warehouse (14.10 item 3): Procurement's warehouse copy may lag, so a release for a hub that Inventory has
---   archived is refused here with the API's sentence (SS500); the message dead-letters for an operator.
+--   archived is refused. The release already happened in Procurement, so the refusal is a recorded fact, not an error
+--   (ADR 0029 amendment 4): the order is parked in expected_receipt_order with the API's sentence ("The warehouse X is
+--   archived and cannot be chosen."), no receipt is expected, and the message is acknowledged once, never retried in a
+--   loop or dead-lettered without a reason. inventory.v_refused_expected_receipt lists the parked orders, and the
+--   ArchivedHubMonitor gauge smartspare.inventory.refused_expected_receipts feeds a Grafana alert. A newer event of the
+--   order (released again, or returned to draft or cancelled) clears it.
 -- * Open expected receipts block archiving the hub: a reason in inventory.warehouse_archive_reasons, which the API
 --   guard and trg_warehouse_catalogue_guard both read.
 -- * fn_in_transit_qty and v_in_transit read the copy instead of procurement (X13), with the same columns.
@@ -33,16 +38,17 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Warehouse % not found', p_warehouse_id USING ERRCODE = 'no_data_found';
     END IF;
-    IF v_archived THEN
-        PERFORM util.raise_archived_reference('warehouse', v_code);
-    END IF;
 
+    -- 14.10 item 3, ADR 0029 amendment 4: an archived hub parks the order with the API's sentence; nothing is expected.
     INSERT INTO inventory.expected_receipt_order AS o
-        (purchase_order_id, number, supplier_id, warehouse_id, expected_arrival_date, is_open, revision, source_occurred_at, updated_at)
-    VALUES (p_po_id, p_number, p_supplier_id, p_warehouse_id, p_expected_arrival, true, p_revision, p_occurred_at, now())
+        (purchase_order_id, number, supplier_id, warehouse_id, expected_arrival_date, is_open, refused_reason, revision, source_occurred_at, updated_at)
+    VALUES (p_po_id, p_number, p_supplier_id, p_warehouse_id, p_expected_arrival, NOT v_archived,
+            CASE WHEN v_archived THEN format('The warehouse %s is archived and cannot be chosen.', v_code) END,
+            p_revision, p_occurred_at, now())
     ON CONFLICT (purchase_order_id) DO UPDATE
        SET number = EXCLUDED.number, supplier_id = EXCLUDED.supplier_id, warehouse_id = EXCLUDED.warehouse_id,
-           expected_arrival_date = EXCLUDED.expected_arrival_date, is_open = true, revision = EXCLUDED.revision,
+           expected_arrival_date = EXCLUDED.expected_arrival_date, is_open = EXCLUDED.is_open,
+           refused_reason = EXCLUDED.refused_reason, revision = EXCLUDED.revision,
            source_occurred_at = EXCLUDED.source_occurred_at, updated_at = now()
      WHERE o.revision < EXCLUDED.revision;
     IF NOT FOUND THEN
@@ -50,6 +56,9 @@ BEGIN
     END IF;
 
     DELETE FROM inventory.expected_receipt WHERE purchase_order_id = p_po_id;
+    IF v_archived THEN
+        RETURN false;   -- refused and parked
+    END IF;
     INSERT INTO inventory.expected_receipt (purchase_order_line_id, purchase_order_id, warehouse_id, part_id, open_qty, expected_arrival_date)
     SELECT x.line_id, p_po_id, p_warehouse_id, x.part_id, x.open_qty, p_expected_arrival
     FROM unnest(p_line_ids, p_part_ids, p_open_qty) AS x (line_id, part_id, open_qty)
@@ -57,7 +66,7 @@ BEGIN
     RETURN true;
 END $$;
 COMMENT ON FUNCTION inventory.apply_purchase_order_released(timestamptz, bigint, text, integer, smallint, date, integer, bigint[], bigint[], numeric[]) IS
-    'Applies PurchaseOrderReleased if its revision is newer than the last handled for the order (14.14); refuses an archived hub with SS500 (14.10 item 3). A write path of inventory.expected_receipt.';
+    'Applies PurchaseOrderReleased if its revision is newer than the last handled for the order (14.14); a release for an archived hub is parked with its reason, not raised (14.10 item 3, ADR 0029 amendment 4). A write path of inventory.expected_receipt.';
 
 CREATE FUNCTION inventory.apply_purchase_order_closed(p_occurred_at timestamptz, p_po_id bigint, p_number text, p_revision integer) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -66,7 +75,7 @@ BEGIN
     INSERT INTO inventory.expected_receipt_order AS o (purchase_order_id, number, is_open, revision, source_occurred_at, updated_at)
     VALUES (p_po_id, p_number, false, p_revision, p_occurred_at, now())
     ON CONFLICT (purchase_order_id) DO UPDATE
-       SET is_open = false, revision = EXCLUDED.revision, source_occurred_at = EXCLUDED.source_occurred_at, updated_at = now()
+       SET is_open = false, refused_reason = NULL, revision = EXCLUDED.revision, source_occurred_at = EXCLUDED.source_occurred_at, updated_at = now()
      WHERE o.revision < EXCLUDED.revision;
     IF NOT FOUND THEN
         RETURN false;
@@ -76,6 +85,16 @@ BEGIN
 END $$;
 COMMENT ON FUNCTION inventory.apply_purchase_order_closed(timestamptz, bigint, text, integer) IS
     'Applies PurchaseOrderReturnedToDraft or PurchaseOrderCancelled if its revision is newer than the last handled (14.14): the open receipts go, a tombstone keeps the revision.';
+
+-- ADR 0029 amendment 4: the parked releases, counted by ArchivedHubMonitor (gauge smartspare.inventory.refused_expected_receipts).
+CREATE VIEW inventory.v_refused_expected_receipt AS
+SELECT o.purchase_order_id, o.number, o.warehouse_id, w.code AS warehouse_code, o.revision, o.refused_reason, o.updated_at AS refused_at
+FROM inventory.expected_receipt_order o
+JOIN inventory.warehouse w ON w.id = o.warehouse_id
+WHERE o.refused_reason IS NOT NULL;
+COMMENT ON VIEW inventory.v_refused_expected_receipt IS
+    'Released purchase orders whose expected receipts Inventory refused (an archived hub), parked for an operator: restore the hub, or return the order to draft or cancel it (ADR 0029 amendment 4).';
+GRANT SELECT ON inventory.v_refused_expected_receipt TO app_read, app_ml;
 
 REVOKE EXECUTE ON FUNCTION inventory.apply_purchase_order_released(timestamptz, bigint, text, integer, smallint, date, integer, bigint[], bigint[], numeric[]) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION inventory.apply_purchase_order_closed(timestamptz, bigint, text, integer) FROM PUBLIC;

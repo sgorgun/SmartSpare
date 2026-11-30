@@ -42,14 +42,43 @@ public sealed class ArchivedHubMonitorTests(InventoryDatabaseFixture database)
         Observed(services.GetRequiredService<IMeterFactory>()).ShouldBe(before + 1);
     }
 
-    private static long? Observed(IMeterFactory meters)
+    [Fact]
+    public async Task A_release_parked_for_an_archived_hub_shows_in_its_own_gauge()
+    {
+        // ADR 0029 amendment 4: the refusal is recorded, not raised, and counted for the alert ss-refused-expected-receipt.
+        var ct = TestContext.Current.CancellationToken;
+        var services = new ServiceCollection().AddMetrics().AddScoped(_ => database.CreateContext()).BuildServiceProvider();
+        await using var _ = services;
+        using var monitor = new ArchivedHubMonitor(
+            services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<IMeterFactory>(), TimeProvider.System,
+            NullLogger<ArchivedHubMonitor>.Instance);
+        await monitor.RefreshAsync(ct);
+        var before = monitor.Refused.ShouldNotBeNull();
+
+        var applied = await database.ScalarAsync<bool>(
+            """
+            WITH w AS (
+                INSERT INTO inventory.warehouse (code, name, city, is_archived, archived_at) VALUES ('REFTEST', 'Refusal test hub', 'Test', true, now())
+                RETURNING id)
+            SELECT inventory.apply_purchase_order_released(now(), -9002, 'PO-2099-009002', 1, w.id, current_date, 1,
+                       ARRAY[-9002]::bigint[], ARRAY[(SELECT min(id) FROM catalog.part)], ARRAY[1]::numeric[])
+            FROM w
+            """);
+        await monitor.RefreshAsync(ct);
+
+        applied.ShouldBeFalse("nothing is expected at an archived hub");
+        monitor.Refused.ShouldBe(before + 1);
+        Observed(services.GetRequiredService<IMeterFactory>(), "smartspare.inventory.refused_expected_receipts").ShouldBe(before + 1);
+    }
+
+    private static long? Observed(IMeterFactory meters, string name = "smartspare.inventory.archived_hubs_in_use")
     {
         long? value = null;
         using var listener = new MeterListener
         {
             InstrumentPublished = (instrument, l) =>
             {
-                if (instrument.Meter.Name == ArchivedHubMonitor.MeterName && instrument.Name == "smartspare.inventory.archived_hubs_in_use")
+                if (instrument.Meter.Name == ArchivedHubMonitor.MeterName && instrument.Name == name)
                 {
                     l.EnableMeasurementEvents(instrument);
                 }

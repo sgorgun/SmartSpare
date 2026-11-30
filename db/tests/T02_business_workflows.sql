@@ -289,13 +289,18 @@ INSERT INTO t_apply SELECT 'b1', inventory.apply_purchase_order_released(now(), 
 SELECT pg_temp.ok((SELECT applied FROM t_apply WHERE step = 'b2') AND NOT (SELECT applied FROM t_apply WHERE step = 'b1') AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = -990002),
                   'PR 7p2 (14.14): a cancellation that arrives before its release keeps the release out');
 INSERT INTO inventory.warehouse (code, name, city, is_archived, archived_at) VALUES ('TWOARC', 'T02 archived hub', 'Test', true, now());
-SELECT pg_temp.expect_error_containing(
-    (SELECT is_archived FROM inventory.warehouse WHERE code = 'TWOARC')
-      AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt_order WHERE purchase_order_id = -990003),
-    $$SELECT inventory.apply_purchase_order_released(now(), -990003, 'PO-2099-990003', 1, (SELECT id FROM inventory.warehouse WHERE code = 'TWOARC'),
-                                                     current_date, 1, ARRAY[-3]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[1]::numeric[])$$,
-    'SS500', 'The warehouse TWOARC is archived and cannot be chosen.',
-    'PR 7p2 (14.10 item 3): the expected receipt checks the real warehouse and refuses an archived one');
+INSERT INTO t_apply SELECT 'arc', inventory.apply_purchase_order_released(now(), -990003, 'PO-2099-990003', 1,
+    (SELECT id FROM inventory.warehouse WHERE code = 'TWOARC'), current_date, 3, ARRAY[-3]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[1]::numeric[]);
+SELECT pg_temp.ok(NOT (SELECT applied FROM t_apply WHERE step = 'arc')
+                  AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = -990003)
+                  AND (SELECT NOT is_open AND refused_reason = 'The warehouse TWOARC is archived and cannot be chosen.'
+                       FROM inventory.expected_receipt_order WHERE purchase_order_id = -990003)
+                  AND EXISTS (SELECT 1 FROM inventory.v_refused_expected_receipt WHERE purchase_order_id = -990003 AND warehouse_code = 'TWOARC'),
+                  'PR 7p2 (14.10 item 3, ADR 0029 amendment 4): a release for an archived hub expects nothing and is parked with the API''s sentence, listed for the alert');
+INSERT INTO t_apply SELECT 'arc-cancel', inventory.apply_purchase_order_closed(now(), -990003, 'PO-2099-990003', 4);
+SELECT pg_temp.ok((SELECT applied FROM t_apply WHERE step = 'arc-cancel')
+                  AND NOT EXISTS (SELECT 1 FROM inventory.v_refused_expected_receipt WHERE purchase_order_id = -990003),
+                  'ADR 0029 amendment 4: a newer event of the parked order (here its cancellation) clears the refusal');
 
 -- ---------------------------------------------------------------------------
 -- Model registry (KPI-02)

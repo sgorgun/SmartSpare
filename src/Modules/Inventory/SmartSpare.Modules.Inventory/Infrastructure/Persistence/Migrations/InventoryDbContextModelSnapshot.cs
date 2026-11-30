@@ -2116,6 +2116,12 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(1)
                         .HasComment("The order number, PO-YYYY-NNNNNN.");
 
+                    b.Property<string>("RefusedReason")
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("refused_reason")
+                        .HasColumnOrder(9)
+                        .HasComment("Why the release was refused (an archived hub), in the API's words; the order is parked, listed in inventory.v_refused_expected_receipt and monitored (ADR 0029 amendment 4).");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision")
@@ -2155,7 +2161,7 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         {
                             t.HasComment("Read-only record of the purchase orders Inventory follows, fed by Procurement's events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.");
 
-                            t.HasCheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL AND refused_reason IS NULL)");
                         });
                 });
 

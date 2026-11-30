@@ -8,7 +8,8 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Expected receipts from Procurement's events (X13, STAGE_7_PLAN 14.14, PR 7p2): the two tables, then
-    /// <c>inventory/0035</c> with the revision-gated apply functions, the archive reason and the in-transit objects.
+    /// <c>inventory/0035</c> with the revision-gated apply functions, the parked refusal of an archived hub, the archive
+    /// reason and the in-transit objects.
     /// </summary>
     internal partial class ExpectedReceipts : Migration
     {
@@ -28,12 +29,13 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                     is_open = table.Column<bool>(type: "boolean", nullable: false, comment: "TRUE = released and its receipts expected; FALSE = returned to draft or cancelled (a tombstone)."),
                     revision = table.Column<int>(type: "integer", nullable: false, comment: "procurement.purchase_order.revision of the newest event handled; older events are ignored (14.14 item 5)."),
                     source_occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, comment: "OccurredAt of the event that wrote the row."),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()", comment: "Time of the last change.")
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()", comment: "Time of the last change."),
+                    refused_reason = table.Column<string>(type: "character varying(300)", nullable: true, comment: "Why the release was refused (an archived hub), in the API's words; the order is parked, listed in inventory.v_refused_expected_receipt and monitored (ADR 0029 amendment 4).")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_expected_receipt_order", x => x.purchase_order_id);
-                    table.CheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL)");
+                    table.CheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL AND refused_reason IS NULL)");
                 },
                 comment: "Read-only record of the purchase orders Inventory follows, fed by Procurement's events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.");
 

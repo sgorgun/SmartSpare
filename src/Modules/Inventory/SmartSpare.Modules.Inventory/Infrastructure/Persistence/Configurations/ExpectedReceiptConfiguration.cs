@@ -16,7 +16,7 @@ internal sealed class ExpectedReceiptOrderConfiguration : IEntityTypeConfigurati
         builder.ToTable("expected_receipt_order", "inventory", t =>
         {
             t.HasComment("Read-only record of the purchase orders Inventory follows, fed by Procurement's events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.");
-            t.HasCheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL)");
+            t.HasCheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL AND refused_reason IS NULL)");
         });
 
         builder.HasKey(x => x.PurchaseOrderId).HasName("pk_expected_receipt_order");
@@ -27,6 +27,8 @@ internal sealed class ExpectedReceiptOrderConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.ExpectedArrivalDate).HasColumnName("expected_arrival_date").HasColumnOrder(4).HasColumnType("date").HasComment("Expected arrival of a released order.");
         builder.Property(x => x.IsOpen).HasColumnName("is_open").HasColumnOrder(5).HasColumnType("boolean").HasComment("TRUE = released and its receipts expected; FALSE = returned to draft or cancelled (a tombstone).");
         builder.Property(x => x.Revision).HasColumnName("revision").HasColumnOrder(6).HasColumnType("integer").HasComment("procurement.purchase_order.revision of the newest event handled; older events are ignored (14.14 item 5).");
+        builder.Property(x => x.RefusedReason).HasColumnName("refused_reason").HasColumnOrder(9).HasColumnType("character varying(300)")
+            .HasComment("Why the release was refused (an archived hub), in the API's words; the order is parked, listed in inventory.v_refused_expected_receipt and monitored (ADR 0029 amendment 4).");
         builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(7).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event that wrote the row.");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(8).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change.");
     }
