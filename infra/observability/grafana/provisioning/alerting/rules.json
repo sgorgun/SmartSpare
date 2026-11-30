@@ -308,6 +308,55 @@
               }
             }
           ]
+        },
+        {
+          "uid": "ss-refused-expected-receipt",
+          "title": "Expected receipt refused",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "warning",
+            "system": "smartspare"
+          },
+          "annotations": {
+            "summary": "{{ $value }} released purchase order(s) parked: Inventory refused their expected receipts because the hub is archived (ADR 0029 amendment 4). See inventory.v_refused_expected_receipt: restore the hub and return the order to draft and submit it again, or cancel it."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "refId": "A",
+                "expr": "max(max_over_time(smartspare_inventory_refused_expected_receipts[15m]))",
+                "instant": true
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
         }
       ]
     },

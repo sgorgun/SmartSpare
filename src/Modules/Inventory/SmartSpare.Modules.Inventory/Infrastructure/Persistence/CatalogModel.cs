@@ -56,6 +56,9 @@ internal sealed class ExpectedReceiptOrder
 
     public bool IsOpen { get; set; }
 
+    /// <summary>Why Inventory refused the release, in the API's words; the order is parked and monitored (ADR 0029 amendment 4).</summary>
+    public string? RefusedReason { get; set; }
+
     public int Revision { get; set; }
 
     public DateTimeOffset SourceOccurredAt { get; set; }

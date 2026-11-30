@@ -32,6 +32,9 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     private readonly long _inactive = -RandomNumberGenerator.GetInt32(3_000_001, 4_000_000);
     private readonly long _notOffered = -RandomNumberGenerator.GetInt32(4_000_001, 5_000_000);
 
+    /// <summary>A hub code of letters only for this test run (warehouse codes are ^[A-Z]{3,10}$).</summary>
+    private string LaggingHub => "LAG" + new string([.. _tag[2..].Select(c => char.IsAsciiDigit(c) ? (char)('G' + (c - '0')) : c)]);
+
     private HostFactory _host = null!;
     private short _jd;
     private TestUser JdManager = null!;   // one user per test: TestUser.Create gives a new id each call
@@ -101,8 +104,10 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             DELETE FROM procurement.supplier WHERE id IN (@s, @z);
             DELETE FROM procurement.part_snapshot WHERE part_id IN (@oil, @filter, @inactive, @other);
             DELETE FROM catalog.part WHERE id IN (@oil, @filter);
+            DELETE FROM procurement.warehouse_snapshot WHERE code = @lag;
+            DELETE FROM inventory.warehouse WHERE code = @lag;
             """,
-            ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered));
+            ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered), ("lag", LaggingHub));
         await _host.DisposeAsync();
     }
 
@@ -357,6 +362,35 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             "SELECT NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = @id)"
             + " AND (SELECT NOT is_open FROM inventory.expected_receipt_order WHERE purchase_order_id = @id)",
             ("id", draft.Order.Id)));
+    }
+
+    [Fact]
+    public async Task A_release_for_a_hub_Inventory_archived_is_parked_once_with_its_reason_never_retried()
+    {
+        // ADR 0029 amendment 4: Procurement's warehouse copy still says the hub is active (the event-lag window).
+        var code = LaggingHub;
+        var hub = await database.ScalarAsync<short>(
+            """
+            WITH w AS (INSERT INTO inventory.warehouse (code, name, city, is_archived, archived_at) VALUES (@code, 'Lagging hub', 'Test', true, now()) RETURNING id, code)
+            INSERT INTO procurement.warehouse_snapshot (warehouse_id, code, name, is_archived, source_occurred_at)
+            SELECT id, code, 'Lagging hub', false, 'epoch' FROM w RETURNING warehouse_id
+            """,
+            ("code", code));
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, hub, false, null, [new(_oil, 20)]));
+        await SubmitAsync(draft.Order.Id);
+
+        await EventuallyAsync(() => database.ScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM inventory.v_refused_expected_receipt WHERE purchase_order_id = @id)", ("id", draft.Order.Id)),
+            () => OutboxStateAsync(draft.Order.Id));
+
+        (await database.ScalarAsync<string>("SELECT refused_reason FROM inventory.expected_receipt_order WHERE purchase_order_id = @id", ("id", draft.Order.Id)))
+            .ShouldBe($"The warehouse {code} is archived and cannot be chosen.");
+        (await database.ScalarAsync<bool>("SELECT NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = @id)", ("id", draft.Order.Id)))
+            .ShouldBeTrue("nothing is expected at an archived hub");
+        (await database.ScalarAsync<bool>(
+            "SELECT processed_at IS NOT NULL AND attempts = 0 AND exhausted_at IS NULL FROM procurement.outbox_message"
+            + " WHERE (payload ->> 'purchaseOrderId')::bigint = @id AND type LIKE '%.PurchaseOrderReleased,%'", ("id", draft.Order.Id)))
+            .ShouldBeTrue("the refusal is a recorded fact: delivered once, not retried or parked as an error");
     }
 
     [Fact]

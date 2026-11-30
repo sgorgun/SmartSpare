@@ -114,3 +114,13 @@ A view alone is not observed. The Inventory module's `ArchivedHubMonitor` counts
 
 - No data (the Inventory service scaled to zero) counts as OK, as for the other messaging rules. The view is checked again as soon as the service wakes.
 - The operator reads the view to see which hub and how many records are affected. The fix is to restore the hub, or to close or move the Fleet records.
+
+## Amendment 4 (PR 7p2, product owner, 30 November 2026): a release for an archived hub is parked, not lost
+
+Procurement checks the hub of a purchase order against its warehouse copy, which may lag Inventory. A purchase order can therefore be released for a hub that Inventory archived inside the event-lag window of decision 5. The release has already happened in Procurement when `PurchaseOrderReleased` reaches Inventory. So Inventory's refusal (STAGE_7_PLAN 14.10 item 3) is recorded as a fact, not raised as an error that is retried and then dead-lettered:
+
+- **Parked with a clear reason.** `inventory.apply_purchase_order_released` records the refusal on the order's row of `inventory.expected_receipt_order`: `refused_reason` gets the API's sentence, "The warehouse X is archived and cannot be chosen.", `is_open` is false, and no expected receipt is written. The consumer's transaction commits with the inbox row, so the message is acknowledged once. It never loops and never dead-letters without its reason.
+- **Visible.** The view `inventory.v_refused_expected_receipt` lists the parked orders with hub and reason. `ArchivedHubMonitor` counts it every 5 minutes as the gauge `smartspare.inventory.refused_expected_receipts`. The Grafana rule `ss-refused-expected-receipt` alerts when the count is above zero, like `ss-archived-hub-in-use` (amendment 3), with the same no-data handling.
+- **Resolved by a newer event.** The operator restores the hub and returns the order to draft and submits it again, or cancels the order. The newer revision (STAGE_7_PLAN 14.14) clears the refusal, and the alert resolves.
+- **Part of the accepted event-lag window.** Like an archived hub with open Fleet records, this is the visible effect of the window that decision 5 accepts. Procurement's order does not show the refusal: that would need an event back to Procurement, and the alert plus the view were judged enough for a hub archived a few times a year. Crashes and other unexpected consumer failures still follow the transport's bounded retry (10 attempts, then parked in the outbox or the dead-letter queue with the `ss-dead-letters` alert).
+
