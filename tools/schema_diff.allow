@@ -42,12 +42,10 @@
 # (Inventory migration WarehouseCheckFromSessionContext, db/sql/inventory/0006_session_context.sql).
 -SELECT home_warehouse_id INTO v_home FROM iam\.app_user WHERE id = v_user;
 -^IF v_home IS NOT NULL AND v_home <> v_order\.(from|to)_warehouse_id THEN RAISE EXCEPTION 'Only a keeper of the (donor|recipient) warehouse
-+^v_home := util\.current_home_warehouse_id\(\);\s+-- claim of the signed-in keeper \(X2\) IF v_home IS NOT NULL AND v_home <> v_order\.(from|to)_warehouse_id THEN
 
 # PR 3c (#11, X18): iam.v_app_user_masked returns home_warehouse_id instead of the warehouse code, reads iam only
 # and is created by Identity (migration ModuleLocalMaskedUserView) instead of the transitional Reporting script.
 -CREATE VIEW iam\.v_app_user_masked AS .* w\.code AS home_warehouse_code
-+CREATE VIEW iam\.v_app_user_masked AS SELECT id, user_name, .* is_active, home_warehouse_id,
 
 # PR 3c (#69): user names are stored in canonical lower case; the citext regex alone matched case-insensitively.
 # The password_hash comment names the 220,000 PBKDF2 iterations of PR 3a (Identity migration LowerCaseUserNamesAndHashComment).
@@ -123,7 +121,6 @@
 # the kit on ServiceOrderDrafted and Fleet's consumer of ServiceKitReserved writes qty_reserved and parts_reserved
 # (UPDATE of status granted to app_write; Fleet migration KitReservationGrants).
 -COMMENT ON FUNCTION fleet\.log_engine_hours\(.*drafts service orders with soft-reserved kits for every plan due within 50 h
-+COMMENT ON FUNCTION fleet\.log_engine_hours\(.*Inventory reserves the kits on ServiceOrderDrafted
 -^FOR v_line IN SELECT l\.id, l\.part_id, l\.qty_required FROM fleet\.service_order_line l WHERE l\.service_order_id = v_so
 -^IF v_lines > 0 AND v_all THEN UPDATE fleet\.service_order SET status = 'parts_reserved' WHERE id = v_so;
 -^IF v_qty < v_line\.qty_required THEN v_all := false;
@@ -139,7 +136,6 @@
 # (Inventory migration ServiceKitExpiry, db/sql/inventory/0008_service_kit_expiry.sql).
 -PROCEDURE inventory\.expire_soft_reservations\(
 +FUNCTION inventory\.expire_soft_reservations\(p_now timestamp with time zone\)
-+^-- Lock the overdue holds in \(part_id, warehouse_id\) order first
 
 # PR 6h1 (STAGE_6_PLAN 6): service_order.kit_reserved_at tells a pending kit reservation ("reserving") from one that found
 # no stock; the consumer of ServiceKitReserved sets it (Fleet migration ServiceOrderKitReservedAt, db/sql/fleet/0007).
@@ -170,9 +166,7 @@
 # that reached a closed order; Inventory migration ServiceKitRelease, db/sql/inventory/0010).
 -^UPDATE inventory\.stock_reservation r SET status = 'released' FROM fleet\.service_order_line l WHERE l\.service_order_id = p_service_order_id
 +release_service_kit
-+^BEGIN WITH released AS \( UPDATE inventory\.stock_reservation r SET status = 'released' WHERE r\.id IN
 +^RETURN v_released;$
-+^v_released integer;$
 
 # PR 6m (#30, STAGE_6_PLAN 8): retention of delivered integration events, one SECURITY DEFINER function per module
 # schema with an outbox (migrations MessageRetention, db/sql/<module>/*_message_retention.sql); the job outbox-retention
@@ -218,7 +212,6 @@
 -COMMENT ON VIEW audit\.v_audit_log_masked IS 'Audit trail for the sponsor / auditors with the actor''s name masked\.'
 -CREATE VIEW audit\.v_audit_log_masked AS (?!.*iam\.employee)
 -UPDATE iam\.app_user SET user_name = 'anon_' \|\| v_tag, email =
-+COMMENT ON COLUMN iam\.app_user\.(email|full_name|phone) IS 'Always empty since stage 7
 +COMMENT ON VIEW audit\.v_audit_log_masked IS 'Audit trail for the sponsor / auditors with the actor''s name \(from the employee\)
 +CREATE VIEW audit\.v_audit_log_masked AS .*iam\.employee
 +UPDATE iam\.app_user SET user_name = 'anon_' \|\| v_tag, password_hash = NULL
@@ -331,7 +324,6 @@
 -^COMMENT ON COLUMN catalog\.part\.is_active IS
 +^COMMENT ON COLUMN catalog\.part\.(archived_by|is_archived) IS
 +\bcatalog\.trg_part_catalogue_guard\b
-+^IF TG_OP = 'UPDATE' AND NEW\.is_archived AND NOT OLD\.is_archived THEN IF EXISTS \(SELECT 1 FROM inventory\.stock_balance s WHERE s\.part_id = NEW\.id
 # PR 7i1 follow-up: the part archive guard lists every reason (stock, open transfers, kit holds).
 +^BEGIN IF TG_OP = 'INSERT' OR NEW\.brand_id IS DISTINCT FROM OLD\.brand_id THEN
 +^IF TG_OP = 'UPDATE' AND NEW\.is_archived AND NOT OLD\.is_archived THEN SELECT coalesce\(array_agg\(
@@ -440,10 +432,8 @@
 +\buq_supplier_price_from\b
 +^IF NEW\.unit_price IS NULL THEN   -- default price: the price in effect today, in the order's currency
 +^IF OLD\.valid_from <= current_date THEN RAISE EXCEPTION 'A price in effect since % cannot be removed
-+^IF v_price\.id IS NULL OR v_price\.currency_code <> v_po\.currency_code THEN RAISE EXCEPTION 'No valid price
 +^NEW\.unit_price := v_price\.unit_price;$
 +^RETURN OLD;$
-+^v_price procurement\.supplier_price;$
 # PR 7k2 (ADR 0030 decisions 5 to 7): procurement.supplier on the shared catalogue mechanism (archive columns replace
 # is_active; unique and trigram indexes instead of the unique constraints; audit, permission and archive guard
 # triggers; the archive reasons function shared by the API and the trigger); supplier contacts as personal data with
@@ -480,7 +470,6 @@
 +^IF TG_OP = 'UPDATE' AND NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := procurement\.supplier_part_archive_reasons
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Part supplier % cannot be archived
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('ordered on %s open purchase order\(s\)'
-+^IF v_sp\.is_archived THEN RAISE EXCEPTION 'Supplier % no longer offers part % \(archived\)'
 # PR 7k3c2 (ADR 0030 decision 4): the default lead time in procurement.lead_time_policy (one row, audited, permission
 # trigger) and Forecasting's lead-time copies with their write functions.
 +\bprocurement\.lead_time_policy\b
@@ -509,11 +498,9 @@
 +CREATE INDEX ix_customer_(code|name)_trgm ON fleet\.customer
 +CREATE TRIGGER (trg_audit|trg_customer_[a-z_]+|trg_require_write_permission) .* ON fleet\.customer
 +^BEGIN (IF NEW\.is_archived AND NOT OLD\.is_archived THEN v_reasons := fleet\.customer_archive_reasons|PERFORM set_config\('app\.reason', 'gdpr:anonymise-customer'|SELECT count\(\*\) INTO v_count FROM fleet\.machine m WHERE m\.customer_id)
-+ADD CONSTRAINT ck_customer_(archived|kind|name) CHECK
 +\btrg_customer_region_hub_not_archived\b
 +^IF NOT FOUND AND NOT EXISTS \(SELECT 1 FROM fleet\.customer WHERE id = p_customer_id\)
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Customer % cannot be archived
-+^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s active machine\(s\)'
 +^UPDATE fleet\.customer SET name = 'Anonymised Customer'
 +^BEGIN SELECT kind INTO v_kind FROM fleet\.customer WHERE id = p_customer_id;$
 +^IF v_kind = 'company' THEN RAISE EXCEPTION 'Customer % is a company
@@ -537,7 +524,6 @@
 +^IF length\(v_code\) < 2 OR EXISTS \(SELECT 1 FROM fleet\.machine_model m
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s machine\(s\) in use'
 +^RETURN v_code;$
-+ADD CONSTRAINT ck_machine_model_(archived|code) CHECK
 -ALTER TABLE ONLY fleet\.machine_model ADD CONSTRAINT uq_machine_model_brand_name UNIQUE
 +CREATE UNIQUE INDEX uq_machine_model_brand_name ON fleet\.machine_model
 # PR 7l2b (STAGE_7_PLAN 3.5, ADR 0025 amendment): fleet.machine on the shared catalogue mechanism (name derived from the
@@ -564,7 +550,6 @@
 +^IF TG_OP = 'INSERT' OR NEW\.customer_id IS DISTINCT FROM OLD\.customer_id THEN SELECT customer_code INTO v_code FROM fleet\.customer
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Machine % cannot be decommissioned
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (machine\(s\) in service|open service order\(s\))'
-+ADD CONSTRAINT ck_machine_(archived|archived_decommissioned|fleet_label) CHECK
 # Integrity fix (STAGE_7_PLAN 12.1, inventory/0031): expire_soft_reservations and release_service_kit lock the stock
 # balances of their holds first, in (part_id, warehouse_id) order, as every kit function does (no deadlock with completions).
 +^-- 1\. The balances of the (overdue holds|open holds of these lines), locked in \(part_id, warehouse_id\) order
@@ -591,7 +576,6 @@
 +^IF FOUND THEN RAISE EXCEPTION 'The part % is not active and cannot join a standard kit'
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Service work % cannot be archived
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s active service work\(s\)'
-+^RETURN '\{\}'::text\[\];$
 +^SELECT count\(\*\) INTO v_count FROM fleet\.service_work w WHERE w\.model_id = p_model_id
 
 # PR 7m2 (STAGE_7_PLAN 4.3; ADR 0025 amendment): plans and orders carry service works. The table fleet.maintenance_plan_part
@@ -619,7 +603,6 @@
 +\bfleet\.trg_service_order_work_valid\b
 +^IF \(v_work\.model_id IS NOT NULL AND v_work\.model_id IS DISTINCT FROM v_model\)
 +^IF NOT FOUND THEN RETURN NEW;   -- the FK reports a missing work
-+^IF v_work\.is_archived THEN RAISE EXCEPTION 'The service work % is archived and cannot be chosen'
 +^SELECT m\.model_id, mm\.brand_id INTO v_model, v_brand FROM fleet\.service_order so
 +^v_brand smallint;$
 +^v_model integer;$
@@ -670,9 +653,6 @@
 +^COMMENT ON FUNCTION procurement\.(approve|submit)_purchase_order\(p_po_id bigint\) IS
 +^CREATE TABLE procurement\.purchase_order \(
 +^CREATE FUNCTION procurement\.trg_po_line_validate\(\) RETURNS trigger
--\bprocurement\.approval_required\b
--\bprocurement\.expected_arrival\b
--\bprocurement\.trg_purchase_order_references_active\b
 -^COMMENT ON COLUMN procurement\.purchase_order\.(approval_required|approved_by|release_kind|released_at|released_by) IS
 -^COMMENT ON FUNCTION procurement\.(approve|submit)_purchase_order\(p_po_id bigint\) IS
 -^CREATE TABLE procurement\.purchase_order \(
@@ -716,13 +696,6 @@
 +\bprocurement\.purchase_order_brand_ids\b
 +\bpk_brand_snapshot\b
 +\bix_brand_snapshot_code\b
--\butil\.require_brand_scope\b
--\butil\.current_brand_ids\b
--\bprocurement\.brand_snapshot\b
--\bprocurement\.apply_brands\b
--\bprocurement\.purchase_order_brand_ids\b
--\bpk_brand_snapshot\b
--\bix_brand_snapshot_code\b
 -^BEGIN IF EXISTS \(SELECT 1 FROM procurement\.purchase_order_line WHERE purchase_order_id = p_po_id AND received_qty > 0\) THEN RAISE EXCEPTION 'Purchase order % already has receipts and cannot be cancelled', p_po_id USING ERRCODE = 'SS300';$
 +^\-\- \#53: the brand scope of the API \(TransferAccess\), in the database too\. PERFORM util\.require_brand_scope\('Inventory\.Transfer\.ApproveAnyBrand', ARRAY\(SELECT DISTINCT p\.brand_id FROM inventory\.transfer_order_line l JOIN catalog\.part p ON p\.id = l\.part_id WHERE l\.transfer_order_id = p_transfer_id\), 'transfer'\);$
 +^\-\- \#53: the brand scope of the API \(TransferAccess\), in the database too\. PERFORM util\.require_brand_scope\('Inventory\.Transfer\.CancelAnyBrand', ARRAY\(SELECT DISTINCT p\.brand_id FROM inventory\.transfer_order_line l JOIN catalog\.part p ON p\.id = l\.part_id WHERE l\.transfer_order_id = p_transfer_id\), 'transfer'\);$
