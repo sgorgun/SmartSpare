@@ -1733,6 +1733,7 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
 1. **Archived customer:** no separate check on drafts. A customer with machines that are not decommissioned cannot be archived (the #249 guard, `fleet.customer_archive_reasons`), so an archived customer has only decommissioned machines, and readings and drafts are already refused through the machine. A test confirms this (7n1b). Manual creation and edits of an order refuse an archived customer in the API and the database.
 2. **A trigger re-checks only the references a write inserts or changes** (`UPDATE OF <column>`, `IS DISTINCT FROM`); an unrelated edit never fails on an older reference.
 3. **Fleet's part copy may lag the catalogue:** a service-order line whose part is missing from `fleet.part_snapshot` passes the database check, as the kit check of 7m2 does. This is acceptable because Inventory's kit reservation and issue read the real part (the source of truth), so an archived part can never be reserved or issued.
+   - **Procurement's warehouse copy may lag too** (product owner, 30 November 2026, after 7o1b). A purchase order whose hub is missing from `procurement.warehouse_snapshot` passes the active-hub check. This is acceptable only because Inventory is the source of truth. In 7p, Inventory's expected receipt must check the real warehouse and refuse an archived one, with a test.
 4. **One sentence for both sides:** `util.raise_archived_reference` (platform 0012) raises "The <what> <code> is archived and cannot be chosen." with SS500, the words of `CatalogErrors.ArchivedReference`. `ArchivedReferenceParityTests` sends each case through the API and straight to the database and requires the same code and sentence.
 5. **Split:** 7n1a covers the platform function, transfers and stock adjustments; 7n1b covers service-order lines, works and the customer rule. Each is merged before the next.
 
@@ -1767,3 +1768,15 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
 
    The screen and the audit trail show "Released automatically: below the EUR threshold" (with the order's currency). Built in 7o1b.
 7. **Split** (approved): **7o1** covers the thresholds and their permission, creating a draft, its lines and submitting it. 7o1 is split once more, as 7k and 7l were: **7o1a** covers Procurement's warehouse copy, the thresholds and the two new permissions (`Procurement.PurchaseOrder.View`, `Procurement.ApprovalThreshold.Edit`). **7o1b** covers the purchase-order aggregate with create, lines and submit. The warehouse copy is needed because a purchase order must refuse an archived hub (4.1); it is event-fed like Fleet's (ADR 0029), not a synchronous call. **7o2** covers approve (four-eyes, brand scope, If-Match), return to draft, export, cancel, `allowedActions` and "refresh prices". Each is merged before the next; then 7p → 7q.
+
+### 14.13 Coverage checkpoint after 7o1b (product owner, 30 November 2026)
+
+1. **The figure after 7o1b was 74.0 %**, below the 74.6 % checkpoint. The line rules were already extracted into `OrderLineRules` and unit-tested.
+2. **The remaining pure rules are extracted inside 7o2**, not in a separate PR:
+   - the purchase-order list query (paging bounds, unknown status);
+   - the summary mapping (status spelling, release note);
+   - the threshold set and remove decisions (create or change, If-Match, not found);
+   - the reference rules of creating an order (unknown supplier; a hub missing from the copy passes, an archived one is refused).
+3. **7o2's own rules are pure functions with unit tests from the start:** four-eyes, brand scope, `allowedActions`, return to draft, and the If-Match conflict.
+4. **The figure is reported after 7o2 and should be at least 74.6 %.**
+5. **7p:** the expected receipt checks the real warehouse in Inventory and refuses an archived one, with a test (see 14.10 item 3).
