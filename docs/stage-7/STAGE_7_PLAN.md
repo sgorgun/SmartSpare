@@ -1896,6 +1896,7 @@ Decisions taken for this (recorded here, PR 7p1):
 4. **Urgent:** a chip on the rows only, no server filter.
 5. **#287** (handoff after 7q) was merged first.
 6. **The part picker reads its own server list (7r2, under 14.11 item 2).** `GET /api/v1/procurement/suppliers/{id}/orderable-parts` lists what a new line accepts today: an active part, an active part supplier, a price in effect today in the supplier's currency. The supplier-parts list could not serve, because it includes parts withdrawn from the catalogue and offers priced in another currency, which a new line refuses (SS500, SS402). The rule `OrderableOffers` sits beside `OrderLineRules`, and a unit test holds them in step. Quantity terms are shown (minimum and pack size) and a new line starts at the minimum; the server's SS400 sentence, with the nearest valid quantity, is shown as it comes.
+7. **Goods receipts on the phone (7r3).** The hub picker lists the user's own hubs first (`HomeWarehouseIds` of `/bff/me`) and chooses the only one of a keeper with one hub. The open lines come from `receivable-lines`; each quantity starts at the open quantity, which is also the field's maximum, so the screen cannot send an over-receipt, and the pure `ReceiptLines` rule names the line if one gets through. A refusal (SS403, SS302, SS300) shows the server's sentence and reads the open lines again. A posted receipt offers no action and says how a mistake is corrected (ADR 0031).
 
 ### 14.15 Goods receipts (product owner, 30 November 2026, after 7p2)
 
