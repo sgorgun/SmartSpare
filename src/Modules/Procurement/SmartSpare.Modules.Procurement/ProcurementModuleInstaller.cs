@@ -33,7 +33,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         services.AddScoped<Features.SupplierPrices.SupplierPriceCsv>();
         services.AddScoped<Infrastructure.Queries.EmployeeNames>();
         services.AddScoped<Features.PurchaseOrders.PurchaseOrderReader>();   // PR 7o1b: the commands answer with the order as read
-        services.AddScoped<Features.GoodsReceipts.GoodsReceiptReader>();   // PR 7q1
+        services.AddScoped<Infrastructure.Queries.GoodsReceiptReader>();   // PR 7q1
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames>(sp => sp.GetRequiredService<Infrastructure.Queries.EmployeeNames>());
         services.AddCatalogCsvRateLimit();
         services.AddJob<Features.LeadTimes.LeadTimePublishJob>();
