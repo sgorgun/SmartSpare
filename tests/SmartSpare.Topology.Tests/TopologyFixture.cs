@@ -23,6 +23,7 @@ using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Services.Fleet;
 using SmartSpare.Services.Identity;
 using SmartSpare.Services.Inventory;
+using SmartSpare.Services.Procurement;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Yarp.ReverseProxy.Forwarder;
@@ -66,6 +67,8 @@ public sealed class TopologyFixture : IAsyncLifetime
 
     public ServiceFactory<FleetService> Fleet { get; private set; } = null!;
 
+    public ServiceFactory<ProcurementService> Procurement { get; private set; } = null!;
+
     public GatewayFactory Gateway { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -82,6 +85,7 @@ public sealed class TopologyFixture : IAsyncLifetime
             Identity = NewPassword(),
             Inventory = NewPassword(),
             Fleet = NewPassword(),
+            Procurement = NewPassword(),
         };
         var options = new MigrationRunnerOptions { AdminConnectionString = _postgres.GetConnectionString(), Passwords = passwords };
         await new DatabaseMigrator(options, SmartSpare.ModuleCatalog.ModuleCatalog.Databases(), NullLogger<DatabaseMigrator>.Instance).RunAsync(Ct);
@@ -94,12 +98,15 @@ public sealed class TopologyFixture : IAsyncLifetime
 
         // Fleet reads hubs from its own warehouse copy, fed over RabbitMQ (ADR 0029): no call to Inventory.
         Fleet = new ServiceFactory<FleetService>(Login("smartspare_fleet", passwords.Fleet!), _rabbit.GetConnectionString());
+        // Procurement publishes goods receipts to Inventory over RabbitMQ (ADR 0031, PR 7q2).
+        Procurement = new ServiceFactory<ProcurementService>(Login("smartspare_procurement", passwords.Procurement!), _rabbit.GetConnectionString());
         Gateway = new GatewayFactory(this);
 
         // Start every service, so each consumer's queue exists before anything is published.
         _ = Identity.Server;
         _ = Inventory.Server;
         _ = Fleet.Server;
+        _ = Procurement.Server;
 
         // Fleet's warehouse copy is filled as after a deployment (ADR 0029): the Inventory service runs the publish job
         // and its event reaches the Fleet service over RabbitMQ.
@@ -133,6 +140,7 @@ public sealed class TopologyFixture : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await Gateway.DisposeAsync();
+        await Procurement.DisposeAsync();
         await Fleet.DisposeAsync();
         await Inventory.DisposeAsync();
         await Identity.DisposeAsync();
@@ -302,6 +310,7 @@ public sealed class TopologyFixture : IAsyncLifetime
                 "identity" => topology.Identity.Server.CreateHandler(),
                 "inventory" => topology.Inventory.Server.CreateHandler(),
                 "fleet" => topology.Fleet.Server.CreateHandler(),
+                "procurement" => topology.Procurement.Server.CreateHandler(),
                 _ => null,
             };
             return target is null

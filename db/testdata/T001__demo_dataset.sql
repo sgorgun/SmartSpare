@@ -824,7 +824,15 @@ SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, 'DN-T001-
                                                                                    WHERE purchase_order_id = :po_big ORDER BY id LIMIT 2) l),
                                       (SELECT array_agg(l.quantity / 2 ORDER BY l.id) FROM (SELECT id, quantity FROM procurement.purchase_order_line
                                                                                              WHERE purchase_order_id = :po_big ORDER BY id LIMIT 2) l))
-FROM procurement.purchase_order po WHERE po.id = :po_big;
+FROM procurement.purchase_order po WHERE po.id = :po_big \gset gr_big_
+-- Inventory posts it into stock as its consumer of GoodsReceiptPosted would (ADR 0031, PR 7q2).
+SELECT inventory.post_goods_receipt(gr.received_at, gr.id, gr.number, gr.warehouse_id,
+                                    array_agg(l.id ORDER BY l.id), array_agg(l.purchase_order_line_id ORDER BY l.id),
+                                    array_agg(l.part_id ORDER BY l.id), array_agg(l.quantity ORDER BY l.id), array_agg(l.unit_cost ORDER BY l.id))
+FROM procurement.goods_receipt gr JOIN procurement.goods_receipt_line l ON l.goods_receipt_id = gr.id
+WHERE gr.id = :gr_big_post_goods_receipt
+GROUP BY gr.id;
+
 
 -- Small PO by Darius, released automatically at submit (at or below the EUR threshold, STAGE_7_PLAN 14.12: a release,
 -- not a self-approval) and fully received in Kaunas by admin
@@ -840,7 +848,14 @@ SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
 SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, NULL,
                                       (SELECT array_agg(l.id ORDER BY l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_small),
                                       (SELECT array_agg(l.quantity ORDER BY l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_small))
-FROM procurement.purchase_order po WHERE po.id = :po_small;
+FROM procurement.purchase_order po WHERE po.id = :po_small \gset gr_small_
+SELECT inventory.post_goods_receipt(gr.received_at, gr.id, gr.number, gr.warehouse_id,
+                                    array_agg(l.id ORDER BY l.id), array_agg(l.purchase_order_line_id ORDER BY l.id),
+                                    array_agg(l.part_id ORDER BY l.id), array_agg(l.quantity ORDER BY l.id), array_agg(l.unit_cost ORDER BY l.id))
+FROM procurement.goods_receipt gr JOIN procurement.goods_receipt_line l ON l.goods_receipt_id = gr.id
+WHERE gr.id = :gr_small_post_goods_receipt
+GROUP BY gr.id;
+
 
 -- Urgent harvest order (US16), left pending approval
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000001');   -- Tomas

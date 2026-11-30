@@ -1239,6 +1239,15 @@
           "SmartSpare.ServiceDefaults": "[1.0.0, )"
         }
       },
+      "smartspare.services.procurement": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Infrastructure": "[1.0.0, )",
+          "SmartSpare.Infrastructure.RabbitMq": "[1.0.0, )",
+          "SmartSpare.Modules.Procurement": "[1.0.0, )",
+          "SmartSpare.ServiceDefaults": "[1.0.0, )"
+        }
+      },
       "smartspare.sharedkernel": {
         "type": "Project"
       },

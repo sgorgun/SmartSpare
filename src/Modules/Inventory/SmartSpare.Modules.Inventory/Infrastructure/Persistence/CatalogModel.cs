@@ -82,6 +82,34 @@ internal sealed class ExpectedReceipt
     public DateOnly? ExpectedArrivalDate { get; set; }
 }
 
+/// <summary>
+/// One goods-receipt line posted into stock (ADR 0031 decision 7): its primary key, the receipt line id, makes a second
+/// <c>RECEIPT_PO</c> movement for the same line impossible, whatever the inbox says. Written only by
+/// <c>inventory.post_goods_receipt</c>.
+/// </summary>
+internal sealed class GoodsReceiptPosting
+{
+    public long GoodsReceiptLineId { get; set; }
+
+    public long GoodsReceiptId { get; set; }
+
+    public string ReceiptNumber { get; set; } = null!;
+
+    public long PurchaseOrderLineId { get; set; }
+
+    public short WarehouseId { get; set; }
+
+    public long PartId { get; set; }
+
+    public decimal Quantity { get; set; }
+
+    public decimal UnitCost { get; set; }
+
+    public DateTimeOffset MovementOccurredAt { get; set; }
+
+    public DateTimeOffset PostedAt { get; set; }
+}
+
 /// <summary>An Identity employee as Inventory copies it (ADR 0029 amendment 2); written only through <c>inventory.apply_employees</c>.</summary>
 internal sealed class EmployeeSnapshot
 {

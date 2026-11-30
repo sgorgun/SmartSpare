@@ -1,4 +1,7 @@
 using System.Net;
+using SmartSpare.Modules.Procurement.Contracts;
+using SmartSpare.Infrastructure.Messaging.Outbox;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -430,6 +433,57 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             + " ORDER BY (payload -> 'orders' -> 0 ->> 'revision')::int) FROM procurement.outbox_message"
             + " WHERE type LIKE '%.GoodsReceiptPosted,%' AND (payload -> 'orders' -> 0 ->> 'purchaseOrderId')::bigint = @id", ("id", order.Order.Id)))
             .ShouldBe($"25@{revision - 1}, 0@{revision}", "each receipt raises the revision, also when the status stays partially received");
+    }
+
+    [Fact]
+    public async Task Inventory_posts_each_receipt_line_once_into_stock_and_follows_the_order_state()
+    {
+        // PR 7q2 (ADR 0031 decisions 6 and 7): GoodsReceiptPosted reaches Inventory through the outbox, as in production.
+        var order = await ReleasedAsync(40);
+        var lineId = order.Lines.Single().Id;
+        var onHand = "SELECT coalesce((SELECT on_hand_qty FROM inventory.stock_balance WHERE warehouse_id = @h AND part_id = @p), 0)";
+        var before = await database.ScalarAsync<decimal>(onHand, ("h", _hub), ("p", _oil));
+
+        var receipt = await ReceiveAsync(Admin, new PostGoodsReceiptRequest(_supplier, _hub, "DN-7Q2", [new(lineId, 15)]));
+
+        await EventuallyAsync(() => database.ScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM inventory.goods_receipt_posting WHERE goods_receipt_id = @r)", ("r", receipt.Receipt.Id)),
+            () => OutboxStateAsync(order.Order.Id));
+        (await database.ScalarAsync<decimal>(onHand, ("h", _hub), ("p", _oil))).ShouldBe(before + 15);
+        (await database.ScalarAsync<string>(
+                "SELECT m.movement_type_code || ' ' || m.quantity::int || ' ' || m.external_doc_ref FROM inventory.stock_movement m"
+                + " WHERE m.purchase_order_line_id = @l", ("l", lineId)))
+            .ShouldBe($"RECEIPT_PO 15 {receipt.Receipt.Number}");
+        (await database.ScalarAsync<bool>(
+                "SELECT e.open_qty = 25 AND o.revision = (SELECT revision FROM procurement.purchase_order WHERE id = @o)"
+                + " FROM inventory.expected_receipt e JOIN inventory.expected_receipt_order o ON o.purchase_order_id = e.purchase_order_id"
+                + " WHERE e.purchase_order_line_id = @l", ("o", order.Order.Id), ("l", lineId)))
+            .ShouldBeTrue("the order's state after the receipt replaces its expected receipts");
+
+        // Delivered again under another message id (the inbox cannot recognise it): the posting key keeps it to one movement.
+        var type = await database.ScalarAsync<string>(
+            "SELECT type FROM procurement.outbox_message WHERE type LIKE '%.GoodsReceiptPosted,%' AND (payload ->> 'goodsReceiptId')::bigint = @r",
+            ("r", receipt.Receipt.Id));
+        var payload = await database.ScalarAsync<string>(
+            "SELECT payload::text FROM procurement.outbox_message WHERE type = @t AND (payload ->> 'goodsReceiptId')::bigint = @r",
+            ("t", type), ("r", receipt.Receipt.Id));
+        var posted = (GoodsReceiptPosted)IntegrationEventSerializer.Deserialize(type, payload);
+        await using (var scope = _host.Services.CreateAsyncScope())
+        {
+            var consumer = scope.ServiceProvider.GetServices<IIntegrationEventConsumer<GoodsReceiptPosted>>().ShouldHaveSingleItem();
+            (await IntegrationEventDelivery.DeliverAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<UnitOfWorkRegistry>(), consumer, posted, Guid.NewGuid(), Ct))
+                .ShouldBeTrue();
+        }
+
+        (await database.ScalarAsync<long>("SELECT count(*) FROM inventory.stock_movement WHERE purchase_order_line_id = @l", ("l", lineId))).ShouldBe(1);
+        (await database.ScalarAsync<decimal>(onHand, ("h", _hub), ("p", _oil))).ShouldBe(before + 15, "a redelivery moves nothing");
+
+        // The rest received: the order is closed in Inventory's copy.
+        await ReceiveAsync(Admin, new PostGoodsReceiptRequest(_supplier, _hub, null, [new(lineId, 25)]));
+        await EventuallyAsync(() => database.ScalarAsync<bool>(
+            "SELECT NOT is_open AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = @o)"
+            + " FROM inventory.expected_receipt_order WHERE purchase_order_id = @o", ("o", order.Order.Id)));
+        (await database.ScalarAsync<decimal>(onHand, ("h", _hub), ("p", _oil))).ShouldBe(before + 40);
     }
 
     [Fact]
