@@ -1448,7 +1448,7 @@ No PR is open, and nothing is half-done.
   - **service-order works:** an archived service work cannot be added to a new or edited order (repairs refuse it since 7m3a; 7n1 covers every write path of `fleet.service_order_work`);
   - **service orders:** an archived customer is refused, alongside the existing decommissioned-machine rule;
   - each new write path gets a T03 assertion and an integration test; the SQL assertion count is re-pinned.
-- **7n2, the pickers.** The shared `CatalogAutocomplete` (active entries only) replaces the hand-made part searches and full warehouse lists in the transfer, stock adjustment, service order (repair form) and kit editor fields; bUnit tests.
+- **7n2, the pickers.** The shared `CatalogAutocomplete` (active entries only) replaces the hand-made part searches and full warehouse lists in the transfer, stock adjustment, service order (repair form) and kit editor fields; bUnit tests. Pickers never offer what the server refuses (14.11); split into **7n2a** (Inventory) and **7n2b** (Fleet).
 - **New writes only.** The rule applies when a document is created or changed. Documents already open keep working with what they reference: the archive guards (part, warehouse, machine model, service work and the other archive reasons) already refuse to archive an entry while open documents use it, so an open document never meets an archived entry it did not already have.
 
 Then, unchanged: 7o → 7p → 7q → 7r → 7s → 7t → 7u/7v → 7w.
@@ -1733,3 +1733,20 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
 3. **Fleet's part copy may lag the catalogue:** a service-order line whose part is missing from `fleet.part_snapshot` passes the database check, as the kit check of 7m2 does. This is acceptable because Inventory's kit reservation and issue read the real part (the source of truth), so an archived part can never be reserved or issued.
 4. **One sentence for both sides:** `util.raise_archived_reference` (platform 0012) raises "The <what> <code> is archived and cannot be chosen." with SS500, the words of `CatalogErrors.ArchivedReference`. `ArchivedReferenceParityTests` sends each case through the API and straight to the database and requires the same code and sentence.
 5. **Split:** 7n1a covers the platform function, transfers and stock adjustments; 7n1b covers service-order lines, works and the customer rule. Each is merged before the next.
+
+### 14.11 7n2 pickers (product owner, 30 November 2026, after 7n1)
+
+1. **7n1 accepted**, including both findings in 12.1.
+2. **Pickers never offer what the server refuses.** A route whose source or destination warehouse is archived is not offered, even though the route itself is active. The same rule applies everywhere: inactive parts, archived service works, archived customers and decommissioned machines. Each picker reads a server list that applies the server's own rule, so the two cannot drift:
+   - the transfer form takes its hubs from `GET /api/v1/inventory/warehouse-routes/lookup` (active routes between active warehouses);
+   - parts come from the parts lookup, which leaves archived parts out;
+   - a stock position whose hub or part is archived offers no adjustment and shows the server's sentence (`StockPositionDetails.adjustBlockedBy`, from `ActiveReferences`).
+3. **Split:**
+   - **7n2a:** Inventory (transfer form, part pickers, stock position).
+   - **7n2b:** Fleet:
+     - the machine picker leaves decommissioned machines out, and an archived customer has only those (14.10);
+     - service works are limited to the active works that apply to the machine;
+     - the part pickers of the repair form and the kit editor;
+     - no "New order" on a decommissioned machine's card.
+
+   Each is merged before the next. Then 7o → 7p → 7q.
