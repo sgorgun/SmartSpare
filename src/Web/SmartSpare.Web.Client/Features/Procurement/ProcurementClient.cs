@@ -133,6 +133,35 @@ public class ProcurementClient(HttpClient http) : ApiClientBase(http)
         SendAsync<NoContent>(WithVersion(new HttpRequestMessage(HttpMethod.Delete, "api/v1/procurement/approval-thresholds/" + Uri.EscapeDataString(currency)), version),
             cancellationToken);
 
+    /// <summary>Posted goods receipts, newest first (PR 7r3).</summary>
+    public virtual Task<ApiResult<PagedResponse<GoodsReceiptSummary>>> ListGoodsReceiptsAsync(
+        int? supplierId, short? warehouseId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var query = new List<string> { Path($"page={page}"), Path($"pageSize={pageSize}") };
+        if (supplierId is { } supplier)
+        {
+            query.Add(Path($"supplierId={supplier}"));
+        }
+
+        if (warehouseId is { } hub)
+        {
+            query.Add(Path($"warehouseId={hub}"));
+        }
+
+        return SendAsync<PagedResponse<GoodsReceiptSummary>>(Get("api/v1/procurement/goods-receipts?" + string.Join('&', query)), cancellationToken);
+    }
+
+    public virtual Task<ApiResult<GoodsReceiptDetails>> GetGoodsReceiptAsync(long id, CancellationToken cancellationToken = default) =>
+        SendAsync<GoodsReceiptDetails>(Get($"api/v1/procurement/goods-receipts/{id}"), cancellationToken);
+
+    /// <summary>The open purchase-order lines a receipt from the supplier at the hub may book, each with its open quantity.</summary>
+    public virtual Task<ApiResult<List<ReceivableOrderLine>>> ListReceivableLinesAsync(int supplierId, short warehouseId, CancellationToken cancellationToken = default) =>
+        SendAsync<List<ReceivableOrderLine>>(Get($"api/v1/procurement/goods-receipts/receivable-lines?supplierId={supplierId}&warehouseId={warehouseId}"), cancellationToken);
+
+    /// <summary>Posts a goods receipt; it is final once posted (ADR 0031).</summary>
+    public virtual Task<ApiResult<GoodsReceiptDetails>> PostGoodsReceiptAsync(PostGoodsReceiptRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<GoodsReceiptDetails>(Post($"api/v1/procurement/goods-receipts", request), cancellationToken);
+
     /// <summary>The URL segment of a step, from its <c>allowedActions</c> spelling.</summary>
     public static string StepPath(string action) => action switch
     {

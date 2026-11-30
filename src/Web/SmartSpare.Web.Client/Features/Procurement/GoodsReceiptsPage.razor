@@ -1,0 +1,129 @@
+@page "/procurement/receipts"
+@attribute [Authorize(Policy = Permissions.Procurement.PurchaseOrder.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject NavigationManager Navigation
+
+@* Posted goods receipts (STAGE_7_PLAN 5.4, PR 7r3), newest first, with supplier and hub filters; cards on a phone. *@
+<PageTitle>@Text["Receipts.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
+<ProcurementTabs />
+
+<div class="d-flex align-center flex-wrap mb-2">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-auto">@Text["Receipts.Title"]</MudText>
+    <AuthorizeView Policy="@Permissions.Procurement.PurchaseOrder.Receive">
+        <MudButton Href="procurement/receipts/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.MoveToInbox"
+                   Class="touch-target" data-testid="new-receipt">@Text["Receipts.New"]</MudButton>
+    </AuthorizeView>
+</div>
+
+<MudGrid Spacing="2" Class="mb-2">
+    <MudItem xs="12" sm="6" md="4">
+        <CatalogAutocomplete Route="api/v1/procurement/suppliers" Label="@Text["PurchaseOrders.Supplier"]" Value="_supplier"
+                             ValueChanged="SupplierChangedAsync" TestId="receipts-filter-supplier" />
+    </MudItem>
+    <MudItem xs="12" sm="6" md="4">
+        <CatalogAutocomplete Route="api/v1/inventory/warehouses" Label="@Text["PurchaseOrders.Hub"]" Value="_hub"
+                             ValueChanged="HubChangedAsync" TestId="receipts-filter-hub" />
+    </MudItem>
+</MudGrid>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="receipts-error">@_error</MudAlert>
+}
+
+<MudDataGrid @ref="_grid" T="GoodsReceiptSummary" ServerData="LoadAsync" RowsPerPage="20" Hover="true" Dense="true" Outlined="true" Elevation="0"
+             Breakpoint="Breakpoint.Sm" SortMode="SortMode.None" Filterable="false" RowClick="OpenRow" RowStyle="cursor: pointer" data-testid="receipts-grid">
+    <Columns>
+        <PropertyColumn Property="r => r.Number" Title="@Text["Receipts.Number"]" />
+        <PropertyColumn Property="r => r.SupplierCode" Title="@Text["PurchaseOrders.Supplier"]" />
+        <PropertyColumn Property="r => r.WarehouseCode" Title="@Text["PurchaseOrders.Hub"]" />
+        <PropertyColumn Property="r => r.DeliveryNote" Title="@Text["Receipt.DeliveryNote"]" />
+        <PropertyColumn Property="r => r.LineCount" Title="@Text["PurchaseOrder.Lines"]" />
+        <TemplateColumn Title="@Text["Receipts.ReceivedAt"]">
+            <CellTemplate>@context.Item.ReceivedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="" CellClass="text-right">
+            <CellTemplate>
+                <MudButton Href="@DetailHref(context.Item)" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="touch-target"
+                           aria-label="@Text["Receipts.OpenNumber", context.Item.Number].Value">@Text["Stock.Open"]</MudButton>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>
+        <MudText>@(_error is null ? Text["Receipts.None"] : Text["Receipts.Unavailable"])</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudDataGridPager T="GoodsReceiptSummary" PageSizeOptions="PageSizes" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private static readonly int[] PageSizes = [10, 20, 50, 100];
+
+    private MudDataGrid<GoodsReceiptSummary>? _grid;
+    private CatalogLookupItem? _supplier;
+    private CatalogLookupItem? _hub;
+    private string? _error;
+
+    private async Task<GridData<GoodsReceiptSummary>> LoadAsync(GridState<GoodsReceiptSummary> state, CancellationToken cancellationToken)
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return new GridData<GoodsReceiptSummary> { Items = [], TotalItems = 0 };
+        }
+
+        var result = await Procurement.ListGoodsReceiptsAsync((int?)_supplier?.Id, (short?)_hub?.Id, state.Page + 1, state.PageSize, cancellationToken);
+        var error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
+        if (error != _error)
+        {
+            _error = error;
+            StateHasChanged();
+        }
+
+        return result.IsSuccess
+            ? new GridData<GoodsReceiptSummary> { Items = result.Value!.Items, TotalItems = result.Value.TotalCount }
+            : new GridData<GoodsReceiptSummary> { Items = [], TotalItems = 0 };
+    }
+
+    private Task SupplierChangedAsync(CatalogLookupItem? supplier)
+    {
+        _supplier = supplier;
+        return ReloadAsync();
+    }
+
+    private Task HubChangedAsync(CatalogLookupItem? hub)
+    {
+        _hub = hub;
+        return ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is null)
+        {
+            return;
+        }
+
+        if (_grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(Page.First);
+        }
+        else
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+
+    private void OpenRow(DataGridRowClickEventArgs<GoodsReceiptSummary> args) => Navigation.NavigateTo(DetailHref(args.Item));
+
+    private static string DetailHref(GoodsReceiptSummary receipt) =>
+        string.Create(CultureInfo.InvariantCulture, $"procurement/receipts/{receipt.Id}");
+}
