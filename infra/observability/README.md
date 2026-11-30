@@ -19,7 +19,7 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 - `smartspare-messaging`: outbox lag and parked events per module, broker queue depth, dead letters and the broker's cumulative publish count. The broker panels fill when the broker metrics job runs: locally, start the `broker-metrics` resource in the Aspire dashboard ([BROKER.md](../../docs/operations/BROKER.md#broker-metrics-job)).
 - `smartspare-free-tier`: active series (Grafana Cloud's `grafanacloud_instance_active_series`, locally Prometheus' head series).
 
-**Alert rules** (ADR 0018 §4, ADR 0023, ADR 0029): 8 rules in 3 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
+**Alert rules** (ADR 0018 §4, ADR 0023, ADR 0029 with amendments 3 and 4): 9 rules in 3 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
 
 | Group | Rule | Condition |
 |---|---|---|
