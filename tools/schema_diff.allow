@@ -762,8 +762,6 @@
 +^\-\-\ 14\.14\ item\ 4:\ received\ goods\ are\ never\ undone,\ whatever\ the\ status\ says\.\ IF\ EXISTS\ \(SELECT\ 1\ FROM\ procurement\.purchase_order_line\ WHERE\ purchase_order_id\ =\ p_po_id\ AND\ received_qty\ >\ 0\)\ THEN\ RAISE\ EXCEPTION\ 'A\ purchase\ order\ with\ received\ goods\ cannot\ be\ returned\ to\ draft\.'\ USING\ ERRCODE\ =\ 'SS300';$
 +^ALTER\ FUNCTION\ procurement\.trg_po_revision\(\)\ OWNER\ TO\ smartspare_owner;$
 +^COMMENT\ ON\ COLUMN\ procurement\.purchase_order\.revision\ IS\ 'Raised\ by\ every\ status\ change\ \(trg_po_revision\);\ carried\ by\ every\ purchase\-order\ event\ so\ Inventory\ applies\ only\ newer\ ones\ \(STAGE_7_PLAN\ 14\.14\)\.';$
-+^COMMENT\ ON\ FUNCTION\ procurement\.trg_po_revision\(\)\ IS\ 'Raises\ procurement\.purchase_order\.revision\ on\ every\ status\ change\ and\ keeps\ it\ otherwise\ \(STAGE_7_PLAN\ 14\.14\ item\ 5\)\.';$
-+^CREATE\ FUNCTION\ procurement\.trg_po_revision\(\)\ RETURNS\ trigger\ LANGUAGE\ plpgsql\ AS\ \$\$\ BEGIN\ \-\-\ Only\ a\ status\ change\ raises\ the\ revision;\ a\ direct\ write\ to\ the\ column\ never\ sticks\.\ NEW\.revision\ :=\ OLD\.revision\ \+\ CASE\ WHEN\ NEW\.status\ IS\ DISTINCT\ FROM\ OLD\.status\ THEN\ 1\ ELSE\ 0\ END;$
 +^CREATE\ FUNCTION\ procurement\.trg_po_status_guard\(\)\ RETURNS\ trigger\ LANGUAGE\ plpgsql\ AS\ \$\$\ BEGIN\ IF\ NEW\.status\ IS\ DISTINCT\ FROM\ OLD\.status\ AND\ NOT\ \(\ \(OLD\.status\ =\ 'draft'\ \ \ \ \ \ \ \ \ \ \ \ \ \ AND\ NEW\.status\ IN\ \('pending_approval',\ 'cancelled'\)\)\ OR\ \(OLD\.status\ =\ 'pending_approval'\ \ \ AND\ NEW\.status\ IN\ \('approved',\ 'draft',\ 'cancelled'\)\)\ OR\ \(OLD\.status\ =\ 'approved'\ \ \ \ \ \ \ \ \ \ \ AND\ NEW\.status\ IN\ \('draft',\ 'exported',\ 'partially_received',\ 'received',\ 'cancelled'\)\)\ OR\ \(OLD\.status\ =\ 'exported'\ \ \ \ \ \ \ \ \ \ \ AND\ NEW\.status\ IN\ \('partially_received',\ 'received',\ 'cancelled'\)\)\ OR\ \(OLD\.status\ =\ 'partially_received'\ AND\ NEW\.status\ IN\ \('received',\ 'cancelled'\)\)\)\ THEN\ RAISE\ EXCEPTION\ 'Invalid\ purchase\ order\ transition\ %\ \->\ %\ \(order\ %\)',\ OLD\.status,\ NEW\.status,\ OLD\.number\ USING\ ERRCODE\ =\ 'SS300';$
 +^CREATE\ TRIGGER\ trg_po_revision\ BEFORE\ UPDATE\ ON\ procurement\.purchase_order\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ procurement\.trg_po_revision\(\);$
 +^REVOKE\ ALL\ ON\ FUNCTION\ procurement\.trg_po_revision\(\)\ FROM\ PUBLIC;$
@@ -841,3 +839,81 @@
 +^SELECT\ count\(DISTINCT\ e\.purchase_order_id\)\ INTO\ v_count\ FROM\ inventory\.expected_receipt\ e\ WHERE\ e\.warehouse_id\ =\ p_warehouse_id;$
 +^v_archived\ boolean;$
 +^v_code\ \ \ \ \ text;$
+# PR 7q1 (ADR 0031): goods receipts (two tables, number and finality triggers, the one write path post_goods_receipt,
+# receipts raising the order revision), receive_purchase_order_line dropped, the adjustment reason GOODS_RECEIPT_ERROR.
+-^ALTER\ FUNCTION\ procurement\.receive_purchase_order_line\(p_line_id\ bigint,\ p_quantity\ numeric\)\ OWNER\ TO\ smartspare_owner;$
+-^BEGIN\ SELECT\ \*\ INTO\ v_line\ FROM\ procurement\.purchase_order_line\ WHERE\ id\ =\ p_line_id;$
+-^GRANT\ ALL\ ON\ FUNCTION\ procurement\.receive_purchase_order_line\(p_line_id\ bigint,\ p_quantity\ numeric\)\ TO\ app_write;$
+-^IF\ NOT\ FOUND\ THEN\ RAISE\ EXCEPTION\ 'PO\ line\ %\ not\ found',\ p_line_id\ USING\ ERRCODE\ =\ 'no_data_found';\ END\ IF;$
+-^IF\ p_quantity\ <=\ 0\ OR\ v_line\.received_qty\ \+\ p_quantity\ >\ v_line\.quantity\ THEN\ RAISE\ EXCEPTION\ 'Receipt\ of\ %\ exceeds\ the\ open\ quantity\ %\ of\ line\ %',\ p_quantity,\ v_line\.quantity\ \-\ v_line\.received_qty,\ p_line_id\ USING\ ERRCODE\ =\ 'check_violation';$
+-^IF\ v_po\.status\ NOT\ IN\ \('approved',\ 'exported',\ 'partially_received'\)\ THEN\ RAISE\ EXCEPTION\ 'Purchase\ order\ %\ is\ %\ and\ cannot\ be\ received',\ v_po\.number,\ v_po\.status\ USING\ ERRCODE\ =\ 'SS300';$
+-^INSERT\ INTO\ inventory\.stock_movement\ \(occurred_at,\ warehouse_id,\ part_id,\ movement_type_code,\ quantity,\ unit_cost,\ purchase_order_line_id,\ created_by\)\ VALUES\ \(now\(\),\ v_po\.warehouse_id,\ v_line\.part_id,\ 'RECEIPT_PO',\ p_quantity,\ v_line\.unit_price,\ p_line_id,\ v_user\);$
+-^REVOKE\ ALL\ ON\ FUNCTION\ procurement\.receive_purchase_order_line\(p_line_id\ bigint,\ p_quantity\ numeric\)\ FROM\ PUBLIC;$
+-^SELECT\ \*\ INTO\ v_po\ FROM\ procurement\.purchase_order\ WHERE\ id\ =\ v_line\.purchase_order_id\ FOR\ UPDATE;$
+-^UPDATE\ procurement\.purchase_order\ SET\ status\ =\ CASE\ WHEN\ EXISTS\ \(SELECT\ 1\ FROM\ procurement\.purchase_order_line\ WHERE\ purchase_order_id\ =\ v_po\.id\ AND\ received_qty\ <\ quantity\)\ THEN\ 'partially_received'::procurement\.po_status\ ELSE\ 'received'::procurement\.po_status\ END\ WHERE\ id\ =\ v_po\.id;$
+-^UPDATE\ procurement\.purchase_order_line\ SET\ received_qty\ =\ received_qty\ \+\ p_quantity\ WHERE\ id\ =\ p_line_id;$
+-^v_line\ procurement\.purchase_order_line;$
++^\-\-\ Every\ receipt\ raises\ the\ revision\ of\ its\ orders,\ whether\ the\ status\ changes\ or\ not\.\ UPDATE\ procurement\.purchase_order\ po\ SET\ status\ =\ CASE\ WHEN\ EXISTS\ \(SELECT\ 1\ FROM\ procurement\.purchase_order_line\ l\ WHERE\ l\.purchase_order_id\ =\ po\.id\ AND\ l\.received_qty\ <\ l\.quantity\)\ THEN\ 'partially_received'::procurement\.po_status\ ELSE\ 'received'::procurement\.po_status\ END,\ revision\ =\ po\.revision\ \+\ 1\ WHERE\ po\.id\ IN\ \(SELECT\ r\.purchase_order_id\ FROM\ procurement\.goods_receipt_line\ r\ WHERE\ r\.goods_receipt_id\ =\ v_receipt\);$
++^\-\-\ Lock\ order:\ the\ orders,\ then\ the\ lines,\ each\ in\ id\ order\.\ PERFORM\ 1\ FROM\ procurement\.purchase_order\ po\ WHERE\ po\.id\ IN\ \(SELECT\ l\.purchase_order_id\ FROM\ procurement\.purchase_order_line\ l\ WHERE\ l\.id\ =\ ANY\ \(p_po_line_ids\)\)\ ORDER\ BY\ po\.id\ FOR\ UPDATE;$
++^\-\-\ TRANSITIONAL\ until\ 7q2\ \(ADR\ 0031\ decision\ 8\):\ the\ movement,\ as\ receive_purchase_order_line\ wrote\ it\.\ INSERT\ INTO\ inventory\.stock_movement\ \(occurred_at,\ warehouse_id,\ part_id,\ movement_type_code,\ quantity,\ unit_cost,\ purchase_order_line_id,\ created_by\)\ SELECT\ now\(\),\ p_warehouse_id,\ r\.part_id,\ 'RECEIPT_PO',\ r\.quantity,\ r\.unit_cost,\ r\.purchase_order_line_id,\ v_user\ FROM\ procurement\.goods_receipt_line\ r\ WHERE\ r\.goods_receipt_id\ =\ v_receipt\ ORDER\ BY\ r\.part_id;$
++^ALTER\ FUNCTION\ procurement\.post_goods_receipt\(p_supplier_id\ integer,\ p_warehouse_id\ smallint,\ p_delivery_note\ text,\ p_po_line_ids\ bigint\[\],\ p_quantities\ numeric\[\]\)\ OWNER\ TO\ smartspare_owner;$
++^ALTER\ FUNCTION\ procurement\.trg_goods_receipt_final\(\)\ OWNER\ TO\ smartspare_owner;$
++^ALTER\ TABLE\ ONLY\ procurement\.goods_receipt\ ADD\ CONSTRAINT\ fk_goods_receipt_supplier\ FOREIGN\ KEY\ \(supplier_id\)\ REFERENCES\ procurement\.supplier\(id\)\ ON\ DELETE\ RESTRICT;$
++^ALTER\ TABLE\ ONLY\ procurement\.goods_receipt\ ADD\ CONSTRAINT\ pk_goods_receipt\ PRIMARY\ KEY\ \(id\);$
++^ALTER\ TABLE\ ONLY\ procurement\.goods_receipt_line\ ADD\ CONSTRAINT\ fk_goods_receipt_line_order\ FOREIGN\ KEY\ \(purchase_order_id\)\ REFERENCES\ procurement\.purchase_order\(id\)\ ON\ DELETE\ RESTRICT;$
++^ALTER\ TABLE\ ONLY\ procurement\.goods_receipt_line\ ADD\ CONSTRAINT\ fk_goods_receipt_line_order_line\ FOREIGN\ KEY\ \(purchase_order_line_id\)\ REFERENCES\ procurement\.purchase_order_line\(id\)\ ON\ DELETE\ RESTRICT;$
++^ALTER\ TABLE\ ONLY\ procurement\.goods_receipt_line\ ADD\ CONSTRAINT\ fk_goods_receipt_line_receipt\ FOREIGN\ KEY\ \(goods_receipt_id\)\ REFERENCES\ procurement\.goods_receipt\(id\)\ ON\ DELETE\ RESTRICT;$
++^ALTER\ TABLE\ ONLY\ procurement\.goods_receipt_line\ ADD\ CONSTRAINT\ pk_goods_receipt_line\ PRIMARY\ KEY\ \(id\);$
++^ALTER\ TABLE\ procurement\.goods_receipt\ ALTER\ COLUMN\ id\ ADD\ GENERATED\ BY\ DEFAULT\ AS\ IDENTITY\ \(\ SEQUENCE\ NAME\ procurement\.goods_receipt_id_seq\ START\ WITH\ 1\ INCREMENT\ BY\ 1\ NO\ MINVALUE\ NO\ MAXVALUE\ CACHE\ 1\ \);$
++^ALTER\ TABLE\ procurement\.goods_receipt\ OWNER\ TO\ smartspare_owner;$
++^ALTER\ TABLE\ procurement\.goods_receipt_line\ ALTER\ COLUMN\ id\ ADD\ GENERATED\ BY\ DEFAULT\ AS\ IDENTITY\ \(\ SEQUENCE\ NAME\ procurement\.goods_receipt_line_id_seq\ START\ WITH\ 1\ INCREMENT\ BY\ 1\ NO\ MINVALUE\ NO\ MAXVALUE\ CACHE\ 1\ \);$
++^ALTER\ TABLE\ procurement\.goods_receipt_line\ OWNER\ TO\ smartspare_owner;$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.created_at\ IS\ 'Time\ of\ creation;\ the\ number''s\ year\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.delivery_note\ IS\ 'The\ supplier''s\ delivery\ note\ number,\ if\ any\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.id\ IS\ 'Surrogate\ primary\ key\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.number\ IS\ 'GR\-YYYY\-NNNNNN,\ assigned\ by\ trigger\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.posted_by\ IS\ 'Who\ posted\ the\ receipt\ \(iam\.app_user\);\ no\ cross\-module\ FK\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.received_at\ IS\ 'When\ the\ goods\ were\ received\ and\ posted\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.supplier_id\ IS\ 'The\ supplier\ that\ delivered\ \(procurement\.supplier\)\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt\.warehouse_id\ IS\ 'The\ receiving\ hub\ \(inventory\.warehouse\.id\);\ no\ cross\-module\ FK\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.goods_receipt_id\ IS\ 'The\ receipt\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.id\ IS\ 'Surrogate\ primary\ key;\ the\ receipt\ line\ id\ Inventory\ keys\ its\ posting\ by\ \(ADR\ 0031\ decision\ 7\)\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.part_id\ IS\ 'catalog\.part\.id;\ no\ cross\-module\ FK\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.purchase_order_id\ IS\ 'The\ order\ of\ the\ line\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.purchase_order_line_id\ IS\ 'The\ purchase\-order\ line\ received\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.quantity\ IS\ 'Quantity\ received,\ at\ most\ the\ open\ quantity\ of\ the\ line\ \(SS403\)\.';$
++^COMMENT\ ON\ COLUMN\ procurement\.goods_receipt_line\.unit_cost\ IS\ 'The\ line''s\ purchase\ price,\ the\ cost\ of\ the\ RECEIPT_PO\ movement\.';$
++^COMMENT\ ON\ FUNCTION\ procurement\.post_goods_receipt\(p_supplier_id\ integer,\ p_warehouse_id\ smallint,\ p_delivery_note\ text,\ p_po_line_ids\ bigint\[\],\ p_quantities\ numeric\[\]\)\ IS\ 'Creates\ and\ posts\ a\ goods\ receipt\ \(ADR\ 0031\):\ Receive\ permission\ and\ the\ hub;\ lines\ of\ released\ orders\ of\ the\ supplier\ and\ hub;\ no\ over\-receipt\ \(SS403\);\ raises\ received_qty\ and\ the\ order\ status\.\ The\ only\ write\ path\ of\ procurement\.goods_receipt\.';$
++^COMMENT\ ON\ FUNCTION\ procurement\.trg_goods_receipt_final\(\)\ IS\ 'Refuses\ any\ change\ or\ removal\ of\ a\ posted\ goods\ receipt\ or\ its\ lines\ \(ADR\ 0031\ decision\ 5\);\ corrections\ are\ stock\ adjustments\.';$
++^COMMENT\ ON\ FUNCTION\ procurement\.trg_po_revision\(\)\ IS\ 'Raises\ procurement\.purchase_order\.revision\ by\ one\ on\ a\ status\ change\ or\ an\ explicit\ raise\ \(a\ receipt\),\ keeps\ it\ otherwise\ \(STAGE_7_PLAN\ 14\.14\ item\ 5,\ ADR\ 0031\)\.';$
++^COMMENT\ ON\ TABLE\ procurement\.goods_receipt\ IS\ 'Goods\ receipt\ GR\-YYYY\-NNNNNN:\ what\ arrived\ from\ a\ supplier\ at\ a\ hub\ against\ released\ purchase\ orders\.\ Final\ once\ posted\ \(ADR\ 0031\);\ written\ only\ by\ procurement\.post_goods_receipt\.';$
++^COMMENT\ ON\ TABLE\ procurement\.goods_receipt_line\ IS\ 'A\ received\ quantity\ against\ one\ purchase\-order\ line;\ final\ once\ posted\ \(ADR\ 0031\)\.';$
++^CREATE\ FUNCTION\ procurement\.trg_goods_receipt_final\(\)\ RETURNS\ trigger\ LANGUAGE\ plpgsql\ AS\ \$\$\ BEGIN\ RAISE\ EXCEPTION\ 'A\ posted\ goods\ receipt\ is\ final:\ correct\ a\ wrong\ receipt\ with\ a\ stock\ adjustment\ \(reason\ GOODS_RECEIPT_ERROR\)\.'\ USING\ ERRCODE\ =\ 'SS503';$
++^CREATE\ FUNCTION\ procurement\.trg_po_revision\(\)\ RETURNS\ trigger\ LANGUAGE\ plpgsql\ AS\ \$\$\ BEGIN\ \-\-\ A\ status\ change\ or\ an\ explicit\ raise\ \(a\ receipt\)\ adds\ exactly\ one;\ any\ other\ write\ keeps\ the\ revision\.\ NEW\.revision\ :=\ OLD\.revision\ \+\ CASE\ WHEN\ NEW\.status\ IS\ DISTINCT\ FROM\ OLD\.status\ OR\ NEW\.revision\ >\ OLD\.revision\ THEN\ 1\ ELSE\ 0\ END;$
++^CREATE\ INDEX\ ix_goods_receipt_hub\ ON\ procurement\.goods_receipt\ USING\ btree\ \(warehouse_id,\ received_at\);$
++^CREATE\ INDEX\ ix_goods_receipt_line_order_line\ ON\ procurement\.goods_receipt_line\ USING\ btree\ \(purchase_order_line_id\);$
++^CREATE\ TABLE\ procurement\.goods_receipt\ \(\ id\ bigint\ NOT\ NULL,\ number\ character\ varying\(20\)\ NOT\ NULL,\ supplier_id\ integer\ NOT\ NULL,\ warehouse_id\ smallint\ NOT\ NULL,\ delivery_note\ character\ varying\(50\),\ received_at\ timestamp\ with\ time\ zone\ NOT\ NULL,\ posted_by\ uuid\ NOT\ NULL,\ created_at\ timestamp\ with\ time\ zone\ DEFAULT\ now\(\)\ NOT\ NULL,\ CONSTRAINT\ ck_goods_receipt_number\ CHECK\ \(\(\(number\)::text\ \~\ '\^GR\-\[0\-9\]\{4\}\-\[0\-9\]\{6\}\$'::text\)\)\ \);$
++^CREATE\ TABLE\ procurement\.goods_receipt_line\ \(\ id\ bigint\ NOT\ NULL,\ goods_receipt_id\ bigint\ NOT\ NULL,\ purchase_order_line_id\ bigint\ NOT\ NULL,\ purchase_order_id\ bigint\ NOT\ NULL,\ part_id\ bigint\ NOT\ NULL,\ quantity\ numeric\(12,3\)\ NOT\ NULL,\ unit_cost\ numeric\(12,2\)\ NOT\ NULL,\ CONSTRAINT\ ck_goods_receipt_line_qty\ CHECK\ \(\(quantity\ >\ \(0\)::numeric\)\)\ \);$
++^CREATE\ TRIGGER\ trg_audit\ AFTER\ INSERT\ ON\ procurement\.goods_receipt\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ audit\.trg_row_audit\(\);$
++^CREATE\ TRIGGER\ trg_goods_receipt_final\ BEFORE\ DELETE\ OR\ UPDATE\ ON\ procurement\.goods_receipt\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ procurement\.trg_goods_receipt_final\(\);$
++^CREATE\ TRIGGER\ trg_goods_receipt_line_final\ BEFORE\ DELETE\ OR\ UPDATE\ ON\ procurement\.goods_receipt_line\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ procurement\.trg_goods_receipt_final\(\);$
++^CREATE\ TRIGGER\ trg_goods_receipt_number\ BEFORE\ INSERT\ ON\ procurement\.goods_receipt\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ util\.trg_assign_document_number\('GR'\);$
++^CREATE\ UNIQUE\ INDEX\ uq_goods_receipt_line_order_line\ ON\ procurement\.goods_receipt_line\ USING\ btree\ \(goods_receipt_id,\ purchase_order_line_id\);$
++^CREATE\ UNIQUE\ INDEX\ uq_goods_receipt_number\ ON\ procurement\.goods_receipt\ USING\ btree\ \(number\);$
++^GRANT\ ALL\ ON\ FUNCTION\ procurement\.post_goods_receipt\(p_supplier_id\ integer,\ p_warehouse_id\ smallint,\ p_delivery_note\ text,\ p_po_line_ids\ bigint\[\],\ p_quantities\ numeric\[\]\)\ TO\ app_write;$
++^GRANT\ SELECT\ ON\ TABLE\ procurement\.goods_receipt\ TO\ app_read;$
++^GRANT\ SELECT\ ON\ TABLE\ procurement\.goods_receipt_line\ TO\ app_read;$
++^IF\ \(SELECT\ count\(DISTINCT\ x\)\ FROM\ unnest\(p_po_line_ids\)\ x\)\ <>\ cardinality\(p_po_line_ids\)\ THEN\ RAISE\ EXCEPTION\ 'Each\ purchase\-order\ line\ appears\ only\ once\ on\ a\ goods\ receipt\.'\ USING\ ERRCODE\ =\ 'invalid_parameter_value';$
++^IF\ coalesce\(cardinality\(p_po_line_ids\),\ 0\)\ =\ 0\ OR\ cardinality\(p_po_line_ids\)\ <>\ cardinality\(p_quantities\)\ THEN\ RAISE\ EXCEPTION\ 'A\ goods\ receipt\ needs\ at\ least\ one\ line\.'\ USING\ ERRCODE\ =\ 'invalid_parameter_value';$
++^IF\ v_line\.qty\ >\ v_line\.quantity\ \-\ v_line\.received_qty\ THEN\ RAISE\ EXCEPTION\ 'Part\ %:\ %\ exceeds\ the\ open\ quantity\ %\ of\ purchase\ order\ %;\ an\ over\-receipt\ is\ refused\.',\ coalesce\(v_line\.oem_part_number,\ v_line\.part_id::text\),\ trim_scale\(v_line\.qty\),\ trim_scale\(v_line\.quantity\ \-\ v_line\.received_qty\),\ v_line\.number\ USING\ ERRCODE\ =\ 'SS403';$
++^IF\ v_line\.qty\ IS\ NULL\ OR\ v_line\.qty\ <=\ 0\ OR\ round\(v_line\.qty,\ 3\)\ <>\ v_line\.qty\ THEN\ RAISE\ EXCEPTION\ 'Part\ %:\ a\ received\ quantity\ is\ greater\ than\ zero\ and\ has\ at\ most\ three\ decimals\.',\ coalesce\(v_line\.oem_part_number,\ v_line\.part_id::text\)\ USING\ ERRCODE\ =\ 'invalid_parameter_value';$
++^IF\ v_line\.status\ NOT\ IN\ \('approved',\ 'exported',\ 'partially_received'\)\ THEN\ RAISE\ EXCEPTION\ 'Purchase\ order\ %\ is\ %\ and\ cannot\ be\ received\.',\ v_line\.number,\ replace\(v_line\.status::text,\ '_',\ '\ '\)\ USING\ ERRCODE\ =\ 'SS300';$
++^IF\ v_line\.supplier_id\ <>\ p_supplier_id\ OR\ v_line\.warehouse_id\ <>\ p_warehouse_id\ THEN\ RAISE\ EXCEPTION\ 'Purchase\ order\ %\ is\ for\ another\ supplier\ or\ warehouse\ than\ this\ receipt\.',\ v_line\.number\ USING\ ERRCODE\ =\ 'invalid_parameter_value';$
++^INSERT\ INTO\ procurement\.goods_receipt\ \(supplier_id,\ warehouse_id,\ delivery_note,\ received_at,\ posted_by\)\ VALUES\ \(p_supplier_id,\ p_warehouse_id,\ nullif\(trim\(p_delivery_note\),\ ''\),\ now\(\),\ v_user\)\ RETURNING\ id\ INTO\ v_receipt;$
++^INSERT\ INTO\ procurement\.goods_receipt_line\ \(goods_receipt_id,\ purchase_order_line_id,\ purchase_order_id,\ part_id,\ quantity,\ unit_cost\)\ SELECT\ v_receipt,\ l\.id,\ l\.purchase_order_id,\ l\.part_id,\ x\.qty,\ l\.unit_price\ FROM\ unnest\(p_po_line_ids,\ p_quantities\)\ AS\ x\ \(line_id,\ qty\)\ JOIN\ procurement\.purchase_order_line\ l\ ON\ l\.id\ =\ x\.line_id\ ORDER\ BY\ l\.id;$
++^PERFORM\ 1\ FROM\ procurement\.purchase_order_line\ l\ WHERE\ l\.id\ =\ ANY\ \(p_po_line_ids\)\ ORDER\ BY\ l\.id\ FOR\ UPDATE;$
++^RETURN\ v_receipt;$
++^REVOKE\ ALL\ ON\ FUNCTION\ procurement\.post_goods_receipt\(p_supplier_id\ integer,\ p_warehouse_id\ smallint,\ p_delivery_note\ text,\ p_po_line_ids\ bigint\[\],\ p_quantities\ numeric\[\]\)\ FROM\ PUBLIC;$
++^REVOKE\ ALL\ ON\ FUNCTION\ procurement\.trg_goods_receipt_final\(\)\ FROM\ PUBLIC;$
++^UPDATE\ procurement\.purchase_order_line\ l\ SET\ received_qty\ =\ l\.received_qty\ \+\ x\.qty\ FROM\ unnest\(p_po_line_ids,\ p_quantities\)\ AS\ x\ \(line_id,\ qty\)\ WHERE\ l\.id\ =\ x\.line_id;$
++^v_receipt\ bigint;$

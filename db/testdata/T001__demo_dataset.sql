@@ -818,8 +818,13 @@ SELECT procurement.approve_purchase_order(:po_big);
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000002');
 SELECT procurement.export_purchase_order(:po_big);
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000008');   -- Rūta receives part of it in Vilnius
-SELECT procurement.receive_purchase_order_line(l.id, l.quantity / 2)
-FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_big ORDER BY l.id LIMIT 2;
+-- A goods receipt (ADR 0031) for half of the first two lines, through the one write path.
+SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, 'DN-T001-01',
+                                      (SELECT array_agg(l.id ORDER BY l.id) FROM (SELECT id FROM procurement.purchase_order_line
+                                                                                   WHERE purchase_order_id = :po_big ORDER BY id LIMIT 2) l),
+                                      (SELECT array_agg(l.quantity / 2 ORDER BY l.id) FROM (SELECT id, quantity FROM procurement.purchase_order_line
+                                                                                             WHERE purchase_order_id = :po_big ORDER BY id LIMIT 2) l))
+FROM procurement.purchase_order po WHERE po.id = :po_big;
 
 -- Small PO by Darius, released automatically at submit (at or below the EUR threshold, STAGE_7_PLAN 14.12: a release,
 -- not a self-approval) and fully received in Kaunas by admin
@@ -832,7 +837,10 @@ SELECT :po_small, p.id, sp.moq FROM catalog.part p JOIN procurement.supplier_par
 WHERE p.oem_part_number IN ('V900000001', 'F900001.010');
 SELECT procurement.submit_purchase_order(:po_small);
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
-SELECT procurement.receive_purchase_order_line(l.id, l.quantity) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_small;
+SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, NULL,
+                                      (SELECT array_agg(l.id ORDER BY l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_small),
+                                      (SELECT array_agg(l.quantity ORDER BY l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_small))
+FROM procurement.purchase_order po WHERE po.id = :po_small;
 
 -- Urgent harvest order (US16), left pending approval
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000001');   -- Tomas
@@ -1113,6 +1121,7 @@ UNION ALL SELECT 'stock movements', count(*) FROM inventory.stock_movement
 UNION ALL SELECT 'fleet part snapshots', count(*) FROM fleet.part_snapshot
 UNION ALL SELECT 'procurement part snapshots', count(*) FROM procurement.part_snapshot
 UNION ALL SELECT 'expected receipts', count(*) FROM inventory.expected_receipt
+UNION ALL SELECT 'goods receipts', count(*) FROM procurement.goods_receipt
 UNION ALL SELECT 'machines', count(*) FROM fleet.machine
 UNION ALL SELECT 'service works', count(*) FROM fleet.service_work
 UNION ALL SELECT 'engine-hour readings', count(*) FROM fleet.engine_hours_reading
