@@ -45,7 +45,7 @@ public sealed partial class EndpointSmokeTests(DemoDatabaseFixture database) : I
         ["purchase-orders"] = "SELECT min(id)::text FROM procurement.purchase_order",   // PR 7o1b; also fills .../{id}/history (PR 7r1)
         ["goods-receipts"] = "SELECT min(id)::text FROM procurement.goods_receipt",   // PR 7q1
         ["imports"] = "SELECT coalesce(min(id), 1)::text FROM raw.import_batch",
-        ["suppliers"] = "SELECT min(id)::text FROM procurement.supplier",
+        ["suppliers"] = "SELECT min(id)::text FROM procurement.supplier",   // also fills .../suppliers/{id}/orderable-parts (PR 7r2)
         ["supplier-parts"] = "SELECT min(id)::text FROM procurement.supplier_part",
 
         // Required query parameters.
