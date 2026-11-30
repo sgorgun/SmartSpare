@@ -115,6 +115,9 @@ internal sealed class PurchaseOrder
     /// <summary>One of <see cref="OrderReleaseKinds"/>, once released.</summary>
     public string? ReleaseKind { get; private set; }
 
+    /// <summary>Raised by every status change in the database; orders the purchase-order events (14.14 item 5).</summary>
+    public int Revision { get; private set; }
+
     public DateTimeOffset? ExportedAt { get; private set; }
 
     public string? CancelReason { get; private set; }

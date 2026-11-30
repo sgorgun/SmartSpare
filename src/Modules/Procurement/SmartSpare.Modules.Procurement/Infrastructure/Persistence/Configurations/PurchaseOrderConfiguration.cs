@@ -57,6 +57,8 @@ internal sealed class PurchaseOrderConfiguration : IEntityTypeConfiguration<Purc
             .HasComment("Time of the release.");
         builder.Property(x => x.ReleaseKind).HasColumnName("release_kind").HasColumnOrder(21).HasColumnType("character varying(25)")
             .HasComment("AUTO_BELOW_THRESHOLD (released at submit, no approval) or APPROVED (approved by someone other than the author).");
+        builder.Property(x => x.Revision).HasColumnName("revision").HasColumnOrder(22).HasDefaultValue(0).ValueGeneratedOnAddOrUpdate()
+            .HasComment("Raised by every status change (trg_po_revision); carried by every purchase-order event so Inventory applies only newer ones (STAGE_7_PLAN 14.14).");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(17).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change (maintained by trigger).");
         // fk_purchase_order_approved_by -> iam.app_user removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
         // fk_purchase_order_created_by -> iam.app_user removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).

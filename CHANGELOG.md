@@ -39,6 +39,13 @@ API changes an existing client must follow; each merge until the API expert revi
   - The API adds `approve`, `return-to-draft`, `export`, `cancel` and `refresh-prices`; each needs If-Match with the
     `version` now returned on every purchase order (missing: 400 `Procurement.VersionRequired`, stale: 409).
     `PurchaseOrderDetails` gains `allowedActions` and `priceChanges`. Additive for existing clients.
+
+- **Received goods are never undone** (PR 7p1, STAGE_7_PLAN 14.14).
+  - `procurement.return_purchase_order_to_draft` and `POST .../return-to-draft` refuse an order with any receipt (SS300).
+  - `procurement.cancel_purchase_order` and `POST .../cancel` now accept a partially received order. The cancellation
+    closes the remaining quantities and keeps what was received; a received or cancelled order is refused (SS300). The
+    old refusal of any order with receipts is gone.
+  - `procurement.purchase_order.revision` is new. A trigger raises it on every status change, and writes never set it.
   - Lines change only in a draft (SS300, formerly also while pending approval). The SS300, SS400, SS401 and SS402
     messages are the API's sentences; SS400 names the nearest valid quantity in the message instead of the hint.
   - Existing orders were backfilled: one an author approved at or below EUR 5,000 became an automatic release, and any

@@ -313,6 +313,71 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     }
 
     [Fact]
+    public async Task Each_release_return_and_cancel_writes_its_event_with_the_new_revision()
+    {
+        // 14.14: the events Inventory keeps its expected receipts from, ordered by the order's revision.
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        var released = await SubmitAsync(draft.Order.Id);
+        var returned = await StepAsync(draft.Order.Id, "return-to-draft", new PurchaseOrderReasonRequest("Add a line"), Sponsor, released.Order.Version);
+        await LinesAsync(draft.Order.Id, [new(_oil, 40)]);
+        var again = await SubmitAsync(draft.Order.Id);
+        await StepAsync(draft.Order.Id, "cancel", new PurchaseOrderReasonRequest("Supplier cannot deliver"), Sponsor, again.Order.Version);
+
+        (await EventsAsync(draft.Order.Id)).ShouldBe(
+            "PurchaseOrderReleased 20, PurchaseOrderReturnedToDraft, PurchaseOrderReleased 40, PurchaseOrderCancelled");
+        (await RevisionsInOrderAsync(draft.Order.Id)).ShouldBeTrue("each event carries its own revision, the newest the order's");
+        returned.Order.Status.ShouldBe(PurchaseOrderStatuses.Draft);
+    }
+
+    [Fact]
+    public async Task Received_goods_are_never_undone_but_a_partially_received_order_can_be_cancelled()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 40)]));
+        await SubmitAsync(draft.Order.Id);
+        // A receipt, as the goods receipt of 7q will post it (the owner writes past the API here).
+        await database.ExecuteAsync(
+            "UPDATE procurement.purchase_order_line SET received_qty = 20 WHERE purchase_order_id = @id; "
+            + "UPDATE procurement.purchase_order SET status = 'partially_received' WHERE id = @id",
+            ("id", draft.Order.Id));
+        var partial = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", Sponsor);
+        partial.Order.Status.ShouldBe(PurchaseOrderStatuses.PartiallyReceived);
+        partial.AllowedActions.ShouldNotBeNull().ShouldBe([PurchaseOrderActions.Cancel]);
+
+        using (var back = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/return-to-draft",
+                   new PurchaseOrderReasonRequest("Undo"), Sponsor, partial.Order.Version))
+        {
+            back.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            (await Problem.ReadAsync(back)).Detail.ShouldBe("A purchase order with received goods cannot be returned to draft.");
+        }
+
+        var cancelled = await StepAsync(draft.Order.Id, "cancel", new PurchaseOrderReasonRequest("Rest no longer needed"), Sponsor, partial.Order.Version);
+
+        cancelled.Order.Status.ShouldBe(PurchaseOrderStatuses.Cancelled);
+        cancelled.Lines.Single().ReceivedQty.ShouldBe(20, "what was received stays received");
+        (await EventsAsync(draft.Order.Id)).ShouldBe("PurchaseOrderReleased 40, PurchaseOrderCancelled");
+        (await RevisionsInOrderAsync(draft.Order.Id)).ShouldBeTrue();
+    }
+
+    /// <summary>The order's events in the outbox in revision order: the type and, for a release, the first line's open quantity.</summary>
+    private Task<string> EventsAsync(long id) =>
+        database.ScalarAsync<string>(
+            "SELECT string_agg(substring(type from '[.]([A-Za-z]+),')"
+            + " || coalesce(' ' || ((payload -> 'lines' -> 0 ->> 'openQuantity')::numeric)::int, ''), ', ' ORDER BY (payload ->> 'revision')::int)"
+            + " FROM procurement.outbox_message WHERE (payload ->> 'purchaseOrderId')::bigint = @id",
+            ("id", id));
+
+    /// <summary>
+    /// Whether every event of the order has its own revision and the newest is the order's; with the type sequence read in
+    /// revision order (<see cref="EventsAsync"/>) this shows the revisions follow the steps.
+    /// </summary>
+    private Task<bool> RevisionsInOrderAsync(long id) =>
+        database.ScalarAsync<bool>(
+            "SELECT count(DISTINCT (payload ->> 'revision')::int) = count(*)"
+            + " AND max((payload ->> 'revision')::int) = (SELECT revision FROM procurement.purchase_order WHERE id = @id)"
+            + " FROM procurement.outbox_message WHERE (payload ->> 'purchaseOrderId')::bigint = @id",
+            ("id", id));
+
+    [Fact]
     public async Task A_released_order_is_exported_and_cancelling_needs_a_reason()
     {
         var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));

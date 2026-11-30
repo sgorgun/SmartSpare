@@ -225,6 +225,32 @@ SELECT pg_temp.expect_error_containing(
 SELECT procurement.submit_purchase_order((SELECT id FROM t_po));
 SELECT pg_temp.ok((SELECT status = 'pending_approval' AND approval_required FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
                   'PR 7o2: resubmission decides the threshold again');
+-- PR 7p1 (STAGE_7_PLAN 14.14): every status change raises the order revision, a direct write never sets it; received
+-- goods are never undone: no return to draft once anything arrived, and a cancellation closes only what is still open.
+CREATE TEMP TABLE t_rev AS SELECT revision FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po);
+SELECT pg_temp.act_as('vida.mockute');
+SELECT procurement.approve_purchase_order((SELECT id FROM t_po));
+SELECT pg_temp.ok((SELECT revision = (SELECT revision + 1 FROM t_rev) FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
+                  'PR 7p1: a status change raises the order revision by one');
+UPDATE procurement.purchase_order SET revision = 999, is_urgent = is_urgent WHERE id = (SELECT id FROM t_po);
+SELECT pg_temp.ok((SELECT revision = (SELECT revision + 1 FROM t_rev) FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
+                  'PR 7p1: a write without a status change keeps the revision, even one that sets it directly');
+UPDATE procurement.purchase_order_line SET received_qty = 100 WHERE purchase_order_id = (SELECT id FROM t_po);
+UPDATE procurement.purchase_order SET status = 'partially_received' WHERE id = (SELECT id FROM t_po);
+SELECT pg_temp.expect_error_containing(
+    (SELECT status = 'partially_received' FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po))
+      AND EXISTS (SELECT 1 FROM procurement.purchase_order_line WHERE purchase_order_id = (SELECT id FROM t_po) AND received_qty > 0),
+    $$SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t_po), 'T02: undo')$$,
+    'SS300', 'A purchase order with received goods cannot be returned to draft.', 'PR 7p1: received goods are never undone by a return to draft');
+SELECT procurement.cancel_purchase_order((SELECT id FROM t_po), 'T02: the rest is no longer needed');
+SELECT pg_temp.ok((SELECT po.status = 'cancelled' AND l.received_qty = 100 AND l.quantity = 800
+                   FROM procurement.purchase_order po JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id
+                   WHERE po.id = (SELECT id FROM t_po)),
+                  'PR 7p1: cancelling a partially received order closes the rest; what was received stays received');
+SELECT pg_temp.expect_error_containing(
+    (SELECT status = 'cancelled' FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
+    $$SELECT procurement.cancel_purchase_order((SELECT id FROM t_po), 'again')$$,
+    'SS300', 'A purchase order that is cancelled cannot be cancelled.', 'PR 7p1: a cancelled order is not cancelled again');
 
 -- ---------------------------------------------------------------------------
 -- Model registry (KPI-02)

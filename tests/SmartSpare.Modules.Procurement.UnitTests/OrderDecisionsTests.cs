@@ -1,5 +1,6 @@
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Procurement;
+using SmartSpare.Modules.Procurement.Contracts;
 using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 using SmartSpare.Modules.Procurement.Features.ApprovalThresholds;
 using SmartSpare.Modules.Procurement.Features.PurchaseOrders;
@@ -95,6 +96,15 @@ public sealed class OrderDecisionsTests
     }
 
     [Fact]
+    public void An_order_with_received_goods_never_returns_to_draft_whatever_its_status()
+    {
+        var refused = OrderDecisions.CheckReturnToDraft(Pending(Jd) with { Status = PoStatus.Approved, HasReceipts = true }, JdManager);
+
+        refused.ShouldBe(OrderDecisions.HasReceipts);
+        refused!.Description.ShouldBe("A purchase order with received goods cannot be returned to draft.");
+    }
+
+    [Fact]
     public void Returning_to_draft_needs_an_approver_within_scope()
     {
         OrderDecisions.CheckReturnToDraft(Pending(Claas), JdManager).ShouldBe(OrderDecisions.OutOfBrandScope);
@@ -106,7 +116,8 @@ public sealed class OrderDecisionsTests
     {
         OrderDecisions.CheckCancel(Pending(Jd), JdManager).ShouldBeNull();
         OrderDecisions.CheckCancel(Pending(Claas), JdManager).ShouldBe(OrderDecisions.OutOfBrandScope);
-        OrderDecisions.CheckCancel(Pending(Jd) with { HasReceipts = true }, JdManager).ShouldBe(OrderDecisions.HasReceipts);
+        OrderDecisions.CheckCancel(Pending(Jd) with { Status = PoStatus.PartiallyReceived, HasReceipts = true }, JdManager)
+            .ShouldBeNull("14.14: cancelling closes the remaining quantities; what was received stays");
         OrderDecisions.CheckCancel(Pending(Jd) with { Status = PoStatus.Received }, JdManager)!.Description.ShouldBe("A purchase order that is received cannot be cancelled.");
         OrderDecisions.CheckCancel(Pending(Jd), Sponsor).ShouldBe(OrderDecisions.NotAllowed, "a sponsor approves but does not cancel");
     }
@@ -224,6 +235,38 @@ public sealed class OrderDecisionsTests
         new SetApprovalThresholdCommandValidator().Validate(new SetApprovalThresholdCommand("EUR", new ApprovalThresholdWrite(5000.00m), 3)).IsValid.ShouldBeTrue();
         new PurchaseOrderStepCommandValidator().Validate(new PurchaseOrderStepCommand(1, OrderActions.Cancel, new string('x', 301), 7)).IsValid.ShouldBeFalse();
         new PurchaseOrderStepCommandValidator().Validate(new PurchaseOrderStepCommand(1, OrderActions.Approve, null, 7)).IsValid.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("Draft", "Approved", "Released")]
+    [InlineData("PendingApproval", "Approved", "Released")]
+    [InlineData("Approved", "Draft", "ReturnedToDraft")]
+    [InlineData("PendingApproval", "Draft", "None")]
+    [InlineData("Approved", "Cancelled", "Cancelled")]
+    [InlineData("Exported", "Cancelled", "Cancelled")]
+    [InlineData("PartiallyReceived", "Cancelled", "Cancelled")]
+    [InlineData("Draft", "Cancelled", "None")]
+    [InlineData("PendingApproval", "Cancelled", "None")]
+    [InlineData("Draft", "PendingApproval", "None")]
+    [InlineData("Approved", "Exported", "None")]
+    public void Only_changes_that_start_or_end_expected_receipts_write_an_event(string before, string after, string kind) =>
+        PurchaseOrderEvents.Kind(Enum.Parse<PoStatus>(before), Enum.Parse<PoStatus>(after)).ShouldBe(Enum.Parse<OrderEventKind>(kind));
+
+    [Fact]
+    public void A_release_carries_the_open_quantity_of_every_line_and_the_revision()
+    {
+        var order = PurchaseOrder.Draft(7, 3, "EUR", false, null, Author).Value;
+        order.ReplaceLines([new PurchaseOrderLineDraft(9, 20, 46.00m), new PurchaseOrderLineDraft(4, 3, 3.10m)]);
+        var at = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+
+        var released = PurchaseOrderEvents.Released(order, Other, at);
+
+        released.WarehouseId.ShouldBe((short)3);
+        released.Lines.Select(l => (l.PartId, l.OpenQuantity)).ShouldBe([(4L, 3m), (9L, 20m)], "in part order");
+        released.Revision.ShouldBe(order.Revision);
+        released.ActorId.ShouldBe(Other);
+        released.OccurredAt.ShouldBe(at, "the time comes from the clock, not DateTimeOffset.UtcNow");
+        PurchaseOrderEvents.After(PoStatus.Approved, order, Other, at).ShouldBeOfType<PurchaseOrderReturnedToDraft>().Revision.ShouldBe(order.Revision);
     }
 
     // --- Rules extracted in 7o2 (14.13) ---

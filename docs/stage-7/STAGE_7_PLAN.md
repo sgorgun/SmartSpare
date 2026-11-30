@@ -1784,3 +1784,22 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
 3. **7o2's own rules are pure functions with unit tests from the start:** four-eyes, brand scope, `allowedActions`, return to draft, and the If-Match conflict.
 4. **The figure is reported after 7o2 and should be at least 74.6 %.**
 5. **7p:** the expected receipt checks the real warehouse in Inventory and refuses an archived one, with a test (see 14.10 item 3).
+
+### 14.14 Purchase-order events and receipts (product owner, 30 November 2026, after 7o2)
+
+1. **Coverage 74.2 % after 7o2 accepted**, without reflection tests; recovered in the pure rules of 7p and 7q.
+2. **Every SQL refusal assertion states its fixture** (12.1, PR #279): the row it is about exists and is in the expected state.
+3. **Return to draft has its own event**, `PurchaseOrderReturnedToDraft`; Inventory removes the order's expected receipts as for a cancellation.
+4. **Received goods are never undone.** An order with any goods received cannot be returned to draft (API and database). Cancelling an order that has receipts (`partially_received`) is allowed: it closes the remaining quantities, and what was received stays received and in stock. A fully received order cannot be cancelled.
+5. **Order revision.** Every status change raises `procurement.purchase_order.revision` (a trigger, so SQL writers get it too). Every purchase-order event carries it, and Inventory applies an event only if its revision is newer than the last one it handled for that order. So Released → ReturnedToDraft → Released arriving out of order never deletes live expected receipts. Tested in 7p2.
+
+Decisions taken for this (recorded here, PR 7p1):
+
+- **`PurchaseOrderReleased` replaces the planned `PurchaseOrderApproved`** (5.3). An order is released either automatically below its threshold or by an approval, and a release is not an approval (14.12 item 8). Inventory needs the release in both cases.
+- **Events are written only when Inventory holds or may hold expected receipts:**
+  - `PurchaseOrderReleased` on an automatic release at submit and on an approval;
+  - `PurchaseOrderReturnedToDraft` when a released order returns;
+  - `PurchaseOrderCancelled` when a released, exported or partially received order is cancelled.
+
+  Cancelling a draft or a pending order writes nothing, since Inventory never had its receipts.
+- **Split** (approved pattern, as 7k and 7l): **7p1** is Procurement: the two rules, the revision and the three events in the outbox. **7p2** is Inventory: `inventory.expected_receipt` with revision-gated apply functions and consumers. 7p2 also covers the archived-warehouse refusal (14.10 item 3: SS500 on a release for an archived hub, which dead-letters for an operator), the open-receipt reason in `inventory.warehouse_archive_reasons`, and the X13 objects reading the copy. Each is merged before the next.

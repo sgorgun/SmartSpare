@@ -290,6 +290,14 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(19)
                         .HasComment("Who released the order: the submitter of an automatic release, the approver otherwise (iam.app_user).");
 
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("revision")
+                        .HasColumnOrder(22)
+                        .HasComment("Raised by every status change (trg_po_revision); carried by every purchase-order event so Inventory applies only newer ones (STAGE_7_PLAN 14.14).");
+
                     b.Property<PoStatus>("Status")
                         .HasColumnType("procurement.po_status")
                         .HasColumnName("status")
