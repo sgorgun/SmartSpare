@@ -1421,7 +1421,7 @@ Identity policy part 2 is the next lever, and 7l3's bUnit tests do not count tow
 
 *Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Identity policy part 2 (#259) moved the employee and account rules into `OrganisationPolicy`. 7m is split in three (7m1 the service work catalogue, 7m2 plans and orders carry works, 7m3 repairs from works and the screens); 7m1 (#260), 7m2 (#262), 7m3a (#263) and 7m3b (#264, the screens) are merged, closing #166; #261 fixed the second flaky bUnit case and guards the pattern.
 
-### 12.7 Status and next steps (handoff after 7m, 30 November 2026)
+### 12.7 Status and next steps (handoff after 7m, 30 November 2026; superseded by 12.8)
 
 **Done since 12.6.** Each PR was merged on green CI and logged on #153:
 
@@ -1474,6 +1474,86 @@ Then, unchanged: 7o → 7p → 7q → 7r → 7s → 7t → 7u/7v → 7w.
 The levers are the pure decisions of 7n1 (archived-reference checks over loaded data), the purchase-order rules of 7o (four-eyes, release threshold, the price rule) and 7p's receipt guard.
 
 **Open questions:** none.
+
+### 12.8 Status and next steps (handoff after 7q, 30 November 2026)
+
+**Done since 12.7.** Each PR was merged on green CI and logged on #153. 7n to 7q are complete, so the cut trigger of 14.4 (7q merged by the end of 3 December) did not fire, and no cut was applied.
+
+| Step | PR | What | Issue |
+|---|---|---|---|
+| 7n1a | #266 | Archived references refused on new writes (SS500, `util.raise_archived_reference`): transfers, stock adjustments | part of #167 |
+| 7n1b | #267 | The same for service-order lines and works, and the customer rule | part of #167 |
+| 7n2a | #268 | Pickers offer only what the server accepts: transfer routes, stock adjustments | part of #167 |
+| Flaky fix | #269 | bUnit wait after click | — |
+| 7n2b | #270 | Pickers for service orders, repairs and kits | closes #167 |
+| 7o1a | #271 | Approval thresholds per currency, their permission, Procurement's warehouse copy | part of #168 |
+| 7o1b | #272 | Purchase orders: draft, lines, submit with the release decision stored (14.12) | part of #168 |
+| Security fix | #273 | Brand scope checked in the database too (#53, `util.require_brand_scope`) | closes #53 |
+| 7o2 | #278 | Steps after submit: approve (four-eyes, brand scope), return to draft, export, cancel, refresh prices; If-Match; `allowedActions`; module-local overview (X14) | closes #168 |
+| Test rule | #279 | Every SQL refusal assertion states its fixture (12.1) | — |
+| 7p1 | #280 | Order revision; return to draft refused after a receipt; cancelling a partially received order; the three PO events in the outbox | part of #169 |
+| 7p2 | #283 | `inventory.expected_receipt` gated by revision; a release for an archived hub parked and alerted (ADR 0029 amendment 4); X13 in-transit objects module-local | closes #169 |
+| 7q1 | #284 | Goods receipt as a final document (ADR 0031); `GoodsReceiptPosted` with each order's full state; `ReadModelPlacementTests` | part of #170 |
+| 7q2 | #286 | Inventory posts one `RECEIPT_PO` per receipt line (`inventory.goods_receipt_posting`); no Procurement object writes another schema (X12); topology round trip Procurement → Inventory | closes #170 and #13 |
+
+No PR is open, and nothing is half-done.
+
+**New issues:**
+- #281 (future): show on the purchase order that Inventory refused its expected receipts.
+- #282 (future): a reversal (storno) document for a posted goods receipt.
+- #285 (tech-debt): nine query handlers still in Features.
+
+**Quality:**
+- Unit coverage of business logic: **74.3 %** (7,751 of 10,422 lines), gate 71. The stage-end gate is 74 and the target 75 (12.3).
+- Database rules: **315 SQL assertions** + concurrency test. Every refusal assertion states its fixture (#279).
+- Schema-diff allowlist: invalid and stale entries are refused (12.1).
+- Alert rules: 9 in 3 groups, pinned by the Terraform test.
+
+**Next, in this order (unchanged from section 12):** 7r → 7s → 7t → 7u → 7v → 7w. Then **#285** if time remains before 6 December, otherwise stage 11. Any coverage the #285 moves bring is reported separately as "moved out of the metric", never as coverage gained by tests (14.15 item 8).
+
+**Proposed split of 7r (#171), Procurement screens (5.4)**, each merged before the next, with bUnit tests and the phone layout. The supplier pages already exist since 7k.
+
+- **7r1: purchase-order list and detail.**
+  - The list: status tabs, supplier and hub filters, urgent chip.
+  - The detail: lines with price source, totals, the release note ("Released automatically: below the EUR threshold"), and the price changes with refresh prices.
+  - Actions only from `allowedActions`, with the reason dialogs for return to draft and cancel and If-Match. A stale version reloads.
+  - Four-eyes explained in plain words when the author looks at their own order.
+- **7r2: new order and draft editing.**
+  - Supplier and hub pickers offer active entries only, and the part picker offers parts the supplier sells.
+  - MOQ and pack hints; the server's SS400 to SS402 and SS500 sentences shown as they come.
+  - The approval-thresholds card for holders of `Procurement.ApprovalThreshold.Edit`.
+- **7r3: goods receipts.**
+  - The list and detail.
+  - The new receipt starts from supplier and hub (the keeper's hubs first) and lists `receivable-lines`; the quantity defaults to the open quantity.
+  - Over-receipt (SS403) and hub (SS302) refusals shown in the server's words.
+  - Mobile-first for the keeper at the dock.
+
+**Decisions of 30 November 2026 (recorded in 14.12 to 14.15, the ADRs and 12.1):**
+- **Purchase orders (14.12):**
+  - thresholds per currency, without FX;
+  - approval required decided and stored at submit;
+  - brand scope over every line, four-eyes for everyone;
+  - return to draft clears the approval;
+  - If-Match, with a release that is not an approval.
+- **Coverage (14.13, 14.14 item 1):** the 7o2 extraction items, and 74.2 % accepted after 7o2.
+- **PO events and receipts (14.14):**
+  - return to draft has its own event;
+  - received goods are never undone;
+  - events are applied only for a newer order revision;
+  - a release Inventory refuses is parked with its reason, visible through a view, a gauge and an alert, and cleared by a newer event (ADR 0029 amendment 4).
+- **Goods receipts (14.15, ADR 0031):**
+  - no over-receipt and no tolerance;
+  - no receipt against an unreleased order;
+  - one `RECEIPT_PO` per receipt line by a database key;
+  - a posted receipt is final, corrected by a stock adjustment with `GOODS_RECEIPT_ERROR`;
+  - storno out of scope (#282).
+- **Test and architecture rules (12.1):**
+  - SQL refusal assertions state their fixture;
+  - query handlers live in Infrastructure (`ReadModelPlacementTests`), with moved coverage reported separately;
+  - showing a refused receipt on the order is future work (#281);
+  - #285 is scheduled after 7q.
+
+**Cut trigger (14.4):** met. The remaining dates are unchanged: stage 7 ends on 6 December, and the code freeze is on 15 December.
 
 ## 13. Exit criteria, risk, dates and the cut order
 
