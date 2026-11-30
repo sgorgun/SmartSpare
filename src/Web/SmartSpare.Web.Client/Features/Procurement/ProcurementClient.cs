@@ -101,6 +101,38 @@ public class ProcurementClient(HttpClient http) : ApiClientBase(http)
         return SendAsync<PurchaseOrderDetails>(WithVersion(Post($"api/v1/procurement/purchase-orders/{id}/{StepPath(action)}", body), version), cancellationToken);
     }
 
+    /// <summary>Creates a draft (PR 7r2); the lines may follow.</summary>
+    public virtual Task<ApiResult<PurchaseOrderDetails>> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<PurchaseOrderDetails>(Post($"api/v1/procurement/purchase-orders", request), cancellationToken);
+
+    /// <summary>Replaces the lines of a draft (PR 7r2); a part already on the order keeps its price.</summary>
+    public virtual Task<ApiResult<PurchaseOrderDetails>> ReplacePurchaseOrderLinesAsync(
+        long id, ReplacePurchaseOrderLinesRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<PurchaseOrderDetails>(new HttpRequestMessage(HttpMethod.Put, Path($"api/v1/procurement/purchase-orders/{id}/lines")) { Content = JsonContent.Create(request) },
+            cancellationToken);
+
+    /// <summary>The parts a new line of the supplier's orders accepts today: the order editor's part picker.</summary>
+    public virtual Task<ApiResult<List<OrderablePart>>> ListOrderablePartsAsync(int supplierId, CancellationToken cancellationToken = default) =>
+        SendAsync<List<OrderablePart>>(Get($"api/v1/procurement/suppliers/{supplierId}/orderable-parts"), cancellationToken);
+
+    public virtual Task<ApiResult<List<ApprovalThresholdDto>>> ListApprovalThresholdsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<List<ApprovalThresholdDto>>(Get("api/v1/procurement/approval-thresholds"), cancellationToken);
+
+    /// <summary>Sets a currency's threshold: a new one without a version, a change with the version read (If-Match).</summary>
+    public virtual Task<ApiResult<ApprovalThresholdDto>> SetApprovalThresholdAsync(
+        string currency, ApprovalThresholdWrite request, string? version, CancellationToken cancellationToken = default)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Put, "api/v1/procurement/approval-thresholds/" + Uri.EscapeDataString(currency))
+        {
+            Content = JsonContent.Create(request),
+        };
+        return SendAsync<ApprovalThresholdDto>(version is null ? message : WithVersion(message, version), cancellationToken);
+    }
+
+    public virtual Task<ApiResult<NoContent>> RemoveApprovalThresholdAsync(string currency, string version, CancellationToken cancellationToken = default) =>
+        SendAsync<NoContent>(WithVersion(new HttpRequestMessage(HttpMethod.Delete, "api/v1/procurement/approval-thresholds/" + Uri.EscapeDataString(currency)), version),
+            cancellationToken);
+
     /// <summary>The URL segment of a step, from its <c>allowedActions</c> spelling.</summary>
     public static string StepPath(string action) => action switch
     {

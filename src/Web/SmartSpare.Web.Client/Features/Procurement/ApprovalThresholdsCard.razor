@@ -1,0 +1,157 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Procurement
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject ISnackbar Snackbar
+
+@* The approval thresholds per currency (STAGE_7_PLAN 14.12, PR 7r2). Everyone who reads purchase orders sees them; only
+   a holder of Procurement.ApprovalThreshold.Edit changes them (the API and the database check it, and every change is
+   audited). A change never affects an order already submitted: the decision is stored at submit. *@
+<MudPaper Class="pa-3 mb-3" Outlined="true" data-testid="thresholds-card">
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@Text["Thresholds.Title"]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["Thresholds.Intro"]</MudText>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2" role="alert" data-testid="thresholds-error">@_error</MudAlert>
+    }
+
+    @if (_thresholds.Count == 0 && _loaded)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" data-testid="thresholds-none">@Text["Thresholds.None"]</MudText>
+    }
+
+    @foreach (var threshold in _thresholds)
+    {
+        <div class="d-flex flex-wrap align-center gap-2 mb-2" data-testid="threshold-row">
+            <MudText Typo="Typo.body1" Style="min-width: 4rem"><strong>@threshold.CurrencyCode</strong></MudText>
+            @if (MayEdit)
+            {
+                <MudNumericField T="decimal" Value="@AmountOf(threshold)" ValueChanged="v => _amounts[threshold.CurrencyCode] = v" Min="0.01m" Format="N2"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 12rem" Disabled="_busy"
+                                 aria-label="@Text["Thresholds.AmountOf", threshold.CurrencyCode]" data-testid="threshold-amount" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => SaveAsync(threshold)" Disabled="_busy" Class="touch-target"
+                           data-testid="threshold-save">@Text["Catalog.Save"]</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => _removing = threshold" Disabled="_busy" Class="touch-target"
+                           data-testid="threshold-remove">@Text["Thresholds.Remove"]</MudButton>
+            }
+            else
+            {
+                <MudText data-testid="threshold-value">@Text["Thresholds.Value", Amount(threshold.Amount, threshold.CurrencyCode)]</MudText>
+            }
+        </div>
+    }
+
+    @if (_removing is { } removing)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-2" data-testid="threshold-confirm">
+            @Text["Thresholds.ConfirmRemove", removing.CurrencyCode]
+            <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Class="ml-2" OnClick="() => RemoveAsync(removing)"
+                       data-testid="threshold-confirm-yes">@Text["Thresholds.Remove"]</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => _removing = null">@Text["Catalog.Cancel"]</MudButton>
+        </MudAlert>
+    }
+
+    @if (MayEdit)
+    {
+        <div class="d-flex flex-wrap align-center gap-2 mt-2">
+            <MudTextField T="string" @bind-Value="_newCurrency" Label="@Text["Thresholds.Currency"]" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="3"
+                          Style="max-width: 8rem" Disabled="_busy" data-testid="threshold-new-currency" />
+            <MudNumericField T="decimal?" @bind-Value="_newAmount" Label="@Text["Thresholds.Amount"]" Min="0.01m" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Style="max-width: 12rem" Disabled="_busy" data-testid="threshold-new-amount" />
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddAsync" Disabled="_busy" StartIcon="@Icons.Material.Filled.Add" Class="touch-target"
+                       data-testid="threshold-add">@Text["Thresholds.Add"]</MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private List<ApprovalThresholdDto> _thresholds = [];
+    private readonly Dictionary<string, decimal> _amounts = new(StringComparer.Ordinal);
+    private ApprovalThresholdDto? _removing;
+    private string? _newCurrency;
+    private decimal? _newAmount;
+    private string? _error;
+    private bool _loaded;
+    private bool _busy;
+
+    /// <summary>Whether the user may change thresholds (UX only; the server checks Procurement.ApprovalThreshold.Edit).</summary>
+    [Parameter]
+    public bool MayEdit { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Procurement.ListApprovalThresholdsAsync();
+        _loaded = true;
+        _thresholds = result.IsSuccess ? result.Value! : _thresholds;
+        _error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
+        _amounts.Clear();
+    }
+
+    private decimal AmountOf(ApprovalThresholdDto threshold) => _amounts.GetValueOrDefault(threshold.CurrencyCode, threshold.Amount);
+
+    private Task SaveAsync(ApprovalThresholdDto threshold) =>
+        SetAsync(threshold.CurrencyCode, AmountOf(threshold), threshold.Version);
+
+    private Task AddAsync() =>
+        SetAsync((_newCurrency ?? string.Empty).Trim().ToUpperInvariant(), _newAmount ?? 0, null);
+
+    private async Task SetAsync(string currency, decimal amount, string? version)
+    {
+        var request = new ApprovalThresholdWrite(amount);
+        var validation = new ApprovalThresholdWriteValidator().Validate(request);
+        if (currency.Length != 3 || !validation.IsValid)
+        {
+            _error = currency.Length != 3 ? Text["Thresholds.CurrencyFormat"] : string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = await Procurement.SetApprovalThresholdAsync(currency, request, version);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            // 409 when someone changed it meanwhile: show their value, then let the user decide again.
+            var stale = result.Problem!.Status == 409;
+            var message = Messages.Describe(result.Problem!);
+            if (stale)
+            {
+                await LoadAsync();
+            }
+
+            _error = message;
+            return;
+        }
+
+        _newCurrency = null;
+        _newAmount = null;
+        Snackbar.Add(Text["Thresholds.Saved", Amount(result.Value!.Amount, result.Value.CurrencyCode)], Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task RemoveAsync(ApprovalThresholdDto threshold)
+    {
+        _removing = null;
+        _busy = true;
+        var result = await Procurement.RemoveApprovalThresholdAsync(threshold.CurrencyCode, threshold.Version);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        Snackbar.Add(Text["Thresholds.Removed", threshold.CurrencyCode], Severity.Success);
+        await LoadAsync();
+    }
+
+    private static string Amount(decimal amount, string currency) => amount.ToString("N2", CultureInfo.CurrentCulture) + " " + currency;
+}

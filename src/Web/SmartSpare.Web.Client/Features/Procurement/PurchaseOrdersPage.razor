@@ -15,7 +15,13 @@
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
 <ProcurementTabs />
 
-<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["PurchaseOrders.Title"]</MudText>
+<div class="d-flex align-center flex-wrap mb-2">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-auto">@Text["PurchaseOrders.Title"]</MudText>
+    <AuthorizeView Policy="@Permissions.Procurement.PurchaseOrder.Create">
+        <MudButton Href="procurement/orders/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Class="touch-target" data-testid="new-purchase-order">@Text["PurchaseOrders.New"]</MudButton>
+    </AuthorizeView>
+</div>
 
 <MudTabs @bind-ActivePanelIndex="_tab" @bind-ActivePanelIndex:after="StatusChangedAsync" Elevation="0" ApplyEffectsToContainer="true"
          KeepPanelsAlive="false" Class="mb-2" aria-label="@Text["PurchaseOrders.StatusTabs"]" data-testid="po-status-tabs">

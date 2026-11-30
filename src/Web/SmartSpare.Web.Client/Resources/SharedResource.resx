@@ -2676,4 +2676,103 @@
   <data name="Contacts.MaskedNote" xml:space="preserve">
     <value>Contact details hidden: supplier contacts' personal data. Viewing them, or adding and changing contacts, requires the 'View supplier contact personal data' permission.</value>
   </data>
+  <data name="PurchaseOrders.New" xml:space="preserve">
+    <value>New purchase order</value>
+  </data>
+  <data name="NewPurchaseOrder.Title" xml:space="preserve">
+    <value>New purchase order</value>
+  </data>
+  <data name="NewPurchaseOrder.Urgent" xml:space="preserve">
+    <value>Urgent (emergency purchase)</value>
+  </data>
+  <data name="NewPurchaseOrder.UrgentReason" xml:space="preserve">
+    <value>Why it is urgent</value>
+  </data>
+  <data name="NewPurchaseOrder.PickSupplier" xml:space="preserve">
+    <value>Choose a supplier first: the parts and prices come from its offers.</value>
+  </data>
+  <data name="NewPurchaseOrder.Currency" xml:space="preserve">
+    <value>The order is in {0}, the supplier's currency.</value>
+  </data>
+  <data name="NewPurchaseOrder.SupplierAndHub" xml:space="preserve">
+    <value>Choose a supplier and a receiving hub.</value>
+  </data>
+  <data name="NewPurchaseOrder.Save" xml:space="preserve">
+    <value>Save draft</value>
+  </data>
+  <data name="NewPurchaseOrder.Saved" xml:space="preserve">
+    <value>Draft {0} was saved. Submit it when it is complete.</value>
+  </data>
+  <data name="PurchaseOrder.Action.editLines" xml:space="preserve">
+    <value>Edit lines</value>
+  </data>
+  <data name="PurchaseOrder.SaveLines" xml:space="preserve">
+    <value>Save lines</value>
+  </data>
+  <data name="PurchaseOrder.LinesSaved" xml:space="preserve">
+    <value>The lines of {0} were saved.</value>
+  </data>
+  <data name="OrderEditor.Part" xml:space="preserve">
+    <value>Add a part</value>
+  </data>
+  <data name="OrderEditor.PartHelp" xml:space="preserve">
+    <value>Only parts this supplier can deliver now, at today's price.</value>
+  </data>
+  <data name="OrderEditor.AddLine" xml:space="preserve">
+    <value>Add line</value>
+  </data>
+  <data name="OrderEditor.NoLines" xml:space="preserve">
+    <value>No lines yet.</value>
+  </data>
+  <data name="OrderEditor.Terms" xml:space="preserve">
+    <value>Minimum {0}, packs of {1}</value>
+  </data>
+  <data name="OrderEditor.QuantityOf" xml:space="preserve">
+    <value>Quantity of {0}</value>
+  </data>
+  <data name="OrderEditor.PriceAtSave" xml:space="preserve">
+    <value>Priced when saved</value>
+  </data>
+  <data name="OrderEditor.Remove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Thresholds.Title" xml:space="preserve">
+    <value>Approval thresholds</value>
+  </data>
+  <data name="Thresholds.Intro" xml:space="preserve">
+    <value>An order above its currency's threshold needs approval by someone other than its author; at or below it, it is released when submitted. An order in a currency without a threshold always needs approval. A change applies to orders submitted afterwards.</value>
+  </data>
+  <data name="Thresholds.None" xml:space="preserve">
+    <value>No thresholds: every order needs approval.</value>
+  </data>
+  <data name="Thresholds.Value" xml:space="preserve">
+    <value>Approval above {0}</value>
+  </data>
+  <data name="Thresholds.AmountOf" xml:space="preserve">
+    <value>Threshold for {0}</value>
+  </data>
+  <data name="Thresholds.Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="Thresholds.Amount" xml:space="preserve">
+    <value>Amount</value>
+  </data>
+  <data name="Thresholds.Add" xml:space="preserve">
+    <value>Add threshold</value>
+  </data>
+  <data name="Thresholds.Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Thresholds.ConfirmRemove" xml:space="preserve">
+    <value>Remove the threshold for {0}? Every order in {0} will then need approval.</value>
+  </data>
+  <data name="Thresholds.CurrencyFormat" xml:space="preserve">
+    <value>Use the three-letter currency code, e.g. EUR.</value>
+  </data>
+  <data name="Thresholds.Saved" xml:space="preserve">
+    <value>The threshold is now {0}.</value>
+  </data>
+  <data name="Thresholds.Removed" xml:space="preserve">
+    <value>The threshold for {0} was removed.</value>
+  </data>
 </root>

@@ -57,10 +57,13 @@ SmartSpare.Web.Client/
     Procurement/            ProcurementTabs.razor (Overview, Purchase orders, Suppliers); SuppliersPage.razor with
                             SupplierContactsPanel.razor (contacts masked as the API returns them; no form without
                             the personal-data permission), SupplierPartsPanel.razor, SupplierPricesPanel.razor;
-                            LeadTimePolicyCard.razor; PurchaseOrdersPage.razor (status tabs, supplier and hub
-                            filters, urgent chip), PurchaseOrderPage.razor (allowedActions, release note, four-eyes
-                            and brand-scope sentence, price changes, timeline, history), PurchaseOrderStatusChip.razor;
-                            ProcurementClient.cs
+                            LeadTimePolicyCard.razor, ApprovalThresholdsCard.razor (read by everyone, changed with
+                            If-Match by holders of the permission); PurchaseOrdersPage.razor (status tabs, supplier
+                            and hub filters, urgent chip), PurchaseOrderPage.razor (allowedActions, release note,
+                            four-eyes and brand-scope sentence, price changes, draft lines, timeline, history),
+                            NewPurchaseOrderPage.razor, OrderLinesEditor.razor + OrderLineRow.cs (part picker from
+                            orderable-parts, new lines at the supplier's minimum, terms shown),
+                            PurchaseOrderStatusChip.razor; ProcurementClient.cs
     Forecasting/ Reporting/ area pages (placeholders until stages 8–9)
   Shared/                   reusable components
     StatusChip.razor        a status as icon + text, never colour alone

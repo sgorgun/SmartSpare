@@ -89,10 +89,16 @@ else
     }
 
     var steps = Steps.Where(allowed.Contains).ToList();
-    @if (steps.Count > 0 || allowed.Contains(PurchaseOrderActions.Cancel) || _pending is not null)
+    var mayEditLines = allowed.Contains(PurchaseOrderActions.EditLines) && !_editing;
+    @if (steps.Count > 0 || mayEditLines || allowed.Contains(PurchaseOrderActions.Cancel) || _pending is not null)
     {
         <MudPaper Outlined="true" Class="pa-3 my-3" data-testid="po-actions">
             <div class="d-flex flex-wrap align-center">
+                @if (mayEditLines)
+                {
+                    <MudButton OnClick="StartEditing" Disabled="_busy" Variant="Variant.Outlined" Color="Color.Primary" Class="mr-2 mb-1 touch-target"
+                               StartIcon="@Icons.Material.Filled.Edit" data-testid="action-editLines">@Text["PurchaseOrder.Action.editLines"]</MudButton>
+                }
                 @foreach (var action in steps)
                 {
                     <MudButton OnClick="() => Confirm(action)" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Class="mr-2 mb-1 touch-target"
@@ -129,6 +135,24 @@ else
         <MudItem xs="12" md="8">
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["PurchaseOrder.Lines"]</MudText>
             <MudText Typo="Typo.body2" Class="mb-2">@Text["PurchaseOrder.PriceSource"]</MudText>
+            @if (_editing)
+            {
+                <MudPaper Outlined="true" Class="pa-3 mb-2" data-testid="po-lines-editing">
+                    <OrderLinesEditor SupplierId="order.SupplierId" Currency="@order.CurrencyCode" Rows="_rows" Disabled="_busy" OffersLoaded="OffersLoaded" />
+                    @if (_editError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true" Class="my-2" role="alert" data-testid="po-lines-error">@_editError</MudAlert>
+                    }
+                    <div class="d-flex flex-wrap mt-2">
+                        <MudButton OnClick="SaveLinesAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Class="mr-2 mb-1 touch-target"
+                                   StartIcon="@Icons.Material.Filled.Save" data-testid="po-lines-save">@Text["PurchaseOrder.SaveLines"]</MudButton>
+                        <MudButton OnClick="() => _editing = false" Disabled="_busy" Variant="Variant.Text" Class="mb-1 touch-target"
+                                   data-testid="po-lines-cancel">@Text["Catalog.Cancel"]</MudButton>
+                    </div>
+                </MudPaper>
+            }
+            else
+            {
             @* Below the sm breakpoint each line is shown as a card with its labels. *@
             <MudTable T="PurchaseOrderLineResponse" Items="_order.Lines" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" data-testid="po-lines">
                 <HeaderContent>
@@ -149,6 +173,7 @@ else
                 </RowTemplate>
             </MudTable>
             <MudText Typo="Typo.subtitle1" Align="Align.End" Class="mt-2" data-testid="po-total">@Text["PurchaseOrder.TotalIs", Money(order.TotalAmount, order.CurrencyCode)]</MudText>
+            }
         </MudItem>
         <MudItem xs="12" md="4">
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">@Text["PurchaseOrder.Timeline"]</MudText>
@@ -184,6 +209,9 @@ else
     private string? _stale;
     private bool _busy;
     private int _historyKey;
+    private bool _editing;
+    private List<OrderLineRow> _rows = [];
+    private string? _editError;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -253,6 +281,65 @@ else
         _reason = null;
         _historyKey++;
         Snackbar.Add(Text["PurchaseOrder.Done." + action, _order!.Order.Number], Severity.Success);
+    }
+
+    /// <summary>Edits the lines of a draft in place (editLines in allowedActions); each keeps its fixed price.</summary>
+    private void StartEditing()
+    {
+        if (_order is null)
+        {
+            return;
+        }
+
+        _rows = [.. _order.Lines.Select(l => OrderLineRow.From(l, null))];
+        _editError = null;
+        _stale = null;
+        _pending = null;
+        _editing = true;
+    }
+
+    /// <summary>The supplier's terms of the lines already on the draft, once the picker has the offers.</summary>
+    private void OffersLoaded(IReadOnlyList<OrderablePart> offers)
+    {
+        if (_order is null)
+        {
+            return;
+        }
+
+        var quantities = _rows.ToDictionary(r => r.PartId, r => r.Quantity);
+        _rows.Clear();
+        foreach (var line in _order.Lines.Where(l => quantities.ContainsKey(l.PartId)))
+        {
+            var row = OrderLineRow.From(line, offers.FirstOrDefault(o => o.PartId == line.PartId));
+            row.Quantity = quantities[line.PartId];
+            _rows.Add(row);
+        }
+    }
+
+    private async Task SaveLinesAsync()
+    {
+        var request = new ReplacePurchaseOrderLinesRequest([.. _rows.Select(r => r.ToRequest())]);
+        var validation = new ReplacePurchaseOrderLinesRequestValidator().Validate(request);
+        if (!validation.IsValid)
+        {
+            _editError = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = await Procurement.ReplacePurchaseOrderLinesAsync(Id, request);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            // SS400 (with the nearest valid quantity), SS401, SS402, SS500, or SS300 when it is no longer a draft.
+            _editError = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _order = result.Value;
+        _editing = false;
+        _historyKey++;
+        Snackbar.Add(Text["PurchaseOrder.LinesSaved", _order!.Order.Number], Severity.Success);
     }
 
     private static bool NeedsReason(string action) => action is PurchaseOrderActions.ReturnToDraft or PurchaseOrderActions.Cancel;
