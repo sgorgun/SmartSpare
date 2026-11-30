@@ -1367,7 +1367,7 @@ Identity policy part 2 (about +150 lines) is the next lever. Every PR and log en
 
 **Open question, settled (product owner, 29 November 2026):** one masking rule for the whole system (14.7), built in **7l1c** before 7l3.
 
-### 12.6 Status and next steps (handoff after masking and the smoke test, 29 November 2026)
+### 12.6 Status and next steps (handoff after masking and the smoke test, 29 November 2026; superseded by 12.7)
 
 **Done since 12.5.** Each PR was merged on green CI and logged on #153:
 
@@ -1409,7 +1409,61 @@ Identity policy part 2 is the next lever, and 7l3's bUnit tests do not count tow
 
 **Open questions:** none.
 
-*Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Identity policy part 2 (#259) moved the employee and account rules into `OrganisationPolicy`. 7m is split in three (7m1 the service work catalogue, 7m2 plans and orders carry works, 7m3 repairs from works and the screens); 7m1 (#260), 7m2 (#262) and 7m3a (#263) are merged and 7m3b (screens) is built, closing #166; #261 fixed the second flaky bUnit case and guards the pattern.
+*Since 12.6:* 7l3a merged (#255: the lookups, the machine model and customer screens, decisions in 14.8); the flaky catalogue tests fixed (12.1); #256 (permission display names served by the API) added to v0.7.0. 7l3b builds the machine screens and closes #165: the display name (fleet label, else model and year) on the machine list, the due list and the service orders (`displayName` added to the due rows and `machineDisplayName` to the order rows, additive), the inactive and decommissioned badges, the status filter, registering a machine, and the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded, decommission and restore with the open-order reasons, history). Identity policy part 2 (#259) moved the employee and account rules into `OrganisationPolicy`. 7m is split in three (7m1 the service work catalogue, 7m2 plans and orders carry works, 7m3 repairs from works and the screens); 7m1 (#260), 7m2 (#262), 7m3a (#263) and 7m3b (#264, the screens) are merged, closing #166; #261 fixed the second flaky bUnit case and guards the pattern.
+
+### 12.7 Status and next steps (handoff after 7m, 30 November 2026)
+
+**Done since 12.6.** Each PR was merged on green CI and logged on #153:
+
+| Step | PR | What | Issue |
+|---|---|---|---|
+| 7l3a | #255 | `GET /api/v1/fleet/machine-types` and `/operating-conditions` (under `Fleet.MachineModel.View`), the machine model and customer screens with the masking note (14.8) | part of #165 |
+| Flaky fix | #257 | Catalogue editor tests wait after the click (12.1) | — |
+| 7l3b | #258 | Machine list with the display name, status filter and badges; registering a machine; the editable card (VIN, name and hours read-only, version from `MachineDetails.record`, duplicate label explained, stale version reloaded); decommission and restore with the open-order reasons; history; `displayName` on the due rows and `machineDisplayName` on the order rows (additive) | closes #165 |
+| Identity policy, part 2 | #259 | Employee and account rules as pure decisions in `OrganisationPolicy`; golden access matrix unchanged | — |
+| 7m1 | #260 | Service work catalogue (code, name, norm hours, model or brand scope, standard kit; CSV), `Fleet.ServiceWork.*` (codes 87–90), ADR 0025 amendment | part of #166 |
+| Flaky fix | #261 | Every bUnit test waits after a click; `TestStyleTests` fails on a `Find` straight after a `Click()` (12.1) | — |
+| 7m2 | #262 | Maintenance plans and service orders carry works; plan kits converted to `PLAN-<id>` works, norm hours from the T001 values for the two known plan kinds, any other marked "norm hours need review"; `fleet.maintenance_plan_part` is now a view (breaking SQL change in the CHANGELOG) | part of #166 |
+| 7m3a | #263 | Repairs made of service works: scope check, archived work refused (SS500) in the API and the database, the kit summed from the works | part of #166 |
+| 7m3b | #264 | Service works screen with the review mark; works and norm hours on the order page; works picker on the repair form | closes #166 |
+
+No PR is open, and nothing is half-done.
+
+**The bUnit project is stable:** 20 runs in a row green after #261 (186 tests). `TestStyleTests` enforces the wait-after-click rule, so the pattern cannot come back unnoticed.
+
+**Quality:**
+- Unit coverage of business logic: **74.6 %** (6,792 of 9,095 lines), gate 71.
+- Database rules: 259 SQL assertions + concurrency test.
+- Golden access matrix: only gained rows (the four service work permissions).
+- `EndpointSmokeTests` covers the new service works paths.
+
+**Next: 7n (#167), split in two (product owner, 30 November 2026; 14.9).** Purchase orders and goods receipts do not exist yet; 7o and 7q build them with the same rule from the start.
+
+- **7n1, the server side.** Every document write refuses an archived reference with SS500, in the API and in the database (one reason or check function shared where possible):
+  - **transfers:** an archived part on a line; an archived source or destination warehouse (the archived route is already refused, `trg_transfer_route_not_archived`);
+  - **stock adjustments:** an archived part, warehouse or adjustment reason;
+  - **service-order lines:** an inactive part, now refused for application writes in the database too (the API refuses it already; the drafting function from a maintenance plan stays as it is);
+  - **service-order works:** an archived service work cannot be added to a new or edited order (repairs refuse it since 7m3a; 7n1 covers every write path of `fleet.service_order_work`);
+  - **service orders:** an archived customer is refused, alongside the existing decommissioned-machine rule;
+  - each new write path gets a T03 assertion and an integration test; the SQL assertion count is re-pinned.
+- **7n2, the pickers.** The shared `CatalogAutocomplete` (active entries only) replaces the hand-made part searches and full warehouse lists in the transfer, stock adjustment, service order (repair form) and kit editor fields; bUnit tests.
+- **New writes only.** The rule applies when a document is created or changed. Documents already open keep working with what they reference: the archive guards (part, warehouse, machine model, service work and the other archive reasons) already refuse to archive an entry while open documents use it, so an open document never meets an archived entry it did not already have.
+
+Then, unchanged: 7o → 7p → 7q → 7r → 7s → 7t → 7u/7v → 7w.
+
+**Cut trigger (14.4):** 7q must be merged by the end of 3 December. Status on 30 November: on track. 7l and 7m are done, and 7n, 7o, 7p and 7q remain for 1–3 December. No cut has been applied. If 7q is not merged by then, the cut order of 14.4 applies one item at a time, each reported to the product owner when made: the history panel in the screens, CSV import for the low-volume catalogues, E2E scenario C at phone width, the supplier CSV export of a purchase order. Cut 4 (service works on repair orders) is no longer available: 7m3a built it.
+
+**Coverage ratchet (12.3):**
+
+| Point | Target | Gate |
+|---|---|---|
+| Now | 74.6 % | 71 |
+| End of stage 7 (7w) | ≥ 75 % (about 40 lines more) | 74 |
+| 15 December freeze | ≥ 78 % | 77 |
+
+The levers are the pure decisions of 7n1 (archived-reference checks over loaded data), the purchase-order rules of 7o (four-eyes, release threshold, the price rule) and 7p's receipt guard.
+
+**Open questions:** none.
 
 ## 13. Exit criteria, risk, dates and the cut order
 
@@ -1662,3 +1716,10 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
 2. **Split:** 7l3a (lookups, machine models, customers) and 7l3b (machine list, editor and card, the due list's "inactive" badge), each merged before the next.
 3. **Machine screens:** 7l3b extends the existing `MachinesPage` and `MachinePage` instead of replacing them with a generic catalogue page.
 4. **Masking note** on the customer screen: "Name hidden: private customer's personal data. Viewing it requires the 'View customer personal data' permission." It names the permission in words, never by its code. Permissions have no display name of their own yet, so the wording lives in the client's resources.
+
+### 14.9 After 7m (product owner, 30 November 2026)
+
+1. **"Norm hours need review"** stays as built: anyone holding `Fleet.ServiceWork.Edit` clears it by saving the work (service engineers know norm hours best). No new permission.
+2. **7n split** into 7n1 (server: SS500 on archived references in every document write, API and database) and 7n2 (the shared pickers), each merged before the next.
+3. **Added to 7n1:** an archived service work cannot be added to a new or edited service order; a service order refuses an archived customer, alongside the decommissioned-machine rule.
+4. **New writes only:** documents already open keep working; the archive guards already stop an entry from being archived while open documents use it.
