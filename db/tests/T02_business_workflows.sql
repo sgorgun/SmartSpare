@@ -252,6 +252,51 @@ SELECT pg_temp.expect_error_containing(
     $$SELECT procurement.cancel_purchase_order((SELECT id FROM t_po), 'again')$$,
     'SS300', 'A purchase order that is cancelled cannot be cancelled.', 'PR 7p1: a cancelled order is not cancelled again');
 
+-- PR 7p2 (STAGE_7_PLAN 14.14 item 5, X13): Inventory's expected receipts follow the order revision, whatever order the
+-- events arrive in. Order -990001 at KLP, one line of 7 units; the events arrive as r5 released, r3 returned, r2 released,
+-- r6 cancelled, r4 released.
+CREATE TEMP TABLE t_er AS
+SELECT w.id AS warehouse_id, p.id AS part_id, inventory.fn_in_transit_qty(w.id, p.id) AS in_transit_before
+FROM inventory.warehouse w, catalog.part p WHERE w.code = 'KLP' AND p.oem_part_number = 'CP-4821';
+-- Each apply runs in its own statement (a check in the same statement would read the snapshot taken before the write).
+CREATE TEMP TABLE t_apply (step text PRIMARY KEY, applied boolean);
+INSERT INTO t_apply SELECT 'r5', inventory.apply_purchase_order_released(now(), -990001, 'PO-2099-990001', 1, (SELECT warehouse_id FROM t_er), current_date + 7, 5,
+    ARRAY[-1]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[7]::numeric[]);
+SELECT pg_temp.ok((SELECT applied FROM t_apply WHERE step = 'r5') AND (SELECT open_qty = 7 FROM inventory.expected_receipt WHERE purchase_order_line_id = -1),
+                  'PR 7p2: a release creates the expected receipts of its open lines');
+SELECT pg_temp.ok(inventory.fn_in_transit_qty((SELECT warehouse_id FROM t_er), (SELECT part_id FROM t_er)) = (SELECT in_transit_before + 7 FROM t_er),
+                  'X13: the in-transit quantity counts the expected receipt');
+SELECT pg_temp.ok(array_to_string(inventory.warehouse_archive_reasons((SELECT warehouse_id FROM t_er)), '; ') LIKE '%open purchase order(s) expected here%',
+                  'PR 7p2: open expected receipts are a reason the hub cannot be archived');
+INSERT INTO t_apply SELECT 'r3', inventory.apply_purchase_order_closed(now(), -990001, 'PO-2099-990001', 3);
+SELECT pg_temp.ok(NOT (SELECT applied FROM t_apply WHERE step = 'r3') AND (SELECT count(*) = 1 FROM inventory.expected_receipt WHERE purchase_order_id = -990001),
+                  'PR 7p2 (14.14): an older return to draft (r3) never deletes the receipts of a newer release (r5)');
+INSERT INTO t_apply SELECT 'r2', inventory.apply_purchase_order_released(now(), -990001, 'PO-2099-990001', 1, (SELECT warehouse_id FROM t_er), current_date + 1, 2,
+    ARRAY[-1]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[99]::numeric[]);
+SELECT pg_temp.ok(NOT (SELECT applied FROM t_apply WHERE step = 'r2') AND (SELECT open_qty = 7 AND expected_arrival_date = current_date + 7 FROM inventory.expected_receipt WHERE purchase_order_line_id = -1),
+                  'PR 7p2 (14.14): an older release (r2) never overwrites a newer one (r5)');
+INSERT INTO t_apply SELECT 'r6', inventory.apply_purchase_order_closed(now(), -990001, 'PO-2099-990001', 6);
+SELECT pg_temp.ok((SELECT applied FROM t_apply WHERE step = 'r6') AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = -990001)
+                  AND (SELECT NOT is_open AND revision = 6 FROM inventory.expected_receipt_order WHERE purchase_order_id = -990001),
+                  'PR 7p2: a newer cancellation (r6) removes the receipts and keeps a tombstone with its revision');
+INSERT INTO t_apply SELECT 'r4', inventory.apply_purchase_order_released(now(), -990001, 'PO-2099-990001', 1, (SELECT warehouse_id FROM t_er), current_date + 7, 4,
+    ARRAY[-1]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[7]::numeric[]);
+SELECT pg_temp.ok(NOT (SELECT applied FROM t_apply WHERE step = 'r4') AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = -990001),
+                  'PR 7p2 (14.14): a release older than the tombstone (r4 after r6) never revives the receipts');
+INSERT INTO t_apply SELECT 'b2', inventory.apply_purchase_order_closed(now(), -990002, 'PO-2099-990002', 2);
+INSERT INTO t_apply SELECT 'b1', inventory.apply_purchase_order_released(now(), -990002, 'PO-2099-990002', 1, (SELECT warehouse_id FROM t_er), current_date, 1,
+    ARRAY[-2]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[3]::numeric[]);
+SELECT pg_temp.ok((SELECT applied FROM t_apply WHERE step = 'b2') AND NOT (SELECT applied FROM t_apply WHERE step = 'b1') AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = -990002),
+                  'PR 7p2 (14.14): a cancellation that arrives before its release keeps the release out');
+INSERT INTO inventory.warehouse (code, name, city, is_archived, archived_at) VALUES ('TWOARC', 'T02 archived hub', 'Test', true, now());
+SELECT pg_temp.expect_error_containing(
+    (SELECT is_archived FROM inventory.warehouse WHERE code = 'TWOARC')
+      AND NOT EXISTS (SELECT 1 FROM inventory.expected_receipt_order WHERE purchase_order_id = -990003),
+    $$SELECT inventory.apply_purchase_order_released(now(), -990003, 'PO-2099-990003', 1, (SELECT id FROM inventory.warehouse WHERE code = 'TWOARC'),
+                                                     current_date, 1, ARRAY[-3]::bigint[], ARRAY[(SELECT part_id FROM t_er)], ARRAY[1]::numeric[])$$,
+    'SS500', 'The warehouse TWOARC is archived and cannot be chosen.',
+    'PR 7p2 (14.10 item 3): the expected receipt checks the real warehouse and refuses an archived one');
+
 -- ---------------------------------------------------------------------------
 -- Model registry (KPI-02)
 -- ---------------------------------------------------------------------------

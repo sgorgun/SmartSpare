@@ -19,6 +19,7 @@ on:
       - 'src/Modules/Identity/SmartSpare.Modules.Identity.Contracts/**'
       - 'src/Modules/Inventory/SmartSpare.Modules.Inventory.Contracts/**'
       - 'src/Modules/Inventory/SmartSpare.Modules.Inventory/**'
+      - 'src/Modules/Procurement/SmartSpare.Modules.Procurement.Contracts/**'
       - 'src/Web/SmartSpare.ApiContracts/**'
       - 'src/Bootstrapper/Services/Directory.Build.props'
       - 'src/Bootstrapper/Services/ServiceHost.cs'

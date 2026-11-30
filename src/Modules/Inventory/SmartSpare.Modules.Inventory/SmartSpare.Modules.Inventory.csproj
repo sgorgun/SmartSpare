@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\Identity\SmartSpare.Modules.Identity.Contracts\SmartSpare.Modules.Identity.Contracts.csproj" />
     <!-- Reserves service kits for Fleet's drafted orders (STAGE_6_PLAN 5.3). -->
     <ProjectReference Include="..\..\Fleet\SmartSpare.Modules.Fleet.Contracts\SmartSpare.Modules.Fleet.Contracts.csproj" />
+    <!-- Keeps the expected receipts of released purchase orders (STAGE_7_PLAN 5.3, X13). -->
+    <ProjectReference Include="..\..\Procurement\SmartSpare.Modules.Procurement.Contracts\SmartSpare.Modules.Procurement.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

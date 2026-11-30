@@ -37,6 +37,48 @@ internal sealed class FleetHubReference
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>
+/// A purchase order as Inventory follows it (X13, STAGE_7_PLAN 5.3 and 14.14): the newest revision handled, whether its
+/// receipts are still expected, and a tombstone once returned to draft or cancelled, so an older event never brings it
+/// back. Written only through <c>inventory.apply_purchase_order_released</c> and <c>apply_purchase_order_closed</c>.
+/// </summary>
+internal sealed class ExpectedReceiptOrder
+{
+    public long PurchaseOrderId { get; set; }
+
+    public string Number { get; set; } = null!;
+
+    public int? SupplierId { get; set; }
+
+    public short? WarehouseId { get; set; }
+
+    public DateOnly? ExpectedArrivalDate { get; set; }
+
+    public bool IsOpen { get; set; }
+
+    public int Revision { get; set; }
+
+    public DateTimeOffset SourceOccurredAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>A purchase-order line still to arrive at a hub (X13): the in-transit term of the net position.</summary>
+internal sealed class ExpectedReceipt
+{
+    public long PurchaseOrderLineId { get; set; }
+
+    public long PurchaseOrderId { get; set; }
+
+    public short WarehouseId { get; set; }
+
+    public long PartId { get; set; }
+
+    public decimal OpenQty { get; set; }
+
+    public DateOnly? ExpectedArrivalDate { get; set; }
+}
+
 /// <summary>An Identity employee as Inventory copies it (ADR 0029 amendment 2); written only through <c>inventory.apply_employees</c>.</summary>
 internal sealed class EmployeeSnapshot
 {

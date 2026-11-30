@@ -211,6 +211,13 @@ SET LOCAL ROLE smartspare_api;
 SELECT pg_temp.ok((SELECT active_machines = 1 FROM inventory.v_archived_hub_in_use WHERE code = 'TNEW'),
                   'ADR 0029: an archived hub with an open Fleet reference shows in inventory.v_archived_hub_in_use');
 
+-- PR 7p2 (X13): Inventory's expected receipts are read-only for the application roles; only the module's logins apply
+-- Procurement's events, through the two SECURITY DEFINER functions.
+SELECT pg_temp.expect_denied($$UPDATE inventory.expected_receipt SET open_qty = 1 WHERE false$$, 'PR 7p2: the expected receipts are not writable directly');
+SELECT pg_temp.ok(NOT has_function_privilege('app_write', 'inventory.apply_purchase_order_released(timestamptz, bigint, text, integer, smallint, date, integer, bigint[], bigint[], numeric[])', 'EXECUTE')
+                  AND NOT has_function_privilege('app_read', 'inventory.apply_purchase_order_closed(timestamptz, bigint, text, integer)', 'EXECUTE'),
+                  'PR 7p2: only the Inventory logins may apply purchase-order events');
+
 -- PR 7j2b: a route's pair never changes, and a route with an open transfer in its direction can be neither changed nor
 -- archived (the demo data has open transfers).
 SELECT pg_temp.expect_denied($$UPDATE inventory.warehouse_route SET to_warehouse_id = from_warehouse_id WHERE false$$, 'PR 7j2b: the pair of a route is fixed (no UPDATE grant on the key columns)');
