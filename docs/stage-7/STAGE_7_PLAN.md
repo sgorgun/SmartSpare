@@ -368,15 +368,15 @@ Unchanged: readings, the due calculator and its parity test, `ServiceOrderDrafte
 |---|---|---|
 | Create draft (supplier, warehouse, urgent with reason — US16) | EF | `PlanInventory` |
 | Replace lines (part supplier of the PO's supplier; price valid on the order date unless overridden with a reason; MOQ and pack size with the nearest valid quantity in the message — SS400/SS401/SS402/SS403) | EF; `trg_po_line_validate` guards | `PlanInventory` |
-| Submit | `procurement.submit_purchase_order`: sets `approval_required` from the threshold at that moment (total > the threshold of `procurement.approval_policy`); an order at or below the threshold is released at once (→ approved, `approved_by` = the submitter, expected arrival set), as in an ERP release strategy | `PlanInventory` |
-| Approve | `procurement.approve_purchase_order` (orders with `approval_required` only): **approver ≠ author** whenever approval is required (CHECK `ck_purchase_order_four_eyes`: `NOT approval_required OR approved_by IS NULL OR approved_by <> created_by`, and SS301), brand scope for brand managers (all line brands from the part snapshot), expected arrival = approval date + the longest lead time of the lines | `ApprovePurchaseOrder` |
+| Submit | `procurement.submit_purchase_order`: sets `approval_required` from the threshold of the order's currency at that moment (total > `procurement.approval_threshold.amount`; no threshold means approval, 14.12); an order at or below the threshold is released at once (→ approved, expected arrival set), as in an ERP release strategy. A release is not an approval (14.12 item 8): `approved_by` stays NULL, and `released_by`, `released_at` and `release_kind = AUTO_BELOW_THRESHOLD` record it | `PlanInventory` |
+| Approve | `procurement.approve_purchase_order` (orders with `approval_required` only): **approver ≠ author** (CHECK `ck_purchase_order_four_eyes`: `approved_by IS NULL OR approved_by <> created_by`, and SS301; 14.12 items 4 and 8), sets `released_by` = `approved_by`, `released_at` and `release_kind = APPROVED`, brand scope for brand managers (all line brands from the part snapshot), expected arrival = approval date + the longest lead time of the lines | `ApprovePurchaseOrder` |
 | Return to draft (with a reason) | EF (status guard) | `ApprovePurchaseOrder` |
 | Export (sent to the supplier; CSV of the lines for the supplier) | `procurement.export_purchase_order` | `PlanInventory` |
 | Cancel (reason; refused once anything was received) | `procurement.cancel_purchase_order` | `CancelPurchaseOrder` |
 
 `allowedActions` per order for the current user (four-eyes included: the author never sees "Approve").
 
-**Approval threshold (Q1).** `procurement.approval_policy` (one row: `threshold_amount numeric(14,2)`, `currency_code`, audited) holds the setting, default **€5,000** (the current constant). It lives in the database because the SQL guard must enforce the same value as the handler. `GET/PUT /api/v1/procurement/settings/approval` (`Administration`, If-Match). `purchase_order.approval_required` is stored at submission, so a later change of the threshold never changes the rule for an order already submitted. The constant `5000` disappears from the CHECK, `approve_purchase_order` and `v_purchase_order_overview` (new scripts, #152). `procurement.v_purchase_order_overview` becomes module-local and returns ids (X14); codes and names are resolved in C#.
+**Approval threshold (Q1; superseded by 14.12: one threshold per currency, `procurement.approval_threshold`, no FX, a currency without a threshold always requires approval).** `procurement.approval_policy` (one row: `threshold_amount numeric(14,2)`, `currency_code`, audited) holds the setting, default **€5,000** (the current constant). It lives in the database because the SQL guard must enforce the same value as the handler. `GET/PUT /api/v1/procurement/settings/approval` (`Administration`, If-Match). `purchase_order.approval_required` is stored at submission, so a later change of the threshold never changes the rule for an order already submitted. The constant `5000` disappears from the CHECK, `approve_purchase_order` and `v_purchase_order_overview` (new scripts, #152). `procurement.v_purchase_order_overview` becomes module-local and returns ids (X14); codes and names are resolved in C#.
 
 ### 5.2 Goods receipt (P2, X12)
 
@@ -1751,3 +1751,18 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
      - no "New order" on a decommissioned machine's card.
 
    Each is merged before the next. Then 7o → 7p → 7q.
+
+### 14.12 Purchase orders (product owner, 30 November 2026, before 7o1)
+
+1. **Threshold per currency.** `procurement.approval_threshold` is a table, one row per currency, holding the amount. There is no FX conversion. A currency without a threshold always requires approval, which is the safe default. This replaces the single-row `approval_policy` of 5.1.
+2. **Decided at submit.** "Approval required" is decided and stored on the order at submit (`purchase_order.approval_required`). Later threshold changes never affect a submitted order. Changing a threshold needs its own permission and is audited.
+3. **Brand scope.** The approver must hold scope for every brand on the order's lines, as for transfers. Holders of "any brand" approve every order.
+4. **Four-eyes.** The author can never approve their own order, the Superadministrator included. This is enforced in the API and in the database.
+5. **Return to draft** clears any approval. Resubmission re-evaluates the threshold.
+6. **Concurrent approvals.** Approval needs If-Match. The second of two concurrent approvals gets 409, never a double approval.
+8. **A release is not an approval** (owner, 30 November 2026). Four-eyes applies only to orders that require approval. An order released automatically at or below the threshold stores `approval_required = false` at submit. It has no approval, so `approved_by` stays NULL: recording the submitter there would read as a self-approval in audits and reports. The release itself is recorded separately in `released_by`, `released_at` and `release_kind` (`AUTO_BELOW_THRESHOLD` or `APPROVED`). Database rules:
+   - `approved_by IS NULL OR approved_by <> created_by`;
+   - `release_kind = APPROVED` requires `approved_by`.
+
+   The screen and the audit trail show "Released automatically: below the EUR threshold" (with the order's currency). Built in 7o1b.
+7. **Split** (approved): **7o1** covers the thresholds and their permission, creating a draft, its lines and submitting it. 7o1 is split once more, as 7k and 7l were: **7o1a** covers Procurement's warehouse copy, the thresholds and the two new permissions (`Procurement.PurchaseOrder.View`, `Procurement.ApprovalThreshold.Edit`). **7o1b** covers the purchase-order aggregate with create, lines and submit. The warehouse copy is needed because a purchase order must refuse an archived hub (4.1); it is event-fed like Fleet's (ADR 0029), not a synchronous call. **7o2** covers approve (four-eyes, brand scope, If-Match), return to draft, export, cancel, `allowedActions` and "refresh prices". Each is merged before the next; then 7p → 7q.
