@@ -32,6 +32,7 @@
 | [0028](0028-permissions-model.md) | Permissions model: permissions in code, roles as data, scope unchanged | Accepted; catalogue and permission checks in stage 7 (PR 7x1) |
 | [0029](0029-warehouse-copies-and-fleet-hub-references.md) | Warehouse copies in Fleet and Identity, Fleet hub references in Inventory, the event-lag window | Accepted; stage 7 (PR 7j) |
 | [0030](0030-supplier-prices-currency-and-lead-times.md) | Supplier prices as an append-only history, ISO 4217 currency, one primary supplier, lead times as copies, supplier contacts as personal data | Accepted; stage 7 (PR 7k) |
+| [0031](0031-goods-receipt-as-a-final-document.md) | Goods receipt as a final document: one SECURITY DEFINER write path, no over-receipt, no receipt against an unreleased order, corrections by stock adjustment, one movement per receipt line | Accepted; stage 7 (PRs 7q1, 7q2) |
 
 New ADRs use the next free number and the same Context / Decision / Consequences format.
 

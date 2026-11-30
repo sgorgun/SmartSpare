@@ -8,7 +8,10 @@ namespace SmartSpare.ArchitectureTests;
 public sealed class HubAccessTests
 {
     /// <summary>The SQL write functions that check hub access; a new one is added here deliberately.</summary>
-    private static readonly string[] WriteFunctions = ["inventory.dispatch_transfer", "inventory.receive_transfer"];
+    private static readonly string[] WriteFunctions = [
+        "inventory.dispatch_transfer", "inventory.receive_transfer",
+        "procurement.post_goods_receipt",   // PR 7q1: a keeper receives goods only at the own hub (ADR 0031)
+    ];
 
     [Fact]
     public void Only_write_functions_call_util_require_hub()

@@ -24,6 +24,7 @@ public sealed class DatabaseErrorMapperTests
     [InlineData("SS302", ErrorType.Forbidden)]
     [InlineData("SS400", ErrorType.BusinessRule)]
     [InlineData("SS402", ErrorType.BusinessRule)]
+    [InlineData("SS403", ErrorType.BusinessRule)]
     [InlineData("SS500", ErrorType.BusinessRule)]
     [InlineData("SS501", ErrorType.Conflict)]
     [InlineData("SS502", ErrorType.BusinessRule)]

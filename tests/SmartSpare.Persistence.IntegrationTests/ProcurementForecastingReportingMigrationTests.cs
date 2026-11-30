@@ -16,7 +16,7 @@ public sealed class ProcurementMigrationTests(MigratedDatabaseFixture db) : Modu
             "supplier.trg_supplier_updated_at", "supplier_part.trg_audit", "purchase_order.trg_purchase_order_number",
             "purchase_order_line.trg_po_line_validate", "purchase_order_line.trg_po_line_total", "purchase_order.trg_po_status_guard");
         await FunctionsShouldExistAsync(
-            "procurement.approve_purchase_order", "procurement.receive_purchase_order_line", "procurement.trg_po_line_validate");
+            "procurement.approve_purchase_order", "procurement.post_goods_receipt", "procurement.trg_po_line_validate");
         (await Db.ScalarAsync<bool>("SELECT to_regclass('catalog.supplier') IS NULL")).ShouldBeTrue();
     }
 

@@ -43,6 +43,7 @@ public sealed partial class EndpointSmokeTests(DemoDatabaseFixture database) : I
         ["warehouses"] = "SELECT min(id)::text FROM inventory.warehouse",
         ["transfers"] = "SELECT min(id)::text FROM inventory.transfer_order",
         ["purchase-orders"] = "SELECT min(id)::text FROM procurement.purchase_order",   // PR 7o1b
+        ["goods-receipts"] = "SELECT min(id)::text FROM procurement.goods_receipt",   // PR 7q1
         ["imports"] = "SELECT coalesce(min(id), 1)::text FROM raw.import_batch",
         ["suppliers"] = "SELECT min(id)::text FROM procurement.supplier",
         ["supplier-parts"] = "SELECT min(id)::text FROM procurement.supplier_part",
@@ -50,6 +51,7 @@ public sealed partial class EndpointSmokeTests(DemoDatabaseFixture database) : I
         // Required query parameters.
         ["partIds"] = "SELECT min(part_id)::text FROM inventory.warehouse_part",
         ["source"] = "partCatalog",
+        ["supplierId"] = "SELECT min(id)::text FROM procurement.supplier",   // PR 7q1: receivable lines
     };
 
     private HostFactory _host = null!;

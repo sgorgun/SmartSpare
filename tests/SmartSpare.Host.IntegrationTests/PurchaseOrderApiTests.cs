@@ -25,6 +25,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     private static readonly TestUser Planner = TestUser.Create("po.planner", [AppRoles.InventoryPlanner]);
     private static readonly TestUser Keeper = TestUser.Create("po.keeper", [AppRoles.WarehouseKeeper]);
     private static readonly TestUser Sponsor = TestUser.Create("po.sponsor", [AppRoles.Sponsor]);
+    private static readonly TestUser Admin = TestUser.Create("po.admin", [AppRoles.Administrator]);   // receives at every hub
 
     private readonly string _tag = "PO" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3));
     private readonly long _oil = -RandomNumberGenerator.GetInt32(1_000_000, 2_000_000);
@@ -93,6 +94,13 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             """
             -- Lines of released orders never change (trg_po_line_validate); the test's own rows go with it off for this transaction.
             DELETE FROM inventory.expected_receipt_order WHERE purchase_order_id IN (SELECT id FROM procurement.purchase_order WHERE supplier_id IN (@s, @z));
+            -- Posted receipts are final (ADR 0031); the test's own go with the finality triggers off for this transaction.
+            ALTER TABLE procurement.goods_receipt_line DISABLE TRIGGER trg_goods_receipt_line_final;
+            ALTER TABLE procurement.goods_receipt DISABLE TRIGGER trg_goods_receipt_final;
+            DELETE FROM procurement.goods_receipt_line WHERE goods_receipt_id IN (SELECT id FROM procurement.goods_receipt WHERE supplier_id IN (@s, @z));
+            DELETE FROM procurement.goods_receipt WHERE supplier_id IN (@s, @z);
+            ALTER TABLE procurement.goods_receipt ENABLE TRIGGER trg_goods_receipt_final;
+            ALTER TABLE procurement.goods_receipt_line ENABLE TRIGGER trg_goods_receipt_line_final;
             ALTER TABLE procurement.purchase_order_line DISABLE TRIGGER trg_po_line_validate;
             DELETE FROM procurement.purchase_order_line WHERE purchase_order_id IN (SELECT id FROM procurement.purchase_order WHERE supplier_id IN (@s, @z));
             ALTER TABLE procurement.purchase_order_line ENABLE TRIGGER trg_po_line_validate;
@@ -103,7 +111,9 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             DELETE FROM procurement.supplier_part WHERE supplier_id IN (@s, @z);
             DELETE FROM procurement.supplier WHERE id IN (@s, @z);
             DELETE FROM procurement.part_snapshot WHERE part_id IN (@oil, @filter, @inactive, @other);
-            DELETE FROM catalog.part WHERE id IN (@oil, @filter);
+            -- A received part has ledger rows, which are append-only: it stays (a negative id no other test uses).
+            DELETE FROM catalog.part p WHERE p.id IN (@oil, @filter) AND NOT EXISTS (SELECT 1 FROM inventory.stock_movement m WHERE m.part_id = p.id)
+                AND NOT EXISTS (SELECT 1 FROM inventory.stock_balance b WHERE b.part_id = p.id);
             DELETE FROM procurement.warehouse_snapshot WHERE code = @lag;
             DELETE FROM inventory.warehouse WHERE code = @lag;
             """,
@@ -392,6 +402,120 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             + " WHERE (payload ->> 'purchaseOrderId')::bigint = @id AND type LIKE '%.PurchaseOrderReleased,%'", ("id", draft.Order.Id)))
             .ShouldBeTrue("the refusal is a recorded fact: delivered once, not retried or parked as an error");
     }
+
+    [Fact]
+    public async Task A_goods_receipt_reduces_the_open_quantity_and_moves_the_order_to_partially_received_then_received()
+    {
+        // ADR 0031, STAGE_7_PLAN 14.15: two receipts at the keeper's hub; each raises the order revision and is published.
+        var order = await ReleasedAsync(40);
+        var keeper = TestUser.Create("po.klp.keeper", [AppRoles.WarehouseKeeper], warehouse: _hub);
+        var open = await GetAsync<List<ReceivableOrderLine>>($"/api/v1/procurement/goods-receipts/receivable-lines?supplierId={_supplier}&warehouseId={_hub}", keeper);
+        var line = open.ShouldHaveSingleItem();
+        line.PurchaseOrderId.ShouldBe(order.Order.Id);
+        line.OpenQty.ShouldBe(40);
+
+        var first = await ReceiveAsync(keeper, new PostGoodsReceiptRequest(_supplier, _hub, "DN-1", [new(line.PurchaseOrderLineId, 15)]));
+        first.Receipt.Number.ShouldStartWith("GR-");
+        first.Lines.ShouldHaveSingleItem().UnitCost.ShouldBe(46.00m);
+        var partial = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{order.Order.Id}");
+        partial.Order.Status.ShouldBe(PurchaseOrderStatuses.PartiallyReceived);
+        partial.Lines.Single().ReceivedQty.ShouldBe(15);
+
+        await ReceiveAsync(keeper, new PostGoodsReceiptRequest(_supplier, _hub, null, [new(line.PurchaseOrderLineId, 25)]));
+        (await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{order.Order.Id}")).Order.Status.ShouldBe(PurchaseOrderStatuses.Received);
+
+        var revision = await database.ScalarAsync<int>("SELECT revision FROM procurement.purchase_order WHERE id = @id", ("id", order.Order.Id));
+        (await database.ScalarAsync<string>(
+            "SELECT string_agg(((payload -> 'lines' -> 0 ->> 'remainingOpenQuantity')::numeric)::int || '@' || (payload -> 'orders' -> 0 ->> 'revision'), ', '"
+            + " ORDER BY (payload -> 'orders' -> 0 ->> 'revision')::int) FROM procurement.outbox_message"
+            + " WHERE type LIKE '%.GoodsReceiptPosted,%' AND (payload -> 'orders' -> 0 ->> 'purchaseOrderId')::bigint = @id", ("id", order.Order.Id)))
+            .ShouldBe($"25@{revision - 1}, 0@{revision}", "each receipt raises the revision, also when the status stays partially received");
+    }
+
+    [Fact]
+    public async Task An_over_receipt_is_refused_in_the_api_and_the_database_without_tolerance()
+    {
+        var order = await ReleasedAsync(20);
+        var lineId = order.Lines.Single().Id;
+
+        using var refused = await SendAsync(HttpMethod.Post, "/api/v1/procurement/goods-receipts",
+            new PostGoodsReceiptRequest(_supplier, _hub, null, [new(lineId, 21)]), Admin);
+        refused.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var problem = await Problem.ReadAsync(refused);
+        problem.Code.ShouldBe("SS403");
+        problem.Detail.ShouldBe($"Part {_tag}-OIL: 21 exceeds the open quantity 20 of purchase order {order.Order.Number}; an over-receipt is refused.");
+
+        // The database answers a writer past the endpoint with the same code and sentence.
+        var db = await ReceiptRefusalAsync(lineId, 21);
+        db.Code.ShouldBe("SS403");
+        db.Description.ShouldBe(problem.Detail);
+    }
+
+    [Fact]
+    public async Task Nothing_is_received_against_a_cancelled_order_or_one_returned_to_draft()
+    {
+        var cancelled = await ReleasedAsync(20);
+        await StepAsync(cancelled.Order.Id, "cancel", new PurchaseOrderReasonRequest("Not needed"), Sponsor, cancelled.Order.Version);
+        var returned = await ReleasedAsync(20);
+        await StepAsync(returned.Order.Id, "return-to-draft", new PurchaseOrderReasonRequest("Change"), Sponsor, returned.Order.Version);
+
+        foreach (var (order, words) in new[] { (cancelled, "cancelled"), (returned, "draft") })
+        {
+            var sentence = $"Purchase order {order.Order.Number} is {words} and cannot be received.";
+            using var response = await SendAsync(HttpMethod.Post, "/api/v1/procurement/goods-receipts",
+                new PostGoodsReceiptRequest(_supplier, _hub, null, [new(order.Lines.Single().Id, 1)]), Admin);
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            (await Problem.ReadAsync(response)).Detail.ShouldBe(sentence);
+            var db = await ReceiptRefusalAsync(order.Lines.Single().Id, 1);
+            db.Code.ShouldBe("SS300");
+            db.Description.ShouldBe(sentence);
+        }
+    }
+
+    [Fact]
+    public async Task A_keeper_receives_only_at_the_own_hub_and_a_posted_receipt_is_final()
+    {
+        var order = await ReleasedAsync(20);
+        var otherHub = await database.ScalarAsync<short>("SELECT id FROM inventory.warehouse WHERE code = 'PNV'");
+        var otherKeeper = TestUser.Create("po.other.keeper", [AppRoles.WarehouseKeeper], warehouse: otherHub);
+        using (var elsewhere = await SendAsync(HttpMethod.Post, "/api/v1/procurement/goods-receipts",
+                   new PostGoodsReceiptRequest(_supplier, _hub, null, [new(order.Lines.Single().Id, 1)]), otherKeeper))
+        {
+            elsewhere.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await Problem.ReadAsync(elsewhere)).Code.ShouldBe("SS302");
+        }
+
+        var receipt = await ReceiveAsync(Admin, new PostGoodsReceiptRequest(_supplier, _hub, null, [new(order.Lines.Single().Id, 5)]));
+        var final = await DatabaseErrorAsync("UPDATE procurement.goods_receipt_line SET quantity = 4 WHERE goods_receipt_id = @r", ("r", receipt.Receipt.Id));
+        final.Code.ShouldBe("SS503");
+        final.Description.ShouldBe("A posted goods receipt is final: correct a wrong receipt with a stock adjustment (reason GOODS_RECEIPT_ERROR).");
+        (await database.ScalarAsync<bool>(
+                "SELECT EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'GOODS_RECEIPT_ERROR' AND direction = 'BOTH' AND requires_note)"))
+            .ShouldBeTrue("the correction's reason is seeded in every database");
+    }
+
+    private async Task<PurchaseOrderDetails> ReleasedAsync(decimal quantity)
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, quantity)]));
+        var released = await SubmitAsync(draft.Order.Id);
+        released.Order.Status.ShouldBe(PurchaseOrderStatuses.Approved, "below the threshold: released at submit");
+        return released;
+    }
+
+    private async Task<GoodsReceiptDetails> ReceiveAsync(TestUser user, PostGoodsReceiptRequest request)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/api/v1/procurement/goods-receipts", request, user);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<GoodsReceiptDetails>(Ct))!;
+    }
+
+    /// <summary>A receipt sent straight to procurement.post_goods_receipt as the administrator (receive permission, every hub).</summary>
+    private Task<SharedKernel.Error> ReceiptRefusalAsync(long lineId, decimal quantity) =>
+        DatabaseErrorAsync(
+            "SELECT set_config('app.user_id', '00000000-0000-4000-8000-000000000011', true),"
+            + " set_config('app.user_permissions', 'Procurement.PurchaseOrder.Receive,Organisation.Scope.AllHubs', true);"
+            + " SELECT procurement.post_goods_receipt(@s, @h, NULL, ARRAY[@l]::bigint[], ARRAY[@q]::numeric[])",
+            ("s", _supplier), ("h", _hub), ("l", lineId), ("q", quantity));
 
     [Fact]
     public async Task Received_goods_are_never_undone_but_a_partially_received_order_can_be_cancelled()

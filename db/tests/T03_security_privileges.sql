@@ -93,6 +93,15 @@ SELECT pg_temp.expect_error(
 SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Procurement.PurchaseOrder.Approve') AND EXISTS (SELECT 1 FROM procurement.purchase_order WHERE id = 1),$$SELECT procurement.return_purchase_order_to_draft(1, 'T03')$$, 'SS301',
                             'PR 7o2: returning a purchase order to draft needs Procurement.PurchaseOrder.Approve in the database too');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.PurchaseOrder.Receive')
+      AND EXISTS (SELECT 1 FROM procurement.purchase_order WHERE status IN ('approved', 'exported', 'partially_received')),
+    $$SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, NULL,
+                                           ARRAY[(SELECT min(l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = po.id)], ARRAY[1]::numeric[])
+      FROM procurement.purchase_order po WHERE po.status IN ('approved', 'exported', 'partially_received') ORDER BY po.id LIMIT 1$$,
+    'SS301', 'PR 7q1 (ADR 0031): posting a goods receipt needs Procurement.PurchaseOrder.Receive in the database too');
+SELECT pg_temp.expect_denied($$INSERT INTO procurement.goods_receipt (supplier_id, warehouse_id, received_at, posted_by) VALUES (1, 1, now(), gen_random_uuid())$$,
+                             'PR 7q1 (ADR 0031): no application role writes a goods receipt except through procurement.post_goods_receipt');
 -- X1 (#11), ADR 0028: util.require_permission trusts the session permissions set by SessionContextInterceptor, not
 -- iam (MODULE_MAPPING 3.6), and never a role code.
 SELECT pg_temp.act_as('vida.mockute');                    -- SPONSOR in iam
@@ -153,6 +162,15 @@ SELECT pg_temp.expect_error(
       WHERE b.code = 'T03ARCH' AND c.code = 'OIL_FILTER' AND u.code = 'PCS'$$,
     'SS500', 'PR 7i1: a new part cannot name an archived brand, whoever writes it');
 SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Procurement.PurchaseOrder.Receive') AND NOT pg_temp.holds('Organisation.Scope.AllHubs')
+      AND EXISTS (SELECT 1 FROM procurement.purchase_order po JOIN inventory.warehouse w ON w.id = po.warehouse_id
+                  WHERE w.code = 'VLN' AND po.status IN ('approved', 'exported', 'partially_received')),
+    $$SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, NULL,
+                                           ARRAY[(SELECT min(l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = po.id)], ARRAY[1]::numeric[])
+      FROM procurement.purchase_order po JOIN inventory.warehouse w ON w.id = po.warehouse_id
+      WHERE w.code = 'VLN' AND po.status IN ('approved', 'exported', 'partially_received') ORDER BY po.id LIMIT 1$$,
+    'SS302', 'PR 7q1 (ADR 0031): a keeper of KLP cannot receive goods at VLN, in the database too');
 SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Inventory.Part.Edit'),$$DELETE FROM catalog.part_responsible WHERE false$$, 'SS301',
                             'PR 7i1b: a keeper cannot change part responsibles in the database (Inventory.Part.Edit)');

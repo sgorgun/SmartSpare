@@ -232,9 +232,12 @@ SELECT pg_temp.act_as('vida.mockute');
 SELECT procurement.approve_purchase_order((SELECT id FROM t_po));
 SELECT pg_temp.ok((SELECT revision = (SELECT revision + 1 FROM t_rev) FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
                   'PR 7p1: a status change raises the order revision by one');
-UPDATE procurement.purchase_order SET revision = 999, is_urgent = is_urgent WHERE id = (SELECT id FROM t_po);
+UPDATE procurement.purchase_order SET revision = 0, is_urgent = is_urgent WHERE id = (SELECT id FROM t_po);
 SELECT pg_temp.ok((SELECT revision = (SELECT revision + 1 FROM t_rev) FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
-                  'PR 7p1: a write without a status change keeps the revision, even one that sets it directly');
+                  'PR 7p1: a write without a status change keeps the revision; a direct write never lowers it');
+UPDATE procurement.purchase_order SET revision = 999 WHERE id = (SELECT id FROM t_po);
+SELECT pg_temp.ok((SELECT revision = (SELECT revision + 2 FROM t_rev) FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
+                  'PR 7q1 (ADR 0031): an explicit raise (as a receipt asks) adds exactly one, never jumps');
 UPDATE procurement.purchase_order_line SET received_qty = 100 WHERE purchase_order_id = (SELECT id FROM t_po);
 UPDATE procurement.purchase_order SET status = 'partially_received' WHERE id = (SELECT id FROM t_po);
 SELECT pg_temp.expect_error_containing(
@@ -301,6 +304,33 @@ INSERT INTO t_apply SELECT 'arc-cancel', inventory.apply_purchase_order_closed(n
 SELECT pg_temp.ok((SELECT applied FROM t_apply WHERE step = 'arc-cancel')
                   AND NOT EXISTS (SELECT 1 FROM inventory.v_refused_expected_receipt WHERE purchase_order_id = -990003),
                   'ADR 0029 amendment 4: a newer event of the parked order (here its cancellation) clears the refusal');
+
+-- PR 7q1 (ADR 0031, STAGE_7_PLAN 14.15): a goods receipt reduces the open quantity, raises the revision, never exceeds the
+-- open quantity and is final. The demo's partially received order at VLN (JD-PD), received by the administrator.
+SELECT pg_temp.act_as('admin.smartspare');
+CREATE TEMP TABLE t_gr AS
+SELECT po.id AS po_id, po.number, po.supplier_id, po.warehouse_id, po.revision,
+       (SELECT min(l.id) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = po.id AND l.received_qty < l.quantity) AS line_id
+FROM procurement.purchase_order po JOIN procurement.supplier s ON s.id = po.supplier_id
+WHERE s.code = 'JD-PD' AND po.status = 'partially_received' ORDER BY po.id LIMIT 1;
+SELECT pg_temp.ok((SELECT line_id IS NOT NULL FROM t_gr), 'PR 7q1: the demo data has a partially received order with an open line');
+CREATE TEMP TABLE t_gr_open AS SELECT quantity - received_qty AS open FROM procurement.purchase_order_line WHERE id = (SELECT line_id FROM t_gr);
+CREATE TEMP TABLE t_gr_id AS
+SELECT procurement.post_goods_receipt(supplier_id, warehouse_id, 'T02-DN', ARRAY[line_id], ARRAY[1]::numeric[]) AS id FROM t_gr;
+SELECT pg_temp.ok((SELECT number ~ '^GR-\d{4}-\d{6}$' FROM procurement.goods_receipt WHERE id = (SELECT id FROM t_gr_id))
+                  AND (SELECT quantity - received_qty = (SELECT open - 1 FROM t_gr_open) FROM procurement.purchase_order_line WHERE id = (SELECT line_id FROM t_gr))
+                  AND (SELECT revision = (SELECT revision + 1 FROM t_gr) AND status = 'partially_received' FROM procurement.purchase_order WHERE id = (SELECT po_id FROM t_gr)),
+                  'PR 7q1: a receipt reduces the open quantity and raises the revision, also when the order stays partially received');
+SELECT pg_temp.expect_error_containing(
+    (SELECT quantity - received_qty = (SELECT open - 1 FROM t_gr_open) FROM procurement.purchase_order_line WHERE id = (SELECT line_id FROM t_gr)),
+    $$SELECT procurement.post_goods_receipt(supplier_id, warehouse_id, NULL, ARRAY[line_id], ARRAY[(SELECT open FROM t_gr_open)]) FROM t_gr$$,
+    'SS403', 'an over-receipt is refused', 'PR 7q1 (ADR 0031): an over-receipt is refused in the database, no tolerance');
+SELECT pg_temp.expect_error(
+    EXISTS (SELECT 1 FROM procurement.goods_receipt_line WHERE goods_receipt_id = (SELECT id FROM t_gr_id)),
+    $$UPDATE procurement.goods_receipt_line SET quantity = 2 WHERE goods_receipt_id = (SELECT id FROM t_gr_id)$$,
+    'SS503', 'PR 7q1 (ADR 0031): a posted goods receipt is final, for the owner too');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM inventory.adjustment_reason WHERE code = 'GOODS_RECEIPT_ERROR' AND direction = 'BOTH' AND requires_note AND NOT is_archived),
+                  'PR 7q1 (ADR 0031): a wrong receipt is corrected by an adjustment with the reason GOODS_RECEIPT_ERROR, seeded everywhere');
 
 -- ---------------------------------------------------------------------------
 -- Model registry (KPI-02)

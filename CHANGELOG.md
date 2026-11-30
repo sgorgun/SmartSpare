@@ -52,6 +52,15 @@ API changes an existing client must follow; each merge until the API expert revi
     longer `procurement.purchase_order`. A SQL writer that releases an order directly must call
     `inventory.apply_purchase_order_released` as the consumer does, or the order is not in transit.
   - A hub with open expected receipts cannot be archived (SS501, "N open purchase order(s) expected here").
+
+- **Goods receipts are documents** (PR 7q1, ADR 0031).
+  - `procurement.receive_purchase_order_line` is dropped. Goods are received with
+    `procurement.post_goods_receipt(supplier, hub, delivery note, order lines, quantities)`, the only write path of
+    `procurement.goods_receipt`. It needs the Receive permission and the hub, refuses an over-receipt (SS403, no
+    tolerance) and refuses an order that is not released (SS300).
+  - A posted receipt is final (SS503). Correct a wrong one with a stock adjustment, reason `GOODS_RECEIPT_ERROR`.
+  - Every receipt raises the order's revision, also when the order stays partially received.
+  - `trg_po_revision` accepts an explicit raise, always by exactly one.
   - Lines change only in a draft (SS300, formerly also while pending approval). The SS300, SS400, SS401 and SS402
     messages are the API's sentences; SS400 names the nearest valid quantity in the message instead of the hint.
   - Existing orders were backfilled: one an author approved at or below EUR 5,000 became an automatic release, and any

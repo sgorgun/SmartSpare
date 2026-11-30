@@ -134,6 +134,145 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(7)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of creation; the number's year.");
+
+                    b.Property<string>("DeliveryNote")
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("delivery_note")
+                        .HasColumnOrder(4)
+                        .HasComment("The supplier's delivery note number, if any.");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number")
+                        .HasColumnOrder(1)
+                        .HasComment("GR-YYYY-NNNNNN, assigned by trigger.");
+
+                    b.Property<Guid>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by")
+                        .HasColumnOrder(6)
+                        .HasComment("Who posted the receipt (iam.app_user); no cross-module FK.");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at")
+                        .HasColumnOrder(5)
+                        .HasComment("When the goods were received and posted.");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id")
+                        .HasColumnOrder(2)
+                        .HasComment("The supplier that delivered (procurement.supplier).");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(3)
+                        .HasComment("The receiving hub (inventory.warehouse.id); no cross-module FK.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipt");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("uq_goods_receipt_number");
+
+                    b.HasIndex("WarehouseId", "ReceivedAt")
+                        .HasDatabaseName("ix_goods_receipt_hub");
+
+                    b.ToTable("goods_receipt", "procurement", t =>
+                        {
+                            t.HasComment("Goods receipt GR-YYYY-NNNNNN: what arrived from a supplier at a hub against released purchase orders. Final once posted (ADR 0031); written only by procurement.post_goods_receipt.");
+
+                            t.HasCheckConstraint("ck_goods_receipt_number", "number ~ '^GR-[0-9]{4}-[0-9]{6}$'");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.GoodsReceipts.GoodsReceiptLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key; the receipt line id Inventory keys its posting by (ADR 0031 decision 7).");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("GoodsReceiptId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("goods_receipt_id")
+                        .HasColumnOrder(1)
+                        .HasComment("The receipt.");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(4)
+                        .HasComment("catalog.part.id; no cross-module FK.");
+
+                    b.Property<long>("PurchaseOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_id")
+                        .HasColumnOrder(3)
+                        .HasComment("The order of the line.");
+
+                    b.Property<long>("PurchaseOrderLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_line_id")
+                        .HasColumnOrder(2)
+                        .HasComment("The purchase-order line received.");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity")
+                        .HasColumnOrder(5)
+                        .HasComment("Quantity received, at most the open quantity of the line (SS403).");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_cost")
+                        .HasColumnOrder(6)
+                        .HasComment("The line's purchase price, the cost of the RECEIPT_PO movement.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipt_line");
+
+                    b.HasIndex("PurchaseOrderLineId")
+                        .HasDatabaseName("ix_goods_receipt_line_order_line");
+
+                    b.HasIndex("GoodsReceiptId", "PurchaseOrderLineId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_goods_receipt_line_order_line");
+
+                    b.ToTable("goods_receipt_line", "procurement", t =>
+                        {
+                            t.HasComment("A received quantity against one purchase-order line; final once posted (ADR 0031).");
+
+                            t.HasCheckConstraint("ck_goods_receipt_line_qty", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.ApprovalThreshold", b =>
                 {
                     b.Property<short>("Id")
@@ -1244,6 +1383,40 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_supplier");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.GoodsReceipts.GoodsReceiptLine", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.GoodsReceipts.GoodsReceipt", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_line_receipt");
+
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_line_order");
+
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_line_order_line");
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", b =>
                 {
                     b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
@@ -1308,6 +1481,11 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_supplier_price_supplier_part");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.GoodsReceipts.GoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", b =>

@@ -40,6 +40,7 @@ public static class DatabaseErrorMapper
             "SS300" => ErrorType.Conflict,                                        // state machines
             "SS301" or "SS302" => ErrorType.Forbidden,                            // role / warehouse in the database
             "SS400" or "SS401" or "SS402" => ErrorType.BusinessRule,              // supplier conditions (US12)
+            "SS403" => ErrorType.BusinessRule,                                    // a receipt above the open quantity (ADR 0031)
             "SS500" => ErrorType.BusinessRule,                                    // an archived record chosen (ADR 0025)
             "SS501" => ErrorType.Conflict,                                        // archiving refused while in use (ADR 0025)
             "SS502" => ErrorType.BusinessRule,                                    // part analogue rules (ADR 0027)

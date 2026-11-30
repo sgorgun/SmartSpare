@@ -21,7 +21,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Inventory.Transfer.Cancel] = ["inventory.cancel_transfer"],
         [Permissions.Inventory.Transfer.Dispatch] = ["inventory.dispatch_transfer"],
         [Permissions.Inventory.Transfer.Receive] = ["inventory.receive_transfer"],
-        [Permissions.Procurement.PurchaseOrder.Receive] = ["procurement.receive_purchase_order_line"],
+        [Permissions.Procurement.PurchaseOrder.Receive] = ["procurement.receive_purchase_order_line", "procurement.post_goods_receipt"],   // the first dropped in 7q1, its old scripts remain
         [Permissions.Fleet.EngineHours.Record] = ["fleet.log_engine_hours"],
         [Permissions.Fleet.ServiceOrder.Complete] = ["fleet.complete_service_order"],
         [Permissions.Fleet.ServiceOrder.Create] = ["fleet.create_service_order_draft"],

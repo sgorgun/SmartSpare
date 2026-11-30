@@ -61,3 +61,26 @@ public sealed record PurchaseOrderCancelled(
     int Revision,
     Guid ActorId,
     DateTimeOffset CancelledAt) : IntegrationEvent, IActedByUser;
+
+/// <summary>A received line of a posted goods receipt, with what is still open on its purchase-order line.</summary>
+public sealed record GoodsReceiptPostedLine(
+    long ReceiptLineId, long PurchaseOrderId, long PurchaseOrderLineId, long PartId, decimal Quantity, decimal UnitCost, decimal RemainingOpenQuantity);
+
+/// <summary>A purchase order touched by a receipt and its revision after posting (STAGE_7_PLAN 14.14 item 5).</summary>
+public sealed record GoodsReceiptOrderRevision(long PurchaseOrderId, int Revision);
+
+/// <summary>
+/// A goods receipt was posted (ADR 0031, STAGE_7_PLAN 5.2 and 5.3): final, against released purchase orders of one
+/// supplier at <see cref="WarehouseId"/>. From 7q2 Inventory posts one <c>RECEIPT_PO</c> movement per line (keyed by
+/// <see cref="GoodsReceiptPostedLine.ReceiptLineId"/>) and lowers its expected receipts, gated by each order's revision.
+/// Written to Procurement's outbox in the posting's transaction. Handled as <see cref="ActorId"/>.
+/// </summary>
+public sealed record GoodsReceiptPosted(
+    long GoodsReceiptId,
+    string Number,
+    int SupplierId,
+    short WarehouseId,
+    IReadOnlyList<GoodsReceiptPostedLine> Lines,
+    IReadOnlyList<GoodsReceiptOrderRevision> Orders,
+    Guid ActorId,
+    DateTimeOffset PostedAt) : IntegrationEvent, IActedByUser;
