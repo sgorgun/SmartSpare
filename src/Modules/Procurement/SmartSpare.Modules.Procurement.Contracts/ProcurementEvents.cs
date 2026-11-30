@@ -62,18 +62,24 @@ public sealed record PurchaseOrderCancelled(
     Guid ActorId,
     DateTimeOffset CancelledAt) : IntegrationEvent, IActedByUser;
 
-/// <summary>A received line of a posted goods receipt, with what is still open on its purchase-order line.</summary>
+/// <summary>A received line of a posted goods receipt: Inventory posts one <c>RECEIPT_PO</c> movement for it.</summary>
 public sealed record GoodsReceiptPostedLine(
-    long ReceiptLineId, long PurchaseOrderId, long PurchaseOrderLineId, long PartId, decimal Quantity, decimal UnitCost, decimal RemainingOpenQuantity);
+    long ReceiptLineId, long PurchaseOrderId, long PurchaseOrderLineId, long PartId, decimal Quantity, decimal UnitCost);
 
-/// <summary>A purchase order touched by a receipt and its revision after posting (STAGE_7_PLAN 14.14 item 5).</summary>
-public sealed record GoodsReceiptOrderRevision(long PurchaseOrderId, int Revision);
+/// <summary>
+/// A purchase order touched by a receipt, as it stands after posting: its revision, expected arrival and every line still
+/// open (none once received). Inventory applies it like a release, only if the revision is newer than the last event it
+/// handled for the order (STAGE_7_PLAN 14.14 item 5), so a receipt that overtakes the release keeps the order right.
+/// </summary>
+public sealed record GoodsReceiptOrderState(
+    long PurchaseOrderId, string Number, int Revision, DateOnly? ExpectedArrivalDate, IReadOnlyList<PurchaseOrderOpenLine> OpenLines);
 
 /// <summary>
 /// A goods receipt was posted (ADR 0031, STAGE_7_PLAN 5.2 and 5.3): final, against released purchase orders of one
 /// supplier at <see cref="WarehouseId"/>. From 7q2 Inventory posts one <c>RECEIPT_PO</c> movement per line (keyed by
-/// <see cref="GoodsReceiptPostedLine.ReceiptLineId"/>) and lowers its expected receipts, gated by each order's revision.
-/// Written to Procurement's outbox in the posting's transaction. Handled as <see cref="ActorId"/>.
+/// <see cref="GoodsReceiptPostedLine.ReceiptLineId"/>) and replaces its expected receipts of each order with
+/// <see cref="Orders"/>, gated by the order revision. Written to Procurement's outbox in the posting's transaction.
+/// Handled as <see cref="ActorId"/>.
 /// </summary>
 public sealed record GoodsReceiptPosted(
     long GoodsReceiptId,
@@ -81,6 +87,6 @@ public sealed record GoodsReceiptPosted(
     int SupplierId,
     short WarehouseId,
     IReadOnlyList<GoodsReceiptPostedLine> Lines,
-    IReadOnlyList<GoodsReceiptOrderRevision> Orders,
+    IReadOnlyList<GoodsReceiptOrderState> Orders,
     Guid ActorId,
     DateTimeOffset PostedAt) : IntegrationEvent, IActedByUser;

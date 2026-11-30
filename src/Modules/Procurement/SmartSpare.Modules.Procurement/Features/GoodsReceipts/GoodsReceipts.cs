@@ -69,12 +69,13 @@ internal sealed class GoodsReceiptCommandHandler(
                 r.Lines.Select(l => new PostedReceiptLine(l.Id, l.PurchaseOrderId, l.PurchaseOrderLineId, l.PartId, l.Quantity, l.UnitCost)).ToList()))
             .SingleAsync(cancellationToken).ConfigureAwait(false);
         var orderIds = receipt.Lines.Select(l => l.PurchaseOrderId).Distinct().ToList();
-        var lineIds = receipt.Lines.Select(l => l.PurchaseOrderLineId).ToList();
-        var open = await db.Set<PurchaseOrderLine>().AsNoTracking().Where(l => lineIds.Contains(l.Id))
-            .ToDictionaryAsync(l => l.Id, l => l.Quantity - l.ReceivedQty, cancellationToken).ConfigureAwait(false);
-        var revisions = await db.Set<PurchaseOrder>().AsNoTracking().Where(o => orderIds.Contains(o.Id))
-            .Select(o => new GoodsReceiptOrderRevision(o.Id, o.Revision)).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return GoodsReceiptEvents.Posted(receipt, open, revisions, user.UserId ?? Guid.Empty, clock.GetUtcNow());
+        var orders = await db.Set<PurchaseOrder>().AsNoTracking().Where(o => orderIds.Contains(o.Id))
+            .Select(o => new { o.Id, o.Number, o.Revision, o.ExpectedArrivalDate }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var lines = await db.Set<PurchaseOrderLine>().AsNoTracking().Where(l => orderIds.Contains(l.PurchaseOrderId))
+            .Select(l => new { l.Id, l.PurchaseOrderId, l.PartId, l.Quantity, l.ReceivedQty }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var states = orders.Select(o => new OrderAfterReceipt(o.Id, o.Number, o.Revision, o.ExpectedArrivalDate,
+            [.. lines.Where(l => l.PurchaseOrderId == o.Id).Select(l => new OrderLineAfterReceipt(l.Id, l.PartId, l.Quantity, l.ReceivedQty))])).ToList();
+        return GoodsReceiptEvents.Posted(receipt, states, user.UserId ?? Guid.Empty, clock.GetUtcNow());
     }
 }
 
@@ -84,19 +85,29 @@ internal sealed record PostedReceipt(long Id, string Number, int SupplierId, sho
 /// <summary>A posted receipt line as the database wrote it.</summary>
 internal sealed record PostedReceiptLine(long Id, long PurchaseOrderId, long PurchaseOrderLineId, long PartId, decimal Quantity, decimal UnitCost);
 
-/// <summary>The event of a posted receipt (ADR 0031 decision 6), built from the receipt as the database wrote it.</summary>
+/// <summary>An order touched by a receipt, as the database left it.</summary>
+internal sealed record OrderAfterReceipt(long Id, string Number, int Revision, DateOnly? ExpectedArrivalDate, IReadOnlyList<OrderLineAfterReceipt> Lines);
+
+/// <summary>A line of such an order.</summary>
+internal sealed record OrderLineAfterReceipt(long Id, long PartId, decimal Quantity, decimal ReceivedQty);
+
+/// <summary>
+/// The event of a posted receipt (ADR 0031 decision 6), built from the receipt and its orders as the database left them:
+/// each received line, and each order's full open state (revision, expected arrival, every line still open), so Inventory
+/// can apply it like a release whatever order the events arrive in.
+/// </summary>
 internal static class GoodsReceiptEvents
 {
-    public static GoodsReceiptPosted Posted(
-        PostedReceipt receipt, IReadOnlyDictionary<long, decimal> openByOrderLine, IReadOnlyList<GoodsReceiptOrderRevision> orders, Guid actorId, DateTimeOffset at)
+    public static GoodsReceiptPosted Posted(PostedReceipt receipt, IReadOnlyList<OrderAfterReceipt> orders, Guid actorId, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(receipt);
-        ArgumentNullException.ThrowIfNull(openByOrderLine);
+        ArgumentNullException.ThrowIfNull(orders);
         return new GoodsReceiptPosted(
             receipt.Id, receipt.Number, receipt.SupplierId, receipt.WarehouseId,
-            [.. receipt.Lines.OrderBy(l => l.Id).Select(l => new GoodsReceiptPostedLine(
-                l.Id, l.PurchaseOrderId, l.PurchaseOrderLineId, l.PartId, l.Quantity, l.UnitCost, openByOrderLine.GetValueOrDefault(l.PurchaseOrderLineId)))],
-            [.. orders.OrderBy(o => o.PurchaseOrderId)],
+            [.. receipt.Lines.OrderBy(l => l.Id).Select(l => new GoodsReceiptPostedLine(l.Id, l.PurchaseOrderId, l.PurchaseOrderLineId, l.PartId, l.Quantity, l.UnitCost))],
+            [.. orders.OrderBy(o => o.Id).Select(o => new GoodsReceiptOrderState(o.Id, o.Number, o.Revision, o.ExpectedArrivalDate,
+                [.. o.Lines.Where(l => l.Quantity > l.ReceivedQty).OrderBy(l => l.PartId)
+                    .Select(l => new PurchaseOrderOpenLine(l.Id, l.PartId, l.Quantity - l.ReceivedQty))]))],
             actorId, at)
         {
             OccurredAt = at,
