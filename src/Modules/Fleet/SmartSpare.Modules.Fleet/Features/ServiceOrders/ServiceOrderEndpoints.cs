@@ -96,15 +96,28 @@ internal sealed class CreateServiceOrderCommandHandler(
         }
         else
         {
-            var lines = request.Lines!;
+            // A repair of service works (STAGE_7_PLAN 4.3 item 4, PR 7m3a): its lines are the works' kits unless it gives its own.
+            IReadOnlyList<int> workIds = request.ServiceWorkIds ?? [];
+            var works = workIds.Count == 0 ? [] : await store.ServiceWorksAsync(workIds, cancellationToken).ConfigureAwait(false);
+            if (workIds.Count > 0)
+            {
+                var machineBrand = await store.BrandOfModelAsync(machine.ModelId, cancellationToken).ConfigureAwait(false);
+                if (RepairWorks.Check(workIds, works, machine.ModelId, machineBrand) is { } refused)
+                {
+                    return refused;
+                }
+            }
+
+            IReadOnlyList<ServiceOrderLineDraft> lines = request.Lines is { Count: > 0 } given
+                ? [.. given.Select(l => new ServiceOrderLineDraft(l.PartId, l.Quantity))]
+                : RepairWorks.Kit(works);
             var active = await store.ActivePartsAsync([.. lines.Select(l => l.PartId)], cancellationToken).ConfigureAwait(false);
             if (lines.Any(l => !active.Contains(l.PartId)))
             {
                 return FleetErrors.UnknownPart;
             }
 
-            var repair = ServiceOrder.DraftRepair(machine.Id, machine.HomeWarehouseId, machine.CurrentEngineHours, user.UserId ?? Guid.Empty,
-                [.. lines.Select(l => new ServiceOrderLineDraft(l.PartId, l.Quantity))]);
+            var repair = ServiceOrder.DraftRepair(machine.Id, machine.HomeWarehouseId, machine.CurrentEngineHours, user.UserId ?? Guid.Empty, lines);
             if (repair.IsFailure)
             {
                 return repair.Error;
@@ -113,6 +126,11 @@ internal sealed class CreateServiceOrderCommandHandler(
             store.Add(repair.Value);
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             orderId = repair.Value.Id;
+            if (works.Count > 0)
+            {
+                store.AddWorks(orderId, works);
+                await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
 
         var order = await store.ReadAsync(orderId, cancellationToken).ConfigureAwait(false);
@@ -374,8 +392,11 @@ internal static class ServiceOrderEndpoints
             .WithDescription(
                 "With maintenancePlanId: a planned service of a plan of the machine's model, drafted by fleet.create_service_order_draft "
                 + "at the plan's next engine-hour threshold (the due calculation), with the plan's kit; a plan that already has an open "
-                + "order is a 409 (Fleet.ServiceOrderExists). With lines: an unplanned repair with parts from Fleet's catalogue copy "
-                + "(422 Fleet.UnknownPart otherwise). Either way the order starts as a draft whose kit Inventory reserves right after "
+                + "order is a 409 (Fleet.ServiceOrderExists). With serviceWorkIds and/or lines: an unplanned repair. Its works must exist "
+                + "(404 Fleet.ServiceWorkNotFound), be active (422 SS500) and apply to the machine's model or brand, or to any machine "
+                + "(422 Fleet.ServiceWorkNotApplicable); the order keeps them with today's norm hours, and without lines its kit is the "
+                + "sum of their standard kits (STAGE_7_PLAN 4.3). Parts come from Fleet's catalogue copy (422 Fleet.UnknownPart "
+                + "otherwise). Either way the order starts as a draft whose kit Inventory reserves right after "
                 + "(kitStatus reserving). A machine whose home hub is archived in Inventory gets no new order (422 SS500, checked "
                 + "against Fleet's warehouse copy and again by the database). Permission Fleet.ServiceOrder.Create, the roles of "
                 + "fleet.create_service_order_draft.")
@@ -389,7 +410,7 @@ internal static class ServiceOrderEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithRequestExample(new CreateServiceOrderRequest(501, MaintenancePlanId: 22))
             .WithResponseExample(StatusCodes.Status201Created, FleetExamples.ServiceOrderDetails)
-            .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem("Order", "Give either a maintenance plan or the parts of a repair, not both."))
+            .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem("Order", "Give either a maintenance plan or the works or parts of a repair, not both."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, FleetExamples.Unauthorized)
             .WithResponseExample(StatusCodes.Status403Forbidden, FleetExamples.Forbidden)
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(FleetErrors.MachineNotFound))

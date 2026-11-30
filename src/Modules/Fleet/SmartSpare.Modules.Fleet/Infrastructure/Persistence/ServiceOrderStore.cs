@@ -34,6 +34,18 @@ internal sealed class ServiceOrderStore(FleetDbContext db)
     public Task<bool> HubArchivedAsync(short warehouseId, CancellationToken cancellationToken) =>
         db.Set<WarehouseSnapshot>().AnyAsync(w => w.WarehouseId == warehouseId && w.IsArchived, cancellationToken);
 
+    /// <summary>The service works among <paramref name="ids"/>, each with its standard kit (PR 7m3a).</summary>
+    public async Task<IReadOnlyList<ServiceWork>> ServiceWorksAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken) =>
+        await db.Set<ServiceWork>().AsNoTracking().Where(w => ids.Contains(w.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The brand of a machine model, for the scope of service works.</summary>
+    public Task<short> BrandOfModelAsync(int modelId, CancellationToken cancellationToken) =>
+        db.Set<MachineModel>().AsNoTracking().Where(m => m.Id == modelId).Select(m => m.BrandId).SingleAsync(cancellationToken);
+
+    /// <summary>Records the works of a repair with their norm hours of today (<c>fleet.service_order_work</c>).</summary>
+    public void AddWorks(long orderId, IEnumerable<ServiceWork> works) =>
+        db.AddRange(works.Select(w => new ServiceOrderWork { ServiceOrderId = orderId, ServiceWorkId = w.Id, NormHours = w.NormHours }));
+
     /// <summary>The ids among <paramref name="partIds"/> that are active parts of Fleet's catalogue copy.</summary>
     public async Task<IReadOnlySet<long>> ActivePartsAsync(IReadOnlyCollection<long> partIds, CancellationToken cancellationToken) =>
         (await db.Set<PartSnapshot>().AsNoTracking().Where(p => partIds.Contains(p.PartId) && p.IsActive).Select(p => p.PartId)

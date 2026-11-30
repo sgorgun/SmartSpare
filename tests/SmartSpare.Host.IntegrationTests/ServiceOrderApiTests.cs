@@ -88,6 +88,54 @@ public sealed class ServiceOrderApiTests(IdentityDatabaseFixture database) : IAs
         (await Problem.ReadAsync(foreign)).Code.ShouldBe("Fleet.MaintenancePlanNotFound");
     }
 
+    /// <summary>STAGE_7_PLAN 4.3 item 4 (PR 7m3a): a repair of service works takes their summed kits and keeps them with their norm hours.</summary>
+    [Fact]
+    public async Task A_repair_of_service_works_takes_their_kits_and_refuses_foreign_archived_or_missing_works()
+    {
+        var model = await _seed.ModelAsync();
+        var machine = await _seed.MachineAsync(model, "W", (-10, 440));
+        var any = await WorkAsync("A", 1.25m, null, null, _seed.KitPartId, 1);
+        var forModel = await WorkAsync("M", 0.75m, model, null, _seed.KitPartId, 2);
+        var foreign = await WorkAsync("F", 1.00m, null, await database.ScalarAsync<short>("SELECT id FROM catalog.brand WHERE code = 'CLAAS'"), null, 0);
+        var archived = await WorkAsync("X", 1.00m, null, null, null, 0);
+        await database.ExecuteAsync("UPDATE fleet.service_work SET is_archived = true, archived_at = now() WHERE id = @id", ("id", archived));
+
+        using var repair = await PostAsync("/api/v1/fleet/service-orders", new CreateServiceOrderRequest(machine, ServiceWorkIds: [any, forModel]), Engineer);
+
+        repair.StatusCode.ShouldBe(HttpStatusCode.Created, await repair.Content.ReadAsStringAsync(Ct));
+        var created = (await repair.Content.ReadFromJsonAsync<ServiceOrderDetails>(Ct))!;
+        created.Lines.ShouldHaveSingleItem().QtyRequired.ShouldBe(3, "the two kits summed");
+        created.Works.ShouldNotBeNull().Select(w => (w.ServiceWorkId, w.NormHours)).OrderBy(w => w.ServiceWorkId)
+            .ShouldBe(new[] { (any, 1.25m), (forModel, 0.75m) }.OrderBy(w => w.Item1));
+        created.Order.TotalNormHours.ShouldBe(2.00m);
+
+        foreach (var (works, status, code) in new (int[], HttpStatusCode, string)[]
+                 {
+                     ([foreign], HttpStatusCode.UnprocessableEntity, "Fleet.ServiceWorkNotApplicable"),
+                     ([archived], HttpStatusCode.UnprocessableEntity, "SS500"),
+                     ([999_999], HttpStatusCode.NotFound, "Fleet.ServiceWorkNotFound"),
+                 })
+        {
+            using var refused = await PostAsync("/api/v1/fleet/service-orders", new CreateServiceOrderRequest(machine, ServiceWorkIds: works), Engineer);
+            refused.StatusCode.ShouldBe(status, code);
+            (await Problem.ReadAsync(refused)).Code.ShouldBe(code);
+        }
+    }
+
+    private async Task<int> WorkAsync(string suffix, decimal normHours, int? model, short? brand, long? part, decimal quantity)
+    {
+        var id = await database.ScalarAsync<int>(
+            "INSERT INTO fleet.service_work (code, name, norm_hours, model_id, brand_id) VALUES (@code, @name, @hours, @model, @brand) RETURNING id",
+            ("code", $"{_tag}-{suffix}"), ("name", $"Work {_tag} {suffix}"), ("hours", normHours),
+            ("model", (object?)model ?? DBNull.Value), ("brand", (object?)brand ?? DBNull.Value));
+        if (part is { } p)
+        {
+            await database.ExecuteAsync("INSERT INTO fleet.service_work_part (service_work_id, part_id, quantity) VALUES (@w, @p, @q)", ("w", id), ("p", p), ("q", quantity));
+        }
+
+        return id;
+    }
+
     [Fact]
     public async Task A_repair_takes_parts_from_the_catalogue_copy_and_refuses_unknown_ones()
     {

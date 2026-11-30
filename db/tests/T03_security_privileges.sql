@@ -441,6 +441,28 @@ SELECT pg_temp.expect_error_containing(
 SELECT pg_temp.expect_error($$INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity) VALUES (1, 1, 1)$$, '42501',
                             'PR 7m2: plans stay reference data; the API login cannot write the plan kit view');
 
+-- PR 7m3a: a repair's works keep the API's rules in the database (RepairWorks).
+RESET ROLE;
+CREATE TEMP TABLE t03_order ON COMMIT DROP AS
+SELECT so.id, mm.brand_id FROM fleet.service_order so JOIN fleet.machine m ON m.id = so.machine_id JOIN fleet.machine_model mm ON mm.id = m.model_id
+WHERE so.status = 'draft' ORDER BY so.id LIMIT 1;
+GRANT SELECT ON t03_order TO PUBLIC;
+INSERT INTO fleet.service_work (code, name, norm_hours, is_archived, archived_at) VALUES ('T03-ARCH', 'T03 archived work', 1.00, true, now());
+INSERT INTO fleet.service_work (code, name, norm_hours, brand_id)
+SELECT 'T03-FOREIGN', 'T03 work of another brand', 1.00, min(b.id) FROM catalog.brand b WHERE b.id <> (SELECT brand_id FROM t03_order) AND NOT b.is_archived;
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+                              SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'T03-ARCH'$$,
+                            'SS500', 'PR 7m3a: an archived service work cannot join an order, in the database too');
+SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+                              SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'T03-FOREIGN'$$,
+                            'SS500', 'PR 7m3a: a service work for another brand than the machine''s cannot join its order, in the database too');
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error($$INSERT INTO fleet.service_order_work (service_order_id, service_work_id, norm_hours)
+                              SELECT (SELECT id FROM t03_order), id, 1 FROM fleet.service_work WHERE code = 'INSP-PRESEASON'$$,
+                            'SS301', 'PR 7m3a: recording an order''s works needs Fleet.ServiceOrder.Create in the database');
+
 -- #232: every catalogue write is checked in the database too (util.trg_require_write_permission), whoever bypasses the
 -- endpoint. A warehouse keeper holds none of these permissions; each statement touches one real row.
 SELECT pg_temp.act_as('egle.stankeviciute');
