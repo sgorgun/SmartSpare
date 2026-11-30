@@ -135,10 +135,14 @@ else
         <MudItem xs="12" md="6">
             <div class="d-flex align-center mb-2">
                 <MudText Typo="Typo.h6" HtmlTag="h3" Class="mr-auto">@Text["Machine.Orders"]</MudText>
-                <AuthorizeView Policy="@Permissions.Fleet.ServiceOrder.Create">
-                    <MudButton Href="@NewOrderHref(machine.Id)" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                               Class="touch-target" data-testid="machine-new-order">@Text["Orders.New"]</MudButton>
-                </AuthorizeView>
+                @* STAGE_7_PLAN 14.11 (PR 7n2b): a decommissioned machine takes no service orders (SS102), so none is offered. *@
+                @if (machine.MachineStatus != MachineStatuses.Decommissioned)
+                {
+                    <AuthorizeView Policy="@Permissions.Fleet.ServiceOrder.Create">
+                        <MudButton Href="@NewOrderHref(machine.Id)" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                                   Class="touch-target" data-testid="machine-new-order">@Text["Orders.New"]</MudButton>
+                    </AuthorizeView>
+                }
             </div>
             @if (_orders.Count == 0)
             {

@@ -1305,6 +1305,12 @@
   <data name="NewOrder.AlreadyOrdered" xml:space="preserve">
     <value>already ordered</value>
   </data>
+  <data name="NewOrder.MachineHelp" xml:space="preserve">
+    <value>Decommissioned machines are not listed: they take no service orders.</value>
+  </data>
+  <data name="NewOrder.MachineDecommissioned" xml:space="preserve">
+    <value>This machine is decommissioned and takes no service orders. Restore it first.</value>
+  </data>
   <data name="NewOrder.Part" xml:space="preserve">
     <value>Part (search by number or name)</value>
   </data>
