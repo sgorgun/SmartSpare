@@ -47,9 +47,9 @@ internal sealed class GoodsReceiptReader(ProcurementDbContext db)
     public async Task<Result<PagedResponse<GoodsReceiptSummary>>> Handle(ListGoodsReceiptsQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (query.Page < 1 || query.PageSize is < 1 or > CatalogLimits.MaxPageSize)
+        if (GoodsReceiptRules.CheckPage(query.Page, query.PageSize) is { } refused)
         {
-            return CatalogErrors.InvalidPaging;
+            return refused;
         }
 
         var receipts = db.Set<GoodsReceipt>().AsNoTracking()
@@ -65,12 +65,13 @@ internal sealed class GoodsReceiptReader(ProcurementDbContext db)
     public async Task<Result<IReadOnlyList<ReceivableOrderLine>>> Handle(ListReceivableLinesQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        var receivable = GoodsReceiptRules.ReceivableStatuses();
         var lines = await (from l in db.Set<PurchaseOrderLine>().AsNoTracking()
                            join o in db.Set<PurchaseOrder>() on l.PurchaseOrderId equals o.Id
                            join p in db.Set<PartSnapshot>() on l.PartId equals p.PartId into parts
                            from p in parts.DefaultIfEmpty()
                            where o.SupplierId == query.SupplierId && o.WarehouseId == query.WarehouseId
-                                 && (o.Status == PoStatus.Approved || o.Status == PoStatus.Exported || o.Status == PoStatus.PartiallyReceived)
+                                 && receivable.Contains(o.Status)
                                  && l.ReceivedQty < l.Quantity
                            orderby o.ExpectedArrivalDate, o.Id, l.Id
                            select new ReceivableOrderLine(

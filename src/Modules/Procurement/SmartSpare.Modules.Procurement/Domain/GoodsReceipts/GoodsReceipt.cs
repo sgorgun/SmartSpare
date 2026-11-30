@@ -1,6 +1,7 @@
 using System.Globalization;
 using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Procurement.Domain.GoodsReceipts;
 
@@ -100,6 +101,16 @@ internal static class GoodsReceiptRules
 
     /// <summary>Whether an order may be received at all (ADR 0031 decision 2).</summary>
     public static bool Receivable(PoStatus status) => status is PoStatus.Approved or PoStatus.Exported or PoStatus.PartiallyReceived;
+
+    /// <summary>The statuses <see cref="Receivable"/> accepts, for the receivable-lines read to filter by.</summary>
+    public static List<PoStatus> ReceivableStatuses() => [.. Enum.GetValues<PoStatus>().Where(Receivable)];
+
+    /// <summary>The largest page of the receipt list; the API's <c>CatalogLimits.MaxPageSize</c> (a unit test ties them).</summary>
+    public const int MaxPageSize = 100;
+
+    /// <summary>The page bounds of the receipt list: a page from 1 and 1 to 100 receipts on it.</summary>
+    public static Error? CheckPage(int page, int pageSize) =>
+        page < 1 || pageSize is < 1 or > MaxPageSize ? CatalogErrors.InvalidPaging : null;
 
     /// <summary>The status of an order after a receipt: received once every line is complete (ADR 0031 decision 4).</summary>
     public static PoStatus StatusAfter(IEnumerable<(decimal Quantity, decimal ReceivedQty)> lines) =>
