@@ -34,7 +34,7 @@ public sealed class UserPagesTests : ClientTestContext
         page.FindAll("[data-testid=show-permissions]")[0].TextContent.ShouldContain("Permissions (2)");
         page.FindAll("[data-testid=show-permissions]")[0].Click();
 
-        var lines = page.Find("[data-testid=user-permissions]").QuerySelectorAll("li").Select(li => li.TextContent).ToList();
+        var lines = page.WaitForElement("[data-testid=user-permissions]").QuerySelectorAll("li").Select(li => li.TextContent).ToList();
         lines.ShouldBe(
         [
             $"{Permissions.Inventory.Stock.Adjust} ← Warehouse keeper ← position Warehouse keeper",
