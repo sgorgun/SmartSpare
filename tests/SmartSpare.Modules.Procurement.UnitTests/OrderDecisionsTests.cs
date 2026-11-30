@@ -323,6 +323,39 @@ public sealed class OrderDecisionsTests
         NewOrderReferences.Check(supplier, new ChosenReference("warehouse", "ARC", true)).Error.Description.ShouldBe("The warehouse ARC is archived and cannot be chosen.");
     }
 
+    [Fact]
+    public void The_author_is_told_why_approve_is_missing_in_the_words_of_the_refusal()
+    {
+        var authorApprover = new ActorFacts(Author, Set(OrderDecisions.ApprovePermission, OrderDecisions.ApproveAnyBrandPermission), new HashSet<short> { Jd });
+        var authorPlanner = new ActorFacts(Author, Set(OrderDecisions.CreatePermission), new HashSet<short>());
+
+        var reason = OrderDecisions.ApproveBlockedBy(Pending(Jd), authorApprover, "PO-2026-000412");
+
+        reason.ShouldBe(OrderDecisions.CheckApprove(Pending(Jd), authorApprover, "PO-2026-000412")!.Description);
+        reason.ShouldBe("Four-eyes rule: purchase order PO-2026-000412 must be approved by someone other than its author.");
+        OrderDecisions.ApproveBlockedBy(Pending(Jd), authorPlanner, "PO-2026-000412").ShouldBe(reason, "no right lets an author approve");
+        OrderDecisions.Allowed(Pending(Jd), authorApprover, "PO-2026-000412").ShouldNotContain(OrderActions.Approve);
+    }
+
+    [Fact]
+    public void An_approver_outside_the_brands_of_the_lines_is_told_so()
+    {
+        OrderDecisions.ApproveBlockedBy(Pending(Jd, Claas), JdManager, "PO-1").ShouldBe(OrderDecisions.OutOfBrandScope.Description);
+        OrderDecisions.ApproveBlockedBy(Pending(Jd, Claas), Sponsor, "PO-1").ShouldBeNull("any brand passes every order");
+        OrderDecisions.ApproveBlockedBy(Pending(Jd), JdManager, "PO-1").ShouldBeNull("the approver may approve, so nothing blocks it");
+    }
+
+    [Fact]
+    public void Nothing_blocks_approve_on_an_order_that_does_not_wait_for_it_or_for_a_non_approver()
+    {
+        var viewer = new ActorFacts(Other, Set(), new HashSet<short> { Jd });
+
+        OrderDecisions.ApproveBlockedBy(Pending(Jd, Claas), viewer, "PO-1").ShouldBeNull("not an approver: no sentence to explain");
+        OrderDecisions.ApproveBlockedBy(Pending(Jd) with { Status = PoStatus.Draft }, JdManager with { UserId = Author }, "PO-1").ShouldBeNull();
+        OrderDecisions.ApproveBlockedBy(Pending(Jd) with { Status = PoStatus.Approved, ApprovalRequired = false }, JdManager with { UserId = Author }, "PO-1")
+            .ShouldBeNull("a release below the threshold is not an approval");
+    }
+
     private static OrderFacts Pending(params short[] brands) =>
         new(PoStatus.PendingApproval, true, Author, false, brands.ToHashSet());
 

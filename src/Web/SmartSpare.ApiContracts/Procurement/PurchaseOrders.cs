@@ -98,7 +98,8 @@ public sealed record PurchaseOrderDetails(
     [property: Description("Why it is urgent, if it is.")] string? UrgentReason,
     [property: Description("The lines.")] IReadOnlyList<PurchaseOrderLineResponse> Lines,
     [property: Description("The steps the current user may take now (OrderActions): editLines, refreshPrices, submit, approve, returnToDraft, export, cancel.")] IReadOnlyList<string>? AllowedActions = null,
-    [property: Description("Lines whose supplier price in effect now differs from the line's price, shown with both prices (ADR 0030); only for an order not yet released.")] IReadOnlyList<PurchaseOrderPriceChange>? PriceChanges = null);
+    [property: Description("Lines whose supplier price in effect now differs from the line's price, shown with both prices (ADR 0030); only for an order not yet released.")] IReadOnlyList<PurchaseOrderPriceChange>? PriceChanges = null,
+    [property: Description("Why approve is not offered on an order waiting for approval, in the words of the refusal: the four-eyes sentence (SS301) for its author, or the brand-scope sentence for an approver whose brands do not cover every line; null otherwise.")] string? ApproveBlockedBy = null);
 
 /// <summary>A line whose supplier price changed since the line was created (ADR 0030 amendment 1).</summary>
 [Description("A line whose supplier price in effect now differs from its own price.")]

@@ -106,6 +106,31 @@ internal static class OrderDecisions
         return order.CreatedBy == actor.UserId ? FourEyes(number) : null;
     }
 
+    /// <summary>
+    /// Why "Approve" is not offered on an order waiting for approval (<c>approveBlockedBy</c>, PR 7r1), in the words of the
+    /// refusal the step would get: the four-eyes sentence (SS301) for the author, whatever their permissions, because no
+    /// right lets an author approve; the brand-scope sentence for an approver whose brands do not cover every line. Null
+    /// when the order does not wait for approval, when the user may approve it, or when the user is no approver at all.
+    /// </summary>
+    public static string? ApproveBlockedBy(OrderFacts order, ActorFacts actor, string number)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentNullException.ThrowIfNull(actor);
+        if (order.Status != PoStatus.PendingApproval || order.ApprovalRequired != true)
+        {
+            return null;
+        }
+
+        if (order.CreatedBy == actor.UserId)
+        {
+            return FourEyes(number).Description;
+        }
+
+        return actor.Holds(ApprovePermission) && !InBrandScope(actor, ApproveAnyBrandPermission, order.BrandIds)
+            ? OutOfBrandScope.Description
+            : null;
+    }
+
     /// <summary>Returning to draft (14.12 item 5): an approver within scope, from pending approval or approved before export.</summary>
     public static Error? CheckReturnToDraft(OrderFacts order, ActorFacts actor)
     {
