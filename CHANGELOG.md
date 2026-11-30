@@ -46,6 +46,12 @@ API changes an existing client must follow; each merge until the API expert revi
     closes the remaining quantities and keeps what was received; a received or cancelled order is refused (SS300). The
     old refusal of any order with receipts is gone.
   - `procurement.purchase_order.revision` is new. A trigger raises it on every status change, and writes never set it.
+
+- **In-transit purchases come from Inventory's expected receipts** (PR 7p2, MODULE_MAPPING X13).
+  - `inventory.fn_in_transit_qty`, `inventory.v_in_transit` and `v_stock_overview` read `inventory.expected_receipt`, no
+    longer `procurement.purchase_order`. A SQL writer that releases an order directly must call
+    `inventory.apply_purchase_order_released` as the consumer does, or the order is not in transit.
+  - A hub with open expected receipts cannot be archived (SS501, "N open purchase order(s) expected here").
   - Lines change only in a draft (SS300, formerly also while pending approval). The SS300, SS400, SS401 and SS402
     messages are the API's sentences; SS400 names the nearest valid quantity in the message instead of the hint.
   - Existing orders were backfilled: one an author approved at or below EUR 5,000 became an automatic release, and any

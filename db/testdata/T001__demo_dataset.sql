@@ -1059,6 +1059,15 @@ INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, des
 SELECT p.id, b.code, p.oem_part_number, p.description, NOT p.is_archived, 'epoch'
 FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id ON CONFLICT (part_id) DO NOTHING;
 
+-- Inventory's expected receipts (X13, PR 7p2), as if every PurchaseOrderReleased had been delivered: the purchase orders
+-- above were released by SQL, so their events never reached Inventory. Same function and revision as the consumer.
+SELECT inventory.apply_purchase_order_released(now(), po.id, po.number, po.supplier_id, po.warehouse_id, po.expected_arrival_date,
+                                               po.revision, array_agg(l.id ORDER BY l.part_id), array_agg(l.part_id ORDER BY l.part_id),
+                                               array_agg(l.quantity - l.received_qty ORDER BY l.part_id))
+FROM procurement.purchase_order po JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id
+WHERE po.status IN ('approved', 'exported', 'partially_received')
+GROUP BY po.id;
+
 -- Service works (STAGE_7_PLAN 3.5, PR 7m1): a pre-season inspection for any machine, and an engine oil change for every
 -- CLAAS machine with its standard kit from Fleet's part copy. The maintenance plans' works follow in 7m2.
 INSERT INTO fleet.service_work (code, name, norm_hours, model_id, brand_id) VALUES
@@ -1103,6 +1112,7 @@ UNION ALL SELECT 'warehouse_parts (series)', count(*) FROM inventory.warehouse_p
 UNION ALL SELECT 'stock movements', count(*) FROM inventory.stock_movement
 UNION ALL SELECT 'fleet part snapshots', count(*) FROM fleet.part_snapshot
 UNION ALL SELECT 'procurement part snapshots', count(*) FROM procurement.part_snapshot
+UNION ALL SELECT 'expected receipts', count(*) FROM inventory.expected_receipt
 UNION ALL SELECT 'machines', count(*) FROM fleet.machine
 UNION ALL SELECT 'service works', count(*) FROM fleet.service_work
 UNION ALL SELECT 'engine-hour readings', count(*) FROM fleet.engine_hours_reading

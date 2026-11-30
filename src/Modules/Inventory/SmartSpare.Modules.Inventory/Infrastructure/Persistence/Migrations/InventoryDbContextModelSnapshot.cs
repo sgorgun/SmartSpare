@@ -2034,6 +2034,131 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ExpectedReceipt", b =>
+                {
+                    b.Property<long>("PurchaseOrderLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_line_id")
+                        .HasColumnOrder(0)
+                        .HasComment("procurement.purchase_order_line.id; no cross-module FK.");
+
+                    b.Property<DateOnly?>("ExpectedArrivalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_arrival_date")
+                        .HasColumnOrder(5)
+                        .HasComment("Expected arrival of the order.");
+
+                    b.Property<decimal>("OpenQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("open_qty")
+                        .HasColumnOrder(4)
+                        .HasComment("Ordered minus received, still to arrive.");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(3)
+                        .HasComment("catalog.part.id.");
+
+                    b.Property<long>("PurchaseOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_id")
+                        .HasColumnOrder(1)
+                        .HasComment("The order, inventory.expected_receipt_order.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(2)
+                        .HasComment("The receiving hub.");
+
+                    b.HasKey("PurchaseOrderLineId")
+                        .HasName("pk_expected_receipt");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .HasDatabaseName("ix_expected_receipt_order");
+
+                    b.HasIndex("WarehouseId", "PartId")
+                        .HasDatabaseName("ix_expected_receipt_hub_part");
+
+                    b.ToTable("expected_receipt", "inventory", t =>
+                        {
+                            t.HasComment("Open lines of released purchase orders by hub and part (X13). Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.");
+
+                            t.HasCheckConstraint("ck_expected_receipt_qty", "open_qty > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ExpectedReceiptOrder", b =>
+                {
+                    b.Property<long>("PurchaseOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_id")
+                        .HasColumnOrder(0)
+                        .HasComment("procurement.purchase_order.id; no cross-module FK.");
+
+                    b.Property<DateOnly?>("ExpectedArrivalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_arrival_date")
+                        .HasColumnOrder(4)
+                        .HasComment("Expected arrival of a released order.");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_open")
+                        .HasColumnOrder(5)
+                        .HasComment("TRUE = released and its receipts expected; FALSE = returned to draft or cancelled (a tombstone).");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number")
+                        .HasColumnOrder(1)
+                        .HasComment("The order number, PO-YYYY-NNNNNN.");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision")
+                        .HasColumnOrder(6)
+                        .HasComment("procurement.purchase_order.revision of the newest event handled; older events are ignored (14.14 item 5).");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(7)
+                        .HasComment("OccurredAt of the event that wrote the row.");
+
+                    b.Property<int?>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id")
+                        .HasColumnOrder(2)
+                        .HasComment("procurement.supplier.id of a released order; no cross-module FK.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.Property<short?>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(3)
+                        .HasComment("The receiving hub of a released order.");
+
+                    b.HasKey("PurchaseOrderId")
+                        .HasName("pk_expected_receipt_order");
+
+                    b.ToTable("expected_receipt_order", "inventory", t =>
+                        {
+                            t.HasComment("Read-only record of the purchase orders Inventory follows, fed by Procurement's events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.");
+
+                            t.HasCheckConstraint("ck_expected_receipt_order_open", "NOT is_open OR (warehouse_id IS NOT NULL AND supplier_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.FleetHubReference", b =>
                 {
                     b.Property<string>("RecordKind")
@@ -2665,6 +2790,30 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_demand_history_row_batch");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ExpectedReceipt", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Part", null)
+                        .WithMany()
+                        .HasForeignKey("PartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expected_receipt_part");
+
+                    b.HasOne("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ExpectedReceiptOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expected_receipt_order");
+
+                    b.HasOne("SmartSpare.Modules.Inventory.Domain.Catalog.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expected_receipt_warehouse");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ImportError", b =>

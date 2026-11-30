@@ -52,6 +52,13 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             "INSERT INTO procurement.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at) SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING");
         await database.ExecuteAsync(
             """
+            -- The released parts exist in the real catalogue too: Inventory's expected receipts refer to it (PR 7p2).
+            INSERT INTO catalog.part (id, brand_id, oem_part_number, description, category_id, uom_id, unit_cost)
+            OVERRIDING SYSTEM VALUE
+            SELECT x.id, b.id, @tag || x.suffix, x.description, c.id, u.id, 1
+            FROM (VALUES (@oil, '-OIL', 'Engine oil'), (@filter, '-FLT', 'Oil filter')) AS x (id, suffix, description),
+                 catalog.brand b, ref.part_category c, ref.unit_of_measure u
+            WHERE b.code = 'JD' AND c.code = 'OIL_FILTER' AND u.code = 'PCS';
             INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at) VALUES
                 (@oil, 'JD', @tag || '-OIL', 'Engine oil', true, now()),
                 (@filter, 'JD', @tag || '-FLT', 'Oil filter', true, now()),
@@ -82,6 +89,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         await database.ExecuteAsync(
             """
             -- Lines of released orders never change (trg_po_line_validate); the test's own rows go with it off for this transaction.
+            DELETE FROM inventory.expected_receipt_order WHERE purchase_order_id IN (SELECT id FROM procurement.purchase_order WHERE supplier_id IN (@s, @z));
             ALTER TABLE procurement.purchase_order_line DISABLE TRIGGER trg_po_line_validate;
             DELETE FROM procurement.purchase_order_line WHERE purchase_order_id IN (SELECT id FROM procurement.purchase_order WHERE supplier_id IN (@s, @z));
             ALTER TABLE procurement.purchase_order_line ENABLE TRIGGER trg_po_line_validate;
@@ -92,6 +100,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             DELETE FROM procurement.supplier_part WHERE supplier_id IN (@s, @z);
             DELETE FROM procurement.supplier WHERE id IN (@s, @z);
             DELETE FROM procurement.part_snapshot WHERE part_id IN (@oil, @filter, @inactive, @other);
+            DELETE FROM catalog.part WHERE id IN (@oil, @filter);
             """,
             ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered));
         await _host.DisposeAsync();
@@ -330,6 +339,27 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     }
 
     [Fact]
+    public async Task Inventory_expects_the_receipts_of_a_released_order_until_it_returns_to_draft()
+    {
+        // PR 7p2 (X13): the events travel through the outbox to Inventory's consumers, as in production.
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        var released = await SubmitAsync(draft.Order.Id);
+
+        await EventuallyAsync(() => database.ScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = @id AND warehouse_id = @hub AND part_id = @oil AND open_qty = 20)",
+            ("id", draft.Order.Id), ("hub", _hub), ("oil", _oil)), () => OutboxStateAsync(draft.Order.Id));
+        (await database.ScalarAsync<int>("SELECT revision FROM inventory.expected_receipt_order WHERE purchase_order_id = @id", ("id", draft.Order.Id)))
+            .ShouldBe(await database.ScalarAsync<int>("SELECT revision FROM procurement.purchase_order WHERE id = @id", ("id", draft.Order.Id)));
+
+        await StepAsync(draft.Order.Id, "return-to-draft", new PurchaseOrderReasonRequest("Add a line"), Sponsor, released.Order.Version);
+
+        await EventuallyAsync(() => database.ScalarAsync<bool>(
+            "SELECT NOT EXISTS (SELECT 1 FROM inventory.expected_receipt WHERE purchase_order_id = @id)"
+            + " AND (SELECT NOT is_open FROM inventory.expected_receipt_order WHERE purchase_order_id = @id)",
+            ("id", draft.Order.Id)));
+    }
+
+    [Fact]
     public async Task Received_goods_are_never_undone_but_a_partially_received_order_can_be_cancelled()
     {
         var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 40)]));
@@ -356,6 +386,28 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         cancelled.Lines.Single().ReceivedQty.ShouldBe(20, "what was received stays received");
         (await EventsAsync(draft.Order.Id)).ShouldBe("PurchaseOrderReleased 40, PurchaseOrderCancelled");
         (await RevisionsInOrderAsync(draft.Order.Id)).ShouldBeTrue();
+    }
+
+    private Task<string> OutboxStateAsync(long id) =>
+        database.ScalarAsync<string>(
+            "SELECT coalesce(string_agg(type || ' processed=' || coalesce(processed_at::text, '-') || ' attempts=' || attempts || ' error=' || coalesce(error, '-'), ' | '), 'no outbox row')"
+            + " FROM procurement.outbox_message WHERE (payload ->> 'purchaseOrderId')::bigint = @id",
+            ("id", id));
+
+    /// <summary>The single host delivers through the outbox dispatcher's polling interval; waits up to 30 s.</summary>
+    private static async Task EventuallyAsync(Func<Task<bool>> condition, Func<Task<string>>? diagnose = null)
+    {
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            if (await condition())
+            {
+                return;
+            }
+
+            await Task.Delay(500, Ct);
+        }
+
+        (await condition()).ShouldBeTrue("the event reached Inventory within 30 s" + (diagnose is null ? string.Empty : ": " + await diagnose()));
     }
 
     /// <summary>The order's events in the outbox in revision order: the type and, for a release, the first line's open quantity.</summary>
