@@ -713,18 +713,11 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(2)
                         .HasComment("Quantity of the part in the service kit.");
 
-                    b.HasKey("MaintenancePlanId", "PartId")
-                        .HasName("pk_maintenance_plan_part");
+                    b.HasKey("MaintenancePlanId", "PartId");
 
-                    b.HasIndex("PartId")
-                        .HasDatabaseName("ix_maintenance_plan_part_part");
+                    b.ToTable((string)null);
 
-                    b.ToTable("maintenance_plan_part", "fleet", t =>
-                        {
-                            t.HasComment("Service kit / bill of materials of a maintenance plan (M:N plan <-> part with quantity).");
-
-                            t.HasCheckConstraint("ck_maintenance_plan_part_qty", "(quantity > (0)::numeric)");
-                        });
+                    b.ToView("maintenance_plan_part", "fleet");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWork", b =>
@@ -794,6 +787,13 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasColumnName("norm_hours")
                         .HasColumnOrder(3)
                         .HasComment("Norm hours of a mechanic.");
+
+                    b.Property<bool>("NormHoursReview")
+                        .HasColumnType("boolean")
+                        .HasColumnName("norm_hours_review")
+                        .HasColumnOrder(11)
+                        .HasDefaultValueSql("false")
+                        .HasComment("TRUE: the norm hours are a placeholder from the 7m2 data migration and need review; any save clears it.");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -1165,6 +1165,32 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.MaintenancePlanWork", b =>
+                {
+                    b.Property<int>("MaintenancePlanId")
+                        .HasColumnType("integer")
+                        .HasColumnName("maintenance_plan_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to fleet.maintenance_plan.");
+
+                    b.Property<int>("ServiceWorkId")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_work_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Reference to fleet.service_work.");
+
+                    b.HasKey("MaintenancePlanId", "ServiceWorkId")
+                        .HasName("pk_maintenance_plan_work");
+
+                    b.HasIndex("ServiceWorkId")
+                        .HasDatabaseName("ix_maintenance_plan_work_work");
+
+                    b.ToTable("maintenance_plan_work", "fleet", t =>
+                        {
+                            t.HasComment("The service works of a maintenance plan; the plan's kit is the sum of their kits (fleet.maintenance_plan_part).");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.PartSnapshot", b =>
                 {
                     b.Property<long>("PartId")
@@ -1260,6 +1286,40 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                     b.ToTable("operating_condition", "ref", t =>
                         {
                             t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.ServiceOrderWork", b =>
+                {
+                    b.Property<long>("ServiceOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("service_order_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to fleet.service_order.");
+
+                    b.Property<int>("ServiceWorkId")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_work_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Reference to fleet.service_work.");
+
+                    b.Property<decimal>("NormHours")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("norm_hours")
+                        .HasColumnOrder(2)
+                        .HasComment("Norm hours of the work when the order was drafted.");
+
+                    b.HasKey("ServiceOrderId", "ServiceWorkId")
+                        .HasName("pk_service_order_work");
+
+                    b.HasIndex("ServiceWorkId")
+                        .HasDatabaseName("ix_service_order_work_work");
+
+                    b.ToTable("service_order_work", "fleet", t =>
+                        {
+                            t.HasComment("The service works of a service order with their norm hours when it was drafted; a later change of the work never changes the order.");
+
+                            t.HasCheckConstraint("ck_service_order_work_norm_hours", "((norm_hours > (0)::numeric) AND (norm_hours <= 999.99))");
                         });
                 });
 
@@ -1379,9 +1439,9 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                     b.HasOne("SmartSpare.Modules.Fleet.Domain.Maintenance.MaintenancePlan", null)
                         .WithMany("Parts")
                         .HasForeignKey("MaintenancePlanId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_maintenance_plan_part_plan");
+                        .HasConstraintName("fk_maintenance_plan_part_maintenance_plan_maintenance_plan_id");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWork", b =>
@@ -1425,13 +1485,6 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                                     t.HasCheckConstraint("ck_service_work_part_qty", "(quantity > (0)::numeric)");
                                 });
 
-                            b1.HasOne("SmartSpare.Modules.Fleet.Infrastructure.Persistence.PartSnapshot", null)
-                                .WithMany()
-                                .HasForeignKey("PartId")
-                                .OnDelete(DeleteBehavior.NoAction)
-                                .IsRequired()
-                                .HasConstraintName("fk_service_work_part_part");
-
                             b1.WithOwner()
                                 .HasForeignKey("ServiceWorkId")
                                 .HasConstraintName("fk_service_work_part_work");
@@ -1464,6 +1517,40 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_service_order_line_order");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.MaintenancePlanWork", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Maintenance.MaintenancePlan", null)
+                        .WithMany()
+                        .HasForeignKey("MaintenancePlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_plan_work_plan");
+
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWork", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceWorkId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_plan_work_work");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Fleet.Infrastructure.Persistence.ServiceOrderWork", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.ServiceOrders.ServiceOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_order_work_order");
+
+                    b.HasOne("SmartSpare.Modules.Fleet.Domain.Maintenance.ServiceWork", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceWorkId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_order_work_work");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Fleet.Domain.Maintenance.MaintenancePlan", b =>

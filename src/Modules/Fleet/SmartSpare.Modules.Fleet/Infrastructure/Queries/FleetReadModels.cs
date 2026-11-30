@@ -262,13 +262,29 @@ internal sealed class ListMaintenancePlansQueryHandler(FleetDbContext db) : IQue
                 new NpgsqlParameter("model", NpgsqlDbType.Integer) { Value = (object?)query.ModelId ?? DBNull.Value })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+        // The plans' service works (PR 7m2), ordered by operation code.
+        var works = (await db.Database.SqlQueryRaw<WorkRow>(
+                    """
+                    SELECT pw.maintenance_plan_id, w.id AS service_work_id, w.code, w.name, w.norm_hours
+                    FROM fleet.maintenance_plan_work pw
+                    JOIN fleet.maintenance_plan mp ON mp.id = pw.maintenance_plan_id
+                    JOIN fleet.service_work w ON w.id = pw.service_work_id
+                    WHERE mp.is_active AND (@model IS NULL OR mp.model_id = @model)
+                    ORDER BY w.code
+                    """,
+                    new NpgsqlParameter("model", NpgsqlDbType.Integer) { Value = (object?)query.ModelId ?? DBNull.Value })
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(w => w.MaintenancePlanId, w => new WorkLine(w.ServiceWorkId, w.Code, w.Name, w.NormHours));
+
         IReadOnlyList<MaintenancePlanResponse> plans =
         [
             .. rows.GroupBy(r => r.Id).Select(g =>
             {
                 var p = g.First();
+                IReadOnlyList<WorkLine> planWorks = [.. works[p.Id]];
                 return new MaintenancePlanResponse(p.Id, p.ModelId, p.ModelName, p.BrandCode, p.Name, p.IntervalHours, p.IntervalMonths,
-                    [.. g.Where(r => r.PartId is not null).Select(r => new KitPart(r.PartId!.Value, r.OemPartNumber, r.Description, r.UnitOfMeasure, r.Quantity!.Value))]);
+                    [.. g.Where(r => r.PartId is not null).Select(r => new KitPart(r.PartId!.Value, r.OemPartNumber, r.Description, r.UnitOfMeasure, r.Quantity!.Value))],
+                    planWorks, planWorks.Sum(w => w.NormHours));
             }),
         ];
         return Result.Success(plans);
@@ -287,4 +303,6 @@ internal sealed class ListMaintenancePlansQueryHandler(FleetDbContext db) : IQue
         string? Description,
         string? UnitOfMeasure,
         decimal? Quantity);
+
+    internal sealed record WorkRow(int MaintenancePlanId, int ServiceWorkId, string Code, string Name, decimal NormHours);
 }

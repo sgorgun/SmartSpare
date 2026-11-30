@@ -41,7 +41,7 @@ internal static class ServiceWorkCatalog
         AuditTable = "fleet." + Infrastructure.Persistence.Configurations.ServiceWorkConfiguration.Table,
         Projection = w => new ServiceWorkDto(w.Id, w.Code, w.Name, w.NormHours, w.ModelId, w.BrandId,
             w.Parts.OrderBy(p => p.PartId).Select(p => new ServiceWorkPartDto(p.PartId, p.Quantity)).ToList(),
-            w.IsArchived, Versions.Format(EF.Property<uint>(w, "xmin"))),
+            w.IsArchived, Versions.Format(EF.Property<uint>(w, "xmin")), w.NormHoursReview),
         VersionOf = w => w.Version,
         IdOf = w => w.Id.ToString(CultureInfo.InvariantCulture),
         Lookup = w => new CatalogLookupItem(w.Id, w.Code, w.Name, null),

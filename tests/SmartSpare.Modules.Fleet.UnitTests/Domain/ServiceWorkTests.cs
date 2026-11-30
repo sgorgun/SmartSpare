@@ -100,6 +100,32 @@ public sealed class ServiceWorkTests
     }
 
     [Fact]
+    public void A_new_work_needs_no_review() =>
+        ServiceWork.Create("ENG-OIL", "Engine oil change", 2.5m, null, null, Kit).Value.NormHoursReview.ShouldBeFalse();
+
+    [Fact]
+    public void Saving_a_work_marked_for_review_confirms_its_norm_hours_even_unchanged()
+    {
+        var work = ServiceWork.Create("PLAN-7", "Annual inspection", 1, 4, null, Kit).Value;
+        MarkForReview(work);
+
+        work.Update("Annual inspection", 1, 4, null, Kit).Value.ShouldBeTrue("confirming is a change while the mark is set");
+        work.NormHoursReview.ShouldBeFalse();
+        work.Update("Annual inspection", 1, 4, null, Kit).Value.ShouldBeFalse("nothing left to confirm");
+    }
+
+    [Fact]
+    public void A_refused_save_keeps_the_review_mark()
+    {
+        var work = ServiceWork.Create("PLAN-7", "Annual inspection", 1, 4, null, Kit).Value;
+        MarkForReview(work);
+
+        work.Update("Annual inspection", 0, 4, null, Kit).IsFailure.ShouldBeTrue();
+
+        work.NormHoursReview.ShouldBeTrue();
+    }
+
+    [Fact]
     public void An_invalid_update_changes_nothing()
     {
         var work = ServiceWork.Create("ENG-OIL", "Engine oil change", 2.5m, 4, null, Kit).Value;
@@ -177,4 +203,8 @@ public sealed class ServiceWorkTests
         csv.Columns[0].ShouldBe("code");
         typeof(CatalogCsv<ServiceWorkDto, ServiceWorkWrite>).ShouldNotBeNull();
     }
+
+    /// <summary>Only the 7m2 data migration sets the mark; EF loads it through the private setter, as here.</summary>
+    private static void MarkForReview(ServiceWork work) =>
+        typeof(ServiceWork).GetProperty(nameof(ServiceWork.NormHoursReview))!.SetValue(work, true);
 }

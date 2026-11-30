@@ -133,6 +133,30 @@ public sealed class ServiceWorkCatalogTests(DemoDatabaseFixture database) : IAsy
         result.Errors.Select(e => (e.Line, e.Column, e.Code)).ShouldBe([(3, "brand_code", "UNKNOWN_REF"), (3, "kit", "UNKNOWN_REF")]);
     }
 
+    /// <summary>Owner decision of 30 November 2026 (ADR 0025 amendment): a converted work of an unknown plan kind is marked for review until it is saved.</summary>
+    [Fact]
+    public async Task A_converted_work_of_an_unknown_plan_kind_is_marked_until_someone_saves_it()
+    {
+        var plan = await database.ScalarAsync<int>(
+            $"""
+            INSERT INTO fleet.maintenance_plan (model_id, interval_hours, name)
+            SELECT id, 7000 + (abs(hashtext('{_code}')) % 2000), 'Inspection {_code}' FROM fleet.machine_model WHERE code = 'CL-LEX-8700' RETURNING id
+            """);
+        await ExecuteAsync($"INSERT INTO fleet.maintenance_plan_part (maintenance_plan_id, part_id, quantity) VALUES ({plan}, {_oilFilter}, 1)");
+        var id = await database.ScalarAsync<int>($"SELECT id FROM fleet.service_work WHERE code = 'PLAN-{plan}'");
+
+        using var read = await SendAsync(HttpMethod.Get, $"{Route}/{id}", null, Engineer);
+        var marked = (await read.Content.ReadFromJsonAsync<ServiceWorkDto>(Ct))!;
+        (marked.NormHoursReview, marked.NormHours, marked.Name).ShouldBe((true, 1.00m, $"Inspection {_code}"));
+
+        var confirm = new ServiceWorkWrite(marked.Code, marked.Name, marked.NormHours, marked.ModelId, marked.BrandId, marked.Kit);
+        using var saved = await SendAsync(HttpMethod.Put, $"{Route}/{id}", confirm, Engineer, marked.Version);
+
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        (await saved.Content.ReadFromJsonAsync<ServiceWorkDto>(Ct))!.NormHoursReview.ShouldBeFalse("saving the same value confirms it");
+        await ExecuteAsync($"DELETE FROM fleet.maintenance_plan WHERE id = {plan}; DELETE FROM fleet.service_work WHERE id = {id};");
+    }
+
     private decimal Qty(long part) => part == _oilFilter ? 1 : 18;
 
     private ServiceWorkWrite Write() => new(_code, $"Work {_code}", 1.75m, null, null,

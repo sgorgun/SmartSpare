@@ -129,6 +129,12 @@ public sealed class FleetReadApiTests(IdentityDatabaseFixture database) : IAsync
             [($"Engine {_tag}", 500, (short?)12), ($"Transmission {_tag}", 1500, (short?)24)]);
         plans[0].Kit.ShouldHaveSingleItem().ShouldBe(new KitPart(_seed.KitPartId, $"{_tag}-OIL", "Kit oil filter", "PCS", 1));
         plans[1].Kit.ShouldBeEmpty();
+
+        // PR 7m2: the kit is the plan's own work's kit; a plan name the migration does not know gets the placeholder 1 h.
+        var work = plans[0].Works.ShouldNotBeNull().ShouldHaveSingleItem();
+        (work.Code, work.Name, work.NormHours).ShouldBe(($"PLAN-{plans[0].Id}", $"Engine {_tag}", 1.00m));
+        plans[0].TotalNormHours.ShouldBe(1.00m);
+        plans[1].Works.ShouldNotBeNull().ShouldBeEmpty("a plan without a kit written after the migration has no work yet");
     }
 
     [Theory]

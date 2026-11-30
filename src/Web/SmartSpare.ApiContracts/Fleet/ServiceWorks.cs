@@ -21,7 +21,16 @@ public sealed record ServiceWorkDto(
     [property: Description("The brand it applies to (Inventory brand id), or empty; empty model and brand mean any machine.")] short? BrandId,
     [property: Description("The standard kit, ordered by part id.")] IReadOnlyList<ServiceWorkPartDto> Kit,
     [property: Description("Archived works stay on plans and orders but cannot be chosen.")] bool IsArchived,
-    [property: Description("Concurrency version; send it back as If-Match.")] string Version);
+    [property: Description("Concurrency version; send it back as If-Match.")] string Version,
+    [property: Description("True when the norm hours are a placeholder from the data migration of plan kits and need review; saving the work clears it (PR 7m2).")] bool NormHoursReview = false);
+
+/// <summary>A service work of a maintenance plan or a service order.</summary>
+[Description("A service work of a plan or an order: id, operation code, name and norm hours (an order keeps the norm hours of the day it was drafted).")]
+public sealed record WorkLine(
+    [property: Description("Service work id.")] int ServiceWorkId,
+    [property: Description("Operation code, e.g. ENG-OIL.")] string Code,
+    [property: Description("Name.")] string Name,
+    [property: Description("Norm hours.")] decimal NormHours);
 
 /// <summary>Body of creating or changing a service work.</summary>
 [Description("A service work to create or change, with its whole standard kit.")]

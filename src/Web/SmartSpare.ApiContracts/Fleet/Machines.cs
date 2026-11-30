@@ -214,4 +214,6 @@ public sealed record MaintenancePlanResponse(
     [property: Description("Plan name.")] string Name,
     [property: Description("OEM interval in engine hours.")] int IntervalHours,
     [property: Description("OEM calendar interval in months, if any.")] short? IntervalMonths,
-    [property: Description("The service kit.")] IReadOnlyList<KitPart> Kit);
+    [property: Description("The service kit: the sum of the standard kits of the plan's works.")] IReadOnlyList<KitPart> Kit,
+    [property: Description("The plan's service works (PR 7m2).")] IReadOnlyList<WorkLine>? Works = null,
+    [property: Description("Total norm hours of the plan's works (PR 7m2).")] decimal TotalNormHours = 0);

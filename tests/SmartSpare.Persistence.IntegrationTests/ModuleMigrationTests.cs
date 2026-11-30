@@ -45,6 +45,12 @@ public abstract class ModuleMigrationTests(MigratedDatabaseFixture db, string mo
         WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
         """, tables);
 
+    protected Task ViewsShouldExistAsync(params string[] views) => ShouldExistAsync("view", """
+        SELECT coalesce(array_agg(n.nspname || '.' || c.relname), '{}')
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind IN ('v', 'm')
+        """, views);
+
     protected Task TriggersShouldExistAsync(params string[] triggers) => ShouldExistAsync("trigger", """
         SELECT coalesce(array_agg(c.relname || '.' || t.tgname), '{}')
         FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
@@ -222,7 +228,10 @@ public sealed class FleetMigrationTests(MigratedDatabaseFixture db) : ModuleMigr
     {
         await TablesShouldExistAsync(
             "fleet.customer", "fleet.machine_model", "fleet.machine", "fleet.engine_hours_reading", "fleet.maintenance_plan",
-            "fleet.maintenance_plan_part", "fleet.service_order", "fleet.service_order_line");
+            "fleet.service_order", "fleet.service_order_line", "fleet.service_work", "fleet.service_work_part",
+            "fleet.maintenance_plan_work", "fleet.service_order_work");
+        // PR 7m2: the plan kit is a view with the V016 name and columns, summing the kits of the plan's service works.
+        await ViewsShouldExistAsync("fleet.maintenance_plan_part");
         await TriggersShouldExistAsync(
             "engine_hours_reading.trg_engine_hours_validate", "engine_hours_reading.trg_engine_hours_apply",
             "engine_hours_reading.trg_engine_hours_immutable", "service_order.trg_service_order_number",
