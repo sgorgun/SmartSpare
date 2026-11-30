@@ -21,6 +21,15 @@ internal static class RepairWorks
     public static bool AppliesTo(int? workModelId, short? workBrandId, int machineModelId, short machineBrandId) =>
         (workModelId is null || workModelId == machineModelId) && (workBrandId is null || workBrandId == machineBrandId);
 
+    /// <summary>
+    /// The works a repair of this machine may choose, as a query filter (PR 7n2b, plan 14.11): active and applying to the
+    /// machine, the rules of <see cref="Check"/>, so the picker offers nothing the server refuses.
+    /// </summary>
+    public static System.Linq.Expressions.Expression<Func<ServiceWork, bool>> Choosable(int machineModelId, short machineBrandId) =>
+        w => !w.IsArchived
+             && (w.ModelId == null || w.ModelId == machineModelId)
+             && (w.BrandId == null || w.BrandId == machineBrandId);
+
     /// <summary>The first rule the chosen works break, in this order: missing, archived, for another machine; or <see langword="null"/>.</summary>
     public static Error? Check(IReadOnlyCollection<int> requested, IReadOnlyCollection<ServiceWork> found, int machineModelId, short machineBrandId)
     {

@@ -28,6 +28,25 @@ public sealed class RepairWorksTests
         RepairWorks.Check([1, 2, 3], works, Model, Brand).ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData(4, null, false)]
+    [InlineData(5, null, false)]
+    [InlineData(null, (short)2, false)]
+    [InlineData(null, (short)3, false)]
+    [InlineData(null, null, true)]
+    public void The_picker_filter_offers_exactly_the_works_the_repair_check_accepts(int? workModel, short? workBrand, bool archived)
+    {
+        // STAGE_7_PLAN 14.11 (PR 7n2b): the works lookup and the server's check share one rule.
+        var work = Work(1, workModel, workBrand);
+        if (archived)
+        {
+            work.Archive(DateTimeOffset.UnixEpoch, null);
+        }
+
+        RepairWorks.Choosable(Model, Brand).Compile()(work).ShouldBe(RepairWorks.Check([1], [work], Model, Brand) is null);
+    }
+
     [Fact]
     public void A_missing_work_is_reported_before_an_archived_or_foreign_one()
     {

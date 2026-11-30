@@ -297,6 +297,62 @@ public sealed class ServiceOrderPagesTests : ClientTestContext
     }
 
     [Fact]
+    public async Task The_repair_form_offers_only_what_the_server_accepts()
+    {
+        // STAGE_7_PLAN 14.11 (PR 7n2b): machines without the decommissioned ones, the works that apply to this machine, active parts.
+        Services.GetRequiredService<NavigationManager>().NavigateTo("fleet/service-orders/new?machineId=7");
+        var page = Render<NewServiceOrderPage>();
+        page.WaitForAssertion(() => page.Find("[data-testid=kind-repair]"));
+        page.Find("input[data-testid=kind-repair]").Click();
+        page.WaitForAssertion(() => page.FindComponents<CatalogAutocomplete>().Count.ShouldBe(3));
+
+        page.FindComponents<CatalogAutocomplete>().Select(c => c.Instance.Route)
+            .ShouldBe(["api/v1/fleet/machines", "api/v1/fleet/machines/7/service-works", "api/v1/inventory/parts"]);
+
+        var part = page.FindComponents<CatalogAutocomplete>()[2];
+        await page.InvokeAsync(() => part.Instance.ValueChanged.InvokeAsync(new CatalogLookupItem(1203, "RE504836", "Engine oil filter", "JD")));
+        page.Find("[data-testid=new-add]").Click();
+        page.WaitForAssertion(() => page.Find("[data-testid=new-lines]").TextContent.ShouldContain("JD RE504836 · Engine oil filter"));
+        page.Find("[data-testid=new-create]").Click();
+
+        page.WaitForAssertion(() => _fleet.Created.ShouldHaveSingleItem().Lines!.ShouldBe([new CreateServiceOrderLine(1203, 1)]));
+    }
+
+    [Fact]
+    public void A_link_to_a_decommissioned_machine_offers_no_order_and_says_why()
+    {
+        _fleet.NextMachine = ApiResult.Success(FakeFleetClient.Machine with
+        {
+            Machine = FakeFleetClient.Machine.Machine with { MachineStatus = MachineStatuses.Decommissioned },
+        });
+        Services.GetRequiredService<NavigationManager>().NavigateTo("fleet/service-orders/new?machineId=7");
+
+        var page = Render<NewServiceOrderPage>();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=new-error]").TextContent
+            .ShouldBe("This machine is decommissioned and takes no service orders. Restore it first."));
+        page.Find("[data-testid=new-create]").HasAttribute("disabled").ShouldBeTrue();
+        page.FindAll("[data-testid=kind-repair]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_kit_editor_adds_a_part_from_the_parts_lookup()
+    {
+        _fleet.OrderAnswers.Enqueue(ApiResult.Success(FakeFleetClient.Order(ServiceOrderStatuses.Draft, KitStatuses.Reserved, [ServiceOrderActions.EditLines])));
+        var page = RenderOrder();
+        page.WaitForAssertion(() => page.Find("[data-testid=action-editLines]"));
+        page.Find("[data-testid=action-editLines]").Click();
+        page.WaitForAssertion(() => page.FindComponent<CatalogAutocomplete>().Instance.Route.ShouldBe("api/v1/inventory/parts"));
+
+        var picker = page.FindComponent<CatalogAutocomplete>();
+        await page.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(new CatalogLookupItem(1301, "DZ101880", "Fuel filter", "JD")));
+        page.Find("[data-testid=kit-add]").Click();
+        page.WaitForElement("[data-testid=kit-save]").Click();
+
+        page.WaitForAssertion(() => _fleet.KitEdits.ShouldHaveSingleItem().Lines.Select(l => l.PartId).ShouldContain(1301L));
+    }
+
+    [Fact]
     public void An_order_that_already_exists_reads_as_the_servers_sentence()
     {
         _fleet.NextCreate = ApiResult.Failure<ServiceOrderDetails>(new ProblemInfo(

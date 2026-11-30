@@ -58,6 +58,7 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         Features.MachineModels.MachineModelCatalog.Map(v1);
         MachineCatalog.Map(v1);
         Features.ServiceWorks.ServiceWorkCatalog.Map(v1);
+        Features.ServiceWorks.MachineServiceWorksEndpoint.Map(v1);   // PR 7n2b: the repair form's works picker
         Features.ReferenceData.ReferenceDataEndpoints.Map(v1);
     }
 }

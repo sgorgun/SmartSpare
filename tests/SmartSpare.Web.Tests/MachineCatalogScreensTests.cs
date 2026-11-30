@@ -90,6 +90,7 @@ public sealed class MachineCatalogScreensTests : ClientTestContext
 
         page.WaitForAssertion(() => page.Find("[data-testid=machine-display-name]").TextContent.ShouldBe("Tractor #2"));
         page.Find("[data-testid=machine-vin]").TextContent.ShouldBe("FT724KLP2024DEMO");
+        page.FindAll("[data-testid=machine-new-order]").ShouldHaveSingleItem("a machine in service takes orders");
         page.Find("[data-testid=machine-edit]").Click();
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor]"));
 
@@ -166,6 +167,7 @@ public sealed class MachineCatalogScreensTests : ClientTestContext
         engineer.WaitForAssertion(() => engineer.Find("[data-testid=catalog-restore]").TextContent.ShouldBe("Restore to active"));
         engineer.FindAll("[data-testid=machine-edit]").ShouldBeEmpty();
         engineer.Find("[data-testid=machine-status-decommissioned]");
+        engineer.FindAll("[data-testid=machine-new-order]").ShouldBeEmpty("a decommissioned machine takes no service orders (14.11)");
 
         var keeper = Render<MachinePage>(p => p.Add(m => m.Id, 7).AddCascadingValue(State(User("keeper", AppRoles.WarehouseKeeper))));
         keeper.WaitForAssertion(() => keeper.Find("[data-testid=machine-history]"));

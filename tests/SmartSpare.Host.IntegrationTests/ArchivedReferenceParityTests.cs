@@ -222,6 +222,35 @@ public sealed class ArchivedReferenceParityTests(IdentityDatabaseFixture databas
         Same(api, db, "The machine is decommissioned: it takes no readings or service orders. Restore it first.", code: "SS102");
     }
 
+    [Fact]
+    public async Task The_works_picker_offers_only_works_a_repair_of_the_machine_accepts()
+    {
+        // Owner, 30 November 2026 (14.11, PR 7n2b): no archived work and none for another model or brand.
+        var (machine, _, _) = await MachineAndInactivePartAsync("P");
+        var model = await database.ScalarAsync<int>("SELECT model_id FROM fleet.machine WHERE id = @m", ("m", machine));
+        await database.ExecuteAsync(
+            """
+            INSERT INTO fleet.service_work (code, name, norm_hours, model_id, brand_id, is_archived, archived_at) VALUES
+                (@tag || '-ANY', 'Any machine', 1, NULL, NULL, false, NULL),
+                (@tag || '-MODEL', 'This model', 1, @model, NULL, false, NULL),
+                (@tag || '-JD', 'This brand', 1, NULL, (SELECT id FROM catalog.brand WHERE code = 'JD'), false, NULL),
+                (@tag || '-CLAAS', 'Another brand', 1, NULL, (SELECT id FROM catalog.brand WHERE code = 'CLAAS'), false, NULL),
+                (@tag || '-OLD', 'Archived', 1, NULL, NULL, true, now())
+            """,
+            ("tag", _tag), ("model", model));
+
+        var offered = await GetAsync<List<SmartSpare.ApiContracts.MasterData.CatalogLookupItem>>(
+            Engineer, $"/api/v1/fleet/machines/{machine}/service-works/lookup?search={_tag}&limit=50");
+
+        // The seed's plan works (PLAN-<id>, named after the tag) apply to this model too and may appear.
+        offered.Select(w => w.Code).Where(c => c.StartsWith(_tag, StringComparison.Ordinal)).ShouldBe([$"{_tag}-ANY", $"{_tag}-JD", $"{_tag}-MODEL"]);
+        using var browser = _host.NewBrowser();
+        using var repair = await browser.PostAsync("/api/v1/fleet/service-orders",
+            new CreateServiceOrderRequest(machine, ServiceWorkIds: [.. offered.Select(w => (int)w.Id)], Lines: [new(_seed.KitPartId, 1)]),
+            bearer: _host.Token(Engineer.Principal()));
+        repair.StatusCode.ShouldBe(HttpStatusCode.Created, "every offered work is accepted: " + await repair.Content.ReadAsStringAsync(Ct));
+    }
+
     /// <summary>A machine of this tag's model, and a part that Fleet's copy marks inactive, with its OEM number.</summary>
     private async Task<(long Machine, long Part, string Number)> MachineAndInactivePartAsync(string suffix)
     {

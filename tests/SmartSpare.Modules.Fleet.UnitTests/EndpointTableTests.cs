@@ -80,6 +80,7 @@ public sealed class EndpointTableTests
             // PR 7m1: the service work catalogue.
             "GET /api/v1/fleet/service-works",
             "GET /api/v1/fleet/service-works/lookup",
+            "GET /api/v1/fleet/machines/{id:long}/service-works/lookup",   // PR 7n2b: the repair form's works picker
             "GET /api/v1/fleet/service-works/{id:long}",
             "GET /api/v1/fleet/service-works/{id:long}/history",
             "POST /api/v1/fleet/service-works",
@@ -107,6 +108,7 @@ public sealed class EndpointTableTests
             _ when route.StartsWith("GET /api/v1/fleet/machine-models", StringComparison.Ordinal) => Permissions.Fleet.MachineModel.View,
             "GET /api/v1/fleet/machine-types" or "GET /api/v1/fleet/operating-conditions" => Permissions.Fleet.MachineModel.View,
             _ when route.StartsWith("GET /api/v1/fleet/service-works", StringComparison.Ordinal) => Permissions.Fleet.ServiceWork.View,
+            "GET /api/v1/fleet/machines/{id:long}/service-works/lookup" => Permissions.Fleet.ServiceWork.View,
             "POST /api/v1/fleet/service-works" => Permissions.Fleet.ServiceWork.Create,
             "PUT /api/v1/fleet/service-works/{id:long}" or "POST /api/v1/fleet/service-works/csv" => Permissions.Fleet.ServiceWork.Edit,
             "POST /api/v1/fleet/service-works/{id:long}/archive" or "POST /api/v1/fleet/service-works/{id:long}/restore" => Permissions.Fleet.ServiceWork.Archive,
