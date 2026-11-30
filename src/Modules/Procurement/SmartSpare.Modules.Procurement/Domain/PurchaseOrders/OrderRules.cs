@@ -1,5 +1,6 @@
 using System.Globalization;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 
@@ -93,4 +94,30 @@ internal static class OrderReleases
         OrderReleaseKinds.Approved => "Released by approval",
         _ => null,
     };
+}
+
+/// <summary>A supplier as a new order needs it: its code, whether it is archived and its currency.</summary>
+internal sealed record SupplierFacts(string Code, bool IsArchived, string CurrencyCode);
+
+/// <summary>
+/// The references of a new order (STAGE_7_PLAN 4.1): a known supplier, active, and an active hub. A hub missing from
+/// Procurement's copy passes, because Inventory is the source of truth and its expected receipt refuses an archived
+/// warehouse (14.10 item 3, 7p); <c>trg_purchase_order_references_active</c> answers the same. Returns the order's
+/// currency, the supplier's.
+/// </summary>
+internal static class NewOrderReferences
+{
+    public static Result<string> Check(SupplierFacts? supplier, ChosenReference? hub)
+    {
+        if (supplier is null)
+        {
+            return OrderErrors.UnknownSupplier;
+        }
+
+        ChosenReference[] references = hub is { } known
+            ? [new("supplier", supplier.Code, supplier.IsArchived), known]
+            : [new("supplier", supplier.Code, supplier.IsArchived)];
+        var active = ActiveReferences.Require(references);
+        return active.IsFailure ? active.Error : supplier.CurrencyCode;
+    }
 }

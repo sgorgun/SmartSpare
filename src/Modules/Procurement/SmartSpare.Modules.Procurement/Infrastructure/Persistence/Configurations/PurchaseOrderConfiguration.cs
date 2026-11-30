@@ -68,6 +68,7 @@ internal sealed class PurchaseOrderConfiguration : IEntityTypeConfiguration<Purc
             .HasConstraintName("fk_purchase_order_supplier").OnDelete(DeleteBehavior.NoAction);
 
         builder.Navigation(x => x.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Property<uint>("xmin").IsRowVersion();   // PR 7o2: If-Match on every step (STAGE_7_PLAN 14.12 item 6)
         builder.HasIndex(x => x.ApprovedBy).HasDatabaseName("ix_purchase_order_approved_by");
         builder.HasIndex(x => x.CreatedBy).HasDatabaseName("ix_purchase_order_created_by");
         builder.HasIndex(x => new { x.Status, x.ExpectedArrivalDate }).HasDatabaseName("ix_purchase_order_open").HasFilter("(status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'approved'::procurement.po_status, 'exported'::procurement.po_status, 'partially_received'::procurement.po_status]))");

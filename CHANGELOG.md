@@ -28,6 +28,17 @@ API changes an existing client must follow; each merge until the API expert revi
   - `ck_purchase_order_approved` requires `released_by`, `released_at` and `release_kind` on a released order, not
     `approved_by`. Readers of `approved_by` (e.g. `approved_by_user` in the Reporting overview) see NULL for an
     automatic release.
+
+- **Purchase-order steps after submit** (PR 7o2, STAGE_7_PLAN 5.1 and 14.12).
+  - `procurement.v_purchase_order_overview` is module-local (MODULE_MAPPING X14): `warehouse_code`, `created_by_user`,
+    `approved_by_user` and the constant `requires_four_eyes` (above EUR 5,000) are gone; it returns `supplier_id`,
+    `warehouse_id`, `created_by`, `approved_by`, `approval_required`, `release_kind`, `released_by` and `released_at`.
+  - `procurement.export_purchase_order` refuses an order that is not released with the API's sentence (SS300); a released
+    order may return to draft through `procurement.return_purchase_order_to_draft(id, reason)`, which clears the
+    approval, the release and `approval_required`, so a resubmission decides the threshold again.
+  - The API adds `approve`, `return-to-draft`, `export`, `cancel` and `refresh-prices`; each needs If-Match with the
+    `version` now returned on every purchase order (missing: 400 `Procurement.VersionRequired`, stale: 409).
+    `PurchaseOrderDetails` gains `allowedActions` and `priceChanges`. Additive for existing clients.
   - Lines change only in a draft (SS300, formerly also while pending approval). The SS300, SS400, SS401 and SS402
     messages are the API's sentences; SS400 names the nearest valid quantity in the message instead of the hint.
   - Existing orders were backfilled: one an author approved at or below EUR 5,000 became an automatic release, and any
