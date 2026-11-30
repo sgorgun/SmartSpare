@@ -61,8 +61,8 @@ public sealed class OrganisationPagesTests : ClientTestContext
 
         page.FindAll("[data-testid=edit-position]")[0].Click();
 
+        page.WaitForAssertion(() => page.Find("[data-testid=role-template]").TextContent.ShouldContain("Senior brand manager"));
         var template = page.Find("[data-testid=role-template]").TextContent;
-        template.ShouldContain("Senior brand manager");
         template.ShouldNotContain("Superadministrator");
         template.ShouldNotContain("Old role", customMessage: "archived roles cannot be chosen");
     }

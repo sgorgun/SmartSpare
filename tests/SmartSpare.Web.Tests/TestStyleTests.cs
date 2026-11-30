@@ -27,6 +27,8 @@ public sealed partial class TestStyleTests
     {
         ClickThenFind().IsMatch("page.Find(\"[data-testid=new]\").Click();\n        page.Find(\"[data-testid=save]\").Click();").ShouldBeTrue();
         ClickThenFind().IsMatch("page.Find(\"[data-testid=new]\").Click();\n        page.WaitForElement(\"[data-testid=save]\").Click();").ShouldBeFalse();
+        ClickThenFind().IsMatch("page.FindAll(\"[data-testid=edit]\")[0].Click();\n\n        var template = page.Find(\"[data-testid=t]\").TextContent;")
+            .ShouldBeTrue("an assignment after a blank line is the same race (found during 7n2b)");
     }
 
     private static string TestsDirectory()
@@ -40,6 +42,6 @@ public sealed partial class TestStyleTests
         return Path.Combine(directory?.FullName ?? throw new InvalidOperationException("The repository root was not found."), "tests", "SmartSpare.Web.Tests");
     }
 
-    [GeneratedRegex(@"\.Click\(\);\n\s*\w+\.Find\(")]
+    [GeneratedRegex(@"\.Click\(\);\n\s*(?:var \w+ = )?\w+\.Find\(")]
     private static partial Regex ClickThenFind();
 }
