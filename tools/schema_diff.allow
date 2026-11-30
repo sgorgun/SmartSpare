@@ -705,3 +705,61 @@
 +^v_price  procurement\.supplier_price;$
 +^v_required boolean;$
 +^v_sp     procurement\.supplier_part;$
+
+# #53 (STAGE_7_PLAN 12.1, the fourth "API checked, database did not"): brand-scoped actions check the brands in the
+# database too. app.brand_ids carries the ss:brand claims; util.require_brand_scope repeats the API's rule and sentence
+# (SS301); transfer and purchase-order approve and cancel call it; Procurement keeps a brand copy (BrandCatalogChanged).
++\butil\.require_brand_scope\b
++\butil\.current_brand_ids\b
++\bprocurement\.brand_snapshot\b
++\bprocurement\.apply_brands\b
++\bprocurement\.purchase_order_brand_ids\b
++\bpk_brand_snapshot\b
++\bix_brand_snapshot_code\b
+-\butil\.require_brand_scope\b
+-\butil\.current_brand_ids\b
+-\bprocurement\.brand_snapshot\b
+-\bprocurement\.apply_brands\b
+-\bprocurement\.purchase_order_brand_ids\b
+-\bpk_brand_snapshot\b
+-\bix_brand_snapshot_code\b
+-^BEGIN IF EXISTS \(SELECT 1 FROM procurement\.purchase_order_line WHERE purchase_order_id = p_po_id AND received_qty > 0\) THEN RAISE EXCEPTION 'Purchase order % already has receipts and cannot be cancelled', p_po_id USING ERRCODE = 'SS300';$
++^\-\- \#53: the brand scope of the API \(TransferAccess\), in the database too\. PERFORM util\.require_brand_scope\('Inventory\.Transfer\.ApproveAnyBrand', ARRAY\(SELECT DISTINCT p\.brand_id FROM inventory\.transfer_order_line l JOIN catalog\.part p ON p\.id = l\.part_id WHERE l\.transfer_order_id = p_transfer_id\), 'transfer'\);$
++^\-\- \#53: the brand scope of the API \(TransferAccess\), in the database too\. PERFORM util\.require_brand_scope\('Inventory\.Transfer\.CancelAnyBrand', ARRAY\(SELECT DISTINCT p\.brand_id FROM inventory\.transfer_order_line l JOIN catalog\.part p ON p\.id = l\.part_id WHERE l\.transfer_order_id = p_transfer_id\), 'transfer'\);$
++^\-\- \#53: the brand scope of the API, in the database too\. PERFORM util\.require_brand_scope\('Procurement\.PurchaseOrder\.ApproveAnyBrand', procurement\.purchase_order_brand_ids\(p_po_id\), 'purchase order'\);$
++^ALTER FUNCTION procurement\.apply_brands\(p_occurred_at timestamp with time zone, p_ids smallint\[\], p_codes text\[\], p_names text\[\], p_archived boolean\[\]\) OWNER TO smartspare_owner;$
++^ALTER FUNCTION procurement\.purchase_order_brand_ids\(p_po_id bigint\) OWNER TO smartspare_owner;$
++^ALTER FUNCTION util\.current_brand_ids\(\) OWNER TO smartspare_owner;$
++^ALTER FUNCTION util\.require_brand_scope\(p_any_brand_permission text, p_brand_ids smallint\[\], p_document text\) OWNER TO smartspare_owner;$
++^ALTER TABLE ONLY procurement\.brand_snapshot ADD CONSTRAINT pk_brand_snapshot PRIMARY KEY \(brand_id\);$
++^ALTER TABLE procurement\.brand_snapshot OWNER TO smartspare_owner;$
++^BEGIN \-\- \#53: the brand scope of the API, in the database too\. PERFORM util\.require_brand_scope\('Procurement\.PurchaseOrder\.CancelAnyBrand', procurement\.purchase_order_brand_ids\(p_po_id\), 'purchase order'\);$
++^BEGIN INSERT INTO procurement\.brand_snapshot AS s \(brand_id, code, name, is_archived, source_occurred_at, updated_at\) SELECT b\.brand_id, b\.code, b\.name, b\.is_archived, p_occurred_at, now\(\) FROM unnest\(p_ids, p_codes, p_names, p_archived\) AS b \(brand_id, code, name, is_archived\) ON CONFLICT \(brand_id\) DO UPDATE SET code = EXCLUDED\.code, name = EXCLUDED\.name, is_archived = EXCLUDED\.is_archived, source_occurred_at = EXCLUDED\.source_occurred_at, updated_at = now\(\) WHERE s\.source_occurred_at < EXCLUDED\.source_occurred_at;   \-\- an older or repeated event never overwrites a newer one GET DIAGNOSTICS v_rows = ROW_COUNT;$
++^COMMENT ON COLUMN procurement\.brand_snapshot\.brand_id IS 'Inventory brand id \(catalog\.brand\.id\); no cross\-module FK\.';$
++^COMMENT ON COLUMN procurement\.brand_snapshot\.code IS 'Brand code, e\.g\. JD; the part copy names brands by it\.';$
++^COMMENT ON COLUMN procurement\.brand_snapshot\.is_archived IS 'TRUE = archived in Inventory\.';$
++^COMMENT ON COLUMN procurement\.brand_snapshot\.name IS 'Brand name\.';$
++^COMMENT ON COLUMN procurement\.brand_snapshot\.source_occurred_at IS 'OccurredAt of the event that wrote the row; older events are ignored\.';$
++^COMMENT ON COLUMN procurement\.brand_snapshot\.updated_at IS 'Time of the last change\.';$
++^COMMENT ON FUNCTION procurement\.apply_brands\(p_occurred_at timestamp with time zone, p_ids smallint\[\], p_codes text\[\], p_names text\[\], p_archived boolean\[\]\) IS 'Applies one BrandCatalogChanged to the brand copy, newest event wins; the only write path of procurement\.brand_snapshot\.';$
++^COMMENT ON FUNCTION procurement\.purchase_order_brand_ids\(p_po_id bigint\) IS 'The brands of an order''s lines by id \(part copy, brand copy\); \-1 for a brand not copied yet, which no one manages \(\#53\)\.';$
++^COMMENT ON FUNCTION util\.current_brand_ids\(\) IS 'Brand ids of the application user''s brand scope \(GUC app\.brand_ids set by the EF Core interceptor from the ss:brand claims, \#53\); empty without any\.';$
++^COMMENT ON FUNCTION util\.require_brand_scope\(p_any_brand_permission text, p_brand_ids smallint\[\], p_document text\) IS 'The database twin of the API''s brand scope \(\#53\): passes with the "any brand" permission or when every brand of the document is in app\.brand_ids; otherwise SS301\.';$
++^COMMENT ON TABLE procurement\.brand_snapshot IS 'Read\-only copy of the Inventory brands, fed by BrandCatalogChanged\. Written only by procurement\.apply_brands\.';$
++^CREATE FUNCTION procurement\.apply_brands\(p_occurred_at timestamp with time zone, p_ids smallint\[\], p_codes text\[\], p_names text\[\], p_archived boolean\[\]\) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog', 'pg_temp' AS \$\$ DECLARE v_rows integer;$
++^CREATE FUNCTION util\.current_brand_ids\(\) RETURNS smallint\[\] LANGUAGE sql STABLE AS \$\$ SELECT coalesce\(string_to_array\(nullif\(current_setting\('app\.brand_ids', true\), ''\), ','\)::smallint\[\], '\{\}'\) \$\$;$
++^CREATE INDEX ix_brand_snapshot_code ON procurement\.brand_snapshot USING btree \(code\);$
++^CREATE TABLE procurement\.brand_snapshot \( brand_id smallint NOT NULL, code character varying\(10\) NOT NULL, name character varying\(120\) NOT NULL, is_archived boolean NOT NULL, source_occurred_at timestamp with time zone NOT NULL, updated_at timestamp with time zone DEFAULT now\(\) NOT NULL \);$
++^GRANT ALL ON FUNCTION procurement\.apply_brands\(p_occurred_at timestamp with time zone, p_ids smallint\[\], p_codes text\[\], p_names text\[\], p_archived boolean\[\]\) TO smartspare_api;$
++^GRANT ALL ON FUNCTION procurement\.apply_brands\(p_occurred_at timestamp with time zone, p_ids smallint\[\], p_codes text\[\], p_names text\[\], p_archived boolean\[\]\) TO smartspare_procurement;$
++^GRANT ALL ON FUNCTION util\.current_brand_ids\(\) TO app_write;$
++^GRANT ALL ON FUNCTION util\.require_brand_scope\(p_any_brand_permission text, p_brand_ids smallint\[\], p_document text\) TO app_write;$
++^GRANT SELECT ON TABLE procurement\.brand_snapshot TO app_ml;$
++^GRANT SELECT ON TABLE procurement\.brand_snapshot TO app_read;$
++^IF EXISTS \(SELECT 1 FROM procurement\.purchase_order_line WHERE purchase_order_id = p_po_id AND received_qty > 0\) THEN RAISE EXCEPTION 'Purchase order % already has receipts and cannot be cancelled', p_po_id USING ERRCODE = 'SS300';$
++^IF cardinality\(p_brand_ids\) > 0 AND p_brand_ids <@ util\.current_brand_ids\(\) THEN RETURN;$
++^RAISE EXCEPTION 'Every part of the % must belong to one of your brands\.', p_document USING ERRCODE = 'SS301';$
++^REVOKE ALL ON FUNCTION procurement\.apply_brands\(p_occurred_at timestamp with time zone, p_ids smallint\[\], p_codes text\[\], p_names text\[\], p_archived boolean\[\]\) FROM PUBLIC;$
++^REVOKE ALL ON FUNCTION procurement\.purchase_order_brand_ids\(p_po_id bigint\) FROM PUBLIC;$
++^REVOKE ALL ON FUNCTION util\.current_brand_ids\(\) FROM PUBLIC;$
++^REVOKE ALL ON FUNCTION util\.require_brand_scope\(p_any_brand_permission text, p_brand_ids smallint\[\], p_document text\) FROM PUBLIC;$

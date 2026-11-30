@@ -34,6 +34,13 @@ public sealed class ClaimsCurrentUser(IHttpContextAccessor httpContextAccessor) 
                 .Select(c => short.TryParse(c.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : (short?)null)
                 .OfType<short>().Distinct().Order()]
             : [];
+
+    public IReadOnlyCollection<short> BrandIds =>
+        User is { } user
+            ? [.. user.FindAll(AppClaimTypes.Brand)
+                .Select(c => short.TryParse(c.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : (short?)null)
+                .OfType<short>().Distinct().Order()]
+            : [];
 }
 
 /// <summary>Registration of the request-based session context in a host.</summary>

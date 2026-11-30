@@ -90,3 +90,30 @@ internal sealed class WarehouseCatalogChangedConsumer(ProcurementDbContext db) :
             cancellationToken);
     }
 }
+
+/// <summary>
+/// Keeps <c>procurement.brand_snapshot</c> in step with Inventory's brands (#53, ADR 0029), so purchase orders check the
+/// brand scope by id. <c>procurement.apply_brands</c>, the copy's only write path, keeps the newer event per brand.
+/// </summary>
+[IntegrationEventConsumer(Name)]
+internal sealed class BrandCatalogChangedConsumer(ProcurementDbContext db) : IIntegrationEventConsumer<BrandCatalogChanged>
+{
+    public const string Name = "procurement.brand-snapshot";
+
+    public Task Handle(BrandCatalogChanged integrationEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        var brands = integrationEvent.Brands;
+        return brands.Count == 0
+            ? Task.CompletedTask
+            : db.Database.ExecuteSqlRawAsync("SELECT procurement.apply_brands(@occurred_at, @ids, @codes, @names, @archived)",
+            [
+                new NpgsqlParameter<short[]>("ids", [.. brands.Select(b => b.BrandId)]),
+                new NpgsqlParameter<string[]>("codes", [.. brands.Select(b => b.Code)]),
+                new NpgsqlParameter<string[]>("names", [.. brands.Select(b => b.Name)]),
+                new NpgsqlParameter<bool[]>("archived", [.. brands.Select(b => b.IsArchived)]),
+                new NpgsqlParameter<DateTimeOffset>("occurred_at", integrationEvent.OccurredAt),
+            ],
+            cancellationToken);
+    }
+}

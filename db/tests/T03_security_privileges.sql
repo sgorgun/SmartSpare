@@ -513,6 +513,28 @@ SELECT pg_temp.expect_error_containing(
       SELECT s.id, (SELECT min(id) FROM inventory.warehouse), util.current_app_user(), 'EUR' FROM procurement.supplier s WHERE s.code = 'T03-ARCH-SUP'$$,
     'SS500', 'The supplier T03-ARCH-SUP is archived and cannot be chosen.', 'PR 7o1b: a new purchase order refuses an archived supplier, in the database too');
 
+-- #53 (STAGE_7_PLAN 12.1, the fourth "API checked, database did not"): brand-scoped actions check the brands of every
+-- line in the database too. Rasa manages JD and VAD, Tomas CLAAS; a proposed transfer of a CLAAS part, prepared as the owner.
+RESET ROLE;
+INSERT INTO inventory.transfer_order (number, from_warehouse_id, to_warehouse_id)
+SELECT 'TR-2099-990053', f.id, t.id FROM inventory.warehouse f, inventory.warehouse t WHERE f.code = 'KLP' AND t.code = 'PNV';
+INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity)
+SELECT o.id, (SELECT min(p.id) FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id WHERE b.code = 'CLAAS' AND NOT p.is_archived), 1
+FROM inventory.transfer_order o WHERE o.number = 'TR-2099-990053';
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('rasa.kazlauskiene');
+SELECT pg_temp.expect_error_containing($$SELECT inventory.approve_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'))$$,
+    'SS301', 'Every part of the transfer must belong to one of your brands.', '#53: a brand manager cannot approve a transfer of another brand in the database either');
+SELECT pg_temp.expect_error_containing($$SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'), 'T03')$$,
+    'SS301', 'Every part of the transfer must belong to one of your brands.', '#53: a brand manager cannot cancel a transfer of another brand in the database either');
+SELECT pg_temp.expect_error_containing(
+    $$SELECT procurement.cancel_purchase_order((SELECT min(po.id) FROM procurement.purchase_order po WHERE po.is_urgent AND po.status = 'pending_approval'), 'T03')$$,
+    'SS301', 'Every part of the purchase order must belong to one of your brands.', '#53: a brand manager cannot cancel a purchase order of another brand in the database either');
+SELECT pg_temp.act_as('tomas.radzevicius');
+SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE number = 'TR-2099-990053'), 'T03: in scope');
+SELECT pg_temp.ok((SELECT status = 'cancelled' FROM inventory.transfer_order WHERE number = 'TR-2099-990053'),
+                  '#53: the manager of the brand cancels the same transfer');
+
 -- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
 -- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.
 RESET ROLE;

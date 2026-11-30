@@ -914,6 +914,60 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.BrandSnapshot", b =>
+                {
+                    b.Property<short>("BrandId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("brand_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory brand id (catalog.brand.id); no cross-module FK.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Brand code, e.g. JD; the part copy names brands by it.");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(3)
+                        .HasComment("TRUE = archived in Inventory.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(2)
+                        .HasComment("Brand name.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(4)
+                        .HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("BrandId")
+                        .HasName("pk_brand_snapshot");
+
+                    b.HasIndex("Code")
+                        .HasDatabaseName("ix_brand_snapshot_code");
+
+                    b.ToTable("brand_snapshot", "procurement", t =>
+                        {
+                            t.HasComment("Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by procurement.apply_brands.");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.Configurations.RefAssignmentRole", b =>
                 {
                     b.Property<string>("RecordKind")

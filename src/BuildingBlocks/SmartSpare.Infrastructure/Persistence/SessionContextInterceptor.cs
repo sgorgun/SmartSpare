@@ -24,6 +24,9 @@ public interface ICurrentUser
 
     /// <summary>Permissions of the user (<c>ss:perm</c> claims, ADR 0028); empty without a user.</summary>
     IReadOnlyCollection<string> Permissions => [];
+
+    /// <summary>Brands the user manages (<c>ss:brand</c> claims, the data scope of brand-scoped actions); empty without any.</summary>
+    IReadOnlyCollection<short> BrandIds => [];
 }
 
 /// <summary>No user: background jobs, and every process that serves no requests.</summary>
@@ -88,9 +91,10 @@ public sealed class ActingUser
 /// Passes the session context to PostgreSQL at the start of every transaction of a module DbContext:
 ///   SELECT set_config('app.user_id', @user, true), set_config('app.reason', @reason, true),
 ///          set_config('app.user_roles', @roles, true), set_config('app.warehouse_ids', @warehouses, true),
-///          set_config('app.user_permissions', @permissions, true)
+///          set_config('app.user_permissions', @permissions, true), set_config('app.brand_ids', @brands, true)
 /// <c>app.user_roles</c> is the comma-separated list of role codes, <c>app.warehouse_ids</c> the sorted hub ids the user may
-/// write at (ADR 0026), <c>app.user_permissions</c> the permissions of the request (ADR 0028).
+/// write at (ADR 0026), <c>app.user_permissions</c> the permissions of the request (ADR 0028), <c>app.brand_ids</c> the
+/// sorted brand ids of the user's brand scope (util.require_brand_scope, #53).
 /// The third argument <c>true</c> makes the values transaction-local: they vanish at commit or
 /// rollback, so a pooled connection never carries them to the next request. An empty value means
 /// "none" (util.current_app_user() returns NULL, e.g. for background jobs).
@@ -105,7 +109,7 @@ public sealed class SessionContextInterceptor(ICurrentUser currentUser, ActingUs
     private const string Sql =
         "SELECT set_config('app.user_id', @user, true), set_config('app.reason', @reason, true), "
         + "set_config('app.user_roles', @roles, true), set_config('app.warehouse_ids', @warehouses, true), "
-        + "set_config('app.user_permissions', @permissions, true)";
+        + "set_config('app.user_permissions', @permissions, true), set_config('app.brand_ids', @brands, true)";
 
     public override DbTransaction TransactionStarted(DbConnection connection, TransactionEndEventData eventData, DbTransaction result)
     {
@@ -129,7 +133,7 @@ public sealed class SessionContextInterceptor(ICurrentUser currentUser, ActingUs
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal));
 
-    /// <summary>Hub ids, sorted and joined with ','.</summary>
+    /// <summary>Hub ids (or brand ids), sorted and joined with ','.</summary>
     internal static string WarehousesValue(IEnumerable<short> warehouses) =>
         string.Join(',', warehouses.Distinct().Order().Select(w => w.ToString(CultureInfo.InvariantCulture)));
 
@@ -146,6 +150,7 @@ public sealed class SessionContextInterceptor(ICurrentUser currentUser, ActingUs
         AddParameter(command, "roles", acting ? string.Empty : RolesValue(currentUser.Roles));
         AddParameter(command, "warehouses", acting ? string.Empty : WarehousesValue(currentUser.WarehouseIds));
         AddParameter(command, "permissions", acting ? string.Empty : RolesValue(currentUser.Permissions));
+        AddParameter(command, "brands", acting ? string.Empty : WarehousesValue(currentUser.BrandIds));
         return command;
     }
 

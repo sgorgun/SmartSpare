@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
 
+- **Brand scope is checked in the database too** (#53). `inventory.approve_transfer`, `inventory.cancel_transfer`,
+  `procurement.approve_purchase_order` and `procurement.cancel_purchase_order` refuse a caller without the action's
+  "any brand" permission unless every line's brand is in the session's `app.brand_ids` (SS301, "Every part of the
+  transfer must belong to one of your brands."). A SQL caller that impersonates a user must now set `app.brand_ids`, as
+  the EF Core interceptor does from the `ss:brand` claims. The API is unchanged.
+
 - **Purchase orders are released, not self-approved** (PR 7o1b, STAGE_7_PLAN 5.1 and 14.12). For SQL writers:
   - `procurement.submit_purchase_order` now decides and stores `approval_required` from the threshold of the order's
     currency (`procurement.approval_threshold`; no threshold means approval). An order at or below it is released at
