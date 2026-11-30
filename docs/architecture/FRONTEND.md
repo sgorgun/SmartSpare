@@ -63,7 +63,10 @@ SmartSpare.Web.Client/
                             four-eyes and brand-scope sentence, price changes, draft lines, timeline, history),
                             NewPurchaseOrderPage.razor, OrderLinesEditor.razor + OrderLineRow.cs (part picker from
                             orderable-parts, new lines at the supplier's minimum, terms shown),
-                            PurchaseOrderStatusChip.razor; ProcurementClient.cs
+                            PurchaseOrderStatusChip.razor; GoodsReceiptsPage.razor, GoodsReceiptPage.razor (final,
+                            no action), NewGoodsReceiptPage.razor (phone first: the keeper's hubs first, open lines
+                            from receivable-lines, each capped at its open quantity, sticky post button) with
+                            ReceiptLineRow.cs (pure receipt rules); ProcurementClient.cs
     Forecasting/ Reporting/ area pages (placeholders until stages 8–9)
   Shared/                   reusable components
     StatusChip.razor        a status as icon + text, never colour alone
@@ -289,6 +292,30 @@ sequenceDiagram
 An order at or below its currency's threshold is released at submit without an approver; the page shows the server's
 note, "Released automatically: below the EUR threshold", and the timeline says "Released", never "Approved". Return to
 draft and cancel ask for a reason, which the history panel shows with the colleague who gave it.
+
+### 3.10 Receiving goods at the dock (stage 7, PR 7r3)
+
+```mermaid
+sequenceDiagram
+  participant K as Warehouse keeper (phone)
+  participant R as NewGoodsReceiptPage
+  participant S as Procurement API
+  participant I as Inventory (events)
+  R->>S: GET /bff/me (the keeper's hubs) and the hub lookup
+  Note over R: the keeper's hubs come first; a keeper with one hub has it chosen
+  K->>R: supplier that delivered
+  R->>S: GET /goods-receipts/receivable-lines?supplierId&warehouseId
+  S-->>R: open lines of released orders, earliest expected first
+  Note over R: each quantity starts at the open quantity, which is also the field's maximum;<br/>Skip sets a line to zero, a partial delivery lowers it
+  K->>R: Post receipt
+  R->>S: POST /goods-receipts
+  alt accepted
+    S-->>R: 201, the receipt (final)
+    S->>I: GoodsReceiptPosted (outbox), one RECEIPT_PO per line
+  else refused (SS403 over-receipt, SS302 another hub, SS300 order closed)
+    S-->>R: the server's sentence; the open lines are read again
+  end
+```
 
 ## 4. Forms and validation
 

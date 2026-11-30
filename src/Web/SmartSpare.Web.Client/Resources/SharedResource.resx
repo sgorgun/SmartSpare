@@ -2775,4 +2775,106 @@
   <data name="Thresholds.Removed" xml:space="preserve">
     <value>The threshold for {0} was removed.</value>
   </data>
+  <data name="Procurement.Tab.Receipts" xml:space="preserve">
+    <value>Goods receipts</value>
+  </data>
+  <data name="Receipts.Title" xml:space="preserve">
+    <value>Goods receipts</value>
+  </data>
+  <data name="Receipts.New" xml:space="preserve">
+    <value>Receive goods</value>
+  </data>
+  <data name="Receipts.Number" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="Receipts.ReceivedAt" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="Receipts.OpenNumber" xml:space="preserve">
+    <value>Open goods receipt {0}</value>
+  </data>
+  <data name="Receipts.None" xml:space="preserve">
+    <value>No goods receipts match.</value>
+  </data>
+  <data name="Receipts.Unavailable" xml:space="preserve">
+    <value>Goods receipts could not be loaded.</value>
+  </data>
+  <data name="Receipts.Order" xml:space="preserve">
+    <value>Purchase order</value>
+  </data>
+  <data name="Receipt.DeliveryNote" xml:space="preserve">
+    <value>Delivery note</value>
+  </data>
+  <data name="Receipt.DeliveryNoteIs" xml:space="preserve">
+    <value>Delivery note: {0}</value>
+  </data>
+  <data name="Receipt.FromTo" xml:space="preserve">
+    <value>From {0} at hub {1}, received {2}</value>
+  </data>
+  <data name="Receipt.Final" xml:space="preserve">
+    <value>A posted goods receipt is final. A mistake is corrected with a stock adjustment with the reason 'Goods receipt error'; the order's open quantity is not restored.</value>
+  </data>
+  <data name="Receipt.UnitCost" xml:space="preserve">
+    <value>Unit cost</value>
+  </data>
+  <data name="Receipt.Loading" xml:space="preserve">
+    <value>Loading the goods receipt…</value>
+  </data>
+  <data name="Receipt.QuantityInvalid" xml:space="preserve">
+    <value>{0}: the quantity is above zero with at most three decimals.</value>
+  </data>
+  <data name="Receipt.OverReceipt" xml:space="preserve">
+    <value>{0}: at most {1} is still open; more cannot be received.</value>
+  </data>
+  <data name="Receipt.NoLines" xml:space="preserve">
+    <value>Enter a received quantity on at least one line.</value>
+  </data>
+  <data name="NewReceipt.Title" xml:space="preserve">
+    <value>Receive goods</value>
+  </data>
+  <data name="NewReceipt.Pick" xml:space="preserve">
+    <value>Choose the supplier that delivered and the hub where the goods arrived.</value>
+  </data>
+  <data name="NewReceipt.Loading" xml:space="preserve">
+    <value>Loading the open order lines…</value>
+  </data>
+  <data name="NewReceipt.NothingOpen" xml:space="preserve">
+    <value>Nothing from {0} is open for hub {1}: no released order of this supplier is waiting there.</value>
+  </data>
+  <data name="NewReceipt.Intro" xml:space="preserve">
+    <value>Each line starts at the quantity still open. Lower it for a partial delivery, or skip the line.</value>
+  </data>
+  <data name="NewReceipt.LineFacts" xml:space="preserve">
+    <value>{0} · ordered {1}, received {2}, open {3}</value>
+  </data>
+  <data name="NewReceipt.Expected" xml:space="preserve">
+    <value>expected {0}</value>
+  </data>
+  <data name="NewReceipt.Received" xml:space="preserve">
+    <value>Received now</value>
+  </data>
+  <data name="NewReceipt.AtMost" xml:space="preserve">
+    <value>At most {0}</value>
+  </data>
+  <data name="NewReceipt.QuantityOf" xml:space="preserve">
+    <value>Quantity of {0} received now</value>
+  </data>
+  <data name="NewReceipt.Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="NewReceipt.All" xml:space="preserve">
+    <value>All open</value>
+  </data>
+  <data name="NewReceipt.Post" xml:space="preserve">
+    <value>Post receipt ({0} lines)</value>
+  </data>
+  <data name="NewReceipt.Final" xml:space="preserve">
+    <value>Once posted, the receipt is final and the stock is booked.</value>
+  </data>
+  <data name="NewReceipt.OwnHub" xml:space="preserve">
+    <value>{0} — {1} (your hub)</value>
+  </data>
+  <data name="NewReceipt.Posted" xml:space="preserve">
+    <value>Goods receipt {0} was posted.</value>
+  </data>
 </root>

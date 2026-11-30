@@ -1,0 +1,207 @@
+@page "/procurement/receipts/new"
+@attribute [Authorize(Policy = Permissions.Procurement.PurchaseOrder.Receive)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.Identity
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject CatalogClient Catalog
+@inject IdentityClient Identity
+@inject ProblemMessages Messages
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+@* Receiving at the dock (STAGE_7_PLAN 4.2 and 5.4, PR 7r3), phone first: one column, large touch targets, the post button
+   always in reach. The keeper picks the supplier and the hub (their own hubs first), then the server lists the open lines
+   of that supplier's released orders at that hub (receivable-lines); each quantity starts at the open quantity, which is
+   also its maximum, because over-receipt is refused (SS403, no tolerance). A posted receipt is final (ADR 0031). *@
+<PageTitle>@Text["NewReceipt.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
+<ProcurementTabs />
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["NewReceipt.Title"]</MudText>
+
+<MudGrid Spacing="2" Class="mb-2">
+    <MudItem xs="12" sm="6">
+        <CatalogAutocomplete Route="api/v1/procurement/suppliers" Label="@Text["PurchaseOrders.Supplier"]" Value="_supplier" ValueChanged="SupplierChangedAsync"
+                             Required="true" TestId="receipt-supplier" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSelect T="CatalogLookupItem" Value="_hub" ValueChanged="HubChangedAsync" ToStringFunc="HubName" Label="@Text["PurchaseOrders.Hub"]"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" AnchorOrigin="Origin.BottomCenter" data-testid="receipt-hub">
+            @foreach (var hub in _hubs)
+            {
+                <MudSelectItem T="CatalogLookupItem" Value="hub">@HubName(hub)</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudTextField T="string" @bind-Value="_deliveryNote" Label="@Text["Receipt.DeliveryNote"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      MaxLength="GoodsReceiptLimits.MaxDeliveryNoteLength" data-testid="receipt-delivery-note" />
+    </MudItem>
+</MudGrid>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-2" role="alert" data-testid="receipt-error">@_error</MudAlert>
+}
+
+@if (_supplier is null || _hub is null)
+{
+    <MudText Typo="Typo.body2" data-testid="receipt-pick">@Text["NewReceipt.Pick"]</MudText>
+}
+else if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Class="my-2" aria-label="@Text["NewReceipt.Loading"]" />
+}
+else if (_rows.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" data-testid="receipt-nothing-open">@Text["NewReceipt.NothingOpen", _supplier.Code, _hub.Code]</MudAlert>
+}
+else
+{
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["NewReceipt.Intro"]</MudText>
+    <div aria-live="polite">
+        @foreach (var row in _rows)
+        {
+            var line = row.Line;
+            <MudPaper Outlined="true" Class="pa-3 mb-2" data-testid="receipt-line">
+                <MudText Typo="Typo.subtitle1"><strong>@line.OemPartNumber</strong> — @line.Description</MudText>
+                <MudText Typo="Typo.body2" Class="mb-2">
+                    @Text["NewReceipt.LineFacts", line.OrderNumber, Number(line.Quantity), Number(line.ReceivedQty), Number(line.OpenQty)]
+                    @if (line.ExpectedArrivalDate is { } expected)
+                    {
+                        <span> · @Text["NewReceipt.Expected", expected.ToString("d", CultureInfo.CurrentCulture)]</span>
+                    }
+                </MudText>
+                <div class="d-flex flex-wrap align-center gap-2">
+                    <MudNumericField T="decimal" @bind-Value="row.Quantity" Min="0" Max="line.OpenQty" Label="@Text["NewReceipt.Received"]"
+                                     HelperText="@Text["NewReceipt.AtMost", Number(line.OpenQty)]" Variant="Variant.Outlined" Style="max-width: 12rem"
+                                     aria-label="@Text["NewReceipt.QuantityOf", line.OemPartNumber]" data-testid="receipt-quantity" />
+                    <MudButton Variant="Variant.Text" OnClick="() => row.Quantity = 0" Class="touch-target" data-testid="receipt-skip">@Text["NewReceipt.Skip"]</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="() => row.Quantity = line.OpenQty" Class="touch-target" data-testid="receipt-all">@Text["NewReceipt.All"]</MudButton>
+                </div>
+            </MudPaper>
+        }
+    </div>
+
+    @* The post button stays in reach while the keeper scrolls through the lines on a phone. *@
+    <div class="py-2" style="position: sticky; bottom: 0; background: var(--mud-palette-background); z-index: 1;">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" OnClick="PostAsync" Disabled="_busy"
+                   StartIcon="@Icons.Material.Filled.Inventory" Class="touch-target" data-testid="receipt-post">
+            @Text["NewReceipt.Post", _rows.Count(r => r.Quantity > 0)]
+        </MudButton>
+        <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">@Text["NewReceipt.Final"]</MudText>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<CatalogLookupItem> _hubs = [];
+    private IReadOnlyList<short> _ownHubs = [];
+    private CatalogLookupItem? _supplier;
+    private CatalogLookupItem? _hub;
+    private string? _deliveryNote;
+    private List<ReceiptLineRow> _rows = [];
+    private string? _error;
+    private bool _loading;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        var me = await Identity.MeAsync();
+        _ownHubs = me.IsSuccess ? me.Value!.HomeWarehouseIds : [];
+        var hubs = await Catalog.LookupAsync("api/v1/inventory/warehouses", null);
+        _hubs = hubs.IsSuccess ? ReceiptLines.OwnFirst(hubs.Value!, h => h.Id, _ownHubs) : [];
+        _error = hubs.IsSuccess ? null : Messages.Describe(hubs.Problem!);
+        if (_ownHubs.Count == 1)
+        {
+            // A keeper with one hub receives there; the choice is made for them, and they can still see it.
+            _hub = _hubs.FirstOrDefault(h => h.Id == _ownHubs[0]);
+        }
+    }
+
+    private string HubName(CatalogLookupItem? hub)
+    {
+        if (hub is null)
+        {
+            return string.Empty;
+        }
+
+        return _ownHubs.Contains((short)hub.Id) ? Text["NewReceipt.OwnHub", hub.Code, hub.Name].Value : $"{hub.Code} — {hub.Name}";
+    }
+
+    private async Task SupplierChangedAsync(CatalogLookupItem? supplier)
+    {
+        _supplier = supplier;
+        await LoadLinesAsync();
+    }
+
+    private async Task HubChangedAsync(CatalogLookupItem? hub)
+    {
+        _hub = hub;
+        await LoadLinesAsync();
+    }
+
+    private async Task LoadLinesAsync()
+    {
+        _rows = [];
+        _error = null;
+        if (_supplier is null || _hub is null)
+        {
+            return;
+        }
+
+        _loading = true;
+        var result = await Procurement.ListReceivableLinesAsync((int)_supplier.Id, (short)_hub.Id);
+        _loading = false;
+        _rows = result.IsSuccess ? [.. result.Value!.Select(l => new ReceiptLineRow(l))] : [];
+        _error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
+    }
+
+    private async Task PostAsync()
+    {
+        if (_supplier is null || _hub is null)
+        {
+            return;
+        }
+
+        var (request, problems) = ReceiptLines.Build((int)_supplier.Id, (short)_hub.Id, _deliveryNote, _rows);
+        if (request is null)
+        {
+            _error = string.Join(" ", problems.Select(p => Text[p.Key, p.Args].Value));
+            return;
+        }
+
+        var invalid = new PostGoodsReceiptRequestValidator().Validate(request);
+        if (!invalid.IsValid)
+        {
+            _error = string.Join(" ", invalid.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = await Procurement.PostGoodsReceiptAsync(request);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            // SS403 (over-receipt, e.g. someone received meanwhile), SS302 (not your hub), SS300 (order no longer open):
+            // the server's sentence; the open lines are read again so the screen shows what is open now.
+            var message = Messages.Describe(result.Problem!);
+            await LoadLinesAsync();
+            _error = message;
+            return;
+        }
+
+        Snackbar.Add(Text["NewReceipt.Posted", result.Value!.Receipt.Number], Severity.Success);
+        Navigation.NavigateTo(string.Create(CultureInfo.InvariantCulture, $"procurement/receipts/{result.Value.Receipt.Id}"));
+    }
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+}
