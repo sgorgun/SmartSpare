@@ -37,6 +37,12 @@ public sealed class E2EEnvironment : IAsyncLifetime
 
     public IBrowser Browser { get; private set; } = null!;
 
+    /// <summary>
+    /// The migrator's connection to the demo database. A scenario uses it only to find its fixture and to check the effect
+    /// of its steps in another module (STAGE_7_PLAN 7, PR 7s1); every step itself goes through the screens.
+    /// </summary>
+    public string DatabaseConnectionString { get; private set; } = null!;
+
     /// <summary>Where screenshots and traces go; CI uploads it when the test fails.</summary>
     public string ArtifactsDirectory { get; } = Path.Combine(RepositoryRoot(), "TestResults", "e2e");
 
@@ -54,6 +60,7 @@ public sealed class E2EEnvironment : IAsyncLifetime
         await new DatabaseMigrator(options, ModuleCatalog.ModuleCatalog.Databases(), NullLogger<DatabaseMigrator>.Instance).RunAsync(ct);
         await LoadDemoDatasetAsync(options.Passwords.Migrator!, ct);
         await DemoPasswords.SetAsync(options.BuildMigratorConnectionString(), DemoPassword, ct);
+        DatabaseConnectionString = options.BuildMigratorConnectionString();
 
         _host = new HostOnKestrel(new NpgsqlConnectionStringBuilder(_database.GetConnectionString())
         {
@@ -101,6 +108,21 @@ public sealed class E2EEnvironment : IAsyncLifetime
         {
             throw new InvalidOperationException($"T001 failed: {result.Stderr}");
         }
+    }
+
+    /// <summary>One value of a read-only query, or default when it returns no row.</summary>
+    public async Task<T?> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(DatabaseConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        var result = await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+        return result is null or DBNull ? default : (T)result;
     }
 
     private static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
