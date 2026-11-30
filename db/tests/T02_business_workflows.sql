@@ -195,6 +195,21 @@ SELECT pg_temp.act_as('vida.mockute');
 SELECT procurement.approve_purchase_order((SELECT id FROM t_po));
 SELECT pg_temp.ok((SELECT status = 'approved' AND expected_arrival_date > current_date FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
                   'US14: sponsor approves; expected arrival = today + supplier lead time');
+-- PR 7o2 (STAGE_7_PLAN 14.12 item 5): return to draft clears the approval and the decision of submit; only a released
+-- order is exported; resubmission decides the threshold again.
+SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t_po), 'T02: supplier offers a better price next week');
+SELECT pg_temp.ok((SELECT status = 'draft' AND approval_required IS NULL AND approved_by IS NULL AND released_by IS NULL
+                          AND release_kind IS NULL AND expected_arrival_date IS NULL
+                   FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
+                  'PR 7o2: return to draft clears any approval, the release and the decision of submit');
+SELECT pg_temp.act_as('rasa.kazlauskiene');
+SELECT pg_temp.expect_error_containing($$SELECT procurement.export_purchase_order((SELECT id FROM t_po))$$,
+    'SS300', 'A purchase order that is draft cannot be exported; only a released one can.', 'PR 7o2: only a released order is exported');
+SELECT pg_temp.expect_error_containing($$SELECT procurement.return_purchase_order_to_draft((SELECT id FROM t_po), 'again')$$,
+    'SS300', 'A purchase order that is draft cannot be returned to draft.', 'PR 7o2: a draft is not returned to draft');
+SELECT procurement.submit_purchase_order((SELECT id FROM t_po));
+SELECT pg_temp.ok((SELECT status = 'pending_approval' AND approval_required FROM procurement.purchase_order WHERE id = (SELECT id FROM t_po)),
+                  'PR 7o2: resubmission decides the threshold again');
 
 -- ---------------------------------------------------------------------------
 -- Model registry (KPI-02)
