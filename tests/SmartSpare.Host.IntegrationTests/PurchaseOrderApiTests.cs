@@ -305,6 +305,33 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     }
 
     [Fact]
+    public async Task Approve_blocked_by_names_four_eyes_for_the_author_scope_for_an_approver_and_nothing_for_others()
+    {
+        // Plan 14.16 item 2, confirmed by the product owner on 1 December 2026: the three cases end to end.
+        await database.ExecuteAsync("UPDATE procurement.part_snapshot SET brand_code = 'CLAAS' WHERE part_id = @p", ("p", _filter));
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 200), new(_filter, 1)]));
+        var pending = await SubmitAsync(draft.Order.Id);
+        pending.Order.Status.ShouldBe(PurchaseOrderStatuses.PendingApproval);
+
+        // 1. The author, here a planner who holds no approve right: still the four-eyes sentence.
+        pending.ApproveBlockedBy.ShouldBe($"Four-eyes rule: purchase order {pending.Order.Number} must be approved by someone other than its author.");
+
+        // 2. Not an approver and not the author: nothing to explain.
+        var forKeeper = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", Keeper);
+        forKeeper.ApproveBlockedBy.ShouldBeNull();
+        forKeeper.AllowedActions.ShouldNotBeNull().ShouldNotContain(PurchaseOrderActions.Approve);
+
+        // 3. An approver whose brands do not cover every line (a CLAAS line, a JD manager): the brand-scope sentence.
+        var forJd = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", JdManager);
+        forJd.ApproveBlockedBy.ShouldBe("Every part of the purchase order must belong to one of your brands.");
+
+        // An approver in scope who is not the author: approve is offered and nothing blocks it.
+        var forSponsor = await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}", Sponsor);
+        forSponsor.ApproveBlockedBy.ShouldBeNull();
+        forSponsor.AllowedActions.ShouldNotBeNull().ShouldContain(PurchaseOrderActions.Approve);
+    }
+
+    [Fact]
     public async Task A_brand_manager_approves_and_cancels_only_orders_of_their_brands()
     {
         await database.ExecuteAsync("UPDATE procurement.part_snapshot SET brand_code = 'CLAAS' WHERE part_id = @p", ("p", _filter));
