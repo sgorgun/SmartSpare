@@ -41,7 +41,7 @@ internal sealed class FleetSeed(IdentityDatabaseFixture database, string tag)
     /// <summary>An active machine at KLP (normal conditions, commissioned this year) with readings at (days ago, hours).</summary>
     public async Task<long> MachineAsync(int model, string suffix, params (int DaysAgo, decimal Hours)[] readings)
     {
-        var machine = await database.ScalarAsync<long>(
+        var machine = await WithFreshCustomerCodeAsync(code => database.ScalarAsync<long>(
             """
             WITH c AS (
                 INSERT INTO fleet.customer (customer_code, region_warehouse_id, name)
@@ -50,7 +50,7 @@ internal sealed class FleetSeed(IdentityDatabaseFixture database, string tag)
             SELECT @vin, @model, c.id, oc.id, c.region_warehouse_id, 2022, current_date - 30
             FROM c, ref.operating_condition oc WHERE oc.code = 'NORMAL'
             RETURNING id
-            """, ("code", $"CUST-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}"), ("vin", $"{tag}{suffix}0000"), ("model", model));
+            """, ("code", code), ("vin", $"{tag}{suffix}0000"), ("model", model)));
         foreach (var (daysAgo, hours) in readings)
         {
             await database.ExecuteAsync(
@@ -59,6 +59,25 @@ internal sealed class FleetSeed(IdentityDatabaseFixture database, string tag)
         }
 
         return machine;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="insert"/> with a random customer code, again with a new one if the code is taken: a random
+    /// six-digit code can meet a demo customer or another test's seed (a flaky failure found in CI on PR #280).
+    /// </summary>
+    private static async Task<T> WithFreshCustomerCodeAsync<T>(Func<string, Task<T>> insert)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await insert($"CUST-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}");
+            }
+            catch (Npgsql.PostgresException e) when (e.SqlState == "23505" && e.ConstraintName == "uq_customer_code" && attempt < 10)
+            {
+                // taken: draw another code
+            }
+        }
     }
 
     /// <summary>A model whose engine plan's kit is 30 l of oil and one filter, both catalogue parts stocked at KLP.</summary>
