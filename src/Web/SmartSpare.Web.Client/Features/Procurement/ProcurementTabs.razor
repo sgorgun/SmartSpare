@@ -1,8 +1,8 @@
 @inject IStringLocalizer<SharedResource> Text
 @inject NavigationManager Navigation
 
-@* The pages of the Procurement area. Only pages that exist are linked, so main stays demo-ready; purchase orders follow
-   in PR 7o. Every role reads suppliers (Procurement.Supplier.View). *@
+@* The pages of the Procurement area. Only pages that exist are linked, so main stays demo-ready. Every role reads
+   purchase orders (Procurement.PurchaseOrder.View, PR 7r1) and suppliers (Procurement.Supplier.View). *@
 <MudToolBar Dense="true" Gutters="false" Class="mb-3 flex-wrap" aria-label="@Text["Procurement.Pages"]">
     @foreach (var (href, key, icon) in Pages)
     {
@@ -16,6 +16,7 @@
     private static readonly (string Href, string Key, string Icon)[] Pages =
     [
         ("procurement", "Procurement.Tab.Overview", Icons.Material.Filled.Dashboard),
+        ("procurement/orders", "Procurement.Tab.Orders", Icons.Material.Filled.ShoppingCart),
         ("procurement/suppliers", "Procurement.Tab.Suppliers", Icons.Material.Filled.LocalShipping),
     ];
 

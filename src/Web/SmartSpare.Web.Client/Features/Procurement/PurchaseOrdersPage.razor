@@ -1,0 +1,161 @@
+@page "/procurement/orders"
+@attribute [Authorize(Policy = Permissions.Procurement.PurchaseOrder.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject NavigationManager Navigation
+
+@* Purchase orders (STAGE_7_PLAN 5.4, PR 7r1): status tabs, supplier and hub filters, the urgent chip. Every role reads them. *@
+<PageTitle>@Text["PurchaseOrders.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
+<ProcurementTabs />
+
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["PurchaseOrders.Title"]</MudText>
+
+<MudTabs @bind-ActivePanelIndex="_tab" @bind-ActivePanelIndex:after="StatusChangedAsync" Elevation="0" ApplyEffectsToContainer="true"
+         KeepPanelsAlive="false" Class="mb-2" aria-label="@Text["PurchaseOrders.StatusTabs"]" data-testid="po-status-tabs">
+    <MudTabPanel Text="@Text["PurchaseOrders.AllStatuses"]" />
+    @foreach (var status in PurchaseOrderStatuses.All)
+    {
+        <MudTabPanel Text="@Text["PurchaseOrderStatus." + status]" />
+    }
+</MudTabs>
+
+<MudGrid Spacing="2" Class="mb-2">
+    <MudItem xs="12" sm="6" md="4">
+        <CatalogAutocomplete Route="api/v1/procurement/suppliers" Label="@Text["PurchaseOrders.Supplier"]" Value="_supplier"
+                             ValueChanged="SupplierChangedAsync" TestId="po-filter-supplier" />
+    </MudItem>
+    <MudItem xs="12" sm="6" md="4">
+        <CatalogAutocomplete Route="api/v1/inventory/warehouses" Label="@Text["PurchaseOrders.Hub"]" Value="_hub"
+                             ValueChanged="HubChangedAsync" TestId="po-filter-hub" />
+    </MudItem>
+</MudGrid>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="po-error">@_error</MudAlert>
+}
+
+@* Below the sm breakpoint each row is shown as a card. *@
+<MudDataGrid @ref="_grid" T="PurchaseOrderSummary" ServerData="LoadAsync" RowsPerPage="PageSize" Hover="true" Dense="true"
+             Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" SortMode="SortMode.None" Filterable="false"
+             RowClick="OpenRow" RowStyle="cursor: pointer" data-testid="po-grid">
+    <Columns>
+        <PropertyColumn Property="o => o.Number" Title="@Text["PurchaseOrders.Number"]" />
+        <TemplateColumn Title="@Text["PurchaseOrders.Supplier"]">
+            <CellTemplate>@context.Item.SupplierCode · @context.Item.SupplierName</CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="o => o.WarehouseCode" Title="@Text["PurchaseOrders.Hub"]" />
+        <TemplateColumn Title="@Text["Stock.Status"]">
+            <CellTemplate>
+                <span data-testid="po-row-status"><PurchaseOrderStatusChip Status="@context.Item.Status" /></span>
+                @if (context.Item.IsUrgent)
+                {
+                    <span data-testid="po-urgent"><StatusChip Label="@Text["PurchaseOrders.Urgent"]" Icon="@Icons.Material.Filled.PriorityHigh" Color="Color.Error" /></span>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="@Text["PurchaseOrders.Total"]">
+            <CellTemplate>@Money(context.Item.TotalAmount, context.Item.CurrencyCode)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="@Text["PurchaseOrders.ExpectedArrival"]">
+            <CellTemplate>@context.Item.ExpectedArrivalDate?.ToString("d", CultureInfo.CurrentCulture)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="" CellClass="text-right">
+            <CellTemplate>
+                <MudButton Href="@DetailHref(context.Item)" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="touch-target"
+                           aria-label="@Text["PurchaseOrders.OpenNumber", context.Item.Number].Value">@Text["Stock.Open"]</MudButton>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>
+        <MudText>@(_error is null ? Text["PurchaseOrders.None"] : Text["PurchaseOrders.Unavailable"])</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <MudText>@Text["PurchaseOrders.Loading"]</MudText>
+    </LoadingContent>
+    <PagerContent>
+        <MudDataGridPager T="PurchaseOrderSummary" PageSizeOptions="PageSizes" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private const int PageSize = 20;
+    private static readonly int[] PageSizes = [10, PageSize, 50, 100];
+
+    private MudDataGrid<PurchaseOrderSummary>? _grid;
+    private int _tab;
+    private CatalogLookupItem? _supplier;
+    private CatalogLookupItem? _hub;
+    private string? _error;
+
+    /// <summary>The first tab is every status; the others follow <see cref="PurchaseOrderStatuses.All"/>.</summary>
+    private string? Status => _tab == 0 ? null : PurchaseOrderStatuses.All[_tab - 1];
+
+    private async Task<GridData<PurchaseOrderSummary>> LoadAsync(GridState<PurchaseOrderSummary> state, CancellationToken cancellationToken)
+    {
+        // Prerendering has no session cookie to call the API with; the grid loads once WebAssembly runs.
+        if (!RendererInfo.IsInteractive)
+        {
+            return new GridData<PurchaseOrderSummary> { Items = [], TotalItems = 0 };
+        }
+
+        var result = await Procurement.ListPurchaseOrdersAsync(
+            Status, (int?)_supplier?.Id, (short?)_hub?.Id, state.Page + 1, state.PageSize, cancellationToken);
+        var error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
+        if (error != _error)
+        {
+            _error = error;
+            StateHasChanged();
+        }
+
+        return result.IsSuccess
+            ? new GridData<PurchaseOrderSummary> { Items = result.Value!.Items, TotalItems = result.Value.TotalCount }
+            : new GridData<PurchaseOrderSummary> { Items = [], TotalItems = 0 };
+    }
+
+    private Task StatusChangedAsync() => ReloadAsync();
+
+    private Task SupplierChangedAsync(CatalogLookupItem? supplier)
+    {
+        _supplier = supplier;
+        return ReloadAsync();
+    }
+
+    private Task HubChangedAsync(CatalogLookupItem? hub)
+    {
+        _hub = hub;
+        return ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is null)
+        {
+            return;
+        }
+
+        if (_grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(Page.First);
+        }
+        else
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+
+    private void OpenRow(DataGridRowClickEventArgs<PurchaseOrderSummary> args) => Navigation.NavigateTo(DetailHref(args.Item));
+
+    private static string DetailHref(PurchaseOrderSummary order) =>
+        string.Create(CultureInfo.InvariantCulture, $"procurement/orders/{order.Id}");
+
+    internal static string Money(decimal amount, string currency) =>
+        amount.ToString("N2", CultureInfo.CurrentCulture) + " " + currency;
+}
