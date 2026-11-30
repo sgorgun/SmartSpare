@@ -815,7 +815,8 @@ SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000008');   -- Rūta r
 SELECT procurement.receive_purchase_order_line(l.id, l.quantity / 2)
 FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_big ORDER BY l.id LIMIT 2;
 
--- Small PO by Darius, self-approved (allowed below EUR 5,000) and fully received in Kaunas by admin
+-- Small PO by Darius, released automatically at submit (at or below the EUR threshold, STAGE_7_PLAN 14.12: a release,
+-- not a self-approval) and fully received in Kaunas by admin
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000003');
 INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
 SELECT s.id, w.id, '00000000-0000-4000-8000-000000000003' FROM procurement.supplier s, inventory.warehouse w
@@ -824,7 +825,6 @@ INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantit
 SELECT :po_small, p.id, sp.moq FROM catalog.part p JOIN procurement.supplier_part sp ON sp.part_id = p.id AND sp.is_preferred
 WHERE p.oem_part_number IN ('V900000001', 'F900001.010');
 SELECT procurement.submit_purchase_order(:po_small);
-SELECT procurement.approve_purchase_order(:po_small);
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
 SELECT procurement.receive_purchase_order_line(l.id, l.quantity) FROM procurement.purchase_order_line l WHERE l.purchase_order_id = :po_small;
 

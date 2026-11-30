@@ -494,6 +494,25 @@ SELECT pg_temp.ok(NOT has_function_privilege('app_write', 'procurement.apply_war
                   AND NOT has_table_privilege('app_write', 'procurement.warehouse_snapshot', 'INSERT'),
                   'PR 7o1a: Procurement''s warehouse copy is read-only for the application roles; only the module''s logins apply events');
 
+-- PR 7o1b (plan 14.12 items 4 and 8): a release is not an approval, and the author never approves, in the database too.
+RESET ROLE;
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE procurement.purchase_order SET approved_by = created_by, approved_at = now()
+      WHERE id = (SELECT min(id) FROM procurement.purchase_order WHERE release_kind = 'AUTO_BELOW_THRESHOLD')$$,
+    '23514', 'ck_purchase_order', 'Owner decision (30 Nov, 14.12): an automatic release records no approver, and the author is never one, whoever writes it');
+SELECT pg_temp.expect_error_containing(
+    $$UPDATE procurement.purchase_order SET release_kind = 'APPROVED'
+      WHERE id = (SELECT min(id) FROM procurement.purchase_order WHERE release_kind = 'AUTO_BELOW_THRESHOLD')$$,
+    '23514', 'ck_purchase_order_release_approved', 'Owner decision (30 Nov, 14.12): a release by approval requires an approver');
+INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days, currency_code, is_archived, archived_at)
+VALUES ('T03-ARCH-SUP', 'T03 archived supplier for purchase orders', 'DE', 10, 'EUR', true, now());
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('admin.smartspare');
+SELECT pg_temp.expect_error_containing(
+    $$INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by, currency_code)
+      SELECT s.id, (SELECT min(id) FROM inventory.warehouse), util.current_app_user(), 'EUR' FROM procurement.supplier s WHERE s.code = 'T03-ARCH-SUP'$$,
+    'SS500', 'The supplier T03-ARCH-SUP is archived and cannot be chosen.', 'PR 7o1b: a new purchase order refuses an archived supplier, in the database too');
+
 -- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
 -- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.
 RESET ROLE;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 
 namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Configurations;
 
@@ -31,7 +32,7 @@ internal sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.OverrideReason).HasColumnName("override_reason").HasColumnOrder(8).HasColumnType("character varying(300)");
         // fk_purchase_order_line_part -> catalog.part removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
 
-        builder.HasOne<PurchaseOrder>().WithMany()
+        builder.HasOne<PurchaseOrder>().WithMany(o => o.Lines)
             .HasForeignKey(x => x.PurchaseOrderId)
             .HasPrincipalKey(x => x.Id)
             .HasConstraintName("fk_purchase_order_line_order").OnDelete(DeleteBehavior.Cascade);

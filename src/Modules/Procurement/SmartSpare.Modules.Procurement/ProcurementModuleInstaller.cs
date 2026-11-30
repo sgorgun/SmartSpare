@@ -32,6 +32,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         services.AddScoped<Features.PartSuppliers.PartSupplierCsv>();
         services.AddScoped<Features.SupplierPrices.SupplierPriceCsv>();
         services.AddScoped<Infrastructure.Queries.EmployeeNames>();
+        services.AddScoped<Features.PurchaseOrders.PurchaseOrderReader>();   // PR 7o1b: the commands answer with the order as read
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames>(sp => sp.GetRequiredService<Infrastructure.Queries.EmployeeNames>());
         services.AddCatalogCsvRateLimit();
         services.AddJob<Features.LeadTimes.LeadTimePublishJob>();
@@ -51,6 +52,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
         Features.SupplierPrices.SupplierPriceEndpoints.Map(v1);
         Features.LeadTimes.LeadTimePolicyEndpoints.Map(v1);
         Features.ApprovalThresholds.ApprovalThresholdEndpoints.Map(v1);   // PR 7o1a, plan 14.12
+        Features.PurchaseOrders.PurchaseOrderEndpoints.Map(v1);   // PR 7o1b
         Features.SupplierResponsibles.SupplierResponsibleEndpoints.Map(v1);
         Features.Csv.ProcurementCsv.Map<Features.PartSuppliers.PartSupplierCsv>(v1, "supplier-parts", "part suppliers", "SupplierParts",
             "Columns supplier_code, brand_code, oem_part_number, moq, pack_size, lead_time_days, primary (supplier_part_number optional). A row creates the "

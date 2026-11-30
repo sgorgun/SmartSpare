@@ -39,7 +39,8 @@ public sealed class EndpointTableTests
         endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().ShouldHaveSingleItem().Policy.ShouldBeOneOf(
             Permissions.Procurement.Supplier.View, Permissions.Procurement.Supplier.Create,
             Permissions.Procurement.Supplier.Edit, Permissions.Procurement.Supplier.Archive,
-            Permissions.Procurement.PurchaseOrder.View, Permissions.Procurement.ApprovalThreshold.Edit);   // PR 7o1a
+            Permissions.Procurement.PurchaseOrder.View, Permissions.Procurement.ApprovalThreshold.Edit,   // PR 7o1a
+            Permissions.Procurement.PurchaseOrder.Create);   // PR 7o1b
         endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(p => p.StatusCode)
             .ShouldContain(StatusCodes.Status401Unauthorized, route);
     }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using SmartSpare.Infrastructure.Persistence;
+using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 
 namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 
