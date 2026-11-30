@@ -1439,7 +1439,7 @@ No PR is open, and nothing is half-done.
 
 **Next: 7n (#167), split in two (product owner, 30 November 2026; 14.9).** Purchase orders and goods receipts do not exist yet; 7o and 7q build them with the same rule from the start.
 
-- **7n1, the server side.** Every document write refuses an archived reference with SS500, in the API and in the database (one reason or check function shared where possible):
+- **7n1, the server side.** Every document write refuses an archived reference with SS500, in the API and in the database (one reason or check function shared where possible). Split into **7n1a** (platform sentence, transfers, stock adjustments) and **7n1b** (service-order lines, works, customer), each merged before the next (14.10):
   - **transfers:** an archived part on a line; an archived source or destination warehouse (the archived route is already refused, `trg_transfer_route_not_archived`);
   - **stock adjustments:** an archived part, warehouse or adjustment reason;
   - **service-order lines:** an inactive part, now refused for application writes in the database too (the API refuses it already; the drafting function from a maintenance plan stays as it is);
@@ -1723,3 +1723,11 @@ Items 2–5 are recorded in the ADR 0025 amendment of 29 November 2026 (PR 7l2b)
 2. **7n split** into 7n1 (server: SS500 on archived references in every document write, API and database) and 7n2 (the shared pickers), each merged before the next.
 3. **Added to 7n1:** an archived service work cannot be added to a new or edited service order; a service order refuses an archived customer, alongside the decommissioned-machine rule.
 4. **New writes only:** documents already open keep working; the archive guards already stop an entry from being archived while open documents use it.
+
+### 14.10 Start of 7n1 (product owner, 30 November 2026)
+
+1. **Archived customer:** no separate check on drafts. A customer with machines that are not decommissioned cannot be archived (the #249 guard, `fleet.customer_archive_reasons`), so an archived customer has only decommissioned machines, and readings and drafts are already refused through the machine. A test confirms this (7n1b). Manual creation and edits of an order refuse an archived customer in the API and the database.
+2. **A trigger re-checks only the references a write inserts or changes** (`UPDATE OF <column>`, `IS DISTINCT FROM`); an unrelated edit never fails on an older reference.
+3. **Fleet's part copy may lag the catalogue:** a service-order line whose part is missing from `fleet.part_snapshot` passes the database check, as the kit check of 7m2 does. This is acceptable because Inventory's kit reservation and issue read the real part (the source of truth), so an archived part can never be reserved or issued.
+4. **One sentence for both sides:** `util.raise_archived_reference` (platform 0012) raises "The <what> <code> is archived and cannot be chosen." with SS500, the words of `CatalogErrors.ArchivedReference`. `ArchivedReferenceParityTests` sends each case through the API and straight to the database and requires the same code and sentence.
+5. **Split:** 7n1a covers the platform function, transfers and stock adjustments; 7n1b covers service-order lines, works and the customer rule. Each is merged before the next.
