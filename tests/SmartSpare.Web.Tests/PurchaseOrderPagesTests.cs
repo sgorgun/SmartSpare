@@ -221,6 +221,72 @@ public sealed class FakePurchaseOrderClient() : ProcurementClient(new HttpClient
         return Task.FromResult(ApiResult.Success(new PagedResponse<PurchaseOrderSummary>(items, page, pageSize, items.Count)));
     }
 
+    /// <summary>What the server's orderable-parts list answers for the supplier (PR 7r2).</summary>
+    public static readonly List<OrderablePart> Orderable =
+    [
+        new(1042, "JD", "RE504836", "Engine oil filter", "JD-OF-836", 20, 20, 46.00m, "EUR", 14, true),
+        new(1043, "JD", "AL221345", "Air filter", null, 1, 1, 31.20m, "EUR", 21, false),
+    ];
+
+    public List<CreatePurchaseOrderRequest> Created { get; } = [];
+
+    public List<(long Id, ReplacePurchaseOrderLinesRequest Request)> Replaced { get; } = [];
+
+    public List<int> OfferedFor { get; } = [];
+
+    public ApiResult<PurchaseOrderDetails>? NextWrite { get; set; }
+
+    public List<ApprovalThresholdDto> Thresholds { get; } = [new("EUR", 5000.00m, "41")];
+
+    public List<(string Currency, decimal Amount, string? Version)> ThresholdsSet { get; } = [];
+
+    public List<(string Currency, string Version)> ThresholdsRemoved { get; } = [];
+
+    public override Task<ApiResult<List<OrderablePart>>> ListOrderablePartsAsync(int supplierId, CancellationToken cancellationToken = default)
+    {
+        OfferedFor.Add(supplierId);
+        return Task.FromResult(ApiResult.Success(Orderable.ToList()));
+    }
+
+    public override Task<ApiResult<PurchaseOrderDetails>> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken = default)
+    {
+        Created.Add(request);
+        return Task.FromResult(TakeNextWrite() ?? ApiResult.Success(Draft with { Order = Draft.Order with { Id = 500, Number = "PO-2026-000500" } }));
+    }
+
+    public override Task<ApiResult<PurchaseOrderDetails>> ReplacePurchaseOrderLinesAsync(
+        long id, ReplacePurchaseOrderLinesRequest request, CancellationToken cancellationToken = default)
+    {
+        Replaced.Add((id, request));
+        return Task.FromResult(TakeNextWrite() ?? ApiResult.Success(Order with
+        {
+            Lines = [.. request.Lines.Select((l, i) => new PurchaseOrderLineResponse(9100 + i, l.PartId, "JD", "P" + l.PartId, "Part", l.Quantity, 1m, l.Quantity, 0))],
+        }));
+    }
+
+    public override Task<ApiResult<List<ApprovalThresholdDto>>> ListApprovalThresholdsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApiResult.Success(Thresholds.ToList()));
+
+    public override Task<ApiResult<ApprovalThresholdDto>> SetApprovalThresholdAsync(
+        string currency, ApprovalThresholdWrite request, string? version, CancellationToken cancellationToken = default)
+    {
+        ThresholdsSet.Add((currency, request.Amount, version));
+        return Task.FromResult(ApiResult.Success(new ApprovalThresholdDto(currency, request.Amount, "42")));
+    }
+
+    public override Task<ApiResult<NoContent>> RemoveApprovalThresholdAsync(string currency, string version, CancellationToken cancellationToken = default)
+    {
+        ThresholdsRemoved.Add((currency, version));
+        return Task.FromResult(ApiResult.Success(default(NoContent)));
+    }
+
+    private ApiResult<PurchaseOrderDetails>? TakeNextWrite()
+    {
+        var next = NextWrite;
+        NextWrite = null;
+        return next;
+    }
+
     public override Task<ApiResult<PurchaseOrderDetails>> GetPurchaseOrderAsync(long id, CancellationToken cancellationToken = default)
     {
         Reads++;

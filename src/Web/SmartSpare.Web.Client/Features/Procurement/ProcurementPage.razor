@@ -8,6 +8,10 @@
 <ProcurementTabs />
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
 <MudText Class="mb-4">@Text["Module.Procurement"]</MudText>
+@if (_mayReadOrders)
+{
+    <ApprovalThresholdsCard MayEdit="_mayEditThresholds" />
+}
 @if (_mayRead)
 {
     <LeadTimePolicyCard MayEdit="_mayEdit" />
@@ -18,6 +22,8 @@
 @code {
     private bool _mayRead;
     private bool _mayEdit;
+    private bool _mayReadOrders;
+    private bool _mayEditThresholds;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -32,5 +38,7 @@
         var user = (await AuthenticationState).User;
         _mayRead = (await Authorization.AuthorizeAsync(user, Permissions.Procurement.Supplier.View)).Succeeded;
         _mayEdit = (await Authorization.AuthorizeAsync(user, Permissions.Procurement.Supplier.Edit)).Succeeded;
+        _mayReadOrders = (await Authorization.AuthorizeAsync(user, Permissions.Procurement.PurchaseOrder.View)).Succeeded;
+        _mayEditThresholds = (await Authorization.AuthorizeAsync(user, Permissions.Procurement.ApprovalThreshold.Edit)).Succeeded;
     }
 }

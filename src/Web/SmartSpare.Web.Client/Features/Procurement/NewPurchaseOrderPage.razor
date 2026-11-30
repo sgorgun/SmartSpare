@@ -1,0 +1,120 @@
+@page "/procurement/orders/new"
+@attribute [Authorize(Policy = Permissions.Procurement.PurchaseOrder.Create)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.ApiContracts.Procurement
+@using SmartSpare.Web.Client.Features.MasterData
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+@* A new draft purchase order (STAGE_7_PLAN 5.4, PR 7r2). The supplier and hub pickers read the catalogue lookups, which
+   leave archived entries out; the part picker reads what a new line of this supplier accepts. The order's currency is
+   the supplier's. Saving creates a draft; it is submitted from the order page. *@
+<PageTitle>@Text["NewPurchaseOrder.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
+<ProcurementTabs />
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["NewPurchaseOrder.Title"]</MudText>
+
+<MudGrid Spacing="2" Class="mb-2">
+    <MudItem xs="12" sm="6">
+        <CatalogAutocomplete Route="api/v1/procurement/suppliers" Label="@Text["PurchaseOrders.Supplier"]" Value="_supplier" ValueChanged="SupplierChanged"
+                             Required="true" HelperText="@SupplierHelp" TestId="new-po-supplier" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <CatalogAutocomplete Route="api/v1/inventory/warehouses" Label="@Text["PurchaseOrders.Hub"]" @bind-Value="_hub" Required="true" TestId="new-po-hub" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSwitch T="bool" @bind-Value="_urgent" Color="Color.Error" Label="@Text["NewPurchaseOrder.Urgent"]" data-testid="new-po-urgent" />
+    </MudItem>
+    @if (_urgent)
+    {
+        <MudItem xs="12" sm="8">
+            <MudTextField T="string" @bind-Value="_urgentReason" Label="@Text["NewPurchaseOrder.UrgentReason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          MaxLength="PurchaseOrderLimits.MaxReasonLength" data-testid="new-po-urgent-reason" />
+        </MudItem>
+    }
+</MudGrid>
+
+@if (_supplier is { } supplier)
+{
+    <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["PurchaseOrder.Lines"]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@Text["PurchaseOrder.PriceSource"]</MudText>
+    <OrderLinesEditor SupplierId="(int)supplier.Id" Currency="@Currency" Rows="_rows" Disabled="_busy" />
+}
+else
+{
+    <MudText Typo="Typo.body2" Class="mb-2" data-testid="new-po-pick-supplier">@Text["NewPurchaseOrder.PickSupplier"]</MudText>
+}
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="my-2" role="alert" data-testid="new-po-error">@_error</MudAlert>
+}
+
+<div class="d-flex flex-wrap mt-3">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_busy" StartIcon="@Icons.Material.Filled.Save"
+               Class="mr-2 mb-1 touch-target" data-testid="new-po-save">@Text["NewPurchaseOrder.Save"]</MudButton>
+    <MudButton Href="procurement/orders" Variant="Variant.Text" Class="mb-1 touch-target">@Text["Catalog.Cancel"]</MudButton>
+</div>
+
+@code {
+    private CatalogLookupItem? _supplier;
+    private CatalogLookupItem? _hub;
+    private bool _urgent;
+    private string? _urgentReason;
+    private List<OrderLineRow> _rows = [];
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>The supplier lookup's detail is its currency, which becomes the order's.</summary>
+    private string Currency => _supplier?.Detail ?? string.Empty;
+
+    private string? SupplierHelp => _supplier is null ? null : Text["NewPurchaseOrder.Currency", Currency].Value;
+
+    private void SupplierChanged(CatalogLookupItem? supplier)
+    {
+        // Lines belong to one supplier's offers: another supplier starts them again.
+        if (supplier?.Id != _supplier?.Id)
+        {
+            _rows = [];
+        }
+
+        _supplier = supplier;
+    }
+
+    private async Task SaveAsync()
+    {
+        var request = new CreatePurchaseOrderRequest(
+            (int)(_supplier?.Id ?? 0), (short)(_hub?.Id ?? 0), _urgent, _urgent ? _urgentReason?.Trim() : null,
+            [.. _rows.Select(r => r.ToRequest())]);
+        var validation = new CreatePurchaseOrderRequestValidator().Validate(request);
+        if (_supplier is null || _hub is null)
+        {
+            _error = Text["NewPurchaseOrder.SupplierAndHub"];
+            return;
+        }
+
+        if (!validation.IsValid)
+        {
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            return;
+        }
+
+        _busy = true;
+        var result = await Procurement.CreatePurchaseOrderAsync(request);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            // SS400 (quantity terms, naming the nearest valid quantity), SS401, SS402, SS500: the server's sentence.
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        Snackbar.Add(Text["NewPurchaseOrder.Saved", result.Value!.Order.Number], Severity.Success);
+        Navigation.NavigateTo(string.Create(CultureInfo.InvariantCulture, $"procurement/orders/{result.Value.Order.Id}"));
+    }
+}

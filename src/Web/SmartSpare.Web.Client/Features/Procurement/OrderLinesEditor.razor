@@ -1,0 +1,139 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Procurement
+@inject IStringLocalizer<SharedResource> Text
+@inject ProcurementClient Procurement
+@inject ProblemMessages Messages
+
+@* The lines of a draft purchase order (PR 7r2). The part picker reads the server's list of what a new line accepts
+   (orderable-parts: active part, active part supplier, a price today in the order's currency), so it never offers what
+   the server refuses; a new line starts at the supplier's minimum. The server decides the quantity and price rules
+   (SS400–SS402, SS500) and its sentences are shown as they come. *@
+<div data-testid="order-lines-editor">
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2" role="alert" data-testid="orderable-error">@_error</MudAlert>
+    }
+
+    <div class="d-flex flex-wrap align-center gap-2 mb-2">
+        <div style="flex: 1 1 18rem; min-width: 0;">
+            <MudAutocomplete T="OrderablePart" @bind-Value="_pick" SearchFunc="SearchAsync" ToStringFunc="Display" Label="@Text["OrderEditor.Part"]"
+                             HelperText="@Text["OrderEditor.PartHelp"]" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
+                             ResetValueOnEmptyText="true" MinCharacters="0" Disabled="Disabled" aria-label="@Text["OrderEditor.Part"]" data-testid="order-part">
+                <ItemTemplate>
+                    <MudText Typo="Typo.body2"><strong>@context.BrandCode @context.OemPartNumber</strong> — @context.Description</MudText>
+                    <MudText Typo="Typo.caption">@Money(context.UnitPrice) · @Text["OrderEditor.Terms", Number(context.Moq), Number(context.PackSize)]</MudText>
+                </ItemTemplate>
+            </MudAutocomplete>
+        </div>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Add" Disabled="@(Disabled || _pick is null)"
+                   Class="touch-target" data-testid="order-add-line">@Text["OrderEditor.AddLine"]</MudButton>
+    </div>
+
+    @if (Rows.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" data-testid="order-no-lines">@Text["OrderEditor.NoLines"]</MudText>
+    }
+    else
+    {
+        @* Below the sm breakpoint each line is a card with its labels. *@
+        <MudTable T="OrderLineRow" Items="Rows" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" data-testid="order-lines">
+            <HeaderContent>
+                <MudTh>@Text["Parts.OemPartNumber"]</MudTh>
+                <MudTh>@Text["Position.Quantity"]</MudTh>
+                <MudTh>@Text["PurchaseOrder.UnitPrice"]</MudTh>
+                <MudTh>@Text["PurchaseOrder.LineAmount"]</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@Text["Parts.OemPartNumber"]">
+                    <MudText Typo="Typo.body2"><strong>@context.Label</strong></MudText>
+                    <MudText Typo="Typo.caption">@context.Description</MudText>
+                </MudTd>
+                <MudTd DataLabel="@Text["Position.Quantity"]">
+                    <MudNumericField T="decimal" @bind-Value="context.Quantity" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                     HelperText="@context.Terms((k, a) => Text[k, a].Value)" Disabled="Disabled" Style="max-width: 11rem"
+                                     aria-label="@Text["OrderEditor.QuantityOf", context.Label]" data-testid="order-line-quantity" />
+                </MudTd>
+                <MudTd DataLabel="@Text["PurchaseOrder.UnitPrice"]">@(context.UnitPrice is { } price ? Money(price) : Text["OrderEditor.PriceAtSave"].Value)</MudTd>
+                <MudTd DataLabel="@Text["PurchaseOrder.LineAmount"]">@(context.Amount is { } amount ? Money(amount) : string.Empty)</MudTd>
+                <MudTd>
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="() => Rows.Remove(context)" Disabled="Disabled" Class="touch-target"
+                                   aria-label="@Text["OrderEditor.Remove", context.Label]" data-testid="order-line-remove" />
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+        <MudText Typo="Typo.subtitle1" Align="Align.End" Class="mt-2" data-testid="order-editor-total">@Text["PurchaseOrder.TotalIs", Money(Rows.Sum(r => r.Amount ?? 0))]</MudText>
+    }
+</div>
+
+@code {
+    private List<OrderablePart> _offers = [];
+    private OrderablePart? _pick;
+    private int _loadedFor;
+    private string? _error;
+
+    /// <summary>The supplier whose offers the picker lists.</summary>
+    [Parameter, EditorRequired]
+    public int SupplierId { get; set; }
+
+    /// <summary>The order's currency (the supplier's), for the amounts.</summary>
+    [Parameter, EditorRequired]
+    public string Currency { get; set; } = "EUR";
+
+    /// <summary>The lines, changed in place.</summary>
+    [Parameter, EditorRequired]
+    public List<OrderLineRow> Rows { get; set; } = [];
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>The offers once loaded, so a page can show the terms of lines already on a draft.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<OrderablePart>> OffersLoaded { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (SupplierId == _loadedFor || SupplierId <= 0 || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _loadedFor = SupplierId;
+        _pick = null;
+        var result = await Procurement.ListOrderablePartsAsync(SupplierId);
+        _offers = result.IsSuccess ? result.Value! : [];
+        _error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
+        await OffersLoaded.InvokeAsync(_offers);
+    }
+
+    private Task<IEnumerable<OrderablePart>> SearchAsync(string? text, CancellationToken cancellationToken)
+    {
+        var chosen = Rows.Select(r => r.PartId).ToHashSet();
+        IEnumerable<OrderablePart> matches = _offers.Where(o => !chosen.Contains(o.PartId));
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            matches = matches.Where(o => o.OemPartNumber.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || o.Description.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || (o.SupplierPartNumber?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        return Task.FromResult(matches);
+    }
+
+    private void Add()
+    {
+        if (_pick is not { } part || Rows.Any(r => r.PartId == part.PartId))
+        {
+            return;
+        }
+
+        Rows.Add(OrderLineRow.From(part));
+        _pick = null;
+    }
+
+    private static string Display(OrderablePart? part) => part is null ? string.Empty : $"{part.BrandCode} {part.OemPartNumber} — {part.Description}";
+
+    private string Money(decimal amount) => amount.ToString("N2", CultureInfo.CurrentCulture) + " " + Currency;
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+}
