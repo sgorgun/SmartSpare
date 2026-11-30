@@ -21,6 +21,22 @@ internal sealed class PartSnapshot
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>Row of <c>procurement.warehouse_snapshot</c>: Procurement's copy of an Inventory warehouse (PR 7o1a, ADR 0029).</summary>
+internal sealed class WarehouseSnapshot
+{
+    public short WarehouseId { get; set; }
+
+    public string Code { get; set; } = null!;
+
+    public string Name { get; set; } = null!;
+
+    public bool IsArchived { get; set; }
+
+    public DateTimeOffset SourceOccurredAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 /// <summary>An Identity employee as Procurement copies it (ADR 0029 amendment 2); written only through <c>procurement.apply_employees</c>.</summary>
 internal sealed class EmployeeSnapshot
 {
@@ -80,5 +96,26 @@ internal sealed class EmployeeSnapshotConfiguration : IEntityTypeConfiguration<E
         builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(5).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(6).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change.");
         builder.HasIndex(x => x.AccountId).HasDatabaseName("ix_employee_snapshot_account").IsUnique().HasFilter("account_id IS NOT NULL");
+    }
+}
+
+/// <summary>
+/// <c>procurement.warehouse_snapshot</c> (PR 7o1a, ADR 0029): Procurement's read-only copy of Inventory's warehouses with the
+/// same ids, for hub codes and the archived-hub rule of purchase orders (STAGE_7_PLAN 4.1). Grants and the write function:
+/// <c>db/sql/procurement/0014_warehouse_copy_and_thresholds.sql</c>.
+/// </summary>
+internal sealed class WarehouseSnapshotConfiguration : IEntityTypeConfiguration<WarehouseSnapshot>
+{
+    public void Configure(EntityTypeBuilder<WarehouseSnapshot> builder)
+    {
+        builder.ToTable("warehouse_snapshot", "procurement", t =>
+            t.HasComment("Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by procurement.apply_warehouses."));
+        builder.HasKey(x => x.WarehouseId).HasName("pk_warehouse_snapshot");
+        builder.Property(x => x.WarehouseId).HasColumnName("warehouse_id").HasColumnOrder(0).HasColumnType("smallint").ValueGeneratedNever().HasComment("Inventory warehouse id (inventory.warehouse.id); no cross-module FK.");
+        builder.Property(x => x.Code).HasColumnName("code").HasColumnOrder(1).HasColumnType("character varying(10)").HasComment("Warehouse code, e.g. KLP.");
+        builder.Property(x => x.Name).HasColumnName("name").HasColumnOrder(2).HasColumnType("character varying(120)").HasComment("Warehouse name.");
+        builder.Property(x => x.IsArchived).HasColumnName("is_archived").HasColumnOrder(3).HasColumnType("boolean").HasComment("TRUE = archived in Inventory; no new purchase order may use it (SS500).");
+        builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(4).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+        builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(5).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change.");
     }
 }

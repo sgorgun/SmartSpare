@@ -62,3 +62,31 @@ internal sealed class EmployeeDirectoryChangedConsumer(ProcurementDbContext db) 
             cancellationToken);
     }
 }
+
+/// <summary>
+/// Keeps <c>procurement.warehouse_snapshot</c> in step with Inventory's warehouses (ADR 0029, PR 7o1a), for the hub codes of
+/// purchase orders and their archived-hub rule. <c>procurement.apply_warehouses</c>, the copy's only write path, keeps the
+/// newer event per warehouse, so a late or replayed event never overwrites newer data.
+/// </summary>
+[IntegrationEventConsumer(Name)]
+internal sealed class WarehouseCatalogChangedConsumer(ProcurementDbContext db) : IIntegrationEventConsumer<WarehouseCatalogChanged>
+{
+    public const string Name = "procurement.warehouse-snapshot";
+
+    public Task Handle(WarehouseCatalogChanged integrationEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        var warehouses = integrationEvent.Warehouses;
+        return warehouses.Count == 0
+            ? Task.CompletedTask
+            : db.Database.ExecuteSqlRawAsync("SELECT procurement.apply_warehouses(@occurred_at, @ids, @codes, @names, @archived)",
+            [
+                new NpgsqlParameter<short[]>("ids", [.. warehouses.Select(w => w.WarehouseId)]),
+                new NpgsqlParameter<string[]>("codes", [.. warehouses.Select(w => w.Code)]),
+                new NpgsqlParameter<string[]>("names", [.. warehouses.Select(w => w.Name)]),
+                new NpgsqlParameter<bool[]>("archived", [.. warehouses.Select(w => w.IsArchived)]),
+                new NpgsqlParameter<DateTimeOffset>("occurred_at", integrationEvent.OccurredAt),
+            ],
+            cancellationToken);
+    }
+}

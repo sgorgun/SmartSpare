@@ -59,6 +59,7 @@ public sealed class WarehouseCopyTests(IdentityDatabaseFixture database) : IAsyn
                 AND payload::text LIKE '%"' || (SELECT code FROM inventory.warehouse WHERE id = @id) || '"%';
             DELETE FROM fleet.warehouse_snapshot WHERE warehouse_id = @id;
             DELETE FROM iam.warehouse_snapshot WHERE warehouse_id = @id;
+            DELETE FROM procurement.warehouse_snapshot WHERE warehouse_id = @id;
             DELETE FROM inventory.warehouse WHERE id = @id;
             """,
             ("id", _warehouseId));
@@ -66,31 +67,34 @@ public sealed class WarehouseCopyTests(IdentityDatabaseFixture database) : IAsyn
     }
 
     [Fact]
-    public async Task The_publish_job_fills_both_copies_with_the_same_ids_and_an_older_event_never_overwrites_a_newer_one()
+    public async Task The_publish_job_fills_every_copy_with_the_same_ids_and_an_older_event_never_overwrites_a_newer_one()
     {
         await RunJobAsync("inventory.warehouse-catalog-publish");
 
-        await EventuallyAsync(async () => await CopiesAsync() == ($"Hub {_code}", $"Hub {_code}"));
+        await EventuallyAsync(async () => await CopiesAsync() == ($"Hub {_code}", $"Hub {_code}", $"Hub {_code}"));
 
         var stale = new WarehouseCatalogChanged([new WarehouseSnapshot(_warehouseId, _code, "Stale name", false, false)]) { OccurredAt = DateTimeOffset.UtcNow.AddDays(-1) };
         await DeliverAsync(stale);
-        (await CopiesAsync()).ShouldBe(($"Hub {_code}", $"Hub {_code}"));
+        (await CopiesAsync()).ShouldBe(($"Hub {_code}", $"Hub {_code}", $"Hub {_code}"));
 
         var renamed = new WarehouseCatalogChanged([new WarehouseSnapshot(_warehouseId, _code, "Renamed", false, true)]) { OccurredAt = DateTimeOffset.UtcNow.AddMinutes(1) };
         await DeliverAsync(renamed);
-        (await CopiesAsync()).ShouldBe(("Renamed", "Renamed"));
+        (await CopiesAsync()).ShouldBe(("Renamed", "Renamed", "Renamed"));
         (await database.ScalarAsync<bool>("SELECT is_archived FROM fleet.warehouse_snapshot WHERE warehouse_id = @id", ("id", _warehouseId))).ShouldBeTrue();
+        (await database.ScalarAsync<bool>("SELECT is_archived FROM procurement.warehouse_snapshot WHERE warehouse_id = @id", ("id", _warehouseId)))
+            .ShouldBeTrue("Procurement's copy (PR 7o1a) feeds the archived-hub rule of purchase orders");
     }
 
     [Theory]
     [InlineData("fleet")]
     [InlineData("iam")]
+    [InlineData("procurement")]
     public async Task The_copies_are_read_only_for_the_application_login(string schema)
     {
         await using var connection = new NpgsqlConnection(database.ApiConnectionString);
         await connection.OpenAsync(Ct);
         await using var write = new NpgsqlCommand(
-            $"INSERT INTO {schema}.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at) VALUES (32000, 'X', 'X', false, false, now())",
+            $"INSERT INTO {schema}.warehouse_snapshot (warehouse_id, code, name, is_archived, source_occurred_at) VALUES (32000, 'X', 'X', false, now())",
             connection);
 
         var error = await Should.ThrowAsync<PostgresException>(() => write.ExecuteNonQueryAsync(Ct));
@@ -236,9 +240,10 @@ public sealed class WarehouseCopyTests(IdentityDatabaseFixture database) : IAsyn
         }
     }
 
-    private async Task<(string? Fleet, string? Identity)> CopiesAsync() => (
+    private async Task<(string? Fleet, string? Identity, string? Procurement)> CopiesAsync() => (
         await database.ScalarAsync<string?>("SELECT name::text FROM fleet.warehouse_snapshot WHERE warehouse_id = @id", ("id", _warehouseId)),
-        await database.ScalarAsync<string?>("SELECT name::text FROM iam.warehouse_snapshot WHERE warehouse_id = @id", ("id", _warehouseId)));
+        await database.ScalarAsync<string?>("SELECT name::text FROM iam.warehouse_snapshot WHERE warehouse_id = @id", ("id", _warehouseId)),
+        await database.ScalarAsync<string?>("SELECT name::text FROM procurement.warehouse_snapshot WHERE warehouse_id = @id", ("id", _warehouseId)));
 
     private Task<bool?> ReferenceAsync(string kind, long id) =>
         database.ScalarAsync<bool?>(

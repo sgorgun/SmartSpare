@@ -133,6 +133,61 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.ApprovalThreshold", b =>
+                {
+                    b.Property<short>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key (the audit trail names the record by it).");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("amount")
+                        .HasColumnOrder(2)
+                        .HasComment("Orders with a total above this amount need approval by someone other than their author.");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .HasColumnOrder(1)
+                        .HasComment("ISO 4217 currency (ref.currency); one threshold per currency.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(3)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_approval_threshold");
+
+                    b.HasIndex("CurrencyCode")
+                        .IsUnique()
+                        .HasDatabaseName("uq_approval_threshold_currency");
+
+                    b.ToTable("approval_threshold", "procurement", t =>
+                        {
+                            t.HasComment("The approval threshold of a purchase order per currency (no FX): above it an order needs approval; a currency without a row always does.");
+
+                            t.HasCheckConstraint("ck_approval_threshold_amount", "(amount > (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_approval_threshold_currency", "(currency_code ~ '^[A-Z]{3}$'::text)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.LeadTimePolicy", b =>
                 {
                     b.Property<short>("Id")
@@ -1035,6 +1090,57 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                             t.HasComment("Supplier purchase price history, append-only: the price at a date is the row with the latest valid_from on or before it (ADR 0030).");
 
                             t.HasCheckConstraint("ck_supplier_price_amount", "(unit_price > (0)::numeric)");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.WarehouseSnapshot", b =>
+                {
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory warehouse id (inventory.warehouse.id); no cross-module FK.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Warehouse code, e.g. KLP.");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(3)
+                        .HasComment("TRUE = archived in Inventory; no new purchase order may use it (SS500).");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(2)
+                        .HasComment("Warehouse name.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(4)
+                        .HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("WarehouseId")
+                        .HasName("pk_warehouse_snapshot");
+
+                    b.ToTable("warehouse_snapshot", "procurement", t =>
+                        {
+                            t.HasComment("Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by procurement.apply_warehouses.");
                         });
                 });
 

@@ -18,6 +18,7 @@ public static class DefaultRoles
         Permissions.Fleet.Customer.View,   // PR 7l1b: names stay masked without Fleet.Customer.ViewPersonalData
         Permissions.Fleet.MachineModel.View,   // PR 7l2a
         Permissions.Fleet.ServiceWork.View,   // PR 7m1
+        Permissions.Procurement.PurchaseOrder.View,   // PR 7o1a
     ];
 
     /// <summary>Fleet master data (STAGE_7_PLAN 3.5 and 14.5; customers PR 7l1b, machine models PR 7l2a, machines PR 7l2b, service works PR 7m1): service engineers and administrators.</summary>
@@ -64,6 +65,7 @@ public static class DefaultRoles
             Permissions.Procurement.Supplier.Edit,   // stage 7 (PR 7x3): administrators only by default, ADR 0028
             Permissions.Procurement.Supplier.Create, Permissions.Procurement.Supplier.Archive,   // PR 7k2, ADR 0030 decision 6
             Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c, plan 14.7
+            Permissions.Procurement.ApprovalThreshold.Edit,   // PR 7o1a, plan 14.12
             .. MaintainFleetData, Permissions.Fleet.Customer.Anonymise,   // PR 7l1b, plan 14.5
         ]),
         [AppRoles.BrandManager] = Set(
