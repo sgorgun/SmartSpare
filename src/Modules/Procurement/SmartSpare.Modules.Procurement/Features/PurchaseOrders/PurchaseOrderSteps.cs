@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
+using SmartSpare.ApiContracts.MasterData;
 using SmartSpare.ApiContracts.Procurement;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Messaging;
@@ -14,6 +16,7 @@ using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Procurement.Features.PurchaseOrders;
 
@@ -85,7 +88,9 @@ internal sealed class PurchaseOrderStepHandler(
             return refreshed.Error;
         }
 
-        // The line trigger keeps the draft-only rule; the audit trail records every changed price.
+        // The line trigger keeps the draft-only rule; the audit trail records every changed price, and the order row's
+        // total under the same reason, so the order's history names who refreshed (PR 7r1).
+        await AuditReason.SetAsync(db, OrderDecisions.RefreshPricesReason, cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return (await reader.ReadAsync(order.Id, cancellationToken).ConfigureAwait(false))!;
     }
@@ -142,7 +147,8 @@ internal static class PurchaseOrderStepEndpoints
             .WithSummary("Re-prices the lines of a draft to the supplier's prices in effect.")
             .WithDescription(
                 "ADR 0030 amendment 1: a line's price is fixed when it is created and never refreshed silently; this explicit step "
-                + "is the only way to re-price, and every changed price is in the audit trail. Only a draft (409 SS300)." + Common)
+                + "is the only way to re-price, and every changed price is in the audit trail with the reason \"" + OrderDecisions.RefreshPricesReason
+                + "\", so the order's history names who refreshed. Only a draft (409 SS300)." + Common)
             .Produces<PurchaseOrderDetails>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -152,6 +158,39 @@ internal static class PurchaseOrderStepEndpoints
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.Problem(OrderDecisions.VersionRequired))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound))
             .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(OrderErrors.NotDraft(PoStatus.Approved)));
+
+        v1.MapGet("/purchase-orders/{id:long}/history", async (
+                [Description("Purchase order id.")] long id,
+                [Description("Page number, from 1.")] int? page,
+                [Description("Changes per page, 1 to 100 (default 20).")] int? pageSize,
+                IQueryHandler<GetPurchaseOrderHistoryQuery, PagedResponse<RecordHistoryEntry>> handler, CancellationToken cancellationToken) =>
+                (await handler.Handle(new GetPurchaseOrderHistoryQuery(id, page ?? 1, pageSize ?? CatalogLimits.DefaultHistoryPageSize), cancellationToken)
+                    .ConfigureAwait(false)).ToHttpResult())
+            .RequireAuthorization(Permissions.Procurement.PurchaseOrder.View)
+            .WithTags("Purchase orders")
+            .WithName("GetPurchaseOrderHistory")
+            .WithSummary("Returns the change history of one purchase order.")
+            .WithDescription(
+                "Newest first, from the audit trail of the order, as the catalogues' history: when, who (the colleague by first name "
+                + "and initial, e.g. Rasa K.; Anonymised Employee after an erasure; none for the system), what changed (field, old and "
+                + "new value) and the reason given: submit and the release, approve, return to draft and cancel with their reasons, "
+                + "export, and refresh prices (reason \"" + OrderDecisions.RefreshPricesReason + "\", the total changing). Account ids "
+                + "are left out, because the entry names who acted (STAGE_7_PLAN 14.16). Permission Procurement.PurchaseOrder.View.")
+            .Produces<PagedResponse<RecordHistoryEntry>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<RecordHistoryEntry>(
+                [
+                    new RecordHistoryEntry(new DateTimeOffset(2026, 12, 1, 10, 5, 0, TimeSpan.Zero), "changed", "Rasa K.",
+                        [new RecordChange("Status", "pending_approval", "draft")], "Supplier confirmed a lower price next week"),
+                    new RecordHistoryEntry(new DateTimeOffset(2026, 12, 1, 9, 40, 0, TimeSpan.Zero), "changed", "Tomas P.",
+                        [new RecordChange("Total", "6440.00", "6650.00")], OrderDecisions.RefreshPricesReason),
+                ],
+                1, CatalogLimits.DefaultHistoryPageSize, 2))
+            .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.Problem(CatalogErrors.InvalidPaging))
+            .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound));
     }
 
     private static void MapStep(

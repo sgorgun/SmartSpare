@@ -24,10 +24,20 @@ public static class RecordHistory
 {
     private static readonly HashSet<string> TechnicalColumns = new(StringComparer.Ordinal) { "id", "created_at", "updated_at", "archived_at", "archived_by" };
 
+    public static Task<PagedResponse<RecordHistoryEntry>> ReadAsync(
+        DbContext db, IActorNames names, string table, string recordId, int page, int pageSize,
+        IReadOnlyDictionary<string, string> labels, CancellationToken cancellationToken) =>
+        ReadAsync(db, names, table, recordId, page, pageSize, labels, NoHiddenColumns, cancellationToken);
+
+    /// <summary>
+    /// As above, leaving out <paramref name="hiddenColumns"/> as well, e.g. the account ids of a document whose entry
+    /// already names who acted (the purchase order, PR 7r1).
+    /// </summary>
     public static async Task<PagedResponse<RecordHistoryEntry>> ReadAsync(
         DbContext db, IActorNames names, string table, string recordId, int page, int pageSize,
-        IReadOnlyDictionary<string, string> labels, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, string> labels, IReadOnlySet<string> hiddenColumns, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(hiddenColumns);
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(labels);
@@ -44,7 +54,7 @@ public static class RecordHistory
                 r.OccurredAt,
                 ActionOf(r),
                 r.UserId is { } id && actors.TryGetValue(id, out var name) ? ShortName(name) : null,
-                ChangesOf(r, labels),
+                ChangesOf(r, labels, hiddenColumns),
                 r.Reason))
             .ToList();
         return new PagedResponse<RecordHistoryEntry>(entries, page, pageSize, rows.Count == 0 ? 0 : (int)rows[0].TotalCount);
@@ -96,14 +106,16 @@ public static class RecordHistory
         return "changed";
     }
 
-    private static List<RecordChange> ChangesOf(HistoryRow row, IReadOnlyDictionary<string, string> labels)
+    private static readonly HashSet<string> NoHiddenColumns = new(StringComparer.Ordinal);
+
+    private static List<RecordChange> ChangesOf(HistoryRow row, IReadOnlyDictionary<string, string> labels, IReadOnlySet<string> hidden)
     {
         var before = Values(row.OldValues);
         var after = Values(row.NewValues);
         var columns = row.Action == "UPDATE" ? row.ChangedColumns ?? [] : [.. after.Keys.Union(before.Keys, StringComparer.Ordinal)];
         return
         [
-            .. columns.Where(c => !TechnicalColumns.Contains(c) && c != "is_archived")
+            .. columns.Where(c => !TechnicalColumns.Contains(c) && !hidden.Contains(c) && c != "is_archived")
                 .Order(StringComparer.Ordinal)
                 .Select(c => new RecordChange(
                     labels.TryGetValue(c, out var label) ? label : c.Replace('_', ' '),
