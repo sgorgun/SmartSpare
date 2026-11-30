@@ -31,7 +31,7 @@ internal sealed record RefreshPurchaseOrderPricesCommand(long Id, uint? Version)
 /// (SS300, 409), never a double approval.
 /// </summary>
 internal sealed class PurchaseOrderStepHandler(
-    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, PurchaseOrderReader reader)
+    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, PurchaseOrderReader reader, TimeProvider clock)
     : ICommandHandler<PurchaseOrderStepCommand, PurchaseOrderDetails>,
       ICommandHandler<RefreshPurchaseOrderPricesCommand, PurchaseOrderDetails>
 {
@@ -58,6 +58,8 @@ internal sealed class PurchaseOrderStepHandler(
             _ => PurchaseOrderFunctions.CancelAsync(db, command.Id, reason.Value, cancellationToken),
         };
         await call.ConfigureAwait(false);
+        await PurchaseOrderEventQueue.QueueAsync(
+            db, unitOfWork, command.Id, loaded.Order.Status, user.UserId ?? Guid.Empty, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return (await reader.ReadAsync(command.Id, cancellationToken).ConfigureAwait(false))!;
     }
@@ -114,17 +116,20 @@ internal static class PurchaseOrderStepEndpoints
         MapStep(v1, "return-to-draft", OrderActions.ReturnToDraft, Permissions.Procurement.PurchaseOrder.Approve, "ReturnPurchaseOrderToDraft",
             "Returns a pending or released purchase order to draft.",
             "STAGE_7_PLAN 14.12 item 5: clears any approval and the decision of submit, so a resubmission re-evaluates the "
-            + "threshold; only before export (409 SS300). Needs a reason (audited) and the approve permission within the brand "
-            + "scope (403 Procurement.OutOfBrandScope).", hasReason: true, OrderDecisions.OutOfBrandScope);
+            + "threshold; only before export, and never once goods were received (409 SS300, 14.14). Needs a reason (audited) and "
+            + "the approve permission within the brand scope (403 Procurement.OutOfBrandScope). A released order publishes "
+            + "PurchaseOrderReturnedToDraft, so Inventory removes its expected receipts.", hasReason: true, OrderDecisions.HasReceipts);
         MapStep(v1, "export", OrderActions.Export, Permissions.Procurement.PurchaseOrder.Create, "ExportPurchaseOrder",
             "Marks a released purchase order as sent to the supplier.",
             "Only a released order (approved) is exported (409 SS300).", hasReason: false,
             Error.Conflict("SS300", "A purchase order that is pending approval cannot be exported; only a released one can."));
         MapStep(v1, "cancel", OrderActions.Cancel, Permissions.Procurement.PurchaseOrder.Cancel, "CancelPurchaseOrder",
             "Cancels a purchase order.",
-            "A draft, pending, released or exported order without receipts (409 SS300); needs a reason (audited); a brand "
-            + "manager only within the brand scope (403 Procurement.OutOfBrandScope), any brand with "
-            + "Procurement.PurchaseOrder.CancelAnyBrand.", hasReason: true, OrderDecisions.HasReceipts);
+            "A draft, pending, released, exported or partially received order (a received or cancelled one: 409 SS300). "
+            + "Cancelling a partially received order closes the remaining quantities; what was received stays (14.14). Needs a "
+            + "reason (audited); a brand manager only within the brand scope (403 Procurement.OutOfBrandScope), any brand with "
+            + "Procurement.PurchaseOrder.CancelAnyBrand. A released order publishes PurchaseOrderCancelled, so Inventory removes "
+            + "its open expected receipts.", hasReason: true, OrderDecisions.OutOfBrandScope);
 
         v1.MapPost("/purchase-orders/{id:long}/refresh-prices", async (
                 [Description("Purchase order id.")] long id,

@@ -141,8 +141,11 @@ internal sealed class PurchaseOrderCommandHandler(
             return submittable.Error;
         }
 
-        // The function decides and stores approval_required and releases an order that needs no approval (14.12).
+        // The function decides and stores approval_required and releases an order that needs no approval (14.12); an
+        // automatic release tells Inventory what to expect (14.14).
+        var before = order.Status;
         await PurchaseOrderFunctions.SubmitAsync(db, order.Id, cancellationToken).ConfigureAwait(false);
+        await PurchaseOrderEventQueue.QueueAsync(db, unitOfWork, order.Id, before, CurrentUser(), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return (await reader.ReadAsync(order.Id, cancellationToken).ConfigureAwait(false))!;
     }
@@ -496,5 +499,20 @@ internal static class PurchaseOrderEndpoints
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.Problem(PurchaseOrder.NoLines))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound))
             .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(OrderErrors.NotDraft(PoStatus.Approved)));
+    }
+}
+
+/// <summary>Reads the order as the step left it and queues the event that step writes, if any (PR 7p1).</summary>
+internal static class PurchaseOrderEventQueue
+{
+    public static async Task QueueAsync(
+        ProcurementDbContext db, IUnitOfWork unitOfWork, long id, PoStatus before, Guid actorId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        var after = await db.Set<PurchaseOrder>().AsNoTracking().Include(o => o.Lines).SingleAsync(o => o.Id == id, cancellationToken).ConfigureAwait(false);
+        if (PurchaseOrderEvents.After(before, after, actorId, at) is { } integrationEvent)
+        {
+            unitOfWork.AddIntegrationEvent(integrationEvent);
+        }
     }
 }

@@ -51,7 +51,7 @@ internal static class OrderDecisions
         "Procurement.ReasonRequired", "Give a reason of at most 300 characters.");
 
     public static readonly Error HasReceipts = Error.Conflict(
-        "SS300", "A purchase order with receipts cannot be cancelled.");
+        "SS300", "A purchase order with received goods cannot be returned to draft.");
 
     /// <summary>SS301: the author never approves the own order, the Superadministrator included (14.12 item 4).</summary>
     public static Error FourEyes(string number) => Error.Forbidden(
@@ -121,6 +121,12 @@ internal static class OrderDecisions
             return OutOfBrandScope;
         }
 
+        // 14.14 item 4: received goods are never undone, whatever the status says.
+        if (order.HasReceipts)
+        {
+            return HasReceipts;
+        }
+
         return order.Status is PoStatus.PendingApproval or PoStatus.Approved ? null : OrderErrors.NotDraft(order.Status) with
         {
             Description = $"A purchase order that is {OrderErrors.StatusText(order.Status)} cannot be returned to draft.",
@@ -142,12 +148,8 @@ internal static class OrderDecisions
             return OutOfBrandScope;
         }
 
-        if (order.HasReceipts)
-        {
-            return HasReceipts;
-        }
-
-        return order.Status is PoStatus.Draft or PoStatus.PendingApproval or PoStatus.Approved or PoStatus.Exported
+        // 14.14 item 4: cancelling a partially received order closes the remaining quantities; what was received stays.
+        return order.Status is PoStatus.Draft or PoStatus.PendingApproval or PoStatus.Approved or PoStatus.Exported or PoStatus.PartiallyReceived
             ? null
             : Error.Conflict("SS300", $"A purchase order that is {OrderErrors.StatusText(order.Status)} cannot be cancelled.");
     }
