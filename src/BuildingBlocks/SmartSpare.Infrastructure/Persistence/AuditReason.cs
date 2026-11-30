@@ -5,7 +5,8 @@ namespace SmartSpare.Infrastructure.Persistence;
 /// <summary>
 /// Passes the reason a user gave for a change into the audit trail (<c>app.reason</c>, read by <c>audit.trg_row_audit</c>
 /// into <c>audit.audit_log.reason</c>). It never invents a reason: the caller passes the user's own text, required by the
-/// API contract (ADR 0027 decision 6). Transaction-local, so it must run inside the write's transaction.
+/// API contract (ADR 0027 decision 6), or the fixed name of a step that asks for none (refresh prices of a purchase order,
+/// PR 7r1). Transaction-local, so it must run inside the write's transaction.
 /// </summary>
 public static class AuditReason
 {

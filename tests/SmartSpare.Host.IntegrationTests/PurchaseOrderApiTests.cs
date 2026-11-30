@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using Npgsql;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
+using SmartSpare.ApiContracts.MasterData;
 using SmartSpare.ApiContracts.Procurement;
 using SmartSpare.Host.IntegrationTests.Support;
 using SmartSpare.Infrastructure.Persistence;
@@ -680,6 +681,33 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
 
         refreshed.Lines.Single().UnitPrice.ShouldBe(50.00m);
         refreshed.PriceChanges.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_history_of_an_order_names_the_refresh_of_prices_and_the_reason_of_a_cancel()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        await database.ExecuteAsync(
+            "INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code) "
+            + "SELECT sp.id, current_date, 50.00, 'EUR' FROM procurement.supplier_part sp WHERE sp.supplier_id = @s AND sp.part_id = @oil",
+            ("s", _supplier), ("oil", _oil));
+        var refreshed = await StepAsync(draft.Order.Id, "refresh-prices", null, Planner, draft.Order.Version);
+        var released = await SubmitAsync(draft.Order.Id);
+        await StepAsync(draft.Order.Id, "cancel", new PurchaseOrderReasonRequest("Supplier cannot deliver"), Sponsor, released.Order.Version);
+
+        var history = await GetAsync<PagedResponse<RecordHistoryEntry>>($"/api/v1/procurement/purchase-orders/{draft.Order.Id}/history", JdManager);
+
+        refreshed.Order.TotalAmount.ShouldBe(1000.00m);
+        history.Items[0].Reason.ShouldBe("Supplier cannot deliver", "newest first");
+        history.Items[0].Changes.ShouldContain(c => c.Field == "Status" && c.To == "cancelled");
+        history.Items.ShouldContain(e => e.Reason == "Prices refreshed to the supplier's current prices"
+            && e.Changes.Any(c => c.Field == "Total" && c.From == "920.00" && c.To == "1000.00"));
+        history.Items.ShouldContain(e => e.Changes.Any(c => c.Field == "Release" && c.To == ReleaseKinds.AutoBelowThreshold));
+        history.Items.SelectMany(e => e.Changes).Select(c => c.Field)
+            .ShouldNotContain(f => f.Contains(" by", StringComparison.Ordinal) || f == "revision", "the entry already names who acted");
+
+        using var missing = await SendAsync(HttpMethod.Get, "/api/v1/procurement/purchase-orders/999999999/history", null, Planner);
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private async Task<PurchaseOrderDetails> StepAsync(long id, string step, object? body, TestUser user, string version)

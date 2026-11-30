@@ -47,6 +47,12 @@ internal static class OrderDecisions
     public static readonly Error ChangedMeanwhile = Error.Conflict(
         "Database.ConcurrencyConflict", "The record was changed by someone else. Reload it and try again.");
 
+    /// <summary>
+    /// The audit reason of the refresh-prices step (PR 7r1): the step has no reason of its own to ask for, so the audit
+    /// trail names the step, and the order's history can tell a refresh from an edit of the lines.
+    /// </summary>
+    public const string RefreshPricesReason = "Prices refreshed to the supplier's current prices";
+
     public static readonly Error ReasonRequired = Error.Validation(
         "Procurement.ReasonRequired", "Give a reason of at most 300 characters.");
 
