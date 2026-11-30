@@ -132,6 +132,34 @@ public sealed class ArchivedReferenceParityTests(IdentityDatabaseFixture databas
     }
 
     [Fact]
+    public async Task The_transfer_pickers_offer_no_route_to_an_archived_hub()
+    {
+        // Owner, 30 November 2026 (PR 7n2a): the route KLP → the archived hub is active, but POST /transfers refuses it.
+        var routes = await GetAsync<List<TransferRouteOption>>(Planner, "/api/v1/inventory/warehouse-routes/lookup");
+
+        routes.ShouldNotBeEmpty();
+        routes.ShouldNotContain(r => r.FromWarehouseId == _archivedHub || r.ToWarehouseId == _archivedHub);
+        routes.ShouldContain(r => r.FromWarehouseId == _klp && r.ToWarehouseId == _pnv, "an active route between active hubs is offered");
+        var usable = await database.ScalarAsync<long>(
+            """
+            SELECT count(*) FROM inventory.warehouse_route r JOIN inventory.warehouse f ON f.id = r.from_warehouse_id JOIN inventory.warehouse t ON t.id = r.to_warehouse_id
+            WHERE NOT (r.is_archived OR f.is_archived OR t.is_archived)
+            """);
+        routes.Count.ShouldBe((int)usable, "exactly the usable routes are offered");
+    }
+
+    [Fact]
+    public async Task A_position_that_cannot_be_adjusted_says_why_in_the_servers_words()
+    {
+        var blocked = await GetAsync<StockPositionDetails>(KlpKeeper, $"/api/v1/inventory/stock/{_klp}/{_archivedPart}");
+        var open = await GetAsync<StockPositionDetails>(KlpKeeper, $"/api/v1/inventory/stock/{_klp}/{_activePart}");
+        var api = await ApiAsync(KlpKeeper, "/api/v1/inventory/stock-adjustments", new StockAdjustmentRequest(_klp, _archivedPart, 1, _found, "Parity"));
+
+        blocked.AdjustBlockedBy.ShouldBe(api.Detail, "the screen hides the form for exactly what the server refuses");
+        open.AdjustBlockedBy.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task An_adjustment_with_an_archived_reason_is_refused_alike()
     {
         var api = await ApiAsync(KlpKeeper, "/api/v1/inventory/stock-adjustments",
@@ -226,6 +254,14 @@ public sealed class ArchivedReferenceParityTests(IdentityDatabaseFixture databas
         api.Detail.ShouldBe(sentence);
         db.Code.ShouldBe(api.Code, "the trigger raises the API's code");
         db.Description.ShouldBe(api.Detail, "the trigger raises the API's sentence");
+    }
+
+    private async Task<T> GetAsync<T>(TestUser user, string path)
+    {
+        using var browser = _host.NewBrowser();
+        using var response = await browser.GetAsync(path, bearer: _host.Token(user.Principal()));
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<T>(Ct))!;
     }
 
     private async Task<Problem> ApiAsync(TestUser user, string path, object body, bool put = false)

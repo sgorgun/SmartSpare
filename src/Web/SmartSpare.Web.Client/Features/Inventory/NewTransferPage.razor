@@ -2,6 +2,8 @@
 @attribute [Authorize(Policy = Permissions.Inventory.Transfer.Create)]
 @using System.Globalization
 @using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
 @inject IStringLocalizer<SharedResource> Text
 @inject InventoryClient Inventory
 @inject ProblemMessages Messages
@@ -13,21 +15,29 @@
 <InventoryTabs />
 <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-3">@Text["Transfers.New"]</MudText>
 
+@* STAGE_7_PLAN 4.1 (PR 7n2a): the form offers only what the server accepts. The hubs come from the usable routes (an
+   active route between two active warehouses), so a route to an archived hub is never offered; parts come from the
+   catalogue lookup, which leaves archived parts out. *@
 <MudPaper Outlined="true" Class="pa-4" data-testid="new-transfer-form">
+    @if (_loaded && _routes.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3" data-testid="no-routes">@Text["Transfer.NoRoutes"]</MudAlert>
+    }
     <MudGrid Spacing="2">
         <MudItem xs="12" sm="6">
-            <MudSelect T="short" @bind-Value="_from" Label="@Text["Transfer.From"]" Variant="Variant.Outlined" Dense="true" data-testid="from-hub">
-                @foreach (var warehouse in _warehouses)
+            <MudSelect T="short" Value="_from" ValueChanged="FromChanged" Label="@Text["Transfer.From"]" Variant="Variant.Outlined" Dense="true" data-testid="from-hub">
+                @foreach (var source in Sources)
                 {
-                    <MudSelectItem T="short" Value="warehouse.Id">@warehouse.Code · @warehouse.Name</MudSelectItem>
+                    <MudSelectItem T="short" Value="source.FromWarehouseId">@source.FromCode · @source.FromName</MudSelectItem>
                 }
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6">
-            <MudSelect T="short" @bind-Value="_to" Label="@Text["Transfer.To"]" Variant="Variant.Outlined" Dense="true" data-testid="to-hub">
-                @foreach (var warehouse in _warehouses)
+            <MudSelect T="short" @bind-Value="_to" Label="@Text["Transfer.To"]" Variant="Variant.Outlined" Dense="true" Disabled="_from == 0"
+                       HelperText="@Text["Transfer.ToHelp"]" data-testid="to-hub">
+                @foreach (var route in Destinations)
                 {
-                    <MudSelectItem T="short" Value="warehouse.Id">@warehouse.Code · @warehouse.Name</MudSelectItem>
+                    <MudSelectItem T="short" Value="route.ToWarehouseId">@route.ToCode · @route.ToName</MudSelectItem>
                 }
             </MudSelect>
         </MudItem>
@@ -43,9 +53,8 @@
         var index = i;
         <MudGrid Spacing="2" Class="mb-1" data-testid="transfer-line">
             <MudItem xs="12" sm="7">
-                <MudAutocomplete T="PartDto" @bind-Value="line.Part" SearchFunc="SearchPartsAsync" ToStringFunc="Describe"
-                                 Label="@Text["Transfer.Part"]" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="300"
-                                 MinCharacters="2" ResetValueOnEmptyText="true" data-testid="@($"line-part-{index}")" />
+                <CatalogAutocomplete Route="api/v1/inventory/parts" Label="@Text["Transfer.Part"]" @bind-Value="line.Part"
+                                     TestId="@($"line-part-{index}")" />
             </MudItem>
             <MudItem xs="8" sm="3">
                 <MudNumericField T="decimal" @bind-Value="line.Quantity" Label="@Text["Position.Quantity"]" Min="0" Variant="Variant.Outlined"
@@ -72,7 +81,8 @@
 </MudPaper>
 
 @code {
-    private IReadOnlyList<WarehouseDto> _warehouses = [];
+    private IReadOnlyList<TransferRouteOption> _routes = [];
+    private bool _loaded;
     private short _from;
     private short _to;
     private bool _urgent;
@@ -87,24 +97,33 @@
             return;
         }
 
-        var warehouses = await Inventory.ListWarehousesAsync();
-        if (warehouses.IsSuccess)
+        var routes = await Inventory.ListTransferRoutesAsync();
+        if (routes.IsSuccess)
         {
-            _warehouses = warehouses.Value!;
+            _routes = routes.Value!;
         }
         else
         {
-            _error = Messages.Describe(warehouses.Problem!);
+            _error = Messages.Describe(routes.Problem!);
+        }
+
+        _loaded = true;
+    }
+
+    /// <summary>The hubs with at least one usable route, once each, in code order.</summary>
+    private IEnumerable<TransferRouteOption> Sources => _routes.DistinctBy(r => r.FromWarehouseId).OrderBy(r => r.FromCode, StringComparer.Ordinal);
+
+    /// <summary>The hubs the chosen source has a usable route to.</summary>
+    private IEnumerable<TransferRouteOption> Destinations => _routes.Where(r => r.FromWarehouseId == _from).OrderBy(r => r.ToCode, StringComparer.Ordinal);
+
+    private void FromChanged(short from)
+    {
+        _from = from;
+        if (!_routes.Any(r => r.FromWarehouseId == from && r.ToWarehouseId == _to))
+        {
+            _to = 0;
         }
     }
-
-    private async Task<IEnumerable<PartDto>> SearchPartsAsync(string? text, CancellationToken cancellationToken)
-    {
-        var result = await Inventory.SearchPartsAsync(text, 1, 10, cancellationToken);
-        return result.IsSuccess ? result.Value!.Items : [];
-    }
-
-    private static string Describe(PartDto? part) => part is null ? string.Empty : $"{part.OemPartNumber} · {part.BrandCode} · {part.Description}";
 
     private async Task SubmitAsync()
     {
@@ -138,7 +157,7 @@
 
     private sealed class LineInput
     {
-        public PartDto? Part { get; set; }
+        public CatalogLookupItem? Part { get; set; }
 
         public decimal Quantity { get; set; } = 1;
     }

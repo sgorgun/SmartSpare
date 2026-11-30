@@ -176,6 +176,10 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
         SendAsync<List<CatalogLookupItem>>(
             new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/adjustment-reasons/lookup?limit=50"), cancellationToken);
 
+    /// <summary>The routes a new transfer may use: active routes between active warehouses (PR 7n2a).</summary>
+    public virtual Task<ApiResult<List<TransferRouteOption>>> ListTransferRoutesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<List<TransferRouteOption>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/warehouse-routes/lookup"), cancellationToken);
+
     public virtual Task<ApiResult<StockAdjustmentResponse>> AdjustStockAsync(StockAdjustmentRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<StockAdjustmentResponse>(
             new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/stock-adjustments") { Content = JsonContent.Create(request) }, cancellationToken);

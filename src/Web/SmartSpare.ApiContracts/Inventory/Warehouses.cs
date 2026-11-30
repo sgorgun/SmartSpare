@@ -48,6 +48,20 @@ public sealed class WarehouseWriteValidator : AbstractValidator<WarehouseWrite>
     }
 }
 
+/// <summary>
+/// A route a new transfer may use (STAGE_7_PLAN 4.1, PR 7n2a): the route and both of its warehouses are active, so the
+/// server accepts it. The transfer form offers only these pairs.
+/// </summary>
+[Description("A route a new transfer may use: the route and both of its warehouses are active.")]
+public sealed record TransferRouteOption(
+    [property: Description("Warehouse the goods leave from.")] short FromWarehouseId,
+    [property: Description("Its code, for example VLN.")] string FromCode,
+    [property: Description("Its name.")] string FromName,
+    [property: Description("Warehouse the goods go to.")] short ToWarehouseId,
+    [property: Description("Its code, for example KLP.")] string ToCode,
+    [property: Description("Its name.")] string ToName,
+    [property: Description("Planned transit time in hours, consolidation included.")] decimal TransitHours);
+
 /// <summary>A transport route between two warehouses (PR 7j2b).</summary>
 [Description("A transport route from one warehouse to another, in one direction.")]
 public sealed record WarehouseRouteDto(

@@ -33,6 +33,9 @@ internal static class RouteErrors
 
 internal sealed record ListWarehouseRoutesQuery(short WarehouseId) : IQuery<IReadOnlyList<WarehouseRouteDto>>;
 
+/// <summary>The routes a new transfer may use (plan 4.1, PR 7n2a): active routes between active warehouses.</summary>
+internal sealed record ListTransferRoutesQuery : IQuery<IReadOnlyList<TransferRouteOption>>;
+
 internal sealed record CreateWarehouseRouteCommand(WarehouseRouteCreate Request) : ICommand<WarehouseRouteDto>;
 
 internal sealed class CreateWarehouseRouteCommandValidator : AbstractValidator<CreateWarehouseRouteCommand>
@@ -56,6 +59,7 @@ internal sealed record SetWarehouseRouteArchivedCommand(short From, short To, bo
 /// </summary>
 internal sealed class WarehouseRouteHandler(InventoryDbContext db, IUnitOfWork<InventoryDbContext> unitOfWork, ICurrentUser user, TimeProvider clock)
     : IQueryHandler<ListWarehouseRoutesQuery, IReadOnlyList<WarehouseRouteDto>>,
+      IQueryHandler<ListTransferRoutesQuery, IReadOnlyList<TransferRouteOption>>,
       ICommandHandler<CreateWarehouseRouteCommand, WarehouseRouteDto>,
       ICommandHandler<ChangeWarehouseRouteCommand, WarehouseRouteDto>,
       ICommandHandler<SetWarehouseRouteArchivedCommand, WarehouseRouteDto>
@@ -140,6 +144,19 @@ internal sealed class WarehouseRouteHandler(InventoryDbContext db, IUnitOfWork<I
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// The pickers offer only what the server accepts (owner, 30 November 2026): a route that is not archived, between two
+    /// warehouses that are not archived, as <c>CreateTransfer</c> and its triggers require.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<TransferRouteOption>>> Handle(ListTransferRoutesQuery query, CancellationToken cancellationToken) =>
+        await (from r in db.Set<WarehouseRoute>().AsNoTracking()
+               join f in db.Set<Warehouse>() on r.FromWarehouseId equals f.Id
+               join t in db.Set<Warehouse>() on r.ToWarehouseId equals t.Id
+               where !r.IsArchived && !f.IsArchived && !t.IsArchived
+               orderby f.Code, t.Code
+               select new TransferRouteOption(r.FromWarehouseId, f.Code, f.Name, r.ToWarehouseId, t.Code, t.Name, r.TransitHours))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     /// <summary>Open transfers between the pair in this direction; the trigger counts the same.</summary>
     /// <summary>Open transfers per (from, to) pair, for the CSV import's check.</summary>
     internal static async Task<Dictionary<(short From, short To), int>> OpenTransfersByPairAsync(InventoryDbContext db, CancellationToken cancellationToken) =>
@@ -222,6 +239,21 @@ internal static class WarehouseRouteEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithResponseExample(StatusCodes.Status200OK, new[] { Example });
+
+        v1.MapGet("/warehouse-routes/lookup", async (IQueryHandler<ListTransferRoutesQuery, IReadOnlyList<TransferRouteOption>> handler, CancellationToken cancellationToken) =>
+                (await handler.Handle(new ListTransferRoutesQuery(), cancellationToken).ConfigureAwait(false)).ToHttpResult())
+            .RequireAuthorization(Permissions.Inventory.Warehouse.View)
+            .WithTags("Warehouses")
+            .WithName("LookupTransferRoutes")
+            .WithSummary("Lists the routes a new transfer may use.")
+            .WithDescription(
+                "The pickers of the transfer form (STAGE_7_PLAN 4.1): every route that is not archived between two warehouses that are not "
+                + "archived, ordered by the source and destination codes. A route to or from an archived warehouse is left out even if the "
+                + "route itself is active, because POST /transfers refuses it (422 SS500). Permission Inventory.Warehouse.View.")
+            .Produces<IReadOnlyList<TransferRouteOption>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithResponseExample(StatusCodes.Status200OK, new[] { new TransferRouteOption(1, "VLN", "Vilnius central hub", 3, "KLP", "Klaipeda hub", 5.5m) });
 
         v1.MapPost("/warehouse-routes", async (WarehouseRouteCreate request, ICommandHandler<CreateWarehouseRouteCommand, WarehouseRouteDto> handler, CancellationToken cancellationToken) =>
             {

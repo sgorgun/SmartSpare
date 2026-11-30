@@ -17,6 +17,7 @@ using SmartSpare.Modules.Inventory.Features.Stock;
 using SmartSpare.Modules.Inventory.Features.Transfers;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 using SmartSpare.SharedKernel;
+using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Inventory.Infrastructure.Queries;
 
@@ -230,7 +231,15 @@ internal sealed class GetStockPositionQueryHandler(InventoryDbContext db) : IQue
         var movements = await Movements.PageAsync(
             db, new Movements.Filter(query.WarehouseId, query.PartId, null, null, null), 1, RecentMovements, cancellationToken).ConfigureAwait(false);
 
-        return new StockPositionDetails(stock, policy.BinLocation, Versions.Format(policy.Version), reservations, movements);
+        // Plan 4.1 (PR 7n2a): the screen offers an adjustment only when the server would accept it (ActiveReferences).
+        var warehouse = await db.Set<Domain.Catalog.Warehouse>().AsNoTracking().Where(w => w.Id == query.WarehouseId)
+            .Select(w => new ChosenReference("warehouse", w.Code, w.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false);
+        var part = await db.Set<Domain.Catalog.Part>().AsNoTracking().Where(p => p.Id == query.PartId)
+            .Select(p => new ChosenReference("part", p.Code, p.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false);
+        var adjustable = ActiveReferences.Require([warehouse, part]);
+
+        return new StockPositionDetails(stock, policy.BinLocation, Versions.Format(policy.Version), reservations, movements,
+            adjustable.IsFailure ? adjustable.Error.Description : null);
     }
 }
 
