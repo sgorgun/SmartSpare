@@ -658,3 +658,50 @@
 +\bpk_approval_threshold\b
 +\buq_approval_threshold_currency\b
 +\bpk_warehouse_snapshot PRIMARY KEY \(warehouse_id\)
+
+# PR 7o1b (STAGE_7_PLAN 5.1, 14.12): purchase orders are released, not self-approved. Submit decides and stores
+# approval_required from the threshold of the order's currency and releases an order at or below it without an
+# approver (released_by, released_at, release_kind); approve is four-eyes for everyone; the EUR 5,000 constant is gone;
+# lines change only in a draft and speak the API's words; a new order refuses an archived supplier or hub.
++\bprocurement\.approval_required\b
++\bprocurement\.expected_arrival\b
++\bprocurement\.trg_purchase_order_references_active\b
++^COMMENT ON COLUMN procurement\.purchase_order\.(approval_required|approved_by|release_kind|released_at|released_by) IS
++^COMMENT ON FUNCTION procurement\.(approve|submit)_purchase_order\(p_po_id bigint\) IS
++^CREATE TABLE procurement\.purchase_order \(
++^CREATE FUNCTION procurement\.trg_po_line_validate\(\) RETURNS trigger
+-\bprocurement\.approval_required\b
+-\bprocurement\.expected_arrival\b
+-\bprocurement\.trg_purchase_order_references_active\b
+-^COMMENT ON COLUMN procurement\.purchase_order\.(approval_required|approved_by|release_kind|released_at|released_by) IS
+-^COMMENT ON FUNCTION procurement\.(approve|submit)_purchase_order\(p_po_id bigint\) IS
+-^CREATE TABLE procurement\.purchase_order \(
+-^CREATE FUNCTION procurement\.trg_po_line_validate\(\) RETURNS trigger
+-^BEGIN PERFORM 1 FROM procurement\.purchase_order WHERE id = p_po_id FOR UPDATE;$
+-^IF NEW\.quantity < v_sp\.moq OR mod\(NEW\.quantity, v_sp\.pack_size\) <> 0 THEN RAISE EXCEPTION 'Quantity % violates supplier conditions \(MOQ %, pack size %\)', NEW\.quantity, v_sp\.moq, v_sp\.pack_size USING ERRCODE = 'SS400', HINT = format\('Nearest valid quantity: %s', ceil\(greatest\(NEW\.quantity, v_sp\.moq\) / v_sp\.pack_size\) \* v_sp\.pack_size\);$
+-^IF NOT EXISTS \(SELECT 1 FROM procurement\.purchase_order_line WHERE purchase_order_id = p_po_id\) THEN RAISE EXCEPTION 'Purchase order % has no lines', p_po_id USING ERRCODE = 'SS300';$
+-^IF NOT FOUND THEN RAISE EXCEPTION 'Part % is not offered by supplier %', NEW\.part_id, v_po\.supplier_id USING ERRCODE = 'SS401';$
+-^IF v_po\.status <> 'pending_approval' THEN RAISE EXCEPTION 'Purchase order % is %, expected pending_approval', v_po\.number, v_po\.status USING ERRCODE = 'SS300';$
+-^IF v_po\.status NOT IN \('draft', 'pending_approval'\) THEN RAISE EXCEPTION 'Lines of purchase order % \(%\) cannot be changed', v_po\.number, v_po\.status USING ERRCODE = 'SS300';$
+-^IF v_po\.total_amount > 5000 AND v_po\.created_by = v_user THEN RAISE EXCEPTION 'Four\-eyes rule: % \(EUR %\) must be approved by another manager', v_po\.number, v_po\.total_amount USING ERRCODE = 'SS301';$
+-^SELECT max\(sp\.lead_time_days\) INTO v_lead FROM procurement\.purchase_order_line l JOIN procurement\.supplier_part sp ON sp\.part_id = l\.part_id AND sp\.supplier_id = v_po\.supplier_id WHERE l\.purchase_order_id = p_po_id;$
+-^UPDATE procurement\.purchase_order SET status = 'approved', approved_by = v_user, approved_at = now\(\), expected_arrival_date = current_date \+ coalesce\(v_lead, 0\) WHERE id = p_po_id;$
+-^UPDATE procurement\.purchase_order SET status = 'pending_approval', submitted_at = now\(\) WHERE id = p_po_id;$
+-^v_lead integer;$
+-^v_sp    procurement\.supplier_part;$
++^BEGIN IF TG_OP = 'INSERT' OR NEW\.supplier_id IS DISTINCT FROM OLD\.supplier_id THEN SELECT s\.code INTO v_code FROM procurement\.supplier s WHERE s\.id = NEW\.supplier_id AND s\.is_archived;$
++^IF NEW\.quantity < v_sp\.moq OR mod\(NEW\.quantity, v_sp\.pack_size\) <> 0 THEN RAISE EXCEPTION 'Part %: % violates the supplier''s terms \(minimum %, pack size %\)\. Nearest valid quantity: %\.', v_number, trim_scale\(NEW\.quantity\), trim_scale\(v_sp\.moq\), trim_scale\(v_sp\.pack_size\), trim_scale\(ceil\(greatest\(NEW\.quantity, v_sp\.moq\) / v_sp\.pack_size\) \* v_sp\.pack_size\) USING ERRCODE = 'SS400';$
++^IF NOT EXISTS \(SELECT 1 FROM procurement\.purchase_order_line WHERE purchase_order_id = p_po_id\) THEN RAISE EXCEPTION 'A purchase order needs at least one line\.' USING ERRCODE = 'SS300';$
++^IF NOT FOUND THEN RAISE EXCEPTION 'The supplier does not offer part %\.', v_number USING ERRCODE = 'SS401';$
++^IF v_po\.created_by = v_user THEN RAISE EXCEPTION 'Four\-eyes rule: purchase order % must be approved by someone other than its author\.', v_po\.number USING ERRCODE = 'SS301';$
++^IF v_po\.status <> 'draft' THEN RAISE EXCEPTION 'A purchase order that is % cannot be changed; only a draft can\.', replace\(v_po\.status::text, '_', ' '\) USING ERRCODE = 'SS300';$
++^IF v_po\.status <> 'pending_approval' OR NOT coalesce\(v_po\.approval_required, true\) THEN RAISE EXCEPTION 'Purchase order % is %, expected pending approval', v_po\.number, replace\(v_po\.status::text, '_', ' '\) USING ERRCODE = 'SS300';$
++^IF v_price\.id IS NULL OR v_price\.currency_code <> v_po\.currency_code THEN RAISE EXCEPTION 'Part % has no price in % on % from this supplier\.', v_number, v_po\.currency_code, to_char\(current_date, 'YYYY\-MM\-DD'\) USING ERRCODE = 'SS402';$
++^UPDATE procurement\.purchase_order SET status = 'pending_approval', submitted_at = now\(\), approval_required = v_required WHERE id = p_po_id;$
++^v_active boolean;$
++^v_number := coalesce\(v_number, NEW\.part_id::text\);$
++^v_number text;$
++^v_po       procurement\.purchase_order;$
++^v_price  procurement\.supplier_price;$
++^v_required boolean;$
++^v_sp     procurement\.supplier_part;$

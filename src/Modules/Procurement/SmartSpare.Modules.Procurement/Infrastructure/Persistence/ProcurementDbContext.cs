@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using SmartSpare.Infrastructure.Messaging.Outbox;
+using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 
 namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 

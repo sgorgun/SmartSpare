@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 
 #nullable disable
@@ -185,6 +186,287 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_approval_threshold_amount", "(amount > (0)::numeric)");
 
                             t.HasCheckConstraint("ck_approval_threshold_currency", "(currency_code ~ '^[A-Z]{3}$'::text)");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool?>("ApprovalRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("approval_required")
+                        .HasColumnOrder(18)
+                        .HasComment("Decided and stored at submit (STAGE_7_PLAN 14.12): TRUE above the currency's threshold or without one; NULL before submit.");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at")
+                        .HasColumnOrder(14)
+                        .HasComment("Time of the approved event.");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by")
+                        .HasColumnOrder(13)
+                        .HasComment("The approver (iam.app_user), only for an order that required approval; never its author. NULL for an automatic release.");
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("cancel_reason")
+                        .HasColumnOrder(16);
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(11)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the record was created.");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by")
+                        .HasColumnOrder(10)
+                        .HasComment("User who created the record (iam.app_user).");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .HasColumnOrder(7)
+                        .HasDefaultValueSql("'EUR'::bpchar");
+
+                    b.Property<DateOnly?>("ExpectedArrivalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("expected_arrival_date")
+                        .HasColumnOrder(9)
+                        .HasComment("Approval date + longest supplier lead time of the lines.");
+
+                    b.Property<DateTimeOffset?>("ExportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("exported_at")
+                        .HasColumnOrder(15)
+                        .HasComment("Time of the exported event.");
+
+                    b.Property<bool>("IsUrgent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_urgent")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("false")
+                        .HasComment("US16 emergency direct purchase (\"Urgent Harvest Dispatch\"), bypasses weekly batching.");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number")
+                        .HasColumnOrder(1)
+                        .HasComment("Business document number (assigned by trigger).");
+
+                    b.Property<string>("ReleaseKind")
+                        .HasColumnType("character varying(25)")
+                        .HasColumnName("release_kind")
+                        .HasColumnOrder(21)
+                        .HasComment("AUTO_BELOW_THRESHOLD (released at submit, no approval) or APPROVED (approved by someone other than the author).");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at")
+                        .HasColumnOrder(20)
+                        .HasComment("Time of the release.");
+
+                    b.Property<Guid?>("ReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("released_by")
+                        .HasColumnOrder(19)
+                        .HasComment("Who released the order: the submitter of an automatic release, the approver otherwise (iam.app_user).");
+
+                    b.Property<PoStatus>("Status")
+                        .HasColumnType("procurement.po_status")
+                        .HasColumnName("status")
+                        .HasColumnOrder(4)
+                        .HasDefaultValueSql("'draft'::procurement.po_status")
+                        .HasComment("Workflow status (state machine guarded by trigger).");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at")
+                        .HasColumnOrder(12)
+                        .HasComment("Time of the submitted event.");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplier_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Reference to procurement.supplier.");
+
+                    b.Property<decimal>("TotalAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total_amount")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("0")
+                        .HasComment("Controlled redundancy: SUM(line_amount), maintained by trigger; needed by the four-eyes CHECK.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(17)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<string>("UrgentReason")
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("urgent_reason")
+                        .HasColumnOrder(6);
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(3)
+                        .HasComment("Reference to inventory.warehouse.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order");
+
+                    b.HasAlternateKey("Number")
+                        .HasName("uq_purchase_order_number");
+
+                    b.HasIndex("ApprovedBy")
+                        .HasDatabaseName("ix_purchase_order_approved_by");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_purchase_order_created_by");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_purchase_order_warehouse");
+
+                    b.HasIndex("Status", "ExpectedArrivalDate")
+                        .HasDatabaseName("ix_purchase_order_open")
+                        .HasFilter("(status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'approved'::procurement.po_status, 'exported'::procurement.po_status, 'partially_received'::procurement.po_status]))");
+
+                    b.HasIndex("SupplierId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_purchase_order_supplier_created");
+
+                    b.ToTable("purchase_order", "procurement", t =>
+                        {
+                            t.HasComment("Supplier purchase order (PO-YYYY-NNNNNN). Drafts are generated from recommendations and approved by management (US14).");
+
+                            t.HasCheckConstraint("ck_purchase_order_approved", "((status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'cancelled'::procurement.po_status])) OR ((released_by IS NOT NULL) AND (released_at IS NOT NULL) AND (release_kind IS NOT NULL)))");
+
+                            t.HasCheckConstraint("ck_purchase_order_cancel", "((status = 'cancelled'::procurement.po_status) = (cancel_reason IS NOT NULL))");
+
+                            t.HasCheckConstraint("ck_purchase_order_currency", "(currency_code ~ '^[A-Z]{3}$'::text)");
+
+                            t.HasCheckConstraint("ck_purchase_order_four_eyes", "((approved_by IS NULL) OR (approved_by <> created_by))");
+
+                            t.HasCheckConstraint("ck_purchase_order_number", "((number)::text ~ '^PO-\\d{4}-\\d{6}$'::text)");
+
+                            t.HasCheckConstraint("ck_purchase_order_release_approved", "(((release_kind)::text IS DISTINCT FROM 'APPROVED'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL) AND approval_required))");
+
+                            t.HasCheckConstraint("ck_purchase_order_release_auto", "(((release_kind)::text IS DISTINCT FROM 'AUTO_BELOW_THRESHOLD'::text) OR ((approved_by IS NULL) AND (NOT approval_required)))");
+
+                            t.HasCheckConstraint("ck_purchase_order_release_kind", "((release_kind IS NULL) OR ((release_kind)::text = ANY (ARRAY['AUTO_BELOW_THRESHOLD'::text, 'APPROVED'::text])))");
+
+                            t.HasCheckConstraint("ck_purchase_order_timeline", "((approved_at IS NULL) OR (approved_at >= created_at))");
+
+                            t.HasCheckConstraint("ck_purchase_order_total", "(total_amount >= (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_purchase_order_urgent", "((NOT is_urgent) OR (urgent_reason IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrderLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Surrogate primary key.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal?>("LineAmount")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("line_amount")
+                        .HasColumnOrder(5)
+                        .HasComputedColumnSql("round((quantity * unit_price), 2)", true)
+                        .HasComment("Generated column: round(quantity x unit_price, 2).");
+
+                    b.Property<string>("OverrideReason")
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("override_reason")
+                        .HasColumnOrder(8);
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Reference to catalog.part.");
+
+                    b.Property<decimal?>("ProposedQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("proposed_qty")
+                        .HasColumnOrder(7);
+
+                    b.Property<long>("PurchaseOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Reference to procurement.purchase_order.");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity")
+                        .HasColumnOrder(3)
+                        .HasComment("Quantity in the unit of measure of the part.");
+
+                    b.Property<decimal>("ReceivedQty")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("received_qty")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("0")
+                        .HasComment("Quantity received so far (partial receipts).");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_price")
+                        .HasColumnOrder(4);
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order_line");
+
+                    b.HasAlternateKey("PurchaseOrderId", "PartId")
+                        .HasName("uq_purchase_order_line_part");
+
+                    b.HasIndex("PartId")
+                        .HasDatabaseName("ix_purchase_order_line_part");
+
+                    b.ToTable("purchase_order_line", "procurement", t =>
+                        {
+                            t.HasComment("PO line. MOQ / pack-size rules of procurement.supplier_part are enforced by trigger.");
+
+                            t.HasCheckConstraint("ck_purchase_order_line_override", "((proposed_qty IS NULL) OR (quantity = proposed_qty) OR (override_reason IS NOT NULL))");
+
+                            t.HasCheckConstraint("ck_purchase_order_line_price", "(unit_price > (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_purchase_order_line_qty", "(quantity > (0)::numeric)");
+
+                            t.HasCheckConstraint("ck_purchase_order_line_received", "((received_qty >= (0)::numeric) AND (received_qty <= quantity))");
                         });
                 });
 
@@ -780,256 +1062,6 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTimeOffset?>("ApprovedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("approved_at")
-                        .HasColumnOrder(14)
-                        .HasComment("Time of the approved event.");
-
-                    b.Property<Guid?>("ApprovedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("approved_by")
-                        .HasColumnOrder(13)
-                        .HasComment("User who performed the step (iam.app_user).");
-
-                    b.Property<string>("CancelReason")
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("cancel_reason")
-                        .HasColumnOrder(16);
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasColumnOrder(11)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time the record was created.");
-
-                    b.Property<Guid>("CreatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by")
-                        .HasColumnOrder(10)
-                        .HasComment("User who created the record (iam.app_user).");
-
-                    b.Property<string>("CurrencyCode")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("character(3)")
-                        .HasColumnName("currency_code")
-                        .HasColumnOrder(7)
-                        .HasDefaultValueSql("'EUR'::bpchar");
-
-                    b.Property<DateOnly?>("ExpectedArrivalDate")
-                        .HasColumnType("date")
-                        .HasColumnName("expected_arrival_date")
-                        .HasColumnOrder(9)
-                        .HasComment("Approval date + longest supplier lead time of the lines.");
-
-                    b.Property<DateTimeOffset?>("ExportedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("exported_at")
-                        .HasColumnOrder(15)
-                        .HasComment("Time of the exported event.");
-
-                    b.Property<bool>("IsUrgent")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_urgent")
-                        .HasColumnOrder(5)
-                        .HasDefaultValueSql("false")
-                        .HasComment("US16 emergency direct purchase (\"Urgent Harvest Dispatch\"), bypasses weekly batching.");
-
-                    b.Property<string>("Number")
-                        .IsRequired()
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("number")
-                        .HasColumnOrder(1)
-                        .HasComment("Business document number (assigned by trigger).");
-
-                    b.Property<PoStatus>("Status")
-                        .HasColumnType("procurement.po_status")
-                        .HasColumnName("status")
-                        .HasColumnOrder(4)
-                        .HasDefaultValueSql("'draft'::procurement.po_status")
-                        .HasComment("Workflow status (state machine guarded by trigger).");
-
-                    b.Property<DateTimeOffset?>("SubmittedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("submitted_at")
-                        .HasColumnOrder(12)
-                        .HasComment("Time of the submitted event.");
-
-                    b.Property<int>("SupplierId")
-                        .HasColumnType("integer")
-                        .HasColumnName("supplier_id")
-                        .HasColumnOrder(2)
-                        .HasComment("Reference to procurement.supplier.");
-
-                    b.Property<decimal>("TotalAmount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("numeric(14,2)")
-                        .HasColumnName("total_amount")
-                        .HasColumnOrder(8)
-                        .HasDefaultValueSql("0")
-                        .HasComment("Controlled redundancy: SUM(line_amount), maintained by trigger; needed by the four-eyes CHECK.");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasColumnOrder(17)
-                        .HasDefaultValueSql("now()")
-                        .HasComment("Time of the last change (maintained by trigger).");
-
-                    b.Property<string>("UrgentReason")
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("urgent_reason")
-                        .HasColumnOrder(6);
-
-                    b.Property<short>("WarehouseId")
-                        .HasColumnType("smallint")
-                        .HasColumnName("warehouse_id")
-                        .HasColumnOrder(3)
-                        .HasComment("Reference to inventory.warehouse.");
-
-                    b.HasKey("Id")
-                        .HasName("pk_purchase_order");
-
-                    b.HasAlternateKey("Number")
-                        .HasName("uq_purchase_order_number");
-
-                    b.HasIndex("ApprovedBy")
-                        .HasDatabaseName("ix_purchase_order_approved_by");
-
-                    b.HasIndex("CreatedBy")
-                        .HasDatabaseName("ix_purchase_order_created_by");
-
-                    b.HasIndex("WarehouseId")
-                        .HasDatabaseName("ix_purchase_order_warehouse");
-
-                    b.HasIndex("Status", "ExpectedArrivalDate")
-                        .HasDatabaseName("ix_purchase_order_open")
-                        .HasFilter("(status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'approved'::procurement.po_status, 'exported'::procurement.po_status, 'partially_received'::procurement.po_status]))");
-
-                    b.HasIndex("SupplierId", "CreatedAt")
-                        .IsDescending(false, true)
-                        .HasDatabaseName("ix_purchase_order_supplier_created");
-
-                    b.ToTable("purchase_order", "procurement", t =>
-                        {
-                            t.HasComment("Supplier purchase order (PO-YYYY-NNNNNN). Drafts are generated from recommendations and approved by management (US14).");
-
-                            t.HasCheckConstraint("ck_purchase_order_approved", "((status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'cancelled'::procurement.po_status])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))");
-
-                            t.HasCheckConstraint("ck_purchase_order_cancel", "((status = 'cancelled'::procurement.po_status) = (cancel_reason IS NOT NULL))");
-
-                            t.HasCheckConstraint("ck_purchase_order_currency", "(currency_code ~ '^[A-Z]{3}$'::text)");
-
-                            t.HasCheckConstraint("ck_purchase_order_four_eyes", "((approved_by IS NULL) OR (total_amount <= (5000)::numeric) OR (approved_by <> created_by))");
-
-                            t.HasCheckConstraint("ck_purchase_order_number", "((number)::text ~ '^PO-\\d{4}-\\d{6}$'::text)");
-
-                            t.HasCheckConstraint("ck_purchase_order_timeline", "((approved_at IS NULL) OR (approved_at >= created_at))");
-
-                            t.HasCheckConstraint("ck_purchase_order_total", "(total_amount >= (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_purchase_order_urgent", "((NOT is_urgent) OR (urgent_reason IS NOT NULL))");
-                        });
-                });
-
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrderLine", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id")
-                        .HasColumnOrder(0)
-                        .HasComment("Surrogate primary key.");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<decimal?>("LineAmount")
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("numeric(14,2)")
-                        .HasColumnName("line_amount")
-                        .HasColumnOrder(5)
-                        .HasComputedColumnSql("round((quantity * unit_price), 2)", true)
-                        .HasComment("Generated column: round(quantity x unit_price, 2).");
-
-                    b.Property<string>("OverrideReason")
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("override_reason")
-                        .HasColumnOrder(8);
-
-                    b.Property<long>("PartId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("part_id")
-                        .HasColumnOrder(2)
-                        .HasComment("Reference to catalog.part.");
-
-                    b.Property<decimal?>("ProposedQty")
-                        .HasColumnType("numeric(12,3)")
-                        .HasColumnName("proposed_qty")
-                        .HasColumnOrder(7);
-
-                    b.Property<long>("PurchaseOrderId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("purchase_order_id")
-                        .HasColumnOrder(1)
-                        .HasComment("Reference to procurement.purchase_order.");
-
-                    b.Property<decimal>("Quantity")
-                        .HasColumnType("numeric(12,3)")
-                        .HasColumnName("quantity")
-                        .HasColumnOrder(3)
-                        .HasComment("Quantity in the unit of measure of the part.");
-
-                    b.Property<decimal>("ReceivedQty")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("numeric(12,3)")
-                        .HasColumnName("received_qty")
-                        .HasColumnOrder(6)
-                        .HasDefaultValueSql("0")
-                        .HasComment("Quantity received so far (partial receipts).");
-
-                    b.Property<decimal>("UnitPrice")
-                        .HasColumnType("numeric(12,2)")
-                        .HasColumnName("unit_price")
-                        .HasColumnOrder(4);
-
-                    b.HasKey("Id")
-                        .HasName("pk_purchase_order_line");
-
-                    b.HasAlternateKey("PurchaseOrderId", "PartId")
-                        .HasName("uq_purchase_order_line_part");
-
-                    b.HasIndex("PartId")
-                        .HasDatabaseName("ix_purchase_order_line_part");
-
-                    b.ToTable("purchase_order_line", "procurement", t =>
-                        {
-                            t.HasComment("PO line. MOQ / pack-size rules of procurement.supplier_part are enforced by trigger.");
-
-                            t.HasCheckConstraint("ck_purchase_order_line_override", "((proposed_qty IS NULL) OR (quantity = proposed_qty) OR (override_reason IS NOT NULL))");
-
-                            t.HasCheckConstraint("ck_purchase_order_line_price", "(unit_price > (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_purchase_order_line_qty", "(quantity > (0)::numeric)");
-
-                            t.HasCheckConstraint("ck_purchase_order_line_received", "((received_qty >= (0)::numeric) AND (received_qty <= quantity))");
-                        });
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPrice", b =>
                 {
                     b.Property<long>("Id")
@@ -1144,6 +1176,26 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_supplier");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrderLine", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_line_order");
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierContact", b =>
                 {
                     b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
@@ -1180,26 +1232,6 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_supplier_responsible_role");
                 });
 
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", b =>
-                {
-                    b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.Supplier", null)
-                        .WithMany()
-                        .HasForeignKey("SupplierId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("fk_purchase_order_supplier");
-                });
-
-            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrderLine", b =>
-                {
-                    b.HasOne("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseOrder", null)
-                        .WithMany()
-                        .HasForeignKey("PurchaseOrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_purchase_order_line_order");
-                });
-
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPrice", b =>
                 {
                     b.HasOne("SmartSpare.Modules.Procurement.Domain.Suppliers.SupplierPart", null)
@@ -1208,6 +1240,11 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_supplier_price_supplier_part");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

@@ -12,6 +12,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
 
+- **Purchase orders are released, not self-approved** (PR 7o1b, STAGE_7_PLAN 5.1 and 14.12). For SQL writers:
+  - `procurement.submit_purchase_order` now decides and stores `approval_required` from the threshold of the order's
+    currency (`procurement.approval_threshold`; no threshold means approval). An order at or below it is released at
+    once (`approved`, `release_kind = AUTO_BELOW_THRESHOLD`, `released_by` = the submitter) with `approved_by` NULL. A
+    following `approve_purchase_order` call on such an order is refused (SS300).
+  - `approve_purchase_order` accepts only orders that require approval and refuses their author always, not only above
+    EUR 5,000 (SS301). `ck_purchase_order_four_eyes` is now `approved_by IS NULL OR approved_by <> created_by`.
+  - `ck_purchase_order_approved` requires `released_by`, `released_at` and `release_kind` on a released order, not
+    `approved_by`. Readers of `approved_by` (e.g. `approved_by_user` in the Reporting overview) see NULL for an
+    automatic release.
+  - Lines change only in a draft (SS300, formerly also while pending approval). The SS300, SS400, SS401 and SS402
+    messages are the API's sentences; SS400 names the nearest valid quantity in the message instead of the hint.
+  - Existing orders were backfilled: one an author approved at or below EUR 5,000 became an automatic release, and any
+    other approved order a release by approval.
+
+  The API gains the purchase-order endpoints (additive).
+
 - **Service orders refuse inactive parts with SS500, and the database refuses decommissioned machines** (PR 7n1b,
   STAGE_7_PLAN 4.1, 14.10). `POST /api/v1/fleet/service-orders` and `PUT /api/v1/fleet/service-orders/{id}/lines`
   answer `422 SS500` naming the part ("The part RE504836 is archived and cannot be chosen.") for a part that Fleet's

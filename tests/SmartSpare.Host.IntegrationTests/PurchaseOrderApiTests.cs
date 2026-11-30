@@ -1,0 +1,295 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using Npgsql;
+using SmartSpare.ApiContracts;
+using SmartSpare.ApiContracts.Authorization;
+using SmartSpare.ApiContracts.Procurement;
+using SmartSpare.Host.IntegrationTests.Support;
+using SmartSpare.Infrastructure.Persistence;
+
+namespace SmartSpare.Host.IntegrationTests;
+
+/// <summary>
+/// Purchase orders of PR 7o1b (STAGE_7_PLAN 5.1 and 14.12): a draft with lines priced from the supplier's list and
+/// checked against its terms, the decision stored at submit, an automatic release that records no approver, a line price
+/// that never changes silently, and the active supplier and hub (plan 4.1). The database repeats every rule.
+/// </summary>
+[Trait("Category", "Integration")]
+[Collection(IdentityDatabaseGroup.Name)]
+public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
+{
+    private const short ArchivedHub = 32_001;
+
+    private static readonly TestUser Planner = TestUser.Create("po.planner", [AppRoles.InventoryPlanner]);
+    private static readonly TestUser Keeper = TestUser.Create("po.keeper", [AppRoles.WarehouseKeeper]);
+
+    private readonly string _tag = "PO" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3));
+    private readonly long _oil = -RandomNumberGenerator.GetInt32(1_000_000, 2_000_000);
+    private readonly long _filter = -RandomNumberGenerator.GetInt32(2_000_001, 3_000_000);
+    private readonly long _inactive = -RandomNumberGenerator.GetInt32(3_000_001, 4_000_000);
+    private readonly long _notOffered = -RandomNumberGenerator.GetInt32(4_000_001, 5_000_000);
+
+    private HostFactory _host = null!;
+    private int _supplier;
+    private int _plnSupplier;
+    private short _hub;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        _host = new HostFactory { ConnectionString = database.ApiConnectionString };
+        _hub = await database.ScalarAsync<short>("SELECT id FROM inventory.warehouse WHERE code = 'KLP'");
+        await database.ExecuteAsync(
+            """
+            INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at) VALUES
+                (@oil, 'JD', @tag || '-OIL', 'Engine oil', true, now()),
+                (@filter, 'JD', @tag || '-FLT', 'Oil filter', true, now()),
+                (@inactive, 'JD', @tag || '-OLD', 'Withdrawn part', true, now()),
+                (@other, 'JD', @tag || '-NONE', 'Part nobody offers here', true, now());
+            INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days, currency_code) VALUES
+                ('E-' || @tag, 'Euro ' || @tag, 'DE', 20, 'EUR'), ('Z-' || @tag, 'Zloty ' || @tag, 'PL', 20, 'PLN');
+            INSERT INTO procurement.supplier_part (supplier_id, part_id, moq, pack_size, lead_time_days)
+            SELECT s.id, p.part, p.moq, p.pack, 14 FROM procurement.supplier s,
+                (VALUES (@oil, 20::numeric, 20::numeric), (@filter, 1, 1), (@inactive, 1, 1)) AS p (part, moq, pack)
+            WHERE s.code IN ('E-' || @tag, 'Z-' || @tag);
+            INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+            SELECT sp.id, current_date - 10, CASE WHEN sp.part_id = @oil THEN 46.00 ELSE 3.10 END, s.currency_code
+            FROM procurement.supplier_part sp JOIN procurement.supplier s ON s.id = sp.supplier_id
+            WHERE s.code IN ('E-' || @tag, 'Z-' || @tag);
+            -- The part was offered while active and withdrawn from the catalogue afterwards.
+            UPDATE procurement.part_snapshot SET is_active = false WHERE part_id = @inactive;
+            INSERT INTO procurement.warehouse_snapshot (warehouse_id, code, name, is_archived, source_occurred_at)
+            VALUES (@archived, 'ARCHPO', 'Archived hub', true, now()) ON CONFLICT (warehouse_id) DO NOTHING;
+            """,
+            ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered), ("tag", _tag), ("archived", ArchivedHub));
+        _supplier = await database.ScalarAsync<int>("SELECT id FROM procurement.supplier WHERE code = 'E-' || @tag", ("tag", _tag));
+        _plnSupplier = await database.ScalarAsync<int>("SELECT id FROM procurement.supplier WHERE code = 'Z-' || @tag", ("tag", _tag));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await database.ExecuteAsync(
+            """
+            -- Lines of released orders never change (trg_po_line_validate); the test's own rows go with it off for this transaction.
+            ALTER TABLE procurement.purchase_order_line DISABLE TRIGGER trg_po_line_validate;
+            DELETE FROM procurement.purchase_order_line WHERE purchase_order_id IN (SELECT id FROM procurement.purchase_order WHERE supplier_id IN (@s, @z));
+            ALTER TABLE procurement.purchase_order_line ENABLE TRIGGER trg_po_line_validate;
+            DELETE FROM procurement.purchase_order WHERE supplier_id IN (@s, @z);
+            ALTER TABLE procurement.supplier_price DISABLE TRIGGER trg_supplier_price_immutable;
+            DELETE FROM procurement.supplier_price WHERE supplier_part_id IN (SELECT id FROM procurement.supplier_part WHERE supplier_id IN (@s, @z));
+            ALTER TABLE procurement.supplier_price ENABLE TRIGGER trg_supplier_price_immutable;
+            DELETE FROM procurement.supplier_part WHERE supplier_id IN (@s, @z);
+            DELETE FROM procurement.supplier WHERE id IN (@s, @z);
+            DELETE FROM procurement.part_snapshot WHERE part_id IN (@oil, @filter, @inactive, @other);
+            """,
+            ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered));
+        await _host.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_draft_prices_its_lines_from_the_suppliers_list_in_the_suppliers_currency()
+    {
+        var order = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20), new(_filter, 3)]));
+
+        order.Order.Status.ShouldBe(PurchaseOrderStatuses.Draft);
+        order.Order.Number.ShouldStartWith("PO-");
+        order.Order.CurrencyCode.ShouldBe("EUR");
+        order.Order.TotalAmount.ShouldBe(20 * 46.00m + 3 * 3.10m);
+        order.Lines.Select(l => (l.OemPartNumber, l.UnitPrice)).ShouldBe([($"{_tag}-OIL", 46.00m), ($"{_tag}-FLT", 3.10m)], ignoreOrder: true);
+        order.Order.ApprovalRequired.ShouldBeNull("decided only at submit (14.12)");
+    }
+
+    [Fact]
+    public async Task A_line_breaking_the_suppliers_rules_is_refused_with_the_databases_words()
+    {
+        var api = await RefusedAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 7)]));
+        api.Code.ShouldBe("SS400");
+        api.Detail.ShouldBe($"Part {_tag}-OIL: 7 violates the supplier's terms (minimum 20, pack size 20). Nearest valid quantity: 20.");
+
+        // The trigger answers a writer past the endpoint with the same sentence.
+        var db = await DatabaseErrorAsync(
+            """
+            WITH o AS (INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by, currency_code) VALUES (@s, @h, @u, 'EUR') RETURNING id)
+            INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity) SELECT o.id, @oil, 7 FROM o
+            """,
+            ("s", _supplier), ("h", _hub), ("u", Planner.Id), ("oil", _oil));
+        db.Code.ShouldBe(api.Code);
+        db.Description.ShouldBe(api.Detail);
+
+        (await RefusedAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_notOffered, 1)]))).Code.ShouldBe("SS401");
+        var inactive = await RefusedAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_inactive, 1)]));
+        inactive.Code.ShouldBe("SS500");
+        inactive.Detail.ShouldBe($"The part {_tag}-OLD is archived and cannot be chosen.");
+    }
+
+    [Fact]
+    public async Task An_archived_hub_or_supplier_gets_no_new_order()
+    {
+        var hub = await RefusedAsync(new CreatePurchaseOrderRequest(_supplier, ArchivedHub, false, null));
+        hub.Code.ShouldBe("SS500");
+        hub.Detail.ShouldBe("The warehouse ARCHPO is archived and cannot be chosen.");
+
+        await database.ExecuteAsync("UPDATE procurement.supplier SET is_archived = true, archived_at = now() WHERE id = @s", ("s", _plnSupplier));
+        var supplier = await RefusedAsync(new CreatePurchaseOrderRequest(_plnSupplier, _hub, false, null));
+        supplier.Code.ShouldBe("SS500");
+        supplier.Detail.ShouldBe($"The supplier Z-{_tag} is archived and cannot be chosen.");
+    }
+
+    [Fact]
+    public async Task An_order_at_or_below_the_threshold_is_released_at_submit_without_an_approver()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+
+        var released = await SubmitAsync(draft.Order.Id);
+
+        released.Order.Status.ShouldBe(PurchaseOrderStatuses.Approved);
+        released.Order.ApprovalRequired.ShouldBe(false);
+        released.Order.ReleaseKind.ShouldBe(ReleaseKinds.AutoBelowThreshold);
+        released.Order.ReleaseNote.ShouldBe("Released automatically: below the EUR threshold");
+        released.Order.ExpectedArrivalDate.ShouldBe(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(14));
+        // Owner, 30 November 2026 (14.12 item 8): a release is not an approval, so no approver is recorded.
+        (await database.ScalarAsync<bool>(
+            "SELECT approved_by IS NULL AND approved_at IS NULL AND released_by = @u FROM procurement.purchase_order WHERE id = @id",
+            ("u", Planner.Id), ("id", released.Order.Id))).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task An_order_above_the_threshold_waits_for_approval_and_keeps_that_decision()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 200)]));
+
+        var pending = await SubmitAsync(draft.Order.Id);
+
+        pending.Order.Status.ShouldBe(PurchaseOrderStatuses.PendingApproval);
+        pending.Order.ApprovalRequired.ShouldBe(true);
+        pending.Order.ReleaseKind.ShouldBeNull();
+
+        // A later threshold change never affects a submitted order (14.12 item 2).
+        await database.ExecuteAsync("UPDATE procurement.approval_threshold SET amount = 100000 WHERE currency_code = 'EUR'");
+        try
+        {
+            (await GetAsync<PurchaseOrderDetails>($"/api/v1/procurement/purchase-orders/{pending.Order.Id}")).Order.ApprovalRequired.ShouldBe(true);
+        }
+        finally
+        {
+            await database.ExecuteAsync("UPDATE procurement.approval_threshold SET amount = 5000 WHERE currency_code = 'EUR'");
+        }
+    }
+
+    [Fact]
+    public async Task A_currency_without_a_threshold_always_waits_for_approval()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_plnSupplier, _hub, false, null, [new(_filter, 1)]));
+
+        var pending = await SubmitAsync(draft.Order.Id);
+
+        pending.Order.CurrencyCode.ShouldBe("PLN");
+        pending.Order.Status.ShouldBe(PurchaseOrderStatuses.PendingApproval, "no FX conversion: a tiny PLN order still needs approval (14.12)");
+        pending.Order.ApprovalRequired.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task A_line_keeps_its_price_when_the_list_changes_and_only_a_draft_changes()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        await database.ExecuteAsync(
+            """
+            INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+            SELECT sp.id, current_date, 50.00, 'EUR' FROM procurement.supplier_part sp WHERE sp.supplier_id = @s AND sp.part_id = @oil
+            """,
+            ("s", _supplier), ("oil", _oil));
+
+        var changed = await LinesAsync(draft.Order.Id, [new(_oil, 40), new(_filter, 2)]);
+
+        changed.Lines.Single(l => l.PartId == _oil).ShouldSatisfyAllConditions(
+            l => l.Quantity.ShouldBe(40),
+            l => l.UnitPrice.ShouldBe(46.00m, "a line's price is fixed when it is created and never refreshed silently (ADR 0030)"));
+
+        await SubmitAsync(draft.Order.Id);
+        using var late = await SendAsync(HttpMethod.Put, $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/lines",
+            new ReplacePurchaseOrderLinesRequest([new(_oil, 60)]), Planner);
+        late.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await Problem.ReadAsync(late)).Code.ShouldBe("SS300");
+    }
+
+    [Fact]
+    public async Task Every_role_reads_orders_and_only_a_buyer_creates_them()
+    {
+        var order = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+
+        using (var keeper = await SendAsync(HttpMethod.Post, "/api/v1/procurement/purchase-orders",
+                   new CreatePurchaseOrderRequest(_supplier, _hub, false, null), Keeper))
+        {
+            keeper.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+
+        using var list = await SendAsync(HttpMethod.Get, $"/api/v1/procurement/purchase-orders?supplierId={_supplier}&status=draft", null, Keeper);
+        list.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await list.Content.ReadFromJsonAsync<PagedResponse<PurchaseOrderSummary>>(Ct))!.Items.ShouldContain(o => o.Id == order.Order.Id);
+    }
+
+    private async Task<PurchaseOrderDetails> CreateAsync(CreatePurchaseOrderRequest request)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/api/v1/procurement/purchase-orders", request, Planner);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
+    }
+
+    private async Task<Problem> RefusedAsync(CreatePurchaseOrderRequest request)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/api/v1/procurement/purchase-orders", request, Planner);
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync(Ct));
+        return await Problem.ReadAsync(response);
+    }
+
+    private async Task<PurchaseOrderDetails> SubmitAsync(long id)
+    {
+        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/purchase-orders/{id}/submit", null, Planner);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
+    }
+
+    private async Task<PurchaseOrderDetails> LinesAsync(long id, IReadOnlyList<PurchaseOrderLineRequest> lines)
+    {
+        using var response = await SendAsync(HttpMethod.Put, $"/api/v1/procurement/purchase-orders/{id}/lines", new ReplacePurchaseOrderLinesRequest(lines), Planner);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<PurchaseOrderDetails>(Ct))!;
+    }
+
+    private async Task<T> GetAsync<T>(string path)
+    {
+        using var response = await SendAsync(HttpMethod.Get, path, null, Planner);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<T>(Ct))!;
+    }
+
+    /// <summary>Sends the write straight to the database in a rolled-back transaction; returns its error as the API maps it.</summary>
+    private async Task<SharedKernel.Error> DatabaseErrorAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(database.MigratorConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        var exception = await Should.ThrowAsync<PostgresException>(() => command.ExecuteNonQueryAsync(Ct));
+        await transaction.RollbackAsync(Ct);
+        return DatabaseErrorMapper.ToError(exception).ShouldNotBeNull();
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, TestUser user)
+    {
+        using var browser = _host.NewBrowser();
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = body is null ? null : JsonContent.Create(body) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _host.Token(user.Principal()));
+        var response = await browser.Client.SendAsync(request, Ct);
+        await response.Content.LoadIntoBufferAsync(Ct);
+        return response;
+    }
+}
