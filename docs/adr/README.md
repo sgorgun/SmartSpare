@@ -34,6 +34,7 @@
 | [0030](0030-supplier-prices-currency-and-lead-times.md) | Supplier prices as an append-only history, ISO 4217 currency, one primary supplier, lead times as copies, supplier contacts as personal data | Accepted; stage 7 (PR 7k) |
 | [0031](0031-goods-receipt-as-a-final-document.md) | Goods receipt as a final document: one SECURITY DEFINER write path, no over-receipt, no receipt against an unreleased order, corrections by stock adjustment, one movement per receipt line | Accepted; stage 7 (PRs 7q1, 7q2) |
 | [0032](0032-demo-refresh.md) | Demo refresh: rebuild the demo data with today as "today", never shift dates in append-only data; only the owner may truncate, under the demo mark; broker queues purged; stable ids and codes | Accepted; stage 7 (demo refresh PR) |
+| [0033](0033-named-customers-with-masking.md) | Named customers with masking: an individual's name is personal data, shown only with `Fleet.Customer.ViewPersonalData`, masked everywhere it leaves, kept out of audit and events, anonymised on request; supersedes BA 2.8 "pseudonymised ids only" for customers | Accepted; records the stage 7 decision (PRs 7l1b, 7l2b) |
 
 New ADRs use the next free number and the same Context / Decision / Consequences format.
 
