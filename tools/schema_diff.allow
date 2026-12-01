@@ -394,6 +394,11 @@
 +CREATE TRIGGER (trg_audit|trg_warehouse_catalogue_guard|trg_warehouse_updated_at) .* ON inventory\.warehouse
 +CREATE UNIQUE INDEX uq_warehouse_code ON inventory\.warehouse
 +GRANT INSERT ON TABLE inventory\.warehouse TO app_(admin|write);
+# #315: database twins of the brand and manufacturer archive guards (inventory/0038)
++\bcatalog\.(brand_archive_reasons|manufacturer_archive_reasons|trg_brand_catalogue_guard|trg_manufacturer_catalogue_guard)\b
++^BEGIN SELECT count\(\*\) INTO v_count FROM catalog\.part p WHERE p\.(brand_id = p_brand_id|manufacturer_id = p_manufacturer_id) AND NOT p\.is_archived;
++^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION '(Brand|Manufacturer) % cannot be archived: %'
++^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (active part\(s\)|responsible employee\(s\); remove them on the Responsibilities page first)', v_count\);
 +GRANT UPDATE\((address|archived_at|archived_by|city|is_archived|is_central_hub|latitude|longitude|name|updated_at)\) ON TABLE inventory\.warehouse TO app_(admin|write);
 +^IF cardinality\(v_reasons\) > 0 THEN RAISE EXCEPTION 'Warehouse % cannot be archived: %'
 +^IF v_count > 0 THEN v_reasons := v_reasons \|\| format\('%s (active machine\(s\) based here|open service order\(s\)|part\(s\) with stock on hand or reserved)', v_count\);$
