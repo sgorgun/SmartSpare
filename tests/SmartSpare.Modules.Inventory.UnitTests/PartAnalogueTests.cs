@@ -88,4 +88,13 @@ public sealed class PartAnalogueTests
         (link.PartId, link.AnaloguePartId).ShouldBe((2L, 1L), "2 is the new part");
         link.Retype(AnalogueLinkType.Supersedes, 1).ShouldBeTrue("the direction changed");
     }
+
+    [Fact]
+    public void A_note_longer_than_the_limit_is_refused_and_a_self_link_is_refused_on_every_path()
+    {
+        PartAnalogue.Create(1, 2, AnalogueLinkType.Interchangeable, 1m, default, new string('x', PartAnalogue.MaxNoteLength + 1), null)
+            .Error.ShouldBe(AnalogueRules.InvalidNote);
+        AnalogueRules.Check(new AnalogueLinkFact(5, 4, 4, AnalogueLinkType.Supersedes), []).Error.ShouldBe(AnalogueRules.SelfLink,
+            "a CSV row or a changed link is checked by the same rule as a new one");
+    }
 }

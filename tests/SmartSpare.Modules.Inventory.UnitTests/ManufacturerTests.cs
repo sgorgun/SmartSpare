@@ -33,4 +33,15 @@ public sealed class ManufacturerTests
         maker.Update("Other", "XXX", null).Error.Code.ShouldBe("Inventory.InvalidManufacturerCountry");
         (maker.Name, maker.Website).ShouldBe(("MANN+HUMMEL", "https://mann.example"));
     }
+
+    [Fact]
+    public void An_empty_name_or_a_bad_website_is_refused_on_create_and_on_update_and_nothing_changes()
+    {
+        Manufacturer.Create("MANN", " ", "DE", null).Error.Code.ShouldBe("Catalog.InvalidName");
+        var maker = Manufacturer.Create("MANN", "MANN+HUMMEL", "DE", "https://www.mann-hummel.com").Value;
+
+        maker.Update("MANN+HUMMEL", "DE", "not a url").Error.Code.ShouldBe("Inventory.InvalidManufacturerWebsite");
+        maker.Update(" ", "DE", null).Error.Code.ShouldBe("Catalog.InvalidName");
+        (maker.Name, maker.Website).ShouldBe(("MANN+HUMMEL", "https://www.mann-hummel.com"));
+    }
 }

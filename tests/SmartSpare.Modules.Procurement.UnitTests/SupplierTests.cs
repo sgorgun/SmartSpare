@@ -108,4 +108,8 @@ public sealed class SupplierTests
 
         contact.Change(new ContactDetails("Anna Muster", "Buyer", null, null, null)).Error.ShouldBe(SupplierContact.Anonymised);
     }
+
+    [Fact]
+    public void An_empty_name_is_refused_when_a_supplier_is_created() =>
+        Supplier.Create("CLAAS-PL", " ", Terms).Error.Code.ShouldBe("Catalog.InvalidName");
 }
