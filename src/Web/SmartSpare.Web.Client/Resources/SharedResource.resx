@@ -825,6 +825,9 @@
   <data name="Role.SERVICE_ENGINEER" xml:space="preserve">
     <value>Service engineer</value>
   </data>
+  <data name="Role.SUPERADMINISTRATOR" xml:space="preserve">
+    <value>Superadministrator</value>
+  </data>
   <data name="Role.SPONSOR" xml:space="preserve">
     <value>Sponsor</value>
   </data>
