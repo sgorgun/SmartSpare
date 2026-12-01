@@ -94,9 +94,13 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
 
     public async ValueTask DisposeAsync()
     {
+        // Stop the host first: its outbox dispatcher could still deliver a PurchaseOrderReleased, and Inventory would add an
+        // expected receipt for a test part between the deletes below (STAGE_7_PLAN 12.1, found on #322's CI).
+        await _host.DisposeAsync();
         await database.ExecuteAsync(
             """
             -- Lines of released orders never change (trg_po_line_validate); the test's own rows go with it off for this transaction.
+            DELETE FROM inventory.expected_receipt WHERE part_id IN (@oil, @filter, @inactive, @other);
             DELETE FROM inventory.expected_receipt_order WHERE purchase_order_id IN (SELECT id FROM procurement.purchase_order WHERE supplier_id IN (@s, @z));
             -- Posted receipts are final (ADR 0031); the test's own go with the finality triggers off for this transaction.
             ALTER TABLE procurement.goods_receipt_line DISABLE TRIGGER trg_goods_receipt_line_final;
@@ -122,7 +126,6 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             DELETE FROM inventory.warehouse WHERE code = @lag;
             """,
             ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered), ("lag", LaggingHub));
-        await _host.DisposeAsync();
     }
 
     [Fact]
