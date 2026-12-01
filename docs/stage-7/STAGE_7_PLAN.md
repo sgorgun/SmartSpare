@@ -1636,6 +1636,8 @@ No PR is open, and nothing is half-done.
 - Stage 11: #308–#314 (k6, ZAP, availability and restore, plan editing US02, keeper notification, number format and time zone, contrast check), #285, #294.
 - Future: #256 (permission display names, moved from v0.7.0 at the release), #281, #282, #298, #302.
 
+**After the release (1 December 2026):** the README "For reviewers" section names the release `v0.7.0` as the review target for the expert reviews (2–10 December), with the compare link `v0.7.0...main` for later changes; the snapshot tag `review-2026-12-01` stays but is superseded (product owner). No stage 8 tracking issue existed yet, so this change is logged here.
+
 **Next:** stage 8 (Forecasting), window 7–11 December; it starts early with its plan (`docs/stage-8/STAGE_8_PLAN.md`) and the #218 measurement, with no new stage 7 scope (14.4 item 6).
 
 ## 13. Exit criteria, risk, dates and the cut order
