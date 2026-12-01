@@ -10,7 +10,7 @@
 #   tools/check.sh topology        # optional: gateway + services + PostgreSQL + RabbitMQ (Docker; CI job "Topology test")
 #
 # Steps: stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all integration database
-# schema-diff upgrade coverage-combined; optional: e2e topology (they need a build first, e.g. tools/check.sh restore build e2e topology)
+# schema-diff upgrade demo-dates coverage-combined; optional: e2e topology (they need a build first, e.g. tools/check.sh restore build e2e topology)
 # Everything runs in the Release configuration, like CI. Test results and coverage (XPlat Code Coverage, as in CI) go
 # to TestResults/: the unit tests' to TestResults/<run>/, the integration tests' to TestResults/integration/<run>/.
 #
@@ -212,6 +212,10 @@ step_schema_diff() { RUNNER_ARGS="--no-build --configuration $CONFIGURATION" too
 # machines and stock must not change. Fingerprints and the diff go to artifacts/upgrade.
 step_upgrade() { RUNNER_ARGS="--no-build --configuration $CONFIGURATION" tools/upgrade_test.sh; }
 
+# The demo dataset is date-proof (tools/demo_dates.sh, STAGE_7_PLAN 12.1): T001 and mart.v_data_quality pass with the
+# database clock moved to today + 1, 7, 30, 60 and 90 days and to 2 Jan, 3 Jan and 16 Feb 2027 (libfaketime).
+step_demo_dates() { RUNNER_ARGS="--no-build --configuration $CONFIGURATION" tools/demo_dates.sh; }
+
 # Optional, not part of the default run: it needs a browser. Installs Chromium through the Playwright script the build
 # produced (CI sets PLAYWRIGHT_INSTALL_ARGS=--with-deps for the system libraries), then runs the smoke test.
 # Screenshots of every step go to TestResults/e2e, plus a Playwright trace when the test fails.
@@ -243,7 +247,7 @@ report_containers() {
 }
 
 FAST=(stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all)
-ALL=("${FAST[@]}" integration database schema-diff upgrade coverage-combined)
+ALL=("${FAST[@]}" integration database schema-diff upgrade demo-dates coverage-combined)
 OPTIONAL=(e2e topology)
 
 if [ $# -eq 0 ]; then
