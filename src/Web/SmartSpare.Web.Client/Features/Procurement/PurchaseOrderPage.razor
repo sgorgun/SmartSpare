@@ -7,6 +7,7 @@
 @inject ProcurementClient Procurement
 @inject ProblemMessages Messages
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 @* One purchase order (STAGE_7_PLAN 5.4, PR 7r1). Every rule shown here is the server's: the buttons are exactly
    allowedActions, the release note, the four-eyes and brand-scope sentences (approveBlockedBy) and the price changes come
@@ -90,7 +91,7 @@ else
 
     var steps = Steps.Where(allowed.Contains).ToList();
     var mayEditLines = allowed.Contains(PurchaseOrderActions.EditLines) && !_editing;
-    @if (steps.Count > 0 || mayEditLines || allowed.Contains(PurchaseOrderActions.Cancel) || _pending is not null)
+    @if (steps.Count > 0 || mayEditLines || allowed.Contains(PurchaseOrderActions.Cancel) || _pending is not null || HasSupplierFile(order.Status))
     {
         <MudPaper Outlined="true" Class="pa-3 my-3" data-testid="po-actions">
             <div class="d-flex flex-wrap align-center">
@@ -103,6 +104,11 @@ else
                 {
                     <MudButton OnClick="() => Confirm(action)" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Class="mr-2 mb-1 touch-target"
                                StartIcon="@ActionIcon(action)" data-testid="@("action-" + action)">@Text["PurchaseOrder.Action." + action]</MudButton>
+                }
+                @if (HasSupplierFile(order.Status))
+                {
+                    <MudButton Href="@SupplierFileUrl" Variant="Variant.Outlined" Color="Color.Primary" Class="mr-2 mb-1 touch-target"
+                               StartIcon="@Icons.Material.Filled.Download" data-testid="po-supplier-file">@Text["PurchaseOrder.SupplierFile"]</MudButton>
                 }
                 @if (allowed.Contains(PurchaseOrderActions.Cancel))
                 {
@@ -281,7 +287,19 @@ else
         _reason = null;
         _historyKey++;
         Snackbar.Add(Text["PurchaseOrder.Done." + action, _order!.Order.Number], Severity.Success);
+        if (action == PurchaseOrderActions.Export)
+        {
+            // #304: the export step produces the supplier's file, so the same click downloads it (the link stays below).
+            Navigation.NavigateTo(SupplierFileUrl, forceLoad: true);
+        }
     }
+
+    /// <summary>The supplier's file of this order (#304): GET with the session cookie, a CSV named after the order.</summary>
+    private string SupplierFileUrl => $"api/v1/procurement/purchase-orders/{Id}/export.csv";
+
+    /// <summary>An order has a supplier file once it was exported, also while its goods are received.</summary>
+    internal static bool HasSupplierFile(string status) =>
+        status is PurchaseOrderStatuses.Exported or PurchaseOrderStatuses.PartiallyReceived or PurchaseOrderStatuses.Received;
 
     /// <summary>Edits the lines of a draft in place (editLines in allowedActions); each keeps its fixed price.</summary>
     private void StartEditing()
