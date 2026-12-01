@@ -312,7 +312,8 @@ docs/
   architecture/diagrams/                solution architecture diagram
   adr/                                  architecture decision records
   database/DATABASE_DESIGN.md           database design + requirements compliance matrix
-  database/MODULE_MAPPING.md            ownership of every database object per module (stage 2)
+  architecture/MODULE_INTEGRATION.md     module context and event flows (rights, purchase order to receipt, catalogues)
+  database/MODULE_MAPPING.md            ownership of every database object per module, events and copies
   database/DATA_DICTIONARY.md           data dictionary (generated from the catalogue)
   database/diagrams/                    logical schema (colour-coded), data flow
   operations/TRACING.md                 from an error reference to its trace
@@ -367,7 +368,7 @@ On Windows run the `.sh` scripts in Git Bash or WSL. Demo users (synthetic) such
 * **All five diagrams in one file (one page each):** `docs/SmartSpare_diagrams.drawio`.
   Open with [app.diagrams.net](https://app.diagrams.net) (File → Open from → Device), the draw.io desktop app,
   or VS Code with the *Draw.io Integration* extension. Export to PNG/SVG/PDF/VSDX from File → Export as.
-* **Schema as code (DBML):** `docs/database/diagrams/smartspare_core.dbml` — 43 tables, 11 enums, 48 relationships,
+* **Schema as code (DBML):** `docs/database/diagrams/smartspare_core.dbml` — 84 tables, 12 enums, 78 relationships,
   8 colour-coded table groups (schemas). References between modules are plain ids, so they have no relationship line
   (ADR 0011). Open [dbdiagram.io](https://dbdiagram.io), create a diagram and paste the file
   (or Import → DBML). Free dbdiagram diagrams are public — do not upload anything confidential.

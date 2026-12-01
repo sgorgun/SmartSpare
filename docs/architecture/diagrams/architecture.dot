@@ -4,7 +4,7 @@
 // grey fill = external system. Cluster titles are label nodes, so the edge router keeps edges off them.
 digraph A {
   graph [rankdir=TB, compound=true, newrank=true, fontname="Helvetica", nodesep=0.3, ranksep=0.55,
-         label=<<B>SmartSpare — one codebase, two topologies</B><BR/><FONT POINT-SIZE="12">production: YARP gateway + six services on Azure Container Apps (first deployment: stage 10) · development and tests: single host<BR/>ARCHITECTURE_DECISIONS.md · ADR 0002–0023 · status as of stage 4 (v0.4.0)</FONT>>,
+         label=<<B>SmartSpare — one codebase, two topologies</B><BR/><FONT POINT-SIZE="12">production: YARP gateway + six services on Azure Container Apps (first deployment: stage 10) · development and tests: single host<BR/>ARCHITECTURE_DECISIONS.md · ADR 0002–0032 · status as of stage 7 · module integration: MODULE_INTEGRATION.md</FONT>>,
          labelloc=t, fontsize=20, pad=0.3];
   node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#FFFFFF", color="#555555"];
   edge [fontname="Helvetica", fontsize=9, color="#555555"];
@@ -29,7 +29,7 @@ digraph A {
     gw [label="SmartSpare.Gateway — YARP BFF\nexternal HTTPS ingress · hosts the WASM client · /bff sign-in\nHttpOnly SameSite cookie + antiforgery · rate limit · /scalar + OpenAPI\nswaps the cookie for a 2-min ES256 internal token (ADR 0016)\ncookie scheme only · never routes /internal · scales to zero"];
     svcs [shape=plain, label=<<TABLE BORDER="1" STYLE="ROUNDED" COLOR="#1E88E5" CELLBORDER="1" CELLSPACING="6" CELLPADDING="6" BGCOLOR="white">
       <TR><TD COLSPAN="6" BORDER="0" ALIGN="LEFT"><B>Six module services</B> (service hosts done in stage 4) — each: own image, own database login, JwtBearer only, scale to zero (woken by HTTP or its queues),<BR ALIGN="LEFT"/>handler pipeline (ADR 0005), outbox / inbox (ADR 0003), DbContext + migrations. Module code is implemented; use cases come with the module's stage<BR ALIGN="LEFT"/></TD></TR>
-      <TR><TD PORT="id" BGCOLOR="#F3E5F5" COLOR="#8E24AA" STYLE="ROUNDED">identity<BR/><FONT POINT-SIZE="10">iam</FONT><BR/><FONT POINT-SIZE="10">sign-in, session checks: done</FONT></TD><TD PORT="inv" BGCOLOR="#E0F2F1" COLOR="#00897B" STYLE="ROUNDED">inventory<BR/><FONT POINT-SIZE="10">catalog · inventory · raw · staging</FONT><BR/><FONT POINT-SIZE="10">parts and warehouse reads: done</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 5</FONT></TD><TD PORT="fleet" BGCOLOR="#FFF3E0" COLOR="#FB8C00" STYLE="ROUNDED">fleet<BR/><FONT POINT-SIZE="10">fleet</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 6</FONT></TD><TD PORT="proc" BGCOLOR="#FCE4EC" COLOR="#D81B60" STYLE="ROUNDED">procurement<BR/><FONT POINT-SIZE="10">procurement</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 7</FONT></TD><TD PORT="fc" BGCOLOR="#E8EAF6" COLOR="#3949AB" STYLE="ROUNDED">forecasting<BR/><FONT POINT-SIZE="10">forecast · ML.NET</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 8</FONT></TD><TD PORT="rep" BGCOLOR="#E8F5E9" COLOR="#43A047" STYLE="ROUNDED">reporting<BR/><FONT POINT-SIZE="10">mart, read-only · audit jobs · broker metrics job</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 9</FONT></TD></TR>
+      <TR><TD PORT="id" BGCOLOR="#F3E5F5" COLOR="#8E24AA" STYLE="ROUNDED">identity<BR/><FONT POINT-SIZE="10">iam</FONT><BR/><FONT POINT-SIZE="10">employees · positions · permissions</FONT><BR/><FONT POINT-SIZE="10">sign-in, session checks: done</FONT></TD><TD PORT="inv" BGCOLOR="#E0F2F1" COLOR="#00897B" STYLE="ROUNDED">inventory<BR/><FONT POINT-SIZE="10">catalog · inventory · raw · staging</FONT><BR/><FONT POINT-SIZE="10">catalogues · stock · transfers · import</FONT><BR/><FONT POINT-SIZE="10">kit holds · receipt posting: done</FONT></TD><TD PORT="fleet" BGCOLOR="#FFF3E0" COLOR="#FB8C00" STYLE="ROUNDED">fleet<BR/><FONT POINT-SIZE="10">fleet</FONT><BR/><FONT POINT-SIZE="10">machines · plans · service orders: done</FONT></TD><TD PORT="proc" BGCOLOR="#FCE4EC" COLOR="#D81B60" STYLE="ROUNDED">procurement<BR/><FONT POINT-SIZE="10">procurement</FONT><BR/><FONT POINT-SIZE="10">suppliers · prices · four-eyes POs</FONT><BR/><FONT POINT-SIZE="10">goods receipts: done</FONT></TD><TD PORT="fc" BGCOLOR="#E8EAF6" COLOR="#3949AB" STYLE="ROUNDED">forecasting<BR/><FONT POINT-SIZE="10">forecast · ML.NET</FONT><BR/><FONT POINT-SIZE="10">supplier copies: done</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 8</FONT></TD><TD PORT="rep" BGCOLOR="#E8F5E9" COLOR="#43A047" STYLE="ROUNDED">reporting<BR/><FONT POINT-SIZE="10">mart, read-only · audit jobs · broker metrics job</FONT><BR/><FONT POINT-SIZE="10">use cases: stage 9</FONT></TD></TR>
     </TABLE>>];
     mljob [label="Container Apps jobs, cron (stage 10)\nreservation expiry · mart refresh · audit purge\nbroker metrics (runs on demand today) · ML training (stage 8)", style="rounded,dashed,filled"];
     t_aca -> gw [style=invis];
@@ -65,13 +65,13 @@ digraph A {
   users -> web [label=" HTTPS"];
   web -> gw [label=" REST/JSON + HttpOnly cookie"];
   gw -> svcs:n [label=" /api/v1/{module} + internal token\n /internal credential checks → identity"];
-  erp -> gw [label=" CSV upload (stage 5)", style=dashed];
+  erp -> gw [label=" CSV upload (import with dry-run)"];
 
   // integration, data, telemetry
   svcs:s -> mq [dir=both, label=" AMQPS: publish with confirms\n consume into inbox"];
   svcs:s -> db [lhead=cluster_db, label=" login per service"];
   mljob -> db [lhead=cluster_db, style=dashed];
-  svcs:proc:s -> supp [label=" PO export (stage 7)", style=dashed];
+  svcs:proc:s -> supp [label=" PO export (status)"];
   svcs:fc:s -> blob [label=" models (stage 8)", style=dashed];
   gw -> kv [style=dashed, label=" secrets"];
   svcs:s -> obs [label=" OTLP (production: direct export;\n locally through the collector)"];

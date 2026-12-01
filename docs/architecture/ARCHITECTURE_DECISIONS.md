@@ -102,7 +102,7 @@ Every module has the same shape and consists of two projects: the implementation
 
 ## 4. Module integration
 
-Modules change each other only through **integration events** with guaranteed delivery via Outbox/Inbox. The single host delivers them in process. Between services they travel through **RabbitMQ** ([ADR 0017](../adr/0017-rabbitmq-integration-event-transport.md)). Publisher and subscriber code is the same in both.
+Modules change each other only through **integration events** with guaranteed delivery via Outbox/Inbox. The single host delivers them in process. Between services they travel through **RabbitMQ** ([ADR 0017](../adr/0017-rabbitmq-integration-event-transport.md)). Publisher and subscriber code is the same in both. The events, consumers and copies as built, with the module context and the flows for rights, purchase order to receipt and catalogue changes, are drawn in [MODULE_INTEGRATION.md](MODULE_INTEGRATION.md).
 
 - **Outbox.** An event is written to the module's `outbox_message` table in the same transaction as the data change. A background dispatcher picks up batches with `FOR UPDATE SKIP LOCKED` and publishes them. With RabbitMQ, `processed_at` is set only after the publisher confirm.
 - **Inbox.** The receiver records the id of each processed event in `inbox_message`, so redelivery is safe (idempotency).
