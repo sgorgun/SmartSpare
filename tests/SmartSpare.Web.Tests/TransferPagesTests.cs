@@ -59,6 +59,23 @@ public sealed class TransferPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void Every_transfer_action_button_names_its_action_and_the_transfer_for_screen_readers()
+    {
+        _inventory.Details = FakeTransferClient.Transfer(TransferStatuses.Approved, [TransferActions.Dispatch, TransferActions.Cancel]);
+
+        var page = Render<TransferDetailPage>(p => p.Add(x => x.Id, 412L));
+
+        page.WaitForAssertion(() => page.Find("[data-testid=action-dispatch]").GetAttribute("aria-label").ShouldBe("Dispatch transfer TR-2026-000412"));
+        page.Find("[data-testid=action-cancel]").GetAttribute("aria-label").ShouldBe("Cancel transfer TR-2026-000412");
+
+        page.Find("[data-testid=action-dispatch]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=confirm]").GetAttribute("aria-label")
+            .ShouldBe("Confirm: Dispatch transfer TR-2026-000412"));
+        page.Find("[aria-label='Back without changing transfer TR-2026-000412']").TextContent.ShouldBe("Back");
+    }
+
+    [Fact]
     public void Without_allowed_actions_there_is_no_action_bar()
     {
         _inventory.Details = FakeTransferClient.Transfer(TransferStatuses.Received, []);

@@ -492,6 +492,24 @@
   <data name="Transfer.Action.receive" xml:space="preserve">
     <value>Receive</value>
   </data>
+  <data name="Transfer.ActionLabel.approve" xml:space="preserve">
+    <value>Approve transfer {0}</value>
+  </data>
+  <data name="Transfer.ActionLabel.cancel" xml:space="preserve">
+    <value>Cancel transfer {0}</value>
+  </data>
+  <data name="Transfer.ActionLabel.dispatch" xml:space="preserve">
+    <value>Dispatch transfer {0}</value>
+  </data>
+  <data name="Transfer.ActionLabel.receive" xml:space="preserve">
+    <value>Receive transfer {0}</value>
+  </data>
+  <data name="Transfer.YesLabel" xml:space="preserve">
+    <value>Confirm: {0}</value>
+  </data>
+  <data name="Transfer.NoLabel" xml:space="preserve">
+    <value>Back without changing transfer {0}</value>
+  </data>
   <data name="Transfer.Confirm.approve" xml:space="preserve">
     <value>Approve {0}? The stock is firmly reserved at the donor hub.</value>
   </data>
