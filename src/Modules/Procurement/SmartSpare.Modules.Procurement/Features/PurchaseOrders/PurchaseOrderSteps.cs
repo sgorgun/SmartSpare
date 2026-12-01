@@ -18,6 +18,7 @@ using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
 using SmartSpare.SharedKernel.MasterData;
+using SmartSpare.Modules.Procurement.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Procurement.Features.PurchaseOrders;
 
@@ -35,7 +36,8 @@ internal sealed record RefreshPurchaseOrderPricesCommand(long Id, uint? Version)
 /// (SS300, 409), never a double approval.
 /// </summary>
 internal sealed class PurchaseOrderStepHandler(
-    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, PurchaseOrderReader reader, TimeProvider clock)
+    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, PurchaseOrderReader reader, TimeProvider clock,
+    ProcurementMetrics metrics)
     : ICommandHandler<PurchaseOrderStepCommand, PurchaseOrderDetails>,
       ICommandHandler<RefreshPurchaseOrderPricesCommand, PurchaseOrderDetails>
 {
@@ -65,6 +67,13 @@ internal sealed class PurchaseOrderStepHandler(
         await PurchaseOrderEventQueue.QueueAsync(
             db, unitOfWork, command.Id, loaded.Order.Status, user.UserId ?? Guid.Empty, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        metrics.Step(command.Step switch
+        {
+            OrderActions.Approve => "approved",
+            OrderActions.ReturnToDraft => "returned_to_draft",
+            OrderActions.Export => "exported",
+            _ => "cancelled",
+        });
         return (await reader.ReadAsync(command.Id, cancellationToken).ConfigureAwait(false))!;
     }
 

@@ -18,6 +18,7 @@ using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
 using SmartSpare.SharedKernel.MasterData;
+using SmartSpare.Modules.Procurement.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Procurement.Features.PurchaseOrders;
 
@@ -48,7 +49,8 @@ internal sealed class ReplacePurchaseOrderLinesCommandValidator : AbstractValida
 /// the active supplier and hub, the supplier's terms and prices of each line, and the decision at submit.
 /// </summary>
 internal sealed class PurchaseOrderCommandHandler(
-    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, TimeProvider clock, PurchaseOrderReader reader)
+    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, TimeProvider clock, PurchaseOrderReader reader,
+    ProcurementMetrics metrics)
     : ICommandHandler<CreatePurchaseOrderCommand, PurchaseOrderDetails>,
       ICommandHandler<ReplacePurchaseOrderLinesCommand, PurchaseOrderDetails>,
       ICommandHandler<SubmitPurchaseOrderCommand, PurchaseOrderDetails>
@@ -90,6 +92,7 @@ internal sealed class PurchaseOrderCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        metrics.Step("created");
         return (await reader.ReadAsync(order.Value.Id, cancellationToken).ConfigureAwait(false))!;
     }
 
@@ -147,7 +150,14 @@ internal sealed class PurchaseOrderCommandHandler(
         await PurchaseOrderFunctions.SubmitAsync(db, order.Id, cancellationToken).ConfigureAwait(false);
         await PurchaseOrderEventQueue.QueueAsync(db, unitOfWork, order.Id, before, CurrentUser(), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return (await reader.ReadAsync(order.Id, cancellationToken).ConfigureAwait(false))!;
+        var submitted = (await reader.ReadAsync(order.Id, cancellationToken).ConfigureAwait(false))!;
+        metrics.Step("submitted");
+        if (submitted.Order.Status == PurchaseOrderStatuses.Approved)
+        {
+            metrics.Step("released");
+        }
+
+        return submitted;
     }
 
     private Task<PurchaseOrder?> TrackedAsync(long id, CancellationToken cancellationToken) =>

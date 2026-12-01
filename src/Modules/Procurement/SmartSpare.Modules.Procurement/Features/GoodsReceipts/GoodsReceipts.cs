@@ -20,6 +20,7 @@ using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
 using SmartSpare.SharedKernel.MasterData;
+using SmartSpare.Modules.Procurement.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Procurement.Features.GoodsReceipts;
 
@@ -38,7 +39,8 @@ internal sealed class PostGoodsReceiptCommandValidator : AbstractValidator<PostG
 /// in the same transaction with each line's remaining open quantity and each order's revision after posting.
 /// </summary>
 internal sealed class GoodsReceiptCommandHandler(
-    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, TimeProvider clock, GoodsReceiptReader reader)
+    ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, ICurrentUser user, TimeProvider clock, GoodsReceiptReader reader,
+    ProcurementMetrics metrics)
     : ICommandHandler<PostGoodsReceiptCommand, GoodsReceiptDetails>
 {
     public async Task<Result<GoodsReceiptDetails>> Handle(PostGoodsReceiptCommand command, CancellationToken cancellationToken)
@@ -59,6 +61,7 @@ internal sealed class GoodsReceiptCommandHandler(
             .ConfigureAwait(false);
         unitOfWork.AddIntegrationEvent(await PostedAsync(id, cancellationToken).ConfigureAwait(false));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        metrics.Step("received");
         return (await reader.ReadAsync(id, cancellationToken).ConfigureAwait(false))!;
     }
 
