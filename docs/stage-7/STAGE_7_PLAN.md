@@ -455,7 +455,7 @@ Docs are updated **in the PR that changes the behaviour** (ADRs with their imple
 | ADR 0026 Employee-derived authorization | A1–A5; superseded parts of ADR 0014/0016, STAGE_3_PLAN, MODULE_MAPPING, DATABASE_DESIGN marked "superseded by ADR 0026" in place | 7c |
 | ADR 0025 Generic master-data mechanism | M1–M4, C1 (amends ADR 0011 D3 for brands) | 7f |
 | ADR 0027 Part analogue model | C2 and the stage 8 use | 7i |
-| `docs/requirements/REQUIREMENTS.md` + `TRACEABILITY.md` | the BA use cases and user stories as recorded (UC01, UC02, US01–US18, NFR01–NFR08), the stage 7 requirements (people and rights, master data, procurement), and a matrix requirement → code → test | 7t |
+| `docs/requirements/REQUIREMENTS.md` + `TRACEABILITY.md` | the BA use cases and user stories as recorded (UC01–UC08, US01–US18 and W01–W02, NFR01–NFR09, TR-01–TR-03, the localisation and compliance rules; 14.19), the stage 7 requirements (people and rights, master data, procurement), and a matrix requirement → code → test | 7t |
 | ERD, DDL, data dictionary | regenerated from a database migrated to the end of stage 7 (`db/ddl/smartspare_schema.sql`, `DATA_DICTIONARY.md`, `docs/database/diagrams`) | 7u |
 | MODULE_MAPPING, architecture and module context diagrams, event flow diagrams (Mermaid: rights, PO → receipt, catalogue events) | X12–X14 done, new tables and events, new copies | 7u |
 | API_DOCUMENTATION, FRONTEND.md user flows (Mermaid) | every new endpoint and error code; flows for rights, catalogues, PO and receipt | per PR, consolidated in 7w |
@@ -1215,7 +1215,7 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | 7x1b | **Token growth.** As names, permissions cost about 40 bytes each in the internal token: 3,062 bytes at 55 permissions, an estimated 6.9 KB at 150 (end of stage 7) and over the 8 KB budget near 200. | capacity | Decided before the test failed: stable permission codes and a versioned bitset in the token (ADR 0028); 886 bytes now. |
 | #204 | **Upgrade path.** Stage 7's migrations could not upgrade a v0.6.0 database in one pass: the runner applied Identity's `DropLegacyAccess` (step 3 of 1.6) before Reporting's copy (step 2), and the drift guard refused. Development databases never showed it, because they applied the steps PR by PR. | correctness | The runner holds a migration until the other module's migration it depends on has run; no applied migration changed. Each dependency is declared with `[MigrationDependsOn]` beside the migration that needs it, and `MigrationDependencyTests` guards the declarations (existing targets, no cycle, order respected). New check step `upgrade` builds v0.6.0 with demo data and migrates it with every PR (ADR 0020 amendment). |
 | 7h | **Brands are read by Identity too** (codes in the user list and form, brand assignment), which plan 3.2 did not cover. | boundary | Product owner, 28 November 2026: `iam.brand_snapshot`, the same pattern as Fleet (read-only, event-fed, ids kept, backfilled by the publish job). Brand assignment refuses archived brands (snapshot flag in Identity, checked again in Inventory); archiving a brand with active assignments is refused with SS501 and the reasons. 7h is split: **7h1** the move, `BrandCatalogChanged` and both snapshots, with the golden matrix unchanged; **7h2** the brand and manufacturer catalogues with their new permissions. |
-| 7u | **The supplier file of an exported purchase order was never built.** Plan 5.1 lists export as "sent to the supplier; CSV of the lines for the supplier", and the cut that would have dropped the file (13.3 item 5, 14.4 item 4) never fired. `POST /api/v1/procurement/purchase-orders/{id}/export` only moves the order to `exported`; no endpoint or screen produces the lines for the supplier. Found while drawing the architecture diagram, which now labels the edge "PO export (status)". | scope | Open: the product owner decides between building the file before 7w and recording the gap as a `future` issue. |
+| 7u | **The supplier file of an exported purchase order was never built.** Plan 5.1 lists export as "sent to the supplier; CSV of the lines for the supplier", and the cut that would have dropped the file (13.3 item 5, 14.4 item 4) never fired. `POST /api/v1/procurement/purchase-orders/{id}/export` only moves the order to `exported`; no endpoint or screen produces the lines for the supplier. Found while drawing the architecture diagram, which now labels the edge "PO export (status)". | scope | Product owner, 1 December 2026: **built before 7w** (14.19 item 4); the cut trigger never fired, so the item was never cut. JSON and PDF go to #302 (`future`). |
 
 ### 12.2 Status and next steps (handoff after 7i, 28 November 2026; superseded by 12.4)
 
@@ -1980,3 +1980,33 @@ Decisions taken for this (recorded here, PR 7p1):
    - The executor is a second interpreter of the psql subset T001 uses (`\set`, `\if :{?var}`, `\gset`, `:var`), and any other meta-command fails. Its drift risk is closed by `DemoRefreshTests` in every PR: the same T001 through real psql and through the refresh must give identical tables and named records. `BootstrapScript` is a precedent in the same image.
    - A demo-tools image (official PostgreSQL image, real psql, a script) would still need the runner for the password hashes (ASP.NET Core Identity), so a two-step job. It would be the pipeline's first Dockerfile image (new ACR repository, generated deploy workflow, Debian base scanning), all landing in stage 10, and the safety checks, the purge and the log would be bash.
    - **The estimate is unchanged: about 2.0 PR-days in stage 7.**
+
+### 14.19 Requirements, the BA's changed statements and the supplier file (product owner, 1 December 2026, after 7u)
+
+1. **The BA source** for 7t is the English main version of the business analysis (`BA_Gorgun_Sergei.docx`), read from the owner's files and never copied into the repository; REQUIREMENTS.md cites it as the source. The BA defines NFR01–NFR09, so plan section 9 and #173 read "NFR01–NFR09".
+2. **Everything the BA defines is recorded:**
+   - UC01–UC08: UC03–UC08 appear only on the use-case diagram (Figure B.8), with their title and actors;
+   - US01–US18, and the Won't items W01–W02;
+   - NFR01–NFR09;
+   - the transition requirements TR-01–TR-03 (Appendix C.2);
+   - the localisation rules (C.3) and the compliance rules (2.8).
+
+   Each is recorded as the BA states it, never invented. BA requirements outside stage 7 are listed as "planned, stage N (#issue)" with no code or test.
+3. **BA statements that later decisions changed** are kept verbatim, with a "Changed by" column naming the ADR or plan decision and then the trace to what was built:
+   - NFR04 (JWT bearer tokens): ARCHITECTURE_DECISIONS section 14, ADR 0016;
+   - CQRS through MediatR: ADR 0005;
+   - C.3 "EUR only": ADR 0030;
+   - US14's €5,000: plan 14.12;
+   - 2.8 "farm owners only as pseudonymised ids": **ADR 0033**. It relaxes a GDPR requirement, so it is a full ADR and not only plan 14.5–14.7.
+
+   An inconsistency inside the BA is stated, not resolved silently. For example, US03 names the Brand Manager and UC03 the Central Planner; the build makes the right configurable per position (ADR 0026, ADR 0028).
+4. **The supplier file of an exported purchase order is built before 7w** (12.1 finding of 7u). The cut trigger never fired, so the item was never cut, and an Export step that exports nothing reads as a bug. Scope:
+   - `GET /api/v1/procurement/purchase-orders/{id}/export.csv`, with the supplier part numbers, quantities, prices, currency and expected date;
+   - the button on the order page, shown only when the export action is allowed;
+   - the export step and the file stay consistent: one of the two designs is chosen and recorded in its PR;
+   - API_DOCUMENTATION, an OpenAPI example, a smoke sample, unit tests of the file builder and an integration test;
+   - no personal data in the file: supplier contact details are not part of it.
+
+   JSON and PDF (BA scope item 6; US17 is a Could) are #302 (`future`); US17 is traced as "CSV built; JSON/PDF: #302".
+5. **Matrix drift test:** TRACEABILITY.md is checked like API_DOCUMENTATION.md. A test fails when a code path or a test name in the matrix no longer exists.
+6. **Order:** 7u (done, #301) → ADR 0033 → 7t → the supplier file → 7v → 7w.
