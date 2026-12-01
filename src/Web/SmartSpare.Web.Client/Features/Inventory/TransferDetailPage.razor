@@ -45,12 +45,14 @@ else
                 @foreach (var action in _transfer.AllowedActions.Where(a => a != TransferActions.Cancel))
                 {
                     <MudButton OnClick="() => Confirm(action)" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Class="mr-2 mb-1"
-                               StartIcon="@ActionIcon(action)" data-testid="@("action-" + action)">@Text["Transfer.Action." + action]</MudButton>
+                               StartIcon="@ActionIcon(action)" data-testid="@("action-" + action)"
+                               aria-label="@Text["Transfer.ActionLabel." + action, order.Number]">@Text["Transfer.Action." + action]</MudButton>
                 }
                 @if (_transfer.AllowedActions.Contains(TransferActions.Cancel))
                 {
                     <MudButton OnClick="() => Confirm(TransferActions.Cancel)" Disabled="_busy" Variant="Variant.Outlined" Color="Color.Error"
-                               Class="mr-2 mb-1" StartIcon="@Icons.Material.Filled.Cancel" data-testid="action-cancel">@Text["Transfer.Action.cancel"]</MudButton>
+                               Class="mr-2 mb-1" StartIcon="@Icons.Material.Filled.Cancel" data-testid="action-cancel"
+                               aria-label="@Text["Transfer.ActionLabel.cancel", order.Number]">@Text["Transfer.Action.cancel"]</MudButton>
                 }
             </div>
 
@@ -68,8 +70,8 @@ else
                     <MudText Color="Color.Error" Typo="Typo.body2" Class="mb-2" data-testid="action-error">@_actionError</MudText>
                 }
                 <MudButton OnClick="RunAsync" Disabled="_busy" Variant="Variant.Filled" Color="@(pending == TransferActions.Cancel ? Color.Error : Color.Primary)"
-                           Class="mr-2" data-testid="confirm">@Text["Transfer.Yes"]</MudButton>
-                <MudButton OnClick="() => _pending = null" Disabled="_busy" Variant="Variant.Text">@Text["Transfer.No"]</MudButton>
+                           Class="mr-2" data-testid="confirm" aria-label="@Text["Transfer.YesLabel", Text["Transfer.ActionLabel." + pending, order.Number]]">@Text["Transfer.Yes"]</MudButton>
+                <MudButton OnClick="() => _pending = null" Disabled="_busy" Variant="Variant.Text" aria-label="@Text["Transfer.NoLabel", order.Number]">@Text["Transfer.No"]</MudButton>
             }
         </MudPaper>
     }
