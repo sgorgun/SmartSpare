@@ -50,7 +50,9 @@ public sealed class DemoRefreshTests : IAsyncLifetime
         _migrator = _options.BuildMigratorConnectionString();
         _api = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
         {
-            Database = "smartspare", Username = "smartspare_api", Password = _options.Passwords.Api,
+            Database = "smartspare",
+            Username = "smartspare_api",
+            Password = _options.Passwords.Api,
         }.ConnectionString;
     }
 

@@ -10,7 +10,10 @@ public sealed class PsqlScriptTests
 {
     private static readonly Dictionary<string, string> Vars = new(StringComparer.Ordinal)
     {
-        ["go_live"] = "2026-11-16", ["parts"] = "2000", ["po_big"] = "17", ["gr_big_post_goods_receipt"] = "5",
+        ["go_live"] = "2026-11-16",
+        ["parts"] = "2000",
+        ["po_big"] = "17",
+        ["gr_big_post_goods_receipt"] = "5",
     };
 
     [Fact]
