@@ -74,9 +74,10 @@
 
 # PR 4c (#31): mart.v_data_quality also counts integration events parked in an outbox (Reporting migration
 # DataQualityParkedOutboxEvents, db/sql/reporting/0004_data_quality_outbox.sql); the earlier checks are unchanged.
+# #317: reporting/0011 adds the stage 7 catalogue checks (primary suppliers, analogue rules) and extends the comment.
 -CREATE VIEW mart\.v_data_quality AS WITH ledger AS .*'expired soft reservations still active'::text AS check_name, \( SELECT count\(\*\) AS count FROM inventory\.stock_reservation WHERE .*\) AS failed_rows;$
 -COMMENT ON VIEW mart\.v_data_quality IS 'Automated reconciliation checks \(ledger vs\. balance, reservations, PO totals, odometer, duplicates\)\. Expected: all failed_rows = 0\.';
-+COMMENT ON VIEW mart\.v_data_quality IS 'Automated reconciliation checks \(ledger vs\. balance, reservations, PO totals, odometer, duplicates, parked outbox events\)\. Expected: all failed_rows = 0\.';
++COMMENT ON VIEW mart\.v_data_quality IS 'Automated reconciliation checks \(ledger vs\. balance, reservations, PO totals, odometer, duplicates, parked outbox events, primary suppliers, analogue rules\)\. Expected: all failed_rows = 0\.';
 
 # PR 6b (STAGE_6_PLAN F3): OEM calendar interval of a maintenance plan, due by engine hours or calendar, whichever comes
 # first (Fleet migration FleetAggregatesAndCalendarIntervals).
