@@ -11,6 +11,11 @@ Project SmartSpare {
   partitions, views and roles are documented in docs/database/DATABASE_DESIGN.md.'''
 }
 
+Enum catalog.analogue_link_type {
+  "interchangeable"
+  "supersedes"
+}
+
 Enum fleet.machine_status {
   "active"
   "inactive"
@@ -102,13 +107,25 @@ Table ref.agro_calendar_week [headercolor: #777777, note: 'ISO week -> season ph
   Note: 'Integrity rules: ck_agro_calendar_week_range: CHECK (((iso_week >= 1) AND (iso_week <= 53))); ck_agro_calendar_week_weight: CHECK (((seasonal_weight > (0)::numeric) AND (seasonal_weight <= (5)::numeric)))'
 }
 
-Table ref.brand [headercolor: #777777, note: 'Machinery / OEM brands (Claas, John Deere, Fendt, Massey Ferguson, Lemken, Väderstad ...).'] {
-  "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
-  "code" "character varying(10)" [not null, unique, note: 'Business code (natural key).']
-  "name" "character varying(80)" [not null, unique, note: 'Display name.']
-  "country_code" "character(2)" [not null, note: 'ISO 3166-1 alpha-2 country of the manufacturer.']
+Table ref.assignment_role [headercolor: #777777, note: 'Roles of responsible employees per record kind (ADR 0026); grants_scope marks the roles that give rights.'] {
+  "record_kind" "character varying(20)" [not null, note: 'Kind of record the role applies to.']
+  "code" "character varying(30)" [not null, note: 'Business code, e.g. BRAND_MANAGER.']
+  "name" "character varying(80)" [not null, note: 'Display name.']
+  "grants_scope" "boolean" [not null, note: 'TRUE if the assignment gives a right: brand approval scope or hub access.']
 
-  Note: 'Integrity rules: ck_brand_country: CHECK ((country_code ~ \'^[A-Z]{2}$\'::text))'
+  indexes {
+    (record_kind, code) [pk]
+  }
+
+  Note: 'Integrity rules: ck_assignment_role_code: CHECK (((code)::text ~ \'^[A-Z_]{3,30}$\'::text)); ck_assignment_role_kind: CHECK (((record_kind)::text = ANY ((ARRAY[\'brand\'::character varying, \'warehouse\'::character varying, \'manufacturer\'::character varying, \'part\'::character varying, \'supplier\'::character varying])::text[])))'
+}
+
+Table ref.currency [headercolor: #777777, note: 'ISO 4217 currencies that prices and purchase orders may use (ADR 0030); no exchange rates are kept.'] {
+  "code" "character(3)" [pk, note: 'ISO 4217 alphabetic code, e.g. EUR.']
+  "name" "character varying(60)" [not null, note: 'Display name.']
+  "minor_units" "smallint" [not null, note: 'ISO 4217 minor units (decimals), e.g. 2 for EUR.']
+
+  Note: 'Integrity rules: ck_currency_code: CHECK ((code ~ \'^[A-Z]{3}$\'::text)); ck_currency_minor_units: CHECK (((minor_units >= 0) AND (minor_units <= 4)))'
 }
 
 Table ref.demand_class [headercolor: #777777, note: 'Syntetos-Boylan demand classification by ADI (cut-off 1.32) and CV² (cut-off 0.49); ranges are [lower, upper).'] {
@@ -174,21 +191,27 @@ Table ref.unit_of_measure [headercolor: #777777, note: 'Units of measure of spar
 Table iam.app_user [headercolor: #8E24AA, note: 'Dealership employees using SmartSpare. Contains personal data (full_name, email, phone): masked for app_read / app_audit.'] {
   "id" "uuid" [pk, default: `gen_random_uuid()`, note: 'Surrogate primary key.']
   "user_name" "citext" [not null, unique]
-  "email" "citext" [not null, unique, note: 'PERSONAL DATA (GDPR). Corporate e-mail; masked by util.mask_email for read-only roles.']
-  "full_name" "character varying(150)" [not null, note: 'PERSONAL DATA (GDPR). Masked by util.mask_name for read-only roles.']
-  "phone" "character varying(30)" [note: 'PERSONAL DATA (GDPR). Masked by util.mask_phone for read-only roles.']
   "password_hash" "text" [note: 'ASP.NET Core Identity V3 hash (PBKDF2-HMAC-SHA512, 220,000 iterations; older hashes are rehashed at sign-in). Plain text is impossible by CHECK.']
   "security_stamp" "uuid" [not null, default: `gen_random_uuid()`, note: 'Changes on password/role change; invalidates issued sign-in cookies (security stamp validation).']
   "is_active" "boolean" [not null, default: `true`, note: 'FALSE = deactivated, kept for history.']
   "failed_login_count" "smallint" [not null, default: `0`]
   "lockout_end" "timestamp with time zone"
-  "home_warehouse_id" "smallint" [note: 'Reference to inventory.warehouse.']
   "last_login_at" "timestamp with time zone" [note: 'Time of the last login event.']
   "anonymised_at" "timestamp with time zone" [note: 'Set by iam.anonymise_user() (GDPR Art. 17); the row is kept so audit references stay valid.']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "employee_id" "uuid" [not null, note: 'The employee the account belongs to (iam.employee); never null.']
 
-  Note: 'Integrity rules: ck_app_user_active_has_password: CHECK (((password_hash IS NOT NULL) OR (NOT is_active))); ck_app_user_anonymised_inactive: CHECK (((anonymised_at IS NULL) OR (NOT is_active))); ck_app_user_email: CHECK ((email ~ \'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$\'::citext)); ck_app_user_failed_logins: CHECK (((failed_login_count >= 0) AND (failed_login_count <= 100))); ck_app_user_password_hash_format: CHECK (((password_hash IS NULL) OR (password_hash ~ \'^AQAAAA[A-Za-z0-9+/]{76,}={0,2}$\'::text))); ck_app_user_phone: CHECK (((phone IS NULL) OR ((phone)::text ~ \'^\\+?[0-9 ()-]{7,20}$\'::text))); ck_app_user_user_name: CHECK (((user_name ~ \'^[a-z0-9._-]{3,50}$\'::citext) AND ((user_name)::text = lower((user_name)::text))))'
+  Note: 'Integrity rules: ck_app_user_active_has_password: CHECK (((password_hash IS NOT NULL) OR (NOT is_active))); ck_app_user_anonymised_inactive: CHECK (((anonymised_at IS NULL) OR (NOT is_active))); ck_app_user_failed_logins: CHECK (((failed_login_count >= 0) AND (failed_login_count <= 100))); ck_app_user_password_hash_format: CHECK (((password_hash IS NULL) OR (password_hash ~ \'^AQAAAA[A-Za-z0-9+/]{76,}={0,2}$\'::text))); ck_app_user_user_name: CHECK (((user_name ~ \'^[a-z0-9._-]{3,50}$\'::citext) AND ((user_name)::text = lower((user_name)::text))))'
+}
+
+Table iam.brand_snapshot [headercolor: #8E24AA, note: 'Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by iam.apply_brands.'] {
+  "brand_id" "smallint" [pk, note: 'Inventory brand id (catalog.brand.id); no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Brand code, e.g. CLAAS.']
+  "name" "character varying(80)" [not null, note: 'Brand name.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived in the catalogue; not offered for new assignments.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
 Table iam.data_protection_keys [headercolor: #8E24AA, note: 'ASP.NET Core Data Protection key ring of the single host (cookies, antiforgery tokens). Secret material: no app_read grant, no audit.'] {
@@ -197,38 +220,168 @@ Table iam.data_protection_keys [headercolor: #8E24AA, note: 'ASP.NET Core Data P
   "xml" "text" [note: 'Key descriptor XML; encrypted at rest when the host configures key protection.']
 }
 
+Table iam.employee [headercolor: #8E24AA, note: 'Employees of the dealership: the single source of who is who (ADR 0026). Contains personal data (full_name, email, phone).'] {
+  "id" "uuid" [pk, default: `gen_random_uuid()`]
+  "code" "character varying(10)" [not null, note: 'Employee number, e.g. E0001.']
+  "full_name" "character varying(150)" [not null, note: 'PERSONAL DATA (GDPR). Masked by util.mask_name for read-only roles.']
+  "email" "citext" [note: 'PERSONAL DATA (GDPR). Corporate e-mail.']
+  "phone" "character varying(30)" [note: 'PERSONAL DATA (GDPR).']
+  "position_id" "smallint" [not null, note: 'The position; its role template gives the account\'s roles.']
+  "hired_on" "date"
+  "left_on" "date" [note: 'Set when the employee is archived (left the company).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'TRUE = left the company; the account cannot sign in.']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid"
+  "anonymised_at" "timestamp with time zone" [note: 'Set by iam.anonymise_employee() (GDPR Art. 17).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'Integrity rules: ck_employee_anonymised_archived: CHECK (((anonymised_at IS NULL) OR is_archived)); ck_employee_archived: CHECK (((is_archived AND (archived_at IS NOT NULL) AND (left_on IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_employee_code: CHECK (((code)::text ~ \'^E[0-9]{4,6}$\'::text)); ck_employee_dates: CHECK (((left_on IS NULL) OR (hired_on IS NULL) OR (left_on >= hired_on))); ck_employee_email: CHECK (((email IS NULL) OR (email ~ \'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$\'::citext))); ck_employee_phone: CHECK (((phone IS NULL) OR ((phone)::text ~ \'^\\+?[0-9 ()-]{7,20}$\'::text)))'
+}
+
+Table iam.employee_responsibility [headercolor: #8E24AA, note: 'Projection of the rights-bearing responsible employees of brands and warehouses (ADR 0026); written only by the ResponsibilitiesChanged consumer.'] {
+  "record_kind" "character varying(20)" [not null]
+  "record_id" "smallint" [not null, note: 'Brand or warehouse id of the Inventory module; no FK across modules.']
+  "employee_id" "uuid" [not null]
+  "assignment_role" "character varying(30)" [not null]
+
+  indexes {
+    (record_kind, record_id, employee_id, assignment_role) [pk]
+  }
+
+  Note: 'Integrity rules: ck_employee_responsibility_kind: CHECK (((record_kind)::text = ANY ((ARRAY[\'brand\'::character varying, \'warehouse\'::character varying])::text[])))'
+}
+
+Table iam.permission [headercolor: #8E24AA, note: 'The fixed permission catalogue defined in code (<Module>.<Resource>.<Action>, ADR 0028); roles bundle these.'] {
+  "code" "character varying(100)" [pk, note: 'Permission name, e.g. Inventory.Transfer.Approve.']
+  "module" "character varying(30)" [not null, note: 'Module, for grouping in the UI.']
+  "description" "character varying(200)" [not null, note: 'What the permission allows.']
+
+  Note: 'Integrity rules: ck_permission_code: CHECK (((code)::text ~ \'^[A-Z][A-Za-z]+\\.[A-Z][A-Za-z]+\\.[A-Z][A-Za-z]+$\'::text))'
+}
+
+Table iam.position [headercolor: #8E24AA, note: 'Job positions of the dealership; the role template of a position gives its employees their application roles (ADR 0026).'] {
+  "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
+  "code" "character varying(30)" [not null, note: 'Business key, e.g. BRAND_MANAGER.']
+  "name" "character varying(120)" [not null, note: 'Display name.']
+  "description" "character varying(500)"
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted; cannot be chosen for employees.']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the position (iam.app_user).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+  "is_locked" "boolean" [not null, default: `false`, note: 'A built-in position that cannot be changed or archived (the Superadministrator, ADR 0028).']
+
+  Note: 'Integrity rules: ck_position_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_position_code: CHECK (((code)::text ~ \'^[A-Z0-9_]{2,30}$\'::text))'
+}
+
+Table iam.position_role [headercolor: #8E24AA, note: 'Role template: the application roles every employee of the position has.'] {
+  "position_id" "smallint" [not null]
+  "role_id" "smallint" [not null, note: 'Reference to iam.role.']
+
+  indexes {
+    (position_id, role_id) [pk]
+  }
+}
+
+Table iam.responsibility_source [headercolor: #8E24AA, note: 'Newest applied ResponsibilitiesChanged per record (order-safe projection).'] {
+  "record_kind" "character varying(20)" [not null]
+  "record_id" "smallint" [not null]
+  "source_occurred_at" "timestamp with time zone" [not null]
+
+  indexes {
+    (record_kind, record_id) [pk]
+  }
+}
+
 Table iam.role [headercolor: #8E24AA, note: 'Application (RBAC) roles from the BA: BRAND_MANAGER, SERVICE_ENGINEER, WAREHOUSE_KEEPER, INVENTORY_PLANNER, SPONSOR, ADMINISTRATOR.'] {
   "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
   "code" "character varying(30)" [not null, unique, note: 'Business code (natural key).']
   "name" "character varying(80)" [not null, note: 'Display name.']
   "description" "text" [note: 'Description.']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived roles cannot be put in a role template.']
+  "is_locked" "boolean" [not null, default: `false`, note: 'A built-in role that cannot be changed or archived (ADR 0028).']
+  "is_customised" "boolean" [not null, default: `false`, note: 'A seeded role whose permissions an administrator changed away from the shipped set (#211).']
+  "upgrade_pending" "character varying(20)" [note: 'Version whose migration granted a permission to this customised role, until an administrator confirms it (#211).']
 
   Note: 'Integrity rules: ck_role_code: CHECK (((code)::text ~ \'^[A-Z_]{3,30}$\'::text))'
 }
 
-Table iam.user_brand [headercolor: #8E24AA, note: 'M:N brand manager <-> brands they are responsible for (e.g. persona Tomas: Claas and Lemken).'] {
-  "user_id" "uuid" [not null, note: 'Reference to iam.app_user.']
-  "brand_id" "smallint" [not null, note: 'Reference to ref.brand.']
+Table iam.role_permission [headercolor: #8E24AA, note: 'Role bundles: a role grants exactly these permissions (additive, no deny rules; ADR 0028).'] {
+  "role_id" "smallint" [not null, note: 'Reference to iam.role.']
+  "permission" "character varying(100)" [not null, note: 'Reference to iam.permission.']
 
   indexes {
-    (user_id, brand_id) [pk]
+    (role_id, permission) [pk]
   }
 }
 
-Table iam.user_role [headercolor: #8E24AA, note: 'M:N user <-> role assignment.'] {
-  "user_id" "uuid" [not null, note: 'Reference to iam.app_user.']
-  "role_id" "smallint" [not null, note: 'Reference to iam.role.']
-  "granted_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the granted event.']
-  "granted_by" "uuid" [note: 'User who performed the step (iam.app_user).']
+Table iam.warehouse_snapshot [headercolor: #8E24AA, note: 'Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by iam.apply_warehouses.'] {
+  "warehouse_id" "smallint" [pk, note: 'Inventory warehouse id (inventory.warehouse.id); no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Warehouse code, e.g. KLP.']
+  "name" "character varying(120)" [not null, note: 'Warehouse name.']
+  "is_central_hub" "boolean" [not null, note: 'TRUE = the central hub.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived in Inventory; not offered in the user form.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+}
 
-  indexes {
-    (user_id, role_id) [pk]
-  }
+Table catalog.brand [headercolor: #1E88E5, note: 'Machinery / OEM brands (Claas, John Deere, Fendt, Massey Ferguson, Lemken, Väderstad ...).'] {
+  "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
+  "code" "character varying(10)" [not null, note: 'Business key, e.g. CLAAS; never changes after creation.']
+  "name" "character varying(80)" [not null, note: 'Display name.']
+  "country_code" "character(2)" [not null, note: 'ISO 3166-1 alpha-2 country of the manufacturer.']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'Integrity rules: ck_brand_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_brand_country: CHECK ((country_code ~ \'^[A-Z]{2}$\'::text))'
+}
+
+Table catalog.brand_responsible [headercolor: #1E88E5, note: 'Responsible employees of a brand with their assignment role (ADR 0026); the employee is an id of the Identity module.'] {
+  "id" "bigint" [pk, increment]
+  "brand_id" "smallint" [not null]
+  "employee_id" "uuid" [not null, note: 'Employee (iam.employee); no FK across modules.']
+  "assignment_role" "character varying(30)" [not null, note: 'ref.assignment_role.code for this record kind.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "created_by" "uuid" [note: 'User who assigned it.']
+  "record_kind" "character varying(20)" [default: `'brand'::character varying`, note: 'Always the record kind of this table; part of the FK to ref.assignment_role.']
+
+  Note: 'Integrity rules: ck_brand_responsible_kind: CHECK (((record_kind)::text = \'brand\'::text))'
+}
+
+Table catalog.manufacturer [headercolor: #1E88E5, note: 'Makers of parts, e.g. MANN+HUMMEL; a part may name one (ADR 0025).'] {
+  "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
+  "code" "character varying(20)" [not null, note: 'Business key, e.g. MANN; never changes after creation.']
+  "name" "character varying(200)" [not null, note: 'Display name.']
+  "country_code" "character(2)" [note: 'ISO 3166-1 alpha-2 country, if known.']
+  "website" "character varying(200)" [note: 'Website, if known.']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'Integrity rules: ck_manufacturer_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_manufacturer_code: CHECK (((code)::text ~ \'^[A-Z0-9_]{2,20}$\'::text)); ck_manufacturer_country: CHECK (((country_code IS NULL) OR (country_code ~ \'^[A-Z]{2}$\'::text)))'
+}
+
+Table catalog.manufacturer_responsible [headercolor: #1E88E5, note: 'Responsible employees of a manufacturer with their assignment role (ADR 0026); the employee is an id of the Identity module.'] {
+  "id" "bigint" [pk, increment]
+  "manufacturer_id" "smallint" [not null]
+  "employee_id" "uuid" [not null, note: 'Employee (iam.employee); no FK across modules.']
+  "assignment_role" "character varying(30)" [not null, note: 'ref.assignment_role.code for this record kind.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "created_by" "uuid" [note: 'User who assigned it.']
+  "record_kind" "character varying(20)" [default: `'manufacturer'::character varying`, note: 'Always the record kind of this table; part of the FK to ref.assignment_role.']
+
+  Note: 'Integrity rules: ck_manufacturer_responsible_kind: CHECK (((record_kind)::text = \'manufacturer\'::text))'
 }
 
 Table catalog.part [headercolor: #1E88E5, note: 'Spare part (SKU) catalogue; natural key = brand + OEM part number.'] {
   "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
-  "brand_id" "smallint" [not null, note: 'Reference to ref.brand.']
+  "brand_id" "smallint" [not null, note: 'Reference to catalog.brand.']
   "oem_part_number" "character varying(40)" [not null, note: 'Manufacturer part number, upper-case, normalised during import.']
   "description" "character varying(300)" [not null, note: 'Description.']
   "category_id" "integer" [not null, note: 'Reference to ref.part_category.']
@@ -236,29 +389,60 @@ Table catalog.part [headercolor: #1E88E5, note: 'Spare part (SKU) catalogue; nat
   "weight_kg" "numeric(9,3)"
   "unit_cost" "numeric(12,2)" [not null, note: 'Standard (valuation) cost per unit, EUR. Money is numeric, never float.']
   "is_condition_based" "boolean" [not null, default: `false`, note: 'TRUE for parts replaced "as required" (air/cab filters, finding F6): demand only from the forecast stream.']
-  "is_active" "boolean" [not null, default: `true`, note: 'FALSE = deactivated, kept for history.']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "manufacturer_id" "smallint" [note: 'Maker of the part (catalog.manufacturer), if known.']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
 
   indexes {
     (brand_id, oem_part_number) [unique, name: 'uq_part_brand_oem']
   }
 
-  Note: 'Integrity rules: ck_part_description: CHECK ((length(btrim((description)::text)) >= 3)); ck_part_oem_number: CHECK (((oem_part_number)::text ~ \'^[A-Z0-9][A-Z0-9.\\-/]{2,39}$\'::text)); ck_part_unit_cost: CHECK ((unit_cost >= (0)::numeric)); ck_part_weight: CHECK (((weight_kg IS NULL) OR (weight_kg >= (0)::numeric)))'
+  Note: 'Integrity rules: ck_part_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_part_description: CHECK ((length(btrim((description)::text)) >= 3)); ck_part_oem_number: CHECK (((oem_part_number)::text ~ \'^[A-Z0-9][A-Z0-9.\\-/]{2,39}$\'::text)); ck_part_unit_cost: CHECK ((unit_cost >= (0)::numeric)); ck_part_weight: CHECK (((weight_kg IS NULL) OR (weight_kg >= (0)::numeric)))'
 }
 
-Table catalog.part_analogue [headercolor: #1E88E5, note: 'New SKU -> historical analogue/predecessor SKU with a demand scaling factor (US15).'] {
-  "part_id" "bigint" [not null, note: 'Reference to catalog.part.']
-  "analogue_part_id" "bigint" [not null, note: 'Reference to catalog.part.']
-  "scaling_factor" "numeric(5,3)" [not null, default: `1.000`, note: 'Multiplier applied to the analogue\'s demand history (US15).']
+Table catalog.part_analogue [headercolor: #1E88E5, note: 'Typed link between two parts (ADR 0027): interchangeable (stored once, smaller id first) or supersedes (new part -> old part), with a demand scaling factor (US15).'] {
+  "part_id" "bigint" [not null, note: 'The part; for a supersession the new part, for an interchangeable link the smaller id.']
+  "analogue_part_id" "bigint" [not null, note: 'The analogue; for a supersession the old part it replaces.']
+  "scaling_factor" "numeric(5,3)" [not null, default: `1.000`, note: 'Units of the analogue per unit of the part, applied to the analogue\'s demand history (US15).']
   "valid_from" "date" [not null, default: `CURRENT_DATE`]
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
+  "id" "bigint" [pk, increment]
+  "created_by" "uuid" [note: 'User who linked the parts.']
+  "link_type" catalog.analogue_link_type [not null, note: 'interchangeable (symmetric, groups) or supersedes (new -> old, at most one successor, no cycles).']
+  "note" "character varying(300)"
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
 
-  indexes {
-    (part_id, analogue_part_id) [pk]
-  }
+  Note: 'Integrity rules: ck_part_analogue_distinct: CHECK ((part_id <> analogue_part_id)); ck_part_analogue_factor: CHECK (((scaling_factor > (0)::numeric) AND (scaling_factor <= (10)::numeric))); ck_part_analogue_interchangeable_order: CHECK (((link_type <> \'interchangeable\'::catalog.analogue_link_type) OR (part_id < analogue_part_id)))'
+}
 
-  Note: 'Integrity rules: ck_part_analogue_distinct: CHECK ((part_id <> analogue_part_id)); ck_part_analogue_factor: CHECK (((scaling_factor > (0)::numeric) AND (scaling_factor <= (10)::numeric)))'
+Table catalog.part_responsible [headercolor: #1E88E5, note: 'Responsible employees of a part with their assignment role (ADR 0026); the employee is an id of the Identity module.'] {
+  "id" "bigint" [pk, increment]
+  "part_id" "bigint" [not null]
+  "employee_id" "uuid" [not null, note: 'Employee (iam.employee); no FK across modules.']
+  "assignment_role" "character varying(30)" [not null, note: 'ref.assignment_role.code for this record kind.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "created_by" "uuid" [note: 'User who assigned it.']
+  "record_kind" "character varying(20)" [default: `'part'::character varying`, note: 'Always the record kind of this table; part of the FK to ref.assignment_role.']
+
+  Note: 'Integrity rules: ck_part_responsible_kind: CHECK (((record_kind)::text = \'part\'::text))'
+}
+
+Table inventory.adjustment_reason [headercolor: #00897B, note: 'Why stock is corrected; every stock adjustment names an active reason (ADR 0025).'] {
+  "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
+  "code" "character varying(30)" [not null, note: 'Business key, e.g. DAMAGED; never changes after creation.']
+  "name" "character varying(200)" [not null, note: 'Display name.']
+  "direction" "character varying(4)" [not null, note: 'IN: surpluses only; OUT: shortages only; BOTH.']
+  "requires_note" "boolean" [not null, default: `false`, note: 'An adjustment with this reason must have a note.']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'Integrity rules: ck_adjustment_reason_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_adjustment_reason_code: CHECK (((code)::text ~ \'^[A-Z0-9_]{2,30}$\'::text)); ck_adjustment_reason_direction: CHECK (((direction)::text = ANY (ARRAY[\'IN\'::text, \'OUT\'::text, \'BOTH\'::text])))'
 }
 
 Table inventory.demand_exception [headercolor: #00897B, note: '1:1 annotation of a demand movement as exceptional (US08). Kept separate because the ledger is immutable; excluded from ML training.'] {
@@ -274,6 +458,72 @@ Table inventory.demand_exception [headercolor: #00897B, note: '1:1 annotation of
   }
 
   Note: 'Integrity rules: ck_demand_exception_method: CHECK (((detection_method)::text = ANY ((ARRAY[\'manual\'::character varying, \'auto_3sigma\'::character varying])::text[]))); ck_demand_exception_reason: CHECK ((length(btrim((reason)::text)) >= 5))'
+}
+
+Table inventory.employee_snapshot [headercolor: #00897B, note: 'Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by inventory.apply_employees. Holds a display name (personal data, anonymised with the employee).'] {
+  "employee_id" "uuid" [pk, note: 'Identity employee id (iam.employee.id); no cross-module FK.']
+  "code" "character varying(20)" [not null, note: 'Employee number.']
+  "display_name" "character varying(200)" [not null, note: 'Display name; \'Anonymised Employee\' after a GDPR erasure.']
+  "is_active" "boolean" [not null, note: 'FALSE = left or anonymised; no new assignments.']
+  "account_id" "uuid" [note: 'The employee\'s account (iam.app_user.id), if any: the actor id of the audit trail.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+}
+
+Table inventory.expected_receipt [headercolor: #00897B, note: 'Open lines of released purchase orders by hub and part (X13). Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.'] {
+  "purchase_order_line_id" "bigint" [pk, note: 'procurement.purchase_order_line.id; no cross-module FK.']
+  "purchase_order_id" "bigint" [not null, note: 'The order, inventory.expected_receipt_order.']
+  "warehouse_id" "smallint" [not null, note: 'The receiving hub.']
+  "part_id" "bigint" [not null, note: 'catalog.part.id.']
+  "open_qty" "numeric(12,3)" [not null, note: 'Ordered minus received, still to arrive.']
+  "expected_arrival_date" "date" [note: 'Expected arrival of the order.']
+
+  Note: 'Integrity rules: ck_expected_receipt_qty: CHECK ((open_qty > (0)::numeric))'
+}
+
+Table inventory.expected_receipt_order [headercolor: #00897B, note: 'Read-only record of the purchase orders Inventory follows, fed by Procurement\'s events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.'] {
+  "purchase_order_id" "bigint" [pk, note: 'procurement.purchase_order.id; no cross-module FK.']
+  "number" "character varying(20)" [not null, note: 'The order number, PO-YYYY-NNNNNN.']
+  "supplier_id" "integer" [note: 'procurement.supplier.id of a released order; no cross-module FK.']
+  "warehouse_id" "smallint" [note: 'The receiving hub of a released order.']
+  "expected_arrival_date" "date" [note: 'Expected arrival of a released order.']
+  "is_open" "boolean" [not null, note: 'TRUE = released and its receipts expected; FALSE = returned to draft or cancelled (a tombstone).']
+  "revision" "integer" [not null, note: 'procurement.purchase_order.revision of the newest event handled; older events are ignored (14.14 item 5).']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+  "refused_reason" "character varying(300)" [note: 'Why the release was refused (an archived hub), in the API\'s words; the order is parked, listed in inventory.v_refused_expected_receipt and monitored (ADR 0029 amendment 4).']
+
+  Note: 'Integrity rules: ck_expected_receipt_order_open: CHECK (((NOT is_open) OR ((warehouse_id IS NOT NULL) AND (supplier_id IS NOT NULL) AND (refused_reason IS NULL))))'
+}
+
+Table inventory.fleet_hub_reference [headercolor: #00897B, note: 'Read-only projection of the Fleet records that hold a hub, fed by HubReferencesChanged. Written only by inventory.apply_fleet_hub_references.'] {
+  "record_kind" "character varying(20)" [not null, note: 'service_order or machine.']
+  "record_id" "bigint" [not null, note: 'Fleet record id (fleet.service_order.id or fleet.machine.id); no cross-module FK.']
+  "warehouse_id" "smallint" [not null, note: 'The hub the record holds: the order\'s hub or the machine\'s home hub.']
+  "is_open" "boolean" [not null, note: 'TRUE = an open service order (draft, parts reserved, in progress) or an active machine.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+
+  indexes {
+    (record_kind, record_id) [pk]
+  }
+
+  Note: 'Integrity rules: ck_fleet_hub_reference_kind: CHECK (((record_kind)::text = ANY ((ARRAY[\'service_order\'::character varying, \'machine\'::character varying])::text[])))'
+}
+
+Table inventory.goods_receipt_posting [headercolor: #00897B, note: 'One row per goods-receipt line posted into stock; its key makes a second RECEIPT_PO for the line impossible (ADR 0031). Written only by inventory.post_goods_receipt.'] {
+  "goods_receipt_line_id" "bigint" [pk, note: 'procurement.goods_receipt_line.id; no cross-module FK.']
+  "goods_receipt_id" "bigint" [not null, note: 'procurement.goods_receipt.id; no cross-module FK.']
+  "receipt_number" "character varying(20)" [not null, note: 'GR-YYYY-NNNNNN, the movement\'s document reference.']
+  "purchase_order_line_id" "bigint" [not null, note: 'procurement.purchase_order_line.id, the movement\'s lineage.']
+  "warehouse_id" "smallint" [not null, note: 'The receiving hub.']
+  "part_id" "bigint" [not null, note: 'The part received.']
+  "quantity" "numeric(12,3)" [not null, note: 'Quantity received and moved into stock.']
+  "unit_cost" "numeric(12,2)" [not null, note: 'The purchase price, the movement\'s cost.']
+  "movement_occurred_at" "timestamp with time zone" [not null, note: 'occurred_at of the RECEIPT_PO movement (the ledger\'s partition key).']
+  "posted_at" "timestamp with time zone" [not null, default: `now()`, note: 'When Inventory posted the line.']
+
+  Note: 'Integrity rules: ck_goods_receipt_posting_qty: CHECK ((quantity > (0)::numeric))'
 }
 
 Table inventory.stock_balance [headercolor: #00897B, note: 'Current stock per warehouse and part. Controlled redundancy: = SUM of the ledger, kept in sync by triggers for O(1) reads (NFR01).'] {
@@ -308,12 +558,13 @@ Table inventory.stock_movement [headercolor: #00897B, note: 'Append-only stock l
   "note" "character varying(300)"
   "created_by" "uuid" [note: 'User who created the record (iam.app_user).']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
+  "adjustment_reason_id" "smallint" [note: 'Why the stock was corrected (inventory.adjustment_reason); required for new ADJUSTMENT_IN/OUT, empty on older ones.']
 
   indexes {
     (id, occurred_at) [pk]
   }
 
-  Note: 'Integrity rules: ck_stock_movement_quantity: CHECK ((quantity > (0)::numeric)); ck_stock_movement_single_document: CHECK ((num_nonnulls(service_order_line_id, transfer_order_line_id, purchase_order_line_id, import_batch_id) <= 1)); ck_stock_movement_source_document: CHECK ( CASE movement_type_code     WHEN \'RECEIPT_PO\'::text THEN (purchase_order_line_id IS NOT NULL)     WHEN \'TRANSFER_OUT\'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN \'TRANSFER_IN\'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN \'ISSUE_SERVICE\'::text THEN (service_order_line_id IS NOT NULL)     WHEN \'ISSUE_SALE\'::text THEN (external_doc_ref IS NOT NULL)     WHEN \'HISTORICAL_DEMAND\'::text THEN (import_batch_id IS NOT NULL)     WHEN \'ADJUSTMENT_IN\'::text THEN (note IS NOT NULL)     WHEN \'ADJUSTMENT_OUT\'::text THEN (note IS NOT NULL)     ELSE true END); ck_stock_movement_unit_cost: CHECK (((unit_cost IS NULL) OR (unit_cost >= (0)::numeric)))'
+  Note: 'Integrity rules: ck_stock_movement_quantity: CHECK ((quantity > (0)::numeric)); ck_stock_movement_single_document: CHECK ((num_nonnulls(service_order_line_id, transfer_order_line_id, purchase_order_line_id, import_batch_id) <= 1)); ck_stock_movement_source_document: CHECK ( CASE movement_type_code     WHEN \'RECEIPT_PO\'::text THEN (purchase_order_line_id IS NOT NULL)     WHEN \'TRANSFER_OUT\'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN \'TRANSFER_IN\'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN \'ISSUE_SERVICE\'::text THEN (service_order_line_id IS NOT NULL)     WHEN \'ISSUE_SALE\'::text THEN (external_doc_ref IS NOT NULL)     WHEN \'HISTORICAL_DEMAND\'::text THEN (import_batch_id IS NOT NULL)     WHEN \'ADJUSTMENT_IN\'::text THEN ((note IS NOT NULL) OR (adjustment_reason_id IS NOT NULL))     WHEN \'ADJUSTMENT_OUT\'::text THEN ((note IS NOT NULL) OR (adjustment_reason_id IS NOT NULL))     ELSE true END); ck_stock_movement_unit_cost: CHECK (((unit_cost IS NULL) OR (unit_cost >= (0)::numeric)))'
 }
 
 Table inventory.stock_reservation [headercolor: #00897B, note: 'Stock holds. Active (soft/firm) quantities are summed into stock_balance.reserved_qty by trigger.'] {
@@ -370,17 +621,20 @@ Table inventory.transfer_order_line [headercolor: #00897B, note: 'Parts and quan
 
 Table inventory.warehouse [headercolor: #00897B, note: 'Regional branch warehouses (Vilnius central hub, Kaunas, Klaipėda, Šiauliai, Panevėžys, Marijampolė, Utena).'] {
   "id" "smallint" [pk, increment, note: 'Surrogate primary key.']
-  "code" "character varying(10)" [not null, unique, note: 'Business code (natural key).']
+  "code" "character varying(10)" [not null, note: 'Business key, e.g. KLP; fixed for everyone after creation (no UPDATE grant on the column).']
   "name" "character varying(120)" [not null, note: 'Display name.']
   "city" "character varying(80)" [not null]
   "address" "character varying(200)"
   "is_central_hub" "boolean" [not null, default: `false`, note: 'Flag: central hub.']
   "latitude" "numeric(8,5)"
   "longitude" "numeric(8,5)"
-  "is_active" "boolean" [not null, default: `true`, note: 'FALSE = deactivated, kept for history.']
-  "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
 
-  Note: 'Integrity rules: ck_warehouse_code: CHECK (((code)::text ~ \'^[A-Z]{3,10}$\'::text)); ck_warehouse_lat: CHECK (((latitude >= (\'-90\'::integer)::numeric) AND (latitude <= (90)::numeric))); ck_warehouse_lon: CHECK (((longitude >= (\'-180\'::integer)::numeric) AND (longitude <= (180)::numeric)))'
+  Note: 'Integrity rules: ck_warehouse_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_warehouse_code: CHECK (((code)::text ~ \'^[A-Z]{3,10}$\'::text)); ck_warehouse_lat: CHECK (((latitude >= (\'-90\'::integer)::numeric) AND (latitude <= (90)::numeric))); ck_warehouse_lon: CHECK (((longitude >= (\'-180\'::integer)::numeric) AND (longitude <= (180)::numeric)))'
 }
 
 Table inventory.warehouse_part [headercolor: #00897B, note: 'Stocking policy of a part in a warehouse: shelf location, safety stock, maximum.'] {
@@ -399,30 +653,71 @@ Table inventory.warehouse_part [headercolor: #00897B, note: 'Stocking policy of 
   Note: 'Integrity rules: ck_warehouse_part_bin: CHECK (((bin_location IS NULL) OR ((bin_location)::text ~ \'^[A-Z0-9-]{2,20}$\'::text))); ck_warehouse_part_max: CHECK (((max_stock_qty IS NULL) OR (max_stock_qty >= safety_stock_qty))); ck_warehouse_part_safety: CHECK ((safety_stock_qty >= (0)::numeric))'
 }
 
+Table inventory.warehouse_responsible [headercolor: #00897B, note: 'Responsible employees of a warehouse with their assignment role (ADR 0026); the employee is an id of the Identity module.'] {
+  "id" "bigint" [pk, increment]
+  "warehouse_id" "smallint" [not null]
+  "employee_id" "uuid" [not null, note: 'Employee (iam.employee); no FK across modules.']
+  "assignment_role" "character varying(30)" [not null, note: 'ref.assignment_role.code for this record kind.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "created_by" "uuid" [note: 'User who assigned it.']
+  "record_kind" "character varying(20)" [default: `'warehouse'::character varying`, note: 'Always the record kind of this table; part of the FK to ref.assignment_role.']
+
+  Note: 'Integrity rules: ck_warehouse_responsible_kind: CHECK (((record_kind)::text = \'warehouse\'::text))'
+}
+
 Table inventory.warehouse_route [headercolor: #00897B, note: 'Fixed inter-depot transport matrix (M:N warehouse-warehouse): distance, transit time, cost. Used by the rebalancing engine (US10).'] {
   "from_warehouse_id" "smallint" [not null, note: 'Reference to inventory.warehouse.']
   "to_warehouse_id" "smallint" [not null, note: 'Reference to inventory.warehouse.']
   "distance_km" "numeric(6,1)" [not null]
   "transit_hours" "numeric(5,1)" [not null, note: 'Planned inter-depot transport time incl. consolidation.']
   "transport_cost_eur" "numeric(10,2)" [not null, note: 'Cost of one inter-depot shipment (EUR).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the route (iam.app_user).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on transfers and history, no new transfers (SS500).']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
     (from_warehouse_id, to_warehouse_id) [pk]
   }
 
-  Note: 'Integrity rules: ck_warehouse_route_cost: CHECK ((transport_cost_eur >= (0)::numeric)); ck_warehouse_route_distance: CHECK ((distance_km > (0)::numeric)); ck_warehouse_route_distinct: CHECK ((from_warehouse_id <> to_warehouse_id)); ck_warehouse_route_transit: CHECK (((transit_hours > (0)::numeric) AND (transit_hours <= (240)::numeric)))'
+  Note: 'Integrity rules: ck_warehouse_route_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_warehouse_route_cost: CHECK ((transport_cost_eur >= (0)::numeric)); ck_warehouse_route_distance: CHECK ((distance_km > (0)::numeric)); ck_warehouse_route_distinct: CHECK ((from_warehouse_id <> to_warehouse_id)); ck_warehouse_route_transit: CHECK (((transit_hours > (0)::numeric) AND (transit_hours <= (240)::numeric)))'
 }
 
-Table fleet.customer [headercolor: #FB8C00, note: 'Machine owner (farm). Pseudonymised: only a code and an HMAC of the ERP id are stored, no names or contacts.'] {
+Table fleet.brand_snapshot [headercolor: #FB8C00, note: 'Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by fleet.apply_brands.'] {
+  "brand_id" "smallint" [pk, note: 'Inventory brand id (catalog.brand.id); no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Brand code, e.g. CLAAS.']
+  "name" "character varying(80)" [not null, note: 'Brand name.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived in the catalogue.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+}
+
+Table fleet.customer [headercolor: #FB8C00, note: 'Machine owner: a farm company or a private farmer. The name is personal data (masked without Fleet.Customer.ViewPersonalData, never audited or published, erased by fleet.anonymise_customer); the ERP id is stored only as an HMAC.'] {
   "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
-  "customer_code" "character varying(12)" [not null, unique]
-  "erp_ref_hash" "bytea" [unique, note: 'HMAC-SHA256 of the ERP customer id (util.pseudonymise); allows matching re-imports without storing the id.']
+  "customer_code" "character varying(12)" [not null, unique, note: 'Pseudonymous business key, e.g. CUST-000007; never changes after creation.']
+  "erp_ref_hash" "bytea" [unique, note: 'HMAC-SHA256 of the ERP customer id (util.pseudonymise); allows matching re-imports without storing the id. Erased by anonymisation.']
   "region_warehouse_id" "smallint" [not null, note: 'Reference to inventory.warehouse.']
   "farm_size_ha" "numeric(8,1)"
-  "is_active" "boolean" [not null, default: `true`, note: 'FALSE = deactivated, kept for history.']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
+  "anonymised_at" "timestamp with time zone" [note: 'When fleet.anonymise_customer erased the personal data; an anonymised customer is never changed again (SS503).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
+  "kind" "character varying(10)" [not null, default: `'company'::character varying`, note: 'company or individual (a private farmer).']
+  "name" "character varying(200)" [not null, note: 'Name of the farm or the farmer: personal data. Masked without Fleet.Customer.ViewPersonalData, left out of the audit trail; \'Anonymised Customer\' after anonymisation.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
 
-  Note: 'Integrity rules: ck_customer_code: CHECK (((customer_code)::text ~ \'^CUST-\\d{6}$\'::text)); ck_customer_erp_ref_hash: CHECK (((erp_ref_hash IS NULL) OR (length(erp_ref_hash) = 32))); ck_customer_farm_size: CHECK (((farm_size_ha IS NULL) OR (farm_size_ha > (0)::numeric)))'
+  Note: 'Integrity rules: ck_customer_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_customer_code: CHECK (((customer_code)::text ~ \'^CUST-\\d{6}$\'::text)); ck_customer_erp_ref_hash: CHECK (((erp_ref_hash IS NULL) OR (length(erp_ref_hash) = 32))); ck_customer_farm_size: CHECK (((farm_size_ha IS NULL) OR (farm_size_ha > (0)::numeric))); ck_customer_kind: CHECK (((kind)::text = ANY (ARRAY[\'company\'::text, \'individual\'::text]))); ck_customer_name: CHECK ((length(btrim((name)::text)) >= 1))'
+}
+
+Table fleet.employee_snapshot [headercolor: #FB8C00, note: 'Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by fleet.apply_employees. Holds a display name (personal data, anonymised with the employee).'] {
+  "employee_id" "uuid" [pk, note: 'Identity employee id (iam.employee.id); no cross-module FK.']
+  "code" "character varying(20)" [not null, note: 'Employee number.']
+  "display_name" "character varying(200)" [not null, note: 'Display name; \'Anonymised Employee\' after a GDPR erasure.']
+  "is_active" "boolean" [not null, note: 'FALSE = left or anonymised.']
+  "account_id" "uuid" [note: 'The employee\'s account (iam.app_user.id), if any: the actor id of the audit trail.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
 Table fleet.engine_hours_reading [headercolor: #FB8C00, note: 'Odometer history (US05). Monotonic and physically plausible readings are enforced by trigger.'] {
@@ -441,7 +736,7 @@ Table fleet.engine_hours_reading [headercolor: #FB8C00, note: 'Odometer history 
   Note: 'Integrity rules: ck_engine_hours_reading_hours: CHECK (((reading_hours >= (0)::numeric) AND (reading_hours <= (100000)::numeric))); ck_engine_hours_reading_not_future: CHECK ((read_at <= (created_at + \'00:05:00\'::interval)))'
 }
 
-Table fleet.machine [headercolor: #FB8C00, note: 'Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger.'] {
+Table fleet.machine [headercolor: #FB8C00, note: 'Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger; archived = decommissioned.'] {
   "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
   "vin" "character varying(20)" [not null, unique, note: 'Vehicle / product identification number (unique).']
   "model_id" "integer" [not null, note: 'Reference to fleet.machine_model.']
@@ -451,23 +746,32 @@ Table fleet.machine [headercolor: #FB8C00, note: 'Registered machine (installed 
   "manufacture_year" "smallint" [not null]
   "current_engine_hours" "numeric(8,1)" [not null, default: `0`, note: 'Latest odometer value; maintained by the reading trigger.']
   "engine_hours_read_at" "timestamp with time zone" [note: 'Time of the engine hours read event.']
-  "status" fleet.machine_status [not null, default: `'active'::fleet.machine_status`, note: 'Workflow status (state machine guarded by trigger).']
+  "status" fleet.machine_status [not null, default: `'active'::fleet.machine_status`, note: 'active, inactive (idle, e.g. out of season) or decommissioned (= archived).']
   "commissioned_on" "date"
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "fleet_label" "character varying(40)" [note: 'The customer\'s own name for the machine, e.g. Combine #2; unique per customer when set; shown instead of the name.']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived = decommissioned (ck_machine_archived_decommissioned).']
+  "name" "character varying(200)" [not null, note: 'Model name and year, e.g. Lexion 8700 (2022); set by the database, never by a client.']
 
-  Note: 'Integrity rules: ck_machine_commissioned: CHECK (((commissioned_on IS NULL) OR (EXTRACT(year FROM commissioned_on) >= (manufacture_year)::numeric))); ck_machine_engine_hours: CHECK (((current_engine_hours >= (0)::numeric) AND (current_engine_hours <= (100000)::numeric))); ck_machine_vin: CHECK (((vin)::text ~ \'^[A-Z0-9]{8,20}$\'::text)); ck_machine_year: CHECK (((manufacture_year >= 1950) AND (manufacture_year <= 2100)))'
+  Note: 'Integrity rules: ck_machine_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_machine_archived_decommissioned: CHECK ((is_archived = (status = \'decommissioned\'::fleet.machine_status))); ck_machine_commissioned: CHECK (((commissioned_on IS NULL) OR (EXTRACT(year FROM commissioned_on) >= (manufacture_year)::numeric))); ck_machine_engine_hours: CHECK (((current_engine_hours >= (0)::numeric) AND (current_engine_hours <= (100000)::numeric))); ck_machine_fleet_label: CHECK (((fleet_label IS NULL) OR (length(btrim((fleet_label)::text)) >= 1))); ck_machine_vin: CHECK (((vin)::text ~ \'^[A-Z0-9]{8,20}$\'::text)); ck_machine_year: CHECK (((manufacture_year >= 1950) AND (manufacture_year <= 2100)))'
 }
 
-Table fleet.machine_model [headercolor: #FB8C00, note: 'Machine model, e.g. Claas Lexion 8700, John Deere 6R 150.'] {
+Table fleet.machine_model [headercolor: #FB8C00, note: 'Machine model, e.g. CLAAS Lexion 8900 (code CL-LEX-8900); a catalogue of the shared master-data mechanism.'] {
   "id" "integer" [pk, increment, note: 'Surrogate primary key.']
-  "brand_id" "smallint" [not null, note: 'Reference to ref.brand.']
+  "brand_id" "smallint" [not null, note: 'Inventory brand id (catalog.brand.id); no cross-module FK, the name comes from fleet.brand_snapshot.']
   "machine_type_id" "smallint" [not null, note: 'Reference to ref.machine_type.']
-  "model_name" "character varying(80)" [not null]
+  "model_name" "character varying(80)" [not null, note: 'Model name, e.g. Lexion 8900; unique per brand.']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "code" "character varying(20)" [not null, note: 'Business key, e.g. CL-LEX-8900; fixed after creation except for an administrator.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on machines, cannot be chosen (SS500).']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
 
-  indexes {
-    (brand_id, model_name) [unique, name: 'uq_machine_model_brand_name']
-  }
+  Note: 'Integrity rules: ck_machine_model_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_machine_model_code: CHECK (((code)::text ~ \'^[A-Z0-9-]{2,20}$\'::text))'
 }
 
 Table fleet.maintenance_plan [headercolor: #FB8C00, note: 'OEM service interval of a model (e.g. 500 h engine oil service). The effective interval = interval_hours x operating_condition.interval_factor.'] {
@@ -476,24 +780,33 @@ Table fleet.maintenance_plan [headercolor: #FB8C00, note: 'OEM service interval 
   "interval_hours" "integer" [not null, note: 'OEM interval in engine hours (e.g. 500).']
   "name" "character varying(120)" [not null, note: 'Display name.']
   "is_active" "boolean" [not null, default: `true`, note: 'FALSE = deactivated, kept for history.']
+  "interval_months" "smallint" [note: 'OEM calendar interval in months, if any; the service is due by engine hours or by calendar, whichever comes first.']
 
   indexes {
     (model_id, interval_hours) [unique, name: 'uq_maintenance_plan_model_interval']
   }
 
-  Note: 'Integrity rules: ck_maintenance_plan_interval: CHECK (((interval_hours >= 10) AND (interval_hours <= 20000)))'
+  Note: 'Integrity rules: ck_maintenance_plan_interval: CHECK (((interval_hours >= 10) AND (interval_hours <= 20000))); ck_maintenance_plan_interval_months: CHECK (((interval_months IS NULL) OR ((interval_months >= 1) AND (interval_months <= 60))))'
 }
 
-Table fleet.maintenance_plan_part [headercolor: #FB8C00, note: 'Service kit / bill of materials of a maintenance plan (M:N plan <-> part with quantity).'] {
+Table fleet.maintenance_plan_work [headercolor: #FB8C00, note: 'The service works of a maintenance plan; the plan\'s kit is the sum of their kits (fleet.maintenance_plan_part).'] {
   "maintenance_plan_id" "integer" [not null, note: 'Reference to fleet.maintenance_plan.']
-  "part_id" "bigint" [not null, note: 'Reference to catalog.part.']
-  "quantity" "numeric(12,3)" [not null, note: 'Quantity of the part in the service kit.']
+  "service_work_id" "integer" [not null, note: 'Reference to fleet.service_work.']
 
   indexes {
-    (maintenance_plan_id, part_id) [pk]
+    (maintenance_plan_id, service_work_id) [pk]
   }
+}
 
-  Note: 'Integrity rules: ck_maintenance_plan_part_qty: CHECK ((quantity > (0)::numeric))'
+Table fleet.part_snapshot [headercolor: #FB8C00, note: 'Read-only copy of the Inventory part catalogue for service kits, fed by PartCatalogChanged (MODULE_MAPPING 2.3). Written only by the event consumer.'] {
+  "part_id" "bigint" [pk, note: 'Inventory part id (catalog.part.id); no cross-module FK.']
+  "brand_code" "character varying(10)" [not null, note: 'Brand code (catalog.brand.code, copied as text).']
+  "oem_part_number" "character varying(40)" [not null, note: 'OEM part number.']
+  "description" "character varying(300)" [not null, note: 'Description.']
+  "unit_of_measure" "character varying(10)" [not null, note: 'Unit of measure code (ref.unit_of_measure.code).']
+  "is_active" "boolean" [not null, note: 'FALSE = deactivated in the catalogue.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
 Table fleet.service_order [headercolor: #FB8C00, note: 'Service order (SO-YYYY-NNNNNN). Planned (plan + due hours) or unplanned repair (plan NULL). Completed orders form the maintenance history.'] {
@@ -511,6 +824,7 @@ Table fleet.service_order [headercolor: #FB8C00, note: 'Service order (SO-YYYY-N
   "completed_at" "timestamp with time zone" [note: 'Time of the completed event.']
   "cancel_reason" "character varying(300)"
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "kit_reserved_at" "timestamp with time zone" [note: 'When Inventory answered ServiceOrderDrafted (ServiceKitReserved); NULL while the kit reservation is pending.']
 
   Note: 'Integrity rules: ck_service_order_cancel: CHECK (((status = \'cancelled\'::fleet.service_order_status) = (cancel_reason IS NOT NULL))); ck_service_order_completed: CHECK (((status = \'completed\'::fleet.service_order_status) = ((completed_at IS NOT NULL) AND (completed_engine_hours IS NOT NULL)))); ck_service_order_number: CHECK (((number)::text ~ \'^SO-\\d{4}-\\d{6}$\'::text)); ck_service_order_planned_due: CHECK (((maintenance_plan_id IS NULL) OR (due_engine_hours IS NOT NULL)))'
 }
@@ -521,12 +835,135 @@ Table fleet.service_order_line [headercolor: #FB8C00, note: 'Parts required by a
   "part_id" "bigint" [not null, note: 'Reference to catalog.part.']
   "qty_required" "numeric(12,3)" [not null, note: 'Quantity in the unit of measure of the part.']
   "qty_issued" "numeric(12,3)" [not null, default: `0`, note: 'Quantity already issued from stock (ISSUE_SERVICE).']
+  "qty_reserved" "numeric(12,3)" [not null, default: `0`, note: 'Fleet\'s copy of the quantity Inventory holds for the line (ServiceKitReserved; MODULE_MAPPING 3.5).']
 
   indexes {
     (service_order_id, part_id) [unique, name: 'uq_service_order_line_part']
   }
 
-  Note: 'Integrity rules: ck_service_order_line_issued: CHECK (((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required))); ck_service_order_line_required: CHECK ((qty_required > (0)::numeric))'
+  Note: 'Integrity rules: ck_service_order_line_issued: CHECK (((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required))); ck_service_order_line_required: CHECK ((qty_required > (0)::numeric)); ck_service_order_line_reserved: CHECK (((qty_reserved >= (0)::numeric) AND (qty_reserved <= qty_required)))'
+}
+
+Table fleet.service_order_work [headercolor: #FB8C00, note: 'The service works of a service order with their norm hours when it was drafted; a later change of the work never changes the order.'] {
+  "service_order_id" "bigint" [not null, note: 'Reference to fleet.service_order.']
+  "service_work_id" "integer" [not null, note: 'Reference to fleet.service_work.']
+  "norm_hours" "numeric(5,2)" [not null, note: 'Norm hours of the work when the order was drafted.']
+
+  indexes {
+    (service_order_id, service_work_id) [pk]
+  }
+
+  Note: 'Integrity rules: ck_service_order_work_norm_hours: CHECK (((norm_hours > (0)::numeric) AND (norm_hours <= 999.99)))'
+}
+
+Table fleet.service_work [headercolor: #FB8C00, note: 'Service work: an operation of a maintenance plan or a repair with norm hours and a standard kit; a catalogue of the shared master-data mechanism.'] {
+  "id" "integer" [pk, increment, note: 'Surrogate primary key.']
+  "code" "character varying(20)" [not null, note: 'Operation code, e.g. ENG-OIL; fixed after creation except for an administrator.']
+  "name" "character varying(120)" [not null, note: 'Name, e.g. Engine oil and filter change.']
+  "norm_hours" "numeric(5,2)" [not null, note: 'Norm hours of a mechanic.']
+  "model_id" "integer" [note: 'Machine model it applies to (fleet.machine_model), or NULL.']
+  "brand_id" "smallint" [note: 'Brand it applies to (Inventory brand id, named by fleet.brand_snapshot), or NULL; both NULL = any machine.']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on plans and orders, cannot be chosen (SS500).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "norm_hours_review" "boolean" [not null, default: `false`, note: 'TRUE: the norm hours are a placeholder from the 7m2 data migration and need review; any save clears it.']
+
+  Note: 'Integrity rules: ck_service_work_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_service_work_code: CHECK (((code)::text ~ \'^[A-Z0-9-]{2,20}$\'::text)); ck_service_work_model_or_brand: CHECK (((model_id IS NULL) OR (brand_id IS NULL))); ck_service_work_norm_hours: CHECK (((norm_hours > (0)::numeric) AND (norm_hours <= 999.99)))'
+}
+
+Table fleet.service_work_part [headercolor: #FB8C00, note: 'Standard kit of a service work: one row per part with its quantity.'] {
+  "service_work_id" "integer" [not null, note: 'Reference to fleet.service_work.']
+  "part_id" "bigint" [not null, note: 'Inventory part id, from fleet.part_snapshot.']
+  "quantity" "numeric(12,3)" [not null, note: 'Quantity of the part in the standard kit.']
+
+  indexes {
+    (service_work_id, part_id) [pk]
+  }
+
+  Note: 'Integrity rules: ck_service_work_part_qty: CHECK ((quantity > (0)::numeric))'
+}
+
+Table fleet.warehouse_snapshot [headercolor: #FB8C00, note: 'Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by fleet.apply_warehouses.'] {
+  "warehouse_id" "smallint" [pk, note: 'Inventory warehouse id (inventory.warehouse.id); no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Warehouse code, e.g. KLP.']
+  "name" "character varying(120)" [not null, note: 'Warehouse name.']
+  "is_central_hub" "boolean" [not null, note: 'TRUE = the central hub.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived in Inventory; no new service order or home hub may use it (SS500).']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+}
+
+Table procurement.approval_threshold [headercolor: #D81B60, note: 'The approval threshold of a purchase order per currency (no FX): above it an order needs approval; a currency without a row always does.'] {
+  "id" "smallint" [pk, increment, note: 'Surrogate primary key (the audit trail names the record by it).']
+  "currency_code" "character(3)" [not null, note: 'ISO 4217 currency (ref.currency); one threshold per currency.']
+  "amount" "numeric(14,2)" [not null, note: 'Orders with a total above this amount need approval by someone other than their author.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+
+  Note: 'Integrity rules: ck_approval_threshold_amount: CHECK ((amount > (0)::numeric)); ck_approval_threshold_currency: CHECK ((currency_code ~ \'^[A-Z]{3}$\'::text))'
+}
+
+Table procurement.brand_snapshot [headercolor: #D81B60, note: 'Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by procurement.apply_brands.'] {
+  "brand_id" "smallint" [pk, note: 'Inventory brand id (catalog.brand.id); no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Brand code, e.g. JD; the part copy names brands by it.']
+  "name" "character varying(120)" [not null, note: 'Brand name.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived in Inventory.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+}
+
+Table procurement.employee_snapshot [headercolor: #D81B60, note: 'Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by procurement.apply_employees. Holds a display name (personal data, anonymised with the employee).'] {
+  "employee_id" "uuid" [pk, note: 'Identity employee id (iam.employee.id); no cross-module FK.']
+  "code" "character varying(20)" [not null, note: 'Employee number.']
+  "display_name" "character varying(200)" [not null, note: 'Display name; \'Anonymised Employee\' after a GDPR erasure.']
+  "is_active" "boolean" [not null, note: 'FALSE = left or anonymised.']
+  "account_id" "uuid" [note: 'The employee\'s account (iam.app_user.id), if any: the actor id of the audit trail.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+}
+
+Table procurement.goods_receipt [headercolor: #D81B60, note: 'Goods receipt GR-YYYY-NNNNNN: what arrived from a supplier at a hub against released purchase orders. Final once posted (ADR 0031); written only by procurement.post_goods_receipt.'] {
+  "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
+  "number" "character varying(20)" [not null, note: 'GR-YYYY-NNNNNN, assigned by trigger.']
+  "supplier_id" "integer" [not null, note: 'The supplier that delivered (procurement.supplier).']
+  "warehouse_id" "smallint" [not null, note: 'The receiving hub (inventory.warehouse.id); no cross-module FK.']
+  "delivery_note" "character varying(50)" [note: 'The supplier\'s delivery note number, if any.']
+  "received_at" "timestamp with time zone" [not null, note: 'When the goods were received and posted.']
+  "posted_by" "uuid" [not null, note: 'Who posted the receipt (iam.app_user); no cross-module FK.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of creation; the number\'s year.']
+
+  Note: 'Integrity rules: ck_goods_receipt_number: CHECK (((number)::text ~ \'^GR-[0-9]{4}-[0-9]{6}$\'::text))'
+}
+
+Table procurement.goods_receipt_line [headercolor: #D81B60, note: 'A received quantity against one purchase-order line; final once posted (ADR 0031).'] {
+  "id" "bigint" [pk, increment, note: 'Surrogate primary key; the receipt line id Inventory keys its posting by (ADR 0031 decision 7).']
+  "goods_receipt_id" "bigint" [not null, note: 'The receipt.']
+  "purchase_order_line_id" "bigint" [not null, note: 'The purchase-order line received.']
+  "purchase_order_id" "bigint" [not null, note: 'The order of the line.']
+  "part_id" "bigint" [not null, note: 'catalog.part.id; no cross-module FK.']
+  "quantity" "numeric(12,3)" [not null, note: 'Quantity received, at most the open quantity of the line (SS403).']
+  "unit_cost" "numeric(12,2)" [not null, note: 'The line\'s purchase price, the cost of the RECEIPT_PO movement.']
+
+  Note: 'Integrity rules: ck_goods_receipt_line_qty: CHECK ((quantity > (0)::numeric))'
+}
+
+Table procurement.lead_time_policy [headercolor: #D81B60, note: 'The default lead time of a part without a primary supplier (ADR 0030); exactly one row.'] {
+  "id" "smallint" [pk, note: 'Always 1: one policy.']
+  "default_lead_time_days" "smallint" [not null, note: 'Lead time in days of a part without a primary supplier (1 to 365).']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+
+  Note: 'Integrity rules: ck_lead_time_policy_days: CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))); ck_lead_time_policy_single: CHECK ((id = 1))'
+}
+
+Table procurement.part_snapshot [headercolor: #D81B60, note: 'Read-only copy of the Inventory parts, fed by PartCatalogChanged. Written only by procurement.apply_parts.'] {
+  "part_id" "bigint" [pk, note: 'Inventory part id (catalog.part.id); no cross-module FK.']
+  "brand_code" "character varying(10)" [not null, note: 'Brand code, copied as text.']
+  "oem_part_number" "character varying(40)" [not null, note: 'OEM part number.']
+  "description" "character varying(300)" [not null, note: 'Part description.']
+  "is_active" "boolean" [not null, note: 'FALSE = archived in the catalogue.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
 Table procurement.purchase_order [headercolor: #D81B60, note: 'Supplier purchase order (PO-YYYY-NNNNNN). Drafts are generated from recommendations and approved by management (US14).'] {
@@ -543,13 +980,18 @@ Table procurement.purchase_order [headercolor: #D81B60, note: 'Supplier purchase
   "created_by" "uuid" [not null, note: 'User who created the record (iam.app_user).']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
   "submitted_at" "timestamp with time zone" [note: 'Time of the submitted event.']
-  "approved_by" "uuid" [note: 'User who performed the step (iam.app_user).']
+  "approved_by" "uuid" [note: 'The approver (iam.app_user), only for an order that required approval; never its author. NULL for an automatic release.']
   "approved_at" "timestamp with time zone" [note: 'Time of the approved event.']
   "exported_at" "timestamp with time zone" [note: 'Time of the exported event.']
   "cancel_reason" "character varying(300)"
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "approval_required" "boolean" [note: 'Decided and stored at submit (STAGE_7_PLAN 14.12): TRUE above the currency\'s threshold or without one; NULL before submit.']
+  "release_kind" "character varying(25)" [note: 'AUTO_BELOW_THRESHOLD (released at submit, no approval) or APPROVED (approved by someone other than the author).']
+  "released_at" "timestamp with time zone" [note: 'Time of the release.']
+  "released_by" "uuid" [note: 'Who released the order: the submitter of an automatic release, the approver otherwise (iam.app_user).']
+  "revision" "integer" [not null, default: `0`, note: 'Raised by every status change (trg_po_revision); carried by every purchase-order event so Inventory applies only newer ones (STAGE_7_PLAN 14.14).']
 
-  Note: 'Integrity rules: ck_purchase_order_approved: CHECK (((status = ANY (ARRAY[\'draft\'::procurement.po_status, \'pending_approval\'::procurement.po_status, \'cancelled\'::procurement.po_status])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); ck_purchase_order_cancel: CHECK (((status = \'cancelled\'::procurement.po_status) = (cancel_reason IS NOT NULL))); ck_purchase_order_currency: CHECK ((currency_code ~ \'^[A-Z]{3}$\'::text)); ck_purchase_order_four_eyes: CHECK (((approved_by IS NULL) OR (total_amount <= (5000)::numeric) OR (approved_by <> created_by))); ck_purchase_order_number: CHECK (((number)::text ~ \'^PO-\\d{4}-\\d{6}$\'::text)); ck_purchase_order_timeline: CHECK (((approved_at IS NULL) OR (approved_at >= created_at))); ck_purchase_order_total: CHECK ((total_amount >= (0)::numeric)); ck_purchase_order_urgent: CHECK (((NOT is_urgent) OR (urgent_reason IS NOT NULL)))'
+  Note: 'Integrity rules: ck_purchase_order_approved: CHECK (((status = ANY (ARRAY[\'draft\'::procurement.po_status, \'pending_approval\'::procurement.po_status, \'cancelled\'::procurement.po_status])) OR ((released_by IS NOT NULL) AND (released_at IS NOT NULL) AND (release_kind IS NOT NULL)))); ck_purchase_order_cancel: CHECK (((status = \'cancelled\'::procurement.po_status) = (cancel_reason IS NOT NULL))); ck_purchase_order_currency: CHECK ((currency_code ~ \'^[A-Z]{3}$\'::text)); ck_purchase_order_four_eyes: CHECK (((approved_by IS NULL) OR (approved_by <> created_by))); ck_purchase_order_number: CHECK (((number)::text ~ \'^PO-\\d{4}-\\d{6}$\'::text)); ck_purchase_order_release_approved: CHECK ((((release_kind)::text IS DISTINCT FROM \'APPROVED\'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL) AND approval_required))); ck_purchase_order_release_auto: CHECK ((((release_kind)::text IS DISTINCT FROM \'AUTO_BELOW_THRESHOLD\'::text) OR ((approved_by IS NULL) AND (NOT approval_required)))); ck_purchase_order_release_kind: CHECK (((release_kind IS NULL) OR ((release_kind)::text = ANY (ARRAY[\'AUTO_BELOW_THRESHOLD\'::text, \'APPROVED\'::text])))); ck_purchase_order_timeline: CHECK (((approved_at IS NULL) OR (approved_at >= created_at))); ck_purchase_order_total: CHECK ((total_amount >= (0)::numeric)); ck_purchase_order_urgent: CHECK (((NOT is_urgent) OR (urgent_reason IS NOT NULL)))'
 }
 
 Table procurement.purchase_order_line [headercolor: #D81B60, note: 'PO line. MOQ / pack-size rules of procurement.supplier_part are enforced by trigger.'] {
@@ -570,19 +1012,36 @@ Table procurement.purchase_order_line [headercolor: #D81B60, note: 'PO line. MOQ
   Note: 'Integrity rules: ck_purchase_order_line_override: CHECK (((proposed_qty IS NULL) OR (quantity = proposed_qty) OR (override_reason IS NOT NULL))); ck_purchase_order_line_price: CHECK ((unit_price > (0)::numeric)); ck_purchase_order_line_qty: CHECK ((quantity > (0)::numeric)); ck_purchase_order_line_received: CHECK (((received_qty >= (0)::numeric) AND (received_qty <= quantity)))'
 }
 
-Table procurement.supplier [headercolor: #D81B60, note: 'OEM suppliers / distributors. Business contact data only (no personal data).'] {
+Table procurement.supplier [headercolor: #D81B60, note: 'OEM suppliers and distributors. Company data only; their contact persons are personal data in procurement.supplier_contact.'] {
   "id" "integer" [pk, increment, note: 'Surrogate primary key.']
-  "code" "character varying(20)" [not null, unique, note: 'Business code (natural key).']
-  "name" "character varying(200)" [not null, unique, note: 'Display name.']
+  "code" "character varying(20)" [not null, note: 'Business key, e.g. CLAAS-PL; never changes after creation.']
+  "name" "character varying(200)" [not null, note: 'Display name.']
   "country_code" "character(2)" [not null]
   "order_email" "citext" [note: 'Shared order mailbox of the company (e.g. orders@...), not a personal address.']
   "default_lead_time_days" "smallint" [not null]
-  "currency_code" "character(3)" [not null, default: `'EUR'::bpchar`]
-  "is_active" "boolean" [not null, default: `true`, note: 'FALSE = deactivated, kept for history.']
-  "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
-  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "currency_code" "character(3)" [not null, default: `'EUR'::bpchar`, note: 'ISO 4217 default currency of the supplier\'s prices (ref.currency).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: kept on history, cannot be chosen (SS500).']
 
-  Note: 'Integrity rules: ck_supplier_country: CHECK ((country_code ~ \'^[A-Z]{2}$\'::text)); ck_supplier_currency: CHECK ((currency_code ~ \'^[A-Z]{3}$\'::text)); ck_supplier_email: CHECK (((order_email IS NULL) OR (order_email ~ \'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$\'::citext))); ck_supplier_lead_time: CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365)))'
+  Note: 'Integrity rules: ck_supplier_archived: CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL)))); ck_supplier_country: CHECK ((country_code ~ \'^[A-Z]{2}$\'::text)); ck_supplier_currency: CHECK ((currency_code ~ \'^[A-Z]{3}$\'::text)); ck_supplier_email: CHECK (((order_email IS NULL) OR (order_email ~ \'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$\'::citext))); ck_supplier_lead_time: CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365)))'
+}
+
+Table procurement.supplier_contact [headercolor: #D81B60, note: 'Contact persons of suppliers. PERSONAL DATA (GDPR): left out of the audit trail, erased by procurement.anonymise_supplier_contact.'] {
+  "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
+  "supplier_id" "integer" [not null, note: 'Reference to procurement.supplier.']
+  "full_name" "character varying(150)" [not null, note: 'PERSONAL DATA (GDPR). Name of the contact person.']
+  "job_title" "character varying(100)" [note: 'PERSONAL DATA (GDPR). Job title.']
+  "email" "citext" [note: 'PERSONAL DATA (GDPR). Personal business e-mail.']
+  "phone" "character varying(30)" [note: 'PERSONAL DATA (GDPR). Phone number.']
+  "note" "character varying(500)" [note: 'PERSONAL DATA (GDPR). Free note about the contact.']
+  "anonymised_at" "timestamp with time zone" [note: 'Set by procurement.anonymise_supplier_contact (GDPR Art. 17).']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "updated_at" "timestamp with time zone" [not null, default: `now()`]
+
+  Note: 'Integrity rules: ck_supplier_contact_email: CHECK (((email IS NULL) OR (email ~ \'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$\'::citext)))'
 }
 
 Table procurement.supplier_part [headercolor: #D81B60, note: 'Commercial conditions of a supplier for a part: MOQ, pack size, lead time (US12).'] {
@@ -593,24 +1052,51 @@ Table procurement.supplier_part [headercolor: #D81B60, note: 'Commercial conditi
   "moq" "numeric(12,3)" [not null, default: `1`, note: 'Minimum order quantity; must be a multiple of pack_size.']
   "pack_size" "numeric(12,3)" [not null, default: `1`, note: 'Packaging increment; ordered quantities must be multiples of it.']
   "lead_time_days" "smallint" [not null, note: 'Supplier lead time for this part (calendar days).']
-  "is_preferred" "boolean" [not null, default: `false`, note: 'Preferred supplier used for automatic PO drafts (max. one per part).']
+  "is_preferred" "boolean" [not null, default: `false`, note: 'The part\'s primary supplier (at most one active per part); its lead time is the part\'s lead time for stage 8 (ADR 0030).']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "archived_at" "timestamp with time zone"
+  "archived_by" "uuid" [note: 'User who archived the record (iam.app_user).']
+  "is_archived" "boolean" [not null, default: `false`, note: 'Archived instead of deleted: purchase-order lines refer to it; never primary, offered no more (SS500).']
 
   indexes {
     (supplier_id, part_id) [unique, name: 'uq_supplier_part']
   }
 
-  Note: 'Integrity rules: ck_supplier_part_lead_time: CHECK (((lead_time_days >= 1) AND (lead_time_days <= 365))); ck_supplier_part_moq: CHECK ((moq > (0)::numeric)); ck_supplier_part_moq_pack: CHECK ((mod(moq, pack_size) = (0)::numeric)); ck_supplier_part_pack: CHECK ((pack_size > (0)::numeric))'
+  Note: 'Integrity rules: ck_supplier_part_archived: CHECK (((NOT is_archived) OR (NOT is_preferred))); ck_supplier_part_lead_time: CHECK (((lead_time_days >= 1) AND (lead_time_days <= 365))); ck_supplier_part_moq: CHECK ((moq > (0)::numeric)); ck_supplier_part_moq_pack: CHECK ((mod(moq, pack_size) = (0)::numeric)); ck_supplier_part_pack: CHECK ((pack_size > (0)::numeric))'
 }
 
-Table procurement.supplier_price [headercolor: #D81B60, note: 'Supplier purchase price history; non-overlapping validity periods per supplier-part (EXCLUDE USING gist).'] {
+Table procurement.supplier_price [headercolor: #D81B60, note: 'Supplier purchase price history, append-only: the price at a date is the row with the latest valid_from on or before it (ADR 0030).'] {
   "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
   "supplier_part_id" "bigint" [not null, note: 'Reference to procurement.supplier_part.']
-  "valid_during" "daterange" [not null, note: 'Validity period [from, to); open upper bound = valid until further notice.']
   "unit_price" "numeric(12,2)" [not null]
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "created_by" "uuid" [note: 'User who entered the price (iam.app_user).']
+  "currency_code" "character(3)" [not null, default: `''::bpchar`, note: 'ISO 4217 currency of the price (ref.currency); no conversion.']
+  "valid_from" "date" [not null, default: `'-infinity'::date`, note: 'First day the price applies; it applies until a row with a later valid_from.']
 
-  Note: 'Integrity rules: ck_supplier_price_amount: CHECK ((unit_price > (0)::numeric)); ck_supplier_price_range: CHECK (((NOT isempty(valid_during)) AND (lower(valid_during) IS NOT NULL))); ex_supplier_price_no_overlap: EXCLUDE USING gist (supplier_part_id WITH =, valid_during WITH &&)'
+  Note: 'Integrity rules: ck_supplier_price_amount: CHECK ((unit_price > (0)::numeric))'
+}
+
+Table procurement.supplier_responsible [headercolor: #D81B60, note: 'Responsible employees of a supplier with their assignment role (ADR 0026); the employee is an id of the Identity module. No role grants rights.'] {
+  "id" "bigint" [pk, increment]
+  "supplier_id" "integer" [not null]
+  "employee_id" "uuid" [not null, note: 'Employee (iam.employee); no FK across modules.']
+  "assignment_role" "character varying(30)" [not null, note: 'ref.assignment_role.code for suppliers.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`]
+  "created_by" "uuid" [note: 'User who assigned it.']
+  "record_kind" "character varying(20)" [default: `'supplier'::character varying`, note: 'Always \'supplier\'; part of the FK to ref.assignment_role.']
+
+  Note: 'Integrity rules: ck_supplier_responsible_kind: CHECK (((record_kind)::text = \'supplier\'::text))'
+}
+
+Table procurement.warehouse_snapshot [headercolor: #D81B60, note: 'Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by procurement.apply_warehouses.'] {
+  "warehouse_id" "smallint" [pk, note: 'Inventory warehouse id (inventory.warehouse.id); no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Warehouse code, e.g. KLP.']
+  "name" "character varying(120)" [not null, note: 'Warehouse name.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived in Inventory; no new purchase order may use it (SS500).']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
 Table forecast.benchmark_result [headercolor: #3949AB, note: 'Holdout accuracy of a candidate model and of the 5 benchmarks per demand class (KPI-02: ML must have >= 10% lower RMSSE).'] {
@@ -657,6 +1143,15 @@ Table forecast.forecast_run [headercolor: #3949AB, note: 'One execution of the f
   Note: 'Integrity rules: ck_forecast_run_error: CHECK (((status = \'failed\'::forecast.run_status) = (error_message IS NOT NULL))); ck_forecast_run_finished: CHECK (((status = \'running\'::forecast.run_status) = (finished_at IS NULL))); ck_forecast_run_first_week_monday: CHECK ((EXTRACT(isodow FROM first_week) = (1)::numeric)); ck_forecast_run_horizon: CHECK (((horizon_weeks >= 4) AND (horizon_weeks <= 12))); ck_forecast_run_timeline: CHECK (((finished_at IS NULL) OR (finished_at >= started_at))); ck_forecast_run_trigger: CHECK (((triggered_by)::text = ANY ((ARRAY[\'scheduler\'::character varying, \'user\'::character varying])::text[]))); ck_forecast_run_user: CHECK ((((triggered_by)::text = \'scheduler\'::text) OR (requested_by IS NOT NULL)))'
 }
 
+Table forecast.lead_time_default_copy [headercolor: #3949AB, note: 'Read-only copy of Procurement\'s default lead time, fed by LeadTimeDefaultChanged. Written only by forecast.apply_lead_time_default.'] {
+  "id" "smallint" [pk, note: 'Always 1: one default.']
+  "default_lead_time_days" "smallint" [not null, note: 'Default lead time in days.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+
+  Note: 'Integrity rules: ck_lead_time_default_copy_days: CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))); ck_lead_time_default_copy_single: CHECK ((id = 1))'
+}
+
 Table forecast.ml_model_version [headercolor: #3949AB, note: 'Versioned ML / benchmark models. A candidate is promoted to active only if it beats the best benchmark (forecast.promote_model).'] {
   "id" "integer" [pk, increment, note: 'Surrogate primary key.']
   "algorithm" forecast.forecast_method [not null]
@@ -684,6 +1179,16 @@ Table forecast.ml_model_version [headercolor: #3949AB, note: 'Versioned ML / ben
   }
 
   Note: 'Integrity rules: ck_ml_model_version_active: CHECK (((status <> \'active\'::forecast.model_status) OR (promoted_at IS NOT NULL))); ck_ml_model_version_artifact: CHECK (((algorithm <> \'fasttree\'::forecast.forecast_method) OR (status = \'training\'::forecast.model_status) OR (artifact_uri IS NOT NULL))); ck_ml_model_version_chronological_holdout: CHECK (((holdout_from > training_to) AND (holdout_to >= holdout_from))); ck_ml_model_version_evaluated: CHECK (((status = ANY (ARRAY[\'training\'::forecast.model_status, \'rejected\'::forecast.model_status])) OR ((rmsse IS NOT NULL) AND (trained_at IS NOT NULL)))); ck_ml_model_version_hyperparameters: CHECK ((jsonb_typeof(hyperparameters) = \'object\'::text)); ck_ml_model_version_label: CHECK (((version_label)::text ~ \'^v\\d+\\.\\d+(\\.\\d+)?$\'::text)); ck_ml_model_version_metrics: CHECK ((((rmsse IS NULL) OR (rmsse >= (0)::numeric)) AND ((mase IS NULL) OR (mase >= (0)::numeric)) AND ((mae IS NULL) OR (mae >= (0)::numeric)) AND ((rmse IS NULL) OR (rmse >= (0)::numeric)))); ck_ml_model_version_sha: CHECK (((artifact_sha256 IS NULL) OR (artifact_sha256 ~ \'^[0-9a-f]{64}$\'::text))); ck_ml_model_version_training: CHECK ((training_to > training_from))'
+}
+
+Table forecast.primary_supplier_copy [headercolor: #3949AB, note: 'Read-only copy of each part\'s primary supplier and lead time in Procurement, fed by PrimarySupplierChanged. Written only by forecast.apply_primary_suppliers.'] {
+  "part_id" "bigint" [pk, note: 'Inventory part id; no cross-module FK.']
+  "supplier_id" "integer" [note: 'Procurement supplier id of the primary supplier; NULL = none.']
+  "lead_time_days" "smallint" [note: 'Lead time of the primary supplier in days; NULL = none (the default applies).']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+
+  Note: 'Integrity rules: ck_primary_supplier_copy_lead_time: CHECK (((lead_time_days IS NULL) OR ((lead_time_days >= 1) AND (lead_time_days <= 365))))'
 }
 
 Table forecast.recommendation [headercolor: #3949AB, note: 'Explainable transfer / purchase proposal. Stores every driver of the calculation (NFR08) and the human decision (KPI-04).'] {
@@ -737,21 +1242,40 @@ Table audit.audit_log [headercolor: #546E7A, note: 'Immutable audit trail of sta
   Note: 'Integrity rules: ck_audit_log_action: CHECK (((action)::text = ANY ((ARRAY[\'INSERT\'::character varying, \'UPDATE\'::character varying, \'DELETE\'::character varying])::text[]))); ck_audit_log_new: CHECK (((new_values IS NULL) OR (jsonb_typeof(new_values) = \'object\'::text))); ck_audit_log_old: CHECK (((old_values IS NULL) OR (jsonb_typeof(old_values) = \'object\'::text))); ck_audit_log_shape: CHECK (((((action)::text = \'INSERT\'::text) AND (old_values IS NULL) AND (new_values IS NOT NULL)) OR (((action)::text = \'UPDATE\'::text) AND (old_values IS NOT NULL) AND (new_values IS NOT NULL)) OR (((action)::text = \'DELETE\'::text) AND (old_values IS NOT NULL) AND (new_values IS NULL))))'
 }
 
+Table audit.history_table [headercolor: #546E7A, note: 'Catalogue tables whose per-record change history the application may show (audit.record_history).'] {
+  "table_name" "character varying(80)" [pk]
+
+  Note: 'Integrity rules: ck_history_table_name: CHECK (((table_name)::text ~ \'^[a-z_]+\\.[a-z_]+$\'::text))'
+}
+
 // ---------------------------------------------------------------- relationships
 Ref fk_agro_calendar_week_phase: ref.agro_calendar_week.season_phase_code > ref.season_phase.code
 Ref fk_part_category_parent: ref.part_category.parent_id > ref.part_category.id [delete: restrict]
-Ref fk_user_brand_brand: iam.user_brand.brand_id > ref.brand.id [delete: cascade]
-Ref fk_user_brand_user: iam.user_brand.user_id > iam.app_user.id [delete: cascade]
-Ref fk_user_role_granted_by: iam.user_role.granted_by > iam.app_user.id [delete: set null]
-Ref fk_user_role_role: iam.user_role.role_id > iam.role.id [delete: restrict]
-Ref fk_user_role_user: iam.user_role.user_id > iam.app_user.id [delete: cascade]
-Ref fk_part_brand: catalog.part.brand_id > ref.brand.id
+Ref fk_app_user_employee: iam.app_user.employee_id > iam.employee.id [delete: restrict]
+Ref fk_employee_responsibility_employee: iam.employee_responsibility.employee_id > iam.employee.id [delete: restrict]
+Ref fk_position_role_role: iam.position_role.role_id > iam.role.id [delete: restrict]
+Ref fk_role_permission_permission: iam.role_permission.permission > iam.permission.code [delete: restrict]
+Ref fk_role_permission_role: iam.role_permission.role_id > iam.role.id [delete: cascade]
+Ref fk_brand_responsible_brand: catalog.brand_responsible.brand_id > catalog.brand.id [delete: restrict]
+Ref fk_brand_responsible_role: catalog.brand_responsible.(record_kind, assignment_role) > ref.assignment_role.(record_kind, code) [delete: restrict]
+Ref fk_manufacturer_responsible_manufacturer: catalog.manufacturer_responsible.manufacturer_id > catalog.manufacturer.id [delete: restrict]
+Ref fk_manufacturer_responsible_role: catalog.manufacturer_responsible.(record_kind, assignment_role) > ref.assignment_role.(record_kind, code) [delete: restrict]
+Ref fk_part_brand: catalog.part.brand_id > catalog.brand.id
 Ref fk_part_category: catalog.part.category_id > ref.part_category.id
+Ref fk_part_manufacturer: catalog.part.manufacturer_id > catalog.manufacturer.id
 Ref fk_part_uom: catalog.part.uom_id > ref.unit_of_measure.id
 Ref fk_part_analogue_analogue: catalog.part_analogue.analogue_part_id > catalog.part.id [delete: restrict]
 Ref fk_part_analogue_part: catalog.part_analogue.part_id > catalog.part.id [delete: cascade]
+Ref fk_part_responsible_part: catalog.part_responsible.part_id > catalog.part.id [delete: restrict]
+Ref fk_part_responsible_role: catalog.part_responsible.(record_kind, assignment_role) > ref.assignment_role.(record_kind, code) [delete: restrict]
 Ref fk_demand_exception_movement: inventory.demand_exception.(movement_id, movement_occurred_at) - inventory.stock_movement.(id, occurred_at) [delete: cascade]
+Ref fk_expected_receipt_order: inventory.expected_receipt.purchase_order_id > inventory.expected_receipt_order.purchase_order_id [delete: cascade]
+Ref fk_expected_receipt_part: inventory.expected_receipt.part_id > catalog.part.id [delete: restrict]
+Ref fk_expected_receipt_warehouse: inventory.expected_receipt.warehouse_id > inventory.warehouse.id [delete: restrict]
+Ref fk_goods_receipt_posting_part: inventory.goods_receipt_posting.part_id > catalog.part.id [delete: restrict]
+Ref fk_goods_receipt_posting_warehouse: inventory.goods_receipt_posting.warehouse_id > inventory.warehouse.id [delete: restrict]
 Ref fk_stock_balance_warehouse_part: inventory.stock_balance.(warehouse_id, part_id) - inventory.warehouse_part.(warehouse_id, part_id) [delete: restrict]
+Ref fk_stock_movement_adjustment_reason: inventory.stock_movement.adjustment_reason_id > inventory.adjustment_reason.id
 Ref fk_stock_movement_part: inventory.stock_movement.part_id > catalog.part.id
 Ref fk_stock_movement_transfer_line: inventory.stock_movement.transfer_order_line_id > inventory.transfer_order_line.id
 Ref fk_stock_movement_type: inventory.stock_movement.movement_type_code > ref.movement_type.code
@@ -763,23 +1287,40 @@ Ref fk_transfer_order_line_order: inventory.transfer_order_line.transfer_order_i
 Ref fk_transfer_order_line_part: inventory.transfer_order_line.part_id > catalog.part.id
 Ref fk_warehouse_part_part: inventory.warehouse_part.part_id > catalog.part.id [delete: restrict]
 Ref fk_warehouse_part_warehouse: inventory.warehouse_part.warehouse_id > inventory.warehouse.id [delete: restrict]
+Ref fk_warehouse_responsible_role: inventory.warehouse_responsible.(record_kind, assignment_role) > ref.assignment_role.(record_kind, code) [delete: restrict]
+Ref fk_warehouse_responsible_warehouse: inventory.warehouse_responsible.warehouse_id > inventory.warehouse.id [delete: restrict]
 Ref fk_warehouse_route_from: inventory.warehouse_route.from_warehouse_id > inventory.warehouse.id [delete: cascade]
 Ref fk_warehouse_route_to: inventory.warehouse_route.to_warehouse_id > inventory.warehouse.id [delete: cascade]
 Ref fk_engine_hours_reading_machine: fleet.engine_hours_reading.machine_id > fleet.machine.id [delete: cascade]
 Ref fk_machine_condition: fleet.machine.operating_condition_id > ref.operating_condition.id
 Ref fk_machine_customer: fleet.machine.customer_id > fleet.customer.id
 Ref fk_machine_model: fleet.machine.model_id > fleet.machine_model.id
-Ref fk_machine_model_brand: fleet.machine_model.brand_id > ref.brand.id
 Ref fk_machine_model_type: fleet.machine_model.machine_type_id > ref.machine_type.id
 Ref fk_maintenance_plan_model: fleet.maintenance_plan.model_id > fleet.machine_model.id [delete: cascade]
-Ref fk_maintenance_plan_part_plan: fleet.maintenance_plan_part.maintenance_plan_id > fleet.maintenance_plan.id [delete: cascade]
+Ref fk_maintenance_plan_work_plan: fleet.maintenance_plan_work.maintenance_plan_id > fleet.maintenance_plan.id [delete: cascade]
+Ref fk_maintenance_plan_work_work: fleet.maintenance_plan_work.service_work_id > fleet.service_work.id
 Ref fk_service_order_machine: fleet.service_order.machine_id > fleet.machine.id
 Ref fk_service_order_plan: fleet.service_order.maintenance_plan_id > fleet.maintenance_plan.id
 Ref fk_service_order_line_order: fleet.service_order_line.service_order_id > fleet.service_order.id [delete: cascade]
+Ref fk_service_order_work_order: fleet.service_order_work.service_order_id > fleet.service_order.id [delete: cascade]
+Ref fk_service_order_work_work: fleet.service_order_work.service_work_id > fleet.service_work.id
+Ref fk_service_work_model: fleet.service_work.model_id > fleet.machine_model.id
+Ref fk_service_work_part_work: fleet.service_work_part.service_work_id > fleet.service_work.id [delete: cascade]
+Ref fk_approval_threshold_currency: procurement.approval_threshold.currency_code > ref.currency.code
+Ref fk_goods_receipt_supplier: procurement.goods_receipt.supplier_id > procurement.supplier.id [delete: restrict]
+Ref fk_goods_receipt_line_order: procurement.goods_receipt_line.purchase_order_id > procurement.purchase_order.id [delete: restrict]
+Ref fk_goods_receipt_line_order_line: procurement.goods_receipt_line.purchase_order_line_id > procurement.purchase_order_line.id [delete: restrict]
+Ref fk_goods_receipt_line_receipt: procurement.goods_receipt_line.goods_receipt_id > procurement.goods_receipt.id [delete: restrict]
+Ref fk_purchase_order_currency: procurement.purchase_order.currency_code > ref.currency.code
 Ref fk_purchase_order_supplier: procurement.purchase_order.supplier_id > procurement.supplier.id
 Ref fk_purchase_order_line_order: procurement.purchase_order_line.purchase_order_id > procurement.purchase_order.id [delete: cascade]
+Ref fk_supplier_currency: procurement.supplier.currency_code > ref.currency.code
+Ref fk_supplier_contact_supplier: procurement.supplier_contact.supplier_id > procurement.supplier.id [delete: restrict]
 Ref fk_supplier_part_supplier: procurement.supplier_part.supplier_id > procurement.supplier.id [delete: restrict]
+Ref fk_supplier_price_currency: procurement.supplier_price.currency_code > ref.currency.code
 Ref fk_supplier_price_supplier_part: procurement.supplier_price.supplier_part_id > procurement.supplier_part.id [delete: cascade]
+Ref fk_supplier_responsible_role: procurement.supplier_responsible.(record_kind, assignment_role) > ref.assignment_role.(record_kind, code) [delete: restrict]
+Ref fk_supplier_responsible_supplier: procurement.supplier_responsible.supplier_id > procurement.supplier.id [delete: restrict]
 Ref fk_benchmark_result_class: forecast.benchmark_result.demand_class_code > ref.demand_class.code
 Ref fk_benchmark_result_model: forecast.benchmark_result.model_version_id > forecast.ml_model_version.id [delete: cascade]
 Ref fk_demand_forecast_run: forecast.demand_forecast.forecast_run_id > forecast.forecast_run.id [delete: cascade]
@@ -790,7 +1331,8 @@ Ref fk_recommendation_run: forecast.recommendation.forecast_run_id > forecast.fo
 // ---------------------------------------------------------------- modules
 TableGroup ref [color: #777777, note: 'Platform — reference data'] {
   ref.agro_calendar_week
-  ref.brand
+  ref.assignment_role
+  ref.currency
   ref.demand_class
   ref.machine_type
   ref.movement_type
@@ -801,17 +1343,35 @@ TableGroup ref [color: #777777, note: 'Platform — reference data'] {
 }
 TableGroup iam [color: #8E24AA, note: 'Identity'] {
   iam.app_user
+  iam.brand_snapshot
   iam.data_protection_keys
+  iam.employee
+  iam.employee_responsibility
+  iam.permission
+  iam.position
+  iam.position_role
+  iam.responsibility_source
   iam.role
-  iam.user_brand
-  iam.user_role
+  iam.role_permission
+  iam.warehouse_snapshot
 }
 TableGroup catalog [color: #1E88E5, note: 'Inventory — catalogue'] {
+  catalog.brand
+  catalog.brand_responsible
+  catalog.manufacturer
+  catalog.manufacturer_responsible
   catalog.part
   catalog.part_analogue
+  catalog.part_responsible
 }
 TableGroup inventory [color: #00897B, note: 'Inventory — stock & transfers'] {
+  inventory.adjustment_reason
   inventory.demand_exception
+  inventory.employee_snapshot
+  inventory.expected_receipt
+  inventory.expected_receipt_order
+  inventory.fleet_hub_reference
+  inventory.goods_receipt_posting
   inventory.stock_balance
   inventory.stock_movement
   inventory.stock_reservation
@@ -819,32 +1379,53 @@ TableGroup inventory [color: #00897B, note: 'Inventory — stock & transfers'] {
   inventory.transfer_order_line
   inventory.warehouse
   inventory.warehouse_part
+  inventory.warehouse_responsible
   inventory.warehouse_route
 }
 TableGroup fleet [color: #FB8C00, note: 'Fleet'] {
+  fleet.brand_snapshot
   fleet.customer
+  fleet.employee_snapshot
   fleet.engine_hours_reading
   fleet.machine
   fleet.machine_model
   fleet.maintenance_plan
-  fleet.maintenance_plan_part
+  fleet.maintenance_plan_work
+  fleet.part_snapshot
   fleet.service_order
   fleet.service_order_line
+  fleet.service_order_work
+  fleet.service_work
+  fleet.service_work_part
+  fleet.warehouse_snapshot
 }
 TableGroup procurement [color: #D81B60, note: 'Procurement — suppliers & purchase orders'] {
+  procurement.approval_threshold
+  procurement.brand_snapshot
+  procurement.employee_snapshot
+  procurement.goods_receipt
+  procurement.goods_receipt_line
+  procurement.lead_time_policy
+  procurement.part_snapshot
   procurement.purchase_order
   procurement.purchase_order_line
   procurement.supplier
+  procurement.supplier_contact
   procurement.supplier_part
   procurement.supplier_price
+  procurement.supplier_responsible
+  procurement.warehouse_snapshot
 }
 TableGroup forecast [color: #3949AB, note: 'Forecasting (ML)'] {
   forecast.benchmark_result
   forecast.demand_forecast
   forecast.forecast_run
+  forecast.lead_time_default_copy
   forecast.ml_model_version
+  forecast.primary_supplier_copy
   forecast.recommendation
 }
 TableGroup audit [color: #546E7A, note: 'Platform — audit'] {
   audit.audit_log
+  audit.history_table
 }
