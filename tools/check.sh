@@ -134,12 +134,12 @@ coverage_report() {
 
 # The gate: unit tests only (the test step's files, one level below TestResults), business logic at least
 # COVERAGE_THRESHOLD (#63). It only goes up, one point below each reached milestone of the coverage plan (product owner,
-# 29 November 2026; STAGE_7_PLAN 12.3): 71 after 7k3c1, 74 at the end of stage 7, 77 at the 15 December freeze.
+# 29 November 2026; STAGE_7_PLAN 12.3): 71 after 7k3c1, 74 since the end of stage 7 (75.0 % reached), 77 at the 15 December freeze.
 # A pull request that lowers coverage by more than 2 points says why.
 step_coverage() {
   local status=0
-  coverage_report coverage "Unit-test coverage of business logic (gate ${COVERAGE_THRESHOLD:-71} %)" \
-    "$RESULTS/*/coverage.cobertura.xml" "$BUSINESS_ASSEMBLIES" "$BUSINESS_FILES" "${COVERAGE_THRESHOLD:-71}" || status=$?
+  coverage_report coverage "Unit-test coverage of business logic (gate ${COVERAGE_THRESHOLD:-74} %)" \
+    "$RESULTS/*/coverage.cobertura.xml" "$BUSINESS_ASSEMBLIES" "$BUSINESS_FILES" "${COVERAGE_THRESHOLD:-74}" || status=$?
   database_rules_line
   return "$status"
 }
