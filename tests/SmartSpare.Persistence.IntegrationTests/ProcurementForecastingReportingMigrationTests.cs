@@ -99,7 +99,7 @@ public sealed class ReportingMigrationTests(MigratedDatabaseFixture db) : Module
             """)).ShouldBe(12);     // iam.v_app_user_masked moved to Identity in PR 3c (X18)
         await FunctionsShouldExistAsync("inventory.fn_in_transit_qty", "forecast.fn_stock_position", "mart.refresh_all");
         // InitialReporting, TransitionalCrossModuleObjects and DataQualityParkedOutboxEvents (#31).
-        (await Db.ScalarAsync<long>("SELECT count(*) FROM mart.__ef_migrations_history")).ShouldBe(9, "InitialReporting, the transitional objects, the data-quality outbox view, the one-time legacy access copy (STAGE_7_PLAN 1.6), the audit actor from the employee, the drop of the account's personal columns, the part archive in the data-quality view (PR 7i1), the personal-data privilege check and the TRUNCATE privilege check (ADR 0032)");
+        (await Db.ScalarAsync<long>("SELECT count(*) FROM mart.__ef_migrations_history")).ShouldBe(10, "InitialReporting, the transitional objects, the data-quality outbox view, the one-time legacy access copy (STAGE_7_PLAN 1.6), the audit actor from the employee, the drop of the account's personal columns, the part archive in the data-quality view (PR 7i1), the personal-data privilege check, the TRUNCATE privilege check (ADR 0032) and the stage 7 catalogue checks of the data-quality view (#317)");
     }
 
     [Fact]
