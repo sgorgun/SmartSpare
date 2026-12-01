@@ -236,6 +236,61 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
         notFound.GetProperty("code").GetString().ShouldBe("Fleet.MachineNotFound");
     }
 
+    /// <summary>
+    /// Exit criterion 8 of stage 7 (#317): every operation of the procurement and identity documents, not a chosen list, has a
+    /// summary, a description, described parameters, an example for its success response and one for a JSON request body.
+    /// </summary>
+    [Theory]
+    [InlineData("procurement")]
+    [InlineData("identity")]
+    public async Task Every_operation_of_the_document_has_its_descriptions_and_examples(string document)
+    {
+        var problems = new List<string>();
+        foreach (var path in (await DocumentAsync(document)).GetProperty("paths").EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject().Where(o => HttpMethods.Contains(o.Name)))
+            {
+                var name = $"{operation.Name.ToUpperInvariant()} {path.Name}";
+                var o = operation.Value;
+                if (!o.TryGetProperty("summary", out var summary) || string.IsNullOrWhiteSpace(summary.GetString()))
+                {
+                    problems.Add($"{name}: no summary");
+                }
+
+                if (!o.TryGetProperty("description", out var description) || string.IsNullOrWhiteSpace(description.GetString()))
+                {
+                    problems.Add($"{name}: no description");
+                }
+
+                if (o.TryGetProperty("parameters", out var parameters))
+                {
+                    problems.AddRange(parameters.EnumerateArray()
+                        .Where(p => !p.TryGetProperty("description", out var d) || string.IsNullOrWhiteSpace(d.GetString()))
+                        .Select(p => $"{name}: parameter {p.GetProperty("name").GetString()} is not described"));
+                }
+
+                var success = o.GetProperty("responses").EnumerateObject().FirstOrDefault(r => r.Name.StartsWith('2'));
+                if (success.Value.ValueKind == JsonValueKind.Undefined)
+                {
+                    problems.Add($"{name}: no success response");
+                }
+                else if (success.Value.TryGetProperty("content", out var content) && content.EnumerateObject().Any(c => c.Name.Contains("json", StringComparison.Ordinal))
+                         && ExampleOf(success.Value).ValueKind == JsonValueKind.Undefined)
+                {
+                    problems.Add($"{name}: no example for {success.Name}");
+                }
+
+                if (o.TryGetProperty("requestBody", out var body) && body.GetProperty("content").TryGetProperty("application/json", out _)
+                    && ExampleOf(body).ValueKind == JsonValueKind.Undefined)
+                {
+                    problems.Add($"{name}: no request example");
+                }
+            }
+        }
+
+        problems.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task The_session_endpoints_have_their_own_public_document_with_errors_and_examples()
     {

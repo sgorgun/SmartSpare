@@ -155,6 +155,7 @@ internal static class PurchaseOrderStepEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithResponseExample(StatusCodes.Status200OK, PurchaseOrderEndpoints.Example)
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.Problem(OrderDecisions.VersionRequired))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound))
             .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(OrderErrors.NotDraft(PoStatus.Approved)));
@@ -222,6 +223,7 @@ internal static class PurchaseOrderStepEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithResponseExample(StatusCodes.Status200OK, PurchaseOrderEndpoints.Example)
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.Problem(OrderDecisions.VersionRequired))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound))
             .WithResponseExample(refusal.Type == ErrorType.Forbidden ? StatusCodes.Status403Forbidden : StatusCodes.Status409Conflict, OpenApiConventions.Problem(refusal));

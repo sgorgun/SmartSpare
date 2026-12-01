@@ -97,10 +97,11 @@ internal static class PositionEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithRequestExample(new CreatePositionRequest("PARTS_ADVISOR", "Parts advisor", "Sells parts at the counter.", [AppRoles.InventoryPlanner]))
+            .WithResponseExample(StatusCodes.Status201Created, Example)
             .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.CodeTaken, 409));
 
         positions.MapPut("/{id:int}", async (
-                [Description("Position id.")] short id, UpdatePositionRequest request, [FromHeader(Name = "If-Match")] string? ifMatch,
+                [Description("Position id.")] short id, UpdatePositionRequest request, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
                 ICommandHandler<UpdatePositionCommand, PositionSummary> handler, CancellationToken cancellationToken) =>
                 (await handler.Handle(new UpdatePositionCommand(id, request, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Organisation.Position.Edit)
@@ -126,7 +127,7 @@ internal static class PositionEndpoints
     private static void MapState<TCommand>(RouteGroupBuilder group, string action, Func<short, uint?, TCommand> create, string name, string summary, string description)
         where TCommand : ICommand<PositionSummary> =>
         group.MapPost($"/{{id:int}}/{action}", async (
-                [Description("Position id.")] short id, [FromHeader(Name = "If-Match")] string? ifMatch,
+                [Description("Position id.")] short id, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
                 ICommandHandler<TCommand, PositionSummary> handler, CancellationToken cancellationToken) =>
                 (await handler.Handle(create(id, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Organisation.Position.Archive)
@@ -188,11 +189,12 @@ internal static class EmployeeEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithRequestExample(new CreateEmployeeRequest("E0042", "Asta Vaitkienė", "asta.vaitkiene@dealer.example", null, 5, new DateOnly(2026, 12, 1)))
+            .WithResponseExample(StatusCodes.Status201Created, Example)
             .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.CodeTaken, 409))
             .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OrganisationApi.Problem(OrganisationErrors.PositionArchived, 422));
 
         employees.MapPut("/{id:guid}", async (
-                [Description("Employee id.")] Guid id, UpdateEmployeeRequest request, [FromHeader(Name = "If-Match")] string? ifMatch,
+                [Description("Employee id.")] Guid id, UpdateEmployeeRequest request, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
                 ICommandHandler<UpdateEmployeeCommand, EmployeeSummary> handler, CancellationToken cancellationToken) =>
                 (await handler.Handle(new UpdateEmployeeCommand(id, request, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Organisation.Employee.Edit)
@@ -210,7 +212,7 @@ internal static class EmployeeEndpoints
             .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.LastAdministrator, 409));
 
         employees.MapPost("/{id:guid}/archive", async (
-                [Description("Employee id.")] Guid id, ArchiveEmployeeRequest request, [FromHeader(Name = "If-Match")] string? ifMatch,
+                [Description("Employee id.")] Guid id, ArchiveEmployeeRequest request, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
                 ICommandHandler<ArchiveEmployeeCommand, EmployeeSummary> handler, CancellationToken cancellationToken) =>
                 (await handler.Handle(new ArchiveEmployeeCommand(id, request, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Organisation.Employee.Archive)
@@ -227,7 +229,7 @@ internal static class EmployeeEndpoints
             .WithResponseExample(StatusCodes.Status200OK, Example with { IsArchived = true, LeftOn = new DateOnly(2026, 12, 31) });
 
         employees.MapPost("/{id:guid}/restore", async (
-                [Description("Employee id.")] Guid id, [FromHeader(Name = "If-Match")] string? ifMatch,
+                [Description("Employee id.")] Guid id, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
                 ICommandHandler<RestoreEmployeeCommand, EmployeeSummary> handler, CancellationToken cancellationToken) =>
                 (await handler.Handle(new RestoreEmployeeCommand(id, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Organisation.Employee.Archive)
@@ -256,6 +258,7 @@ internal static class EmployeeEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithRequestExample(new CreateAccountRequest("asta.vaitkiene", "a long initial password"))
+            .WithResponseExample(StatusCodes.Status201Created, Example)
             .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.AccountExists, 409));
 
         employees.MapPost("/{id:guid}/anonymise", async (
