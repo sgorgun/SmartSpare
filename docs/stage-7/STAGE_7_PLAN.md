@@ -1485,7 +1485,7 @@ The levers are the pure decisions of 7n1 (archived-reference checks over loaded 
 
 **Open questions:** none.
 
-### 12.8 Status and next steps (handoff after 7q, 30 November 2026)
+### 12.8 Status and next steps (handoff after 7q, 30 November 2026; superseded by 12.9)
 
 **Done since 12.7.** Each PR was merged on green CI and logged on #153. 7n to 7q are complete, so the cut trigger of 14.4 (7q merged by the end of 3 December) did not fire, and no cut was applied.
 
@@ -1564,6 +1564,41 @@ No PR is open, and nothing is half-done.
   - #285 is scheduled after 7q.
 
 **Cut trigger (14.4):** met. The remaining dates are unchanged: stage 7 ends on 6 December, and the code freeze is on 15 December.
+
+### 12.9 Status and next steps (handoff after the demo refresh, 1 December 2026)
+
+**Done since 12.8.** Each PR was merged on green CI and logged on #153. 7r and 7s are complete; between them, the demo data was made date-proof and the demo refresh was added at the product owner's request (14.18).
+
+| Step | PR | What | Issue |
+|---|---|---|---|
+| 7r1 | #288 | Purchase-order list and detail: actions only from `allowedActions`, `approveBlockedBy` with the four-eyes or brand-scope sentence, the release note, price changes with the audited "refresh prices", the history panel | part of #171 |
+| 7r2 | #289 | New order and draft editing: active suppliers and hubs, the supplier's orderable parts, MOQ and pack hints, the approval-thresholds card | part of #171 |
+| 7r3 | #290 | Goods receipts for the keeper at the dock: receivable lines, no over-receipt, phone layout | closes #171 |
+| 7s1 | #291 | E2E procurement scenario with three real users at three widths; the layout check | part of #172 |
+| Fix | #293 | Demo data overdue guard; the lost tap on Post receipt (MudBlazor ripple) | tracked in #294 |
+| 7s2 | #295 | E2E rights scenario from the organisation to the session | part of #172 |
+| 7s3 | #296 | E2E master-data scenario from CSV import to every copy | closes #172 |
+| Fix | #297 | Date-proof demo data, checked in CI at both sizes (14.18 items 1-2) | — |
+| Demo refresh | #299 | `refresh-demo-data` (ADR 0032): rebuild with today as "today", owner-only TRUNCATE in the privilege self-check, broker purge, stable ids, the `PsqlScript` executor kept equal to real psql by `DemoRefreshTests`; `fleet/0024` | #298 created |
+
+No PR is open, and nothing is half-done.
+
+**Quality (CI on #299):**
+- Unit-test coverage of business logic: **74.7 %** (7,872 of 10,533 lines), gate 71. Unit coverage of all code 68.2 %; unit + integration 90.7 % (reported, not gated).
+- Database rules: **315 SQL assertions** + concurrency test.
+- Demo data: T001 loads and passes every check at 300 SKUs on 8 dates (today + 1, 7, 30, 60, 90 days; 2 and 3 January and 16 February 2027) and at 2,000 SKUs on today and the three key dates, in every PR (`tools/check.sh demo-dates`); the seed snapshot has a drift check.
+- E2E: the scenarios use three widths, one per person with a realistic role; the layout check opens every screen they touch at 390, 820 and 1280 px.
+
+**Open issues from this part:**
+- #294 (tech-debt, stage 11): check whether MudBlazor's ripple drops clicks beyond the goods-receipt screen.
+- #298 (tech-debt, future): run the bootstrap script through `PsqlScript` and remove `BootstrapScript`.
+- #285 (tech-debt): moved to **stage 11** (milestone v0.11.0, 14.18 item 6).
+
+**Stage 10 items recorded on #85:** the manually triggered demo refresh job and its `az containerapp job start` command; how it reaches CloudAMQP (the services' AMQP URL from Key Vault, the management API derived from it); the aged-data fallback check (load at 14 December 2026, check at 3 January and 16 February 2027, with the accepted bands stated), before the first Azure deployment.
+
+**Next, in this order:** **7t** (#173, REQUIREMENTS.md and TRACEABILITY.md) → **7u** (#174, ERD, DDL, data dictionary, MODULE_MAPPING, diagrams) → **7v** (#175, Bicep settings, metrics, dashboard panels) → **7w** (#176, documentation consolidation, CHANGELOG, release v0.7.0). Stage 7 ends on 6 December.
+
+**Coverage to reach (12.3):** at least **75 %** by 7w, and the gate raised to **74** at the stage end. 7t to 7w are documentation and infrastructure, so the 0.3 points come from tests of real behaviour (no mock-only tests); report the figure in every PR and log entry.
 
 ## 13. Exit criteria, risk, dates and the cut order
 
