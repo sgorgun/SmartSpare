@@ -231,6 +231,25 @@ SELECT pg_temp.expect_error(
                             'PR 7j2: the database refuses to archive a warehouse in use (VLN: central hub, stock, transfers)');
 UPDATE inventory.warehouse SET is_archived = true, archived_at = now() WHERE code = 'TNEW';
 SELECT pg_temp.ok((SELECT is_archived FROM inventory.warehouse WHERE code = 'TNEW'), 'PR 7j2: an unused warehouse is archived');
+-- #315: the brand and manufacturer archive guards have their database twin (one reason function for the API and the trigger).
+SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM catalog.brand b JOIN catalog.part p ON p.brand_id = b.id AND NOT p.is_archived WHERE b.code = 'CLAAS' AND NOT b.is_archived),
+    $$UPDATE catalog.brand SET is_archived = true, archived_at = now() WHERE code = 'CLAAS'$$,
+    'SS501', 'active part(s)', '#315: a brand with active parts cannot be archived, in the database too');
+SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM catalog.brand_responsible r JOIN catalog.brand b ON b.id = r.brand_id WHERE NOT b.is_archived),
+    $$UPDATE catalog.brand SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT r.brand_id FROM catalog.brand_responsible r JOIN catalog.brand b ON b.id = r.brand_id WHERE NOT b.is_archived ORDER BY r.brand_id LIMIT 1)$$,
+    'SS501', 'responsible employee(s)', '#315: a brand with responsible employees cannot be archived, in the database too');
+SELECT pg_temp.expect_error_containing(
+    EXISTS (SELECT 1 FROM catalog.manufacturer m JOIN catalog.part p ON p.manufacturer_id = m.id AND NOT p.is_archived WHERE NOT m.is_archived),
+    $$UPDATE catalog.manufacturer SET is_archived = true, archived_at = now()
+      WHERE id = (SELECT p.manufacturer_id FROM catalog.part p JOIN catalog.manufacturer m ON m.id = p.manufacturer_id
+                  WHERE NOT p.is_archived AND NOT m.is_archived ORDER BY p.manufacturer_id LIMIT 1)$$,
+    'SS501', 'active part(s)', '#315: a manufacturer with active parts cannot be archived, in the database too');
+INSERT INTO catalog.brand (code, name, country_code) VALUES ('T03B', 'T03 unused brand', 'DE');
+UPDATE catalog.brand SET is_archived = true, archived_at = now() WHERE code = 'T03B';
+SELECT pg_temp.ok((SELECT is_archived FROM catalog.brand WHERE code = 'T03B'), '#315: an unused brand is archived');
 RESET ROLE;
 INSERT INTO inventory.fleet_hub_reference (record_kind, record_id, warehouse_id, is_open, source_occurred_at)
 SELECT 'machine', -1, id, true, now() FROM inventory.warehouse WHERE code = 'TNEW';

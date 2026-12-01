@@ -8,6 +8,7 @@ using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.MasterData;
 using SmartSpare.Modules.Inventory.Domain.Catalog;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
+using SmartSpare.Modules.Inventory.Infrastructure.Queries;
 
 namespace SmartSpare.Modules.Inventory.Features.Manufacturers;
 
@@ -63,23 +64,10 @@ internal static class ManufacturerCatalog
     public static void Map(IEndpointRouteBuilder v1) =>
         v1.MapCatalog<InventoryDbContext, Manufacturer, short, ManufacturerDto, ManufacturerWrite>(Definition);
 
-    private static async Task<IReadOnlyList<string>> ArchiveGuardAsync(IServiceProvider services, Manufacturer manufacturer, CancellationToken cancellationToken)
-    {
-        var db = services.GetRequiredService<InventoryDbContext>();
-        var parts = await db.Set<Part>().AsNoTracking().CountAsync(p => p.ManufacturerId == manufacturer.Id && !p.IsArchived, cancellationToken).ConfigureAwait(false);
-        var responsibles = await db.Set<Domain.Responsibilities.ManufacturerResponsible>().AsNoTracking()
-            .CountAsync(r => r.ManufacturerId == manufacturer.Id, cancellationToken).ConfigureAwait(false);
-        var reasons = new List<string>();
-        if (parts > 0)
-        {
-            reasons.Add($"{parts} active part(s)");
-        }
-
-        if (responsibles > 0)
-        {
-            reasons.Add($"{responsibles} responsible employee(s); remove them first");
-        }
-
-        return reasons;
-    }
+    /// <summary>
+    /// SS501 reasons: active parts of the manufacturer and its responsible employees, from
+    /// <c>catalog.manufacturer_archive_reasons</c>, the function the archive trigger calls too (#315).
+    /// </summary>
+    private static Task<IReadOnlyList<string>> ArchiveGuardAsync(IServiceProvider services, Manufacturer manufacturer, CancellationToken cancellationToken) =>
+        CatalogArchiveReasons.ForManufacturerAsync(services.GetRequiredService<InventoryDbContext>(), manufacturer.Id, cancellationToken);
 }

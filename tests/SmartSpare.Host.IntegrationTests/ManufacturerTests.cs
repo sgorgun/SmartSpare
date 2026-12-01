@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
+using Npgsql;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.Host.IntegrationTests.Support;
@@ -77,6 +78,10 @@ public sealed class ManufacturerTests(IdentityDatabaseFixture database) : IAsync
             body.GetProperty("reasons").EnumerateArray().Select(r => r.GetString()).ShouldBe(["1 active part(s)"]);
         }
 
+        var direct = await ArchiveDirectlyAsync("catalog.manufacturer", "Inventory.Manufacturer.Archive", maker.Id);
+        direct.SqlState.ShouldBe("SS501");
+        direct.MessageText.ShouldContain("1 active part(s)");
+
         using var export = await SendAsync(HttpMethod.Get, $"/api/v1/inventory/imports/export?source={ImportSources.PartCatalog}");
         var text = await export.Content.ReadAsStringAsync(Ct);
         text.TrimStart((char)0xFEFF).ShouldStartWith(Header + ",manufacturer_code");
@@ -120,5 +125,25 @@ public sealed class ManufacturerTests(IdentityDatabaseFixture database) : IAsync
         }
 
         return await browser.Client.SendAsync(request, Ct);
+    }
+
+    /// <summary>
+    /// The database twin (#315): a session holding the archive permission is refused too, for the same reasons, because
+    /// the trigger calls the function the API guard reads.
+    /// </summary>
+    private async Task<PostgresException> ArchiveDirectlyAsync(string table, string permission, short id)
+    {
+        await using var connection = new NpgsqlConnection(database.ApiConnectionString);
+        await connection.OpenAsync(Ct);
+        await using (var session = new NpgsqlCommand(
+            "SELECT set_config('app.user_id', '00000000-0000-4000-8000-000000000002', false), set_config('app.user_permissions', @permission, false)", connection))
+        {
+            session.Parameters.AddWithValue("permission", permission);
+            await session.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using var update = new NpgsqlCommand($"UPDATE {table} SET is_archived = true, archived_at = now() WHERE id = @id", connection);
+        update.Parameters.AddWithValue("id", id);
+        return await Should.ThrowAsync<PostgresException>(() => update.ExecuteNonQueryAsync(Ct));
     }
 }
