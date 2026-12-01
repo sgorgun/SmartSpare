@@ -724,6 +724,35 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
     }
 
     [Fact]
+    public async Task The_supplier_file_exists_once_the_order_is_exported_and_lists_each_line_with_the_suppliers_number()
+    {
+        var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));
+        var released = await SubmitAsync(draft.Order.Id);
+        var path = $"/api/v1/procurement/purchase-orders/{draft.Order.Id}/export.csv";
+        using (var early = await SendAsync(HttpMethod.Get, path, null, Planner))
+        {
+            early.StatusCode.ShouldBe(HttpStatusCode.Conflict, "a released order has not been sent to the supplier yet");
+            (await early.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).GetProperty("code").GetString().ShouldBe("Procurement.NotExported");
+        }
+
+        await database.ExecuteAsync("UPDATE procurement.supplier_part SET supplier_part_number = 'SUP-' || @tag WHERE supplier_id = @s AND part_id = @oil",
+            ("tag", _tag), ("s", _supplier), ("oil", _oil));
+        var exported = await StepAsync(draft.Order.Id, "export", null, Planner, released.Order.Version);
+
+        using var file = await SendAsync(HttpMethod.Get, path, null, Planner);
+        file.StatusCode.ShouldBe(HttpStatusCode.OK);
+        file.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
+        file.Content.Headers.ContentDisposition!.FileName!.Trim('"').ShouldBe($"{exported.Order.Number}.csv");
+        var lines = (await file.Content.ReadAsStringAsync(Ct)).TrimStart('﻿').ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        lines.ShouldBe(
+        [
+            "order_number,supplier_code,supplier_part_number,oem_part_number,description,quantity,unit_price,currency,line_amount,expected_date",
+            $"{exported.Order.Number},{exported.Order.SupplierCode},SUP-{_tag},{_tag}-OIL,Engine oil,20,46.00,EUR,920.00,"
+                + exported.Order.ExpectedArrivalDate!.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        ]);
+    }
+
+    [Fact]
     public async Task A_changed_price_is_shown_with_both_prices_and_refreshed_only_on_request()
     {
         var draft = await CreateAsync(new CreatePurchaseOrderRequest(_supplier, _hub, false, null, [new(_oil, 20)]));

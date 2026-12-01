@@ -42,7 +42,7 @@ public sealed partial class EndpointSmokeTests(DemoDatabaseFixture database) : I
         ["warehouseId"] = "SELECT min(warehouse_id)::text FROM inventory.warehouse_part",
         ["warehouses"] = "SELECT min(id)::text FROM inventory.warehouse",
         ["transfers"] = "SELECT min(id)::text FROM inventory.transfer_order",
-        ["purchase-orders"] = "SELECT min(id)::text FROM procurement.purchase_order",   // PR 7o1b; also fills .../{id}/history (PR 7r1)
+        ["purchase-orders"] = "SELECT min(id)::text FROM procurement.purchase_order",   // PR 7o1b; also fills .../{id}/history (PR 7r1) and .../{id}/export.csv (#304)
         ["goods-receipts"] = "SELECT min(id)::text FROM procurement.goods_receipt",   // PR 7q1
         ["imports"] = "SELECT coalesce(min(id), 1)::text FROM raw.import_batch",
         ["suppliers"] = "SELECT min(id)::text FROM procurement.supplier",   // also fills .../suppliers/{id}/orderable-parts (PR 7r2)

@@ -1,3 +1,4 @@
+using System.Text;
 using System.ComponentModel;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
@@ -159,6 +160,34 @@ internal static class PurchaseOrderStepEndpoints
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.Problem(OrderDecisions.VersionRequired))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound))
             .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(OrderErrors.NotDraft(PoStatus.Approved)));
+
+        v1.MapGet("/purchase-orders/{id:long}/export.csv", async (
+                [Description("Purchase order id.")] long id,
+                IQueryHandler<GetSupplierOrderFileQuery, SupplierOrderFileDocument> handler, CancellationToken cancellationToken) =>
+            {
+                var file = await handler.Handle(new GetSupplierOrderFileQuery(id), cancellationToken).ConfigureAwait(false);
+                return file.IsSuccess
+                    ? Results.File(Encoding.UTF8.GetBytes(file.Value.Content), "text/csv; charset=utf-8", file.Value.FileName)
+                    : file.Error.ToProblem();
+            })
+            .RequireAuthorization(Permissions.Procurement.PurchaseOrder.Create)
+            .WithTags("Purchase orders")
+            .WithName("GetSupplierOrderFile")
+            .WithSummary("Returns the supplier's file of an exported purchase order.")
+            .WithDescription(
+                "STAGE_7_PLAN 5.1 and 14.19 item 4 (#304): the CSV sent to the supplier, one row per line: order number, supplier "
+                + "code, the supplier's part number (the OEM number when the supplier has none), OEM number, description, quantity, "
+                + "unit price, currency, line amount and the expected date. The export step produces it: the order page exports and "
+                + "downloads in one click, and the file can be downloaded again while the order is exported, partially received or "
+                + "received; before the export there is none (409 Procurement.NotExported). No personal data: supplier contacts are "
+                + "not part of it. Permission Procurement.PurchaseOrder.Create.")
+            .Produces(StatusCodes.Status200OK, contentType: "text/csv")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(OrderErrors.NotFound))
+            .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(SupplierOrderFile.NotExported(PoStatus.Approved)));
 
         v1.MapGet("/purchase-orders/{id:long}/history", async (
                 [Description("Purchase order id.")] long id,
