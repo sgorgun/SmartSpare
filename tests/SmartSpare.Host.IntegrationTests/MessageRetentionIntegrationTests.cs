@@ -90,7 +90,7 @@ public sealed class MessageRetentionIntegrationTests(IdentityDatabaseFixture dat
         var scheduler = await host.Services.GetRequiredService<ISchedulerFactory>().GetScheduler(Ct);
         var triggers = await scheduler.GetTriggerKeys(GroupMatcher<TriggerKey>.AnyGroup(), Ct);
         var planned = triggers.Select(t => t.Name.Replace(".trigger", string.Empty, StringComparison.Ordinal)).Order().ToList();
-        planned.ShouldBe(["inventory.reservation-expiry", MessageRetentionJob.JobName]);
+        planned.ShouldBe(["inventory.reservation-expiry", MessageRetentionJob.JobName, "reporting.audit-purge"]);
 
         await using var scope = host.Services.CreateAsyncScope();
         var registered = scope.ServiceProvider.GetServices<SmartSpare.Infrastructure.Jobs.IJob>().Select(j => j.Name).ToList();
