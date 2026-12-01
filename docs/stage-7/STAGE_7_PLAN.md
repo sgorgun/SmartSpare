@@ -1994,7 +1994,7 @@ Decisions taken for this (recorded here, PR 7p1):
    Each is recorded as the BA states it, never invented. BA requirements outside stage 7 are listed as "planned, stage N (#issue)" with no code or test.
 3. **BA statements that later decisions changed** are kept verbatim, with a "Changed by" column naming the ADR or plan decision and then the trace to what was built:
    - NFR04 (JWT bearer tokens): ARCHITECTURE_DECISIONS section 14, ADR 0016;
-   - CQRS through MediatR: ADR 0005;
+   - CQRS through MediatR, replaced by own handlers: ADR 0005;
    - C.3 "EUR only": ADR 0030;
    - US14's €5,000: plan 14.12;
    - 2.8 "farm owners only as pseudonymised ids": **ADR 0033**. It relaxes a GDPR requirement, so it is a full ADR and not only plan 14.5–14.7.
