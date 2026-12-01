@@ -96,6 +96,12 @@ jobs:
       - name: Upgrade from v0.6.0 with demo data
         run: tools/check.sh upgrade
 
+      # "Load demo data" broke on 1 December 2026 only because the calendar moved on. T001 and every data-quality check
+      # must pass with the database clock at today + 1, 7, 30, 60 and 90 days and on the key dates up to the defence
+      # (STAGE_7_PLAN 12.1, tools/demo_dates.sh).
+      - name: Demo dataset on other dates
+        run: tools/check.sh demo-dates
+
       - name: Upload the upgrade fingerprints
         if: failure()
         uses: actions/upload-artifact@v7
@@ -115,6 +121,29 @@ jobs:
   # The three coverage figures in one job summary: business logic (unit, gated), all code (unit) and all code (unit +
   # integration), the last two as reports.
   # Not a required check; it only reads the two jobs' Cobertura files.
+  demo-dates:
+    name: Demo dataset at full size on key dates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # "Load demo data" loads T001 at 2,000 SKUs, the size that is demonstrated; on 1 December 2026 that size failed on
+    # 3 January 2027 (the pre-defence) while 300 SKUs passed, because the size changes the generated data. The integration
+    # job checks 300 SKUs on eight dates; this job checks the demonstrated size on the key dates. It runs in parallel with
+    # the integration job and only builds the MigrationRunner, so it adds no wait to a PR (STAGE_7_PLAN 12.1 and 14.18).
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Demo dataset at 2,000 SKUs on today, 2 and 3 January and 16 February 2027
+        env:
+          DATES: "+0d @2027-01-02 @2027-01-03 @2027-02-16"
+        run: tools/demo_dates.sh 2000
+
   coverage:
     name: Coverage report
     needs: [build, integration]
