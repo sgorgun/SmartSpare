@@ -199,6 +199,9 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Fixed
 
+- A drafted service order lists its kit lines in part order and its works in service-work order
+  (`fleet.create_service_order_draft`, `fleet/0024`); before, the order followed the query plan and could change
+  between databases with the same data.
 - The end-to-end suite failed with "Too many attempts" when it ran fast: its browsers sign in about 14 times from one
   loopback address, over the sign-in limit of 10 a minute per IP. The limit is now the setting `Bff:LoginRateLimit`
   (production default unchanged: 10 a minute), and the end-to-end host raises it.
