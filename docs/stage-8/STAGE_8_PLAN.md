@@ -1,6 +1,6 @@
 # SmartSpare — Stage 8 Plan: Demand Forecasting and Recommendations
 
-Status: **proposed** (1 December 2026), for the product owner's review. Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
+Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
@@ -589,3 +589,10 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | Q5 | T001 loses its synthetic ML outputs (model versions, benchmarks, forecasts, recommendations, decisions). | **Yes:** the demo gets them from the real pipeline after loading, and the decisions through the real decision function. The demo then shows only what the system computes. |
 | Q6 | NFR02 scope and hardware. | The run (inference to recommendations) is ≤ 60 s at 20,000; training is separate. 2,000 is measured in CI and 20,000 by a manual CI job now; it is measured again on Azure Container Apps in stage 10 in place of the BA's B2s. |
 | Q7 | Purchase answer as one event `PurchaseRequestAnswered` instead of two, to stay within the broker budget (42 of 45). | **Yes;** MODULE_MAPPING 3.4 is updated in 8b. |
+
+### 14.1 Plan approval (product owner, 1 December 2026)
+
+Q1–Q7 are **approved as proposed**; 8a (#330) is merged and 8b starts. Recorded in [ADR 0034](../adr/0034-forecasting-pipeline.md) and the [ADR 0008](../adr/0008-mlnet-demand-forecasting.md) amendment (8b). On approval:
+- one issue per PR in milestone v0.8.0: 8b #331, 8c1 #332, 8c2 #333, 8d #104, 8e #334, 8f #305, 8g1 #335, 8g2 #336, 8h #306, 8i #14, 8j #337, 8k #338, 8l #339, 8m #340, 8n #341;
+- `future`: re-measuring the demand key at 100,000 parts or 5,000 links (#342), publishing the computed safety stock to Inventory (#343);
+- the stage 8 cron jobs and the NFR02 measurement in Azure are noted on #85.

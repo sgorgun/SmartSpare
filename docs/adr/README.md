@@ -9,7 +9,7 @@
 | [0005](0005-own-handlers-instead-of-mediatr.md) | Own handlers instead of MediatR | Accepted |
 | [0006](0006-frontend-blazor-wasm-mudblazor-bff.md) | Frontend: Blazor WebAssembly, MudBlazor and BFF | Accepted, amended by 0015, 0016 |
 | [0007](0007-dotnet-10-lts.md) | .NET 10 LTS as the platform | Accepted |
-| [0008](0008-mlnet-demand-forecasting.md) | ML.NET for demand forecasting | Accepted |
+| [0008](0008-mlnet-demand-forecasting.md) | ML.NET for demand forecasting | Accepted; amended by 0034 (SSA dropped, method per series by backtest) |
 | [0009](0009-azure-hosting-and-delivery.md) | Azure hosting and delivery | Accepted, amended by 0015, 0017, 0018, 0020, 0022 |
 | [0010](0010-english-only-repository.md) | English-only repository | Accepted |
 | [0011](0011-database-ownership-per-module.md) | Database ownership per module | Accepted |
@@ -35,6 +35,7 @@
 | [0031](0031-goods-receipt-as-a-final-document.md) | Goods receipt as a final document: one SECURITY DEFINER write path, no over-receipt, no receipt against an unreleased order, corrections by stock adjustment, one movement per receipt line | Accepted; stage 7 (PRs 7q1, 7q2) |
 | [0032](0032-demo-refresh.md) | Demo refresh: rebuild the demo data with today as "today", never shift dates in append-only data; only the owner may truncate, under the demo mark; broker queues purged; stable ids and codes | Accepted; stage 7 (demo refresh PR) |
 | [0033](0033-named-customers-with-masking.md) | Named customers with masking: an individual's name is personal data, shown only with `Fleet.Customer.ViewPersonalData`, masked everywhere it leaves, kept out of audit and events, anonymised on request; supersedes BA 2.8 "pseudonymised ids only" for customers | Accepted; records the stage 7 decision (PRs 7l1b, 7l2b) |
+| [0034](0034-forecasting-pipeline.md) | Forecasting pipeline: inputs as event-fed copies and a planning snapshot per run, baselines and one global ML.NET model, the method per series by rolling-origin backtest, RMSSE/MASE/bias, additive maintenance demand, safety stock and reorder point, the NFR08 decomposition, brand-scoped decisions as events | Accepted; stage 8 (PRs 8c–8i) |
 
 New ADRs use the next free number and the same Context / Decision / Consequences format.
 
