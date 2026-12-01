@@ -313,6 +313,8 @@ docs/
   adr/                                  architecture decision records
   database/DATABASE_DESIGN.md           database design + requirements compliance matrix
   architecture/MODULE_INTEGRATION.md     module context and event flows (rights, purchase order to receipt, catalogues)
+  requirements/REQUIREMENTS.md          BA and stage 7 requirements, with the decisions that changed them
+  requirements/TRACEABILITY.md          requirement → code → test, kept true by TraceabilityTests
   database/MODULE_MAPPING.md            ownership of every database object per module, events and copies
   database/DATA_DICTIONARY.md           data dictionary (generated from the catalogue)
   database/diagrams/                    logical schema (colour-coded), data flow
