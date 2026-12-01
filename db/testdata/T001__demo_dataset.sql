@@ -47,7 +47,7 @@ INSERT INTO iam.position (code, name, description) VALUES
     ('ACCOUNTANT',       'Accountant',       'Books supplier invoices; no SmartSpare roles.'),
     ('WORKSHOP_FOREMAN', 'Workshop foreman', 'Leads the workshop at a hub and services machines.');
 INSERT INTO iam.position_role (position_id, role_id)
-SELECT p.id, r.id FROM iam.position p, iam.role r WHERE p.code = 'WORKSHOP_FOREMAN' AND r.code = 'SERVICE_ENGINEER';
+SELECT p.id, r.id FROM iam.position p, iam.role r WHERE p.code = 'WORKSHOP_FOREMAN' AND r.code = 'SERVICE_ENGINEER' ORDER BY 1, 2;
 
 INSERT INTO iam.employee (id, code, full_name, email, phone, position_id, hired_on)
 SELECT e.id::uuid, e.code, e.fn, e.email, e.ph, p.id, e.hired::date
@@ -76,7 +76,7 @@ FROM (VALUES
  ('00000000-0000-4000-8000-000000000107','E0107','Arūnas Butkus',NULL,'+370 612 10107','WORKSHOP_FOREMAN','2011-03-21'),
  ('00000000-0000-4000-8000-000000000108','E0108','Rimantė Kavaliauskaitė','rimante.kavaliauskaite@dealer.example',NULL,'ACCOUNTANT','2021-10-11')
 ) AS e (id, code, fn, email, ph, position, hired)
-JOIN iam.position p ON p.code = e.position;
+JOIN iam.position p ON p.code = e.position ORDER BY 1, 2, 3, 4, 5, 6, 7;
 
 INSERT INTO iam.app_user (id, employee_id, user_name, password_hash, is_active)
 SELECT u.id::uuid, u.id::uuid, u.un,
@@ -100,7 +100,7 @@ FROM (VALUES
  ('00000000-0000-4000-8000-000000000011','admin.smartspare','SmartSpare Administrator',NULL,NULL,true),
  ('00000000-0000-4000-8000-000000000012','paulius.urbonas','Paulius Urbonas','+370 612 10012','KNS',true),
  ('00000000-0000-4000-8000-000000000013','superadmin.smartspare','SmartSpare Superadministrator',NULL,NULL,true)
-) AS u (id, un, fn, ph, wh, act);
+) AS u (id, un, fn, ph, wh, act) ORDER BY 1, 3;
 
 -- Responsible employees (ADR 0026): who manages which brand and who keeps or is based at which hub. They give the
 -- demo users their brand scope and hubs; the rest are assignments without rights. Identity's
@@ -112,7 +112,7 @@ FROM (VALUES ('00000000-0000-4000-8000-000000000001','CLAAS','BRAND_MANAGER'), (
              ('00000000-0000-4000-8000-000000000003','FENDT','BRAND_MANAGER'), ('00000000-0000-4000-8000-000000000003','MF','BRAND_MANAGER'),
              ('00000000-0000-4000-8000-000000000003','CASE','BRAND_MANAGER'), ('00000000-0000-4000-8000-000000000003','NH','BRAND_MANAGER'),
              ('00000000-0000-4000-8000-000000000106','JD','PRODUCT_SPECIALIST')) AS x (emp, brand, role)
-JOIN catalog.brand b ON b.code = x.brand;
+JOIN catalog.brand b ON b.code = x.brand ORDER BY 1, 2, 4;
 
 INSERT INTO inventory.warehouse_responsible (warehouse_id, employee_id, record_kind, assignment_role)
 SELECT w.id, x.emp::uuid, 'warehouse', x.role
@@ -121,16 +121,16 @@ FROM (VALUES ('00000000-0000-4000-8000-000000000004','PNV','SERVICE_BASE'), ('00
              ('00000000-0000-4000-8000-000000000008','VLN','KEEPER'), ('00000000-0000-4000-8000-000000000104','UTN','KEEPER'),
              ('00000000-0000-4000-8000-000000000105','MRJ','KEEPER'), ('00000000-0000-4000-8000-000000000102','KNS','HUB_MANAGER'),
              ('00000000-0000-4000-8000-000000000107','SIA','SERVICE_BASE')) AS x (emp, hub, role)
-JOIN inventory.warehouse w ON w.code = x.hub;
+JOIN inventory.warehouse w ON w.code = x.hub ORDER BY 1, 2, 4;
 
 INSERT INTO iam.employee_responsibility (record_kind, record_id, employee_id, assignment_role)
 SELECT 'brand', r.brand_id, r.employee_id, r.assignment_role
 FROM catalog.brand_responsible r JOIN ref.assignment_role ar ON ar.record_kind = 'brand' AND ar.code = r.assignment_role AND ar.grants_scope
 UNION ALL
 SELECT 'warehouse', r.warehouse_id, r.employee_id, r.assignment_role
-FROM inventory.warehouse_responsible r JOIN ref.assignment_role ar ON ar.record_kind = 'warehouse' AND ar.code = r.assignment_role AND ar.grants_scope;
+FROM inventory.warehouse_responsible r JOIN ref.assignment_role ar ON ar.record_kind = 'warehouse' AND ar.code = r.assignment_role AND ar.grants_scope ORDER BY 2, 3, 4;
 INSERT INTO iam.responsibility_source (record_kind, record_id, source_occurred_at)
-SELECT DISTINCT record_kind, record_id, now() FROM iam.employee_responsibility;
+SELECT DISTINCT record_kind, record_id, now() FROM iam.employee_responsibility ORDER BY 1, 2, 3;
 
 -- ---------------------------------------------------------------------------
 -- 2. Suppliers
@@ -188,7 +188,7 @@ FROM (SELECT g,
              (ARRAY['standard','heavy duty','series A','series B','premium','kit'])[1 + floor(random() * 6)::int] AS variant,
              random() AS r_weight, random() AS r_cost
       FROM generate_series(1, :parts) AS g ORDER BY g) x
-JOIN tmp_leaf c ON c.rn = x.leaf_rn;
+JOIN tmp_leaf c ON c.rn = x.leaf_rn ORDER BY 1, 2;
 
 -- Named parts for the BA scenarios (UC01: straw chopper blade CP-4821; UC02: Lexion 500 h kit)
 -- and standard service-kit parts for every tractor/combine brand.
@@ -227,7 +227,7 @@ FROM (VALUES
   ('NH','91000003','Hydraulic filter CR/T7',                    'HYD_FILTER','PCS','1.300','77.40'),
   ('NH','91000004','Engine oil 15W-40 CNH',                     'ENGINE_OIL','L','0.900','6.70'),
   ('NH','91000005','Transmission oil CNH',                      'TRANS_OIL','L','0.900','7.00')
-) AS t (b, oem, d, c, u, w, cost);
+) AS t (b, oem, d, c, u, w, cost) ORDER BY 1, 2, 3, 4, 5, 6, 7, 8, 9;
 
 UPDATE raw.import_batch SET total_rows = (SELECT count(*) FROM raw.part_catalog_row WHERE import_batch_id = :cat_batch) WHERE id = :cat_batch;
 SELECT status, message FROM staging.process_batch(:cat_batch);
@@ -240,30 +240,30 @@ SELECT bs.supplier_id, p.id, p.oem_part_number,
        bs.lead + (p.id % 15)::int, true
 FROM catalog.part p
 JOIN ref.unit_of_measure u ON u.id = p.uom_id
-JOIN tmp_brand_supplier bs ON bs.brand_id = p.brand_id;
+JOIN tmp_brand_supplier bs ON bs.brand_id = p.brand_id ORDER BY 1, 2, 3, 4, 5, 6, 7;
 
 INSERT INTO procurement.supplier_part (supplier_id, part_id, supplier_part_number, moq, pack_size, lead_time_days, is_preferred)
 SELECT s.id, p.id, 'BAP-' || p.id, CASE WHEN u.code = 'L' THEN 200 ELSE 5 END, CASE WHEN u.code = 'L' THEN 20 ELSE 5 END, 7 + (p.id % 7)::int, false
 FROM catalog.part p
 JOIN ref.unit_of_measure u ON u.id = p.uom_id
 CROSS JOIN procurement.supplier s
-WHERE s.code = 'BALTIC-AP' AND p.id % 10 < 3;
+WHERE s.code = 'BALTIC-AP' AND p.id % 10 < 3 ORDER BY 1, 2, 3, 4, 5, 6, 7;
 
 -- Price history (ADR 0030: append-only rows, the price at a date is the latest valid_from on or before it), in EUR:
 -- +5 % from 1 January.
 INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
 SELECT sp.id, :'hist_start'::date, round(p.unit_cost * CASE WHEN sp.is_preferred THEN 0.95 ELSE 0.85 END, 2), 'EUR'
-FROM procurement.supplier_part sp JOIN catalog.part p ON p.id = sp.part_id;
+FROM procurement.supplier_part sp JOIN catalog.part p ON p.id = sp.part_id ORDER BY 1, 2, 3;
 INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
 SELECT sp.id, date_trunc('year', current_date)::date, round(p.unit_cost * CASE WHEN sp.is_preferred THEN 1.00 ELSE 0.90 END, 2), 'EUR'
-FROM procurement.supplier_part sp JOIN catalog.part p ON p.id = sp.part_id;
+FROM procurement.supplier_part sp JOIN catalog.part p ON p.id = sp.part_id ORDER BY 1, 2, 3;
 
 -- Analogue link for a "new" SKU without history (US15): RE900001 supersedes an older JD oil filter (ADR 0027).
 INSERT INTO catalog.part_analogue (link_type, part_id, analogue_part_id, scaling_factor)
 SELECT 'supersedes', (SELECT id FROM catalog.part WHERE oem_part_number = 'RE900001'),
        (SELECT min(p.id) FROM catalog.part p JOIN ref.part_category c ON c.id = p.category_id
         WHERE c.code = 'OIL_FILTER' AND p.brand_id = (SELECT id FROM catalog.brand WHERE code = 'JD') AND p.oem_part_number <> 'RE900001'),
-       1.200;
+       1.200 ORDER BY 2;
 
 -- ---------------------------------------------------------------------------
 -- 4. Stocking policy per hub (warehouse_part) and demand model per series
@@ -316,7 +316,7 @@ JOIN inventory.warehouse w ON w.id = d.warehouse_id
 JOIN catalog.part p ON p.id = d.part_id
 JOIN catalog.brand b ON b.id = p.brand_id
 WHERE d.occ < 1 - exp(-d.lambda * d.seasonal_weight)
-  AND NOT (d.dead AND d.wk >= :'go_live'::date - 365);
+  AND NOT (d.dead AND d.wk >= :'go_live'::date - 365) ORDER BY 1, 2;
 
 UPDATE raw.import_batch SET total_rows = (SELECT count(*) FROM raw.demand_history_row WHERE import_batch_id = :hist_batch) WHERE id = :hist_batch;
 SELECT status, message FROM staging.process_batch(:hist_batch);
@@ -341,7 +341,7 @@ FROM (
         (7, '2099-01-01', 'KNS', 'JD', 'RE900002', '1'),   (8, '2025-03-04', 'MRJ', 'ZZ', 'RE900002', '1'),
         (9, '',           'KNS', 'JD', 'RE900002', '1'),   (10,'2025-03-05', 'KNS', 'JD', 'RE900003', '1e9')
     ) AS bad (n, d, wc, bc, oem, q)
-) x;
+) x ORDER BY 1, 2;
 UPDATE raw.import_batch SET total_rows = (SELECT count(*) FROM raw.demand_history_row WHERE import_batch_id = :corr_batch) WHERE id = :corr_batch;
 SELECT status, message FROM staging.process_batch(:corr_batch);
 
@@ -392,7 +392,7 @@ SELECT (:'go_live'::date + time '07:00') AT TIME ZONE 'Europe/Vilnius', w.id, p.
 FROM inventory.warehouse w CROSS JOIN catalog.part p
 LEFT JOIN inventory.stock_balance b ON b.warehouse_id = w.id AND b.part_id = p.id
 WHERE p.oem_part_number = 'CP-4821'
-  AND CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END > coalesce(b.on_hand_qty, 0);
+  AND CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END > coalesce(b.on_hand_qty, 0) ORDER BY 1, 2, 3, 5, 6, 8;
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note, adjustment_reason_id)
 SELECT (:'go_live'::date + time '07:00') AT TIME ZONE 'Europe/Vilnius', w.id, p.id, 'ADJUSTMENT_OUT',
        b.on_hand_qty - CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END, p.unit_cost, 'UC01 scenario stock count',
@@ -400,7 +400,7 @@ SELECT (:'go_live'::date + time '07:00') AT TIME ZONE 'Europe/Vilnius', w.id, p.
 FROM inventory.warehouse w CROSS JOIN catalog.part p
 JOIN inventory.stock_balance b ON b.warehouse_id = w.id AND b.part_id = p.id
 WHERE p.oem_part_number = 'CP-4821'
-  AND CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END < b.on_hand_qty;
+  AND CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END < b.on_hand_qty ORDER BY 1, 2, 3, 5, 6, 8;
 
 -- Service-kit parts are well stocked at every hub.
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note, adjustment_reason_id)
@@ -408,7 +408,7 @@ SELECT (:'go_live'::date + time '07:30') AT TIME ZONE 'Europe/Vilnius', wp.wareh
        CASE WHEN u.code = 'L' THEN 400 ELSE 12 END, p.unit_cost, 'Service kit stock build-up', (SELECT id FROM inventory.adjustment_reason WHERE code = 'COUNT_CORRECTION')
 FROM catalog.part p JOIN ref.unit_of_measure u ON u.id = p.uom_id
 JOIN inventory.warehouse_part wp ON wp.part_id = p.id
-WHERE p.oem_part_number ~ '^(00115345|0006673220|000197|RE9000|F9000|V9000000|9000000|9100000)';
+WHERE p.oem_part_number ~ '^(00115345|0006673220|000197|RE9000|F9000|V9000000|9000000|9100000)' ORDER BY 1, 2, 3, 5, 6, 8;
 
 -- Live counter sales after go-live (never more than the opening stock of a series).
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, external_doc_ref, created_by)
@@ -462,7 +462,7 @@ FROM (VALUES ('CLAAS','COMBINE','Lexion 8700','CL-LEX-8700'), ('CLAAS','COMBINE'
              ('MF','TRACTOR','8S.265','MF-8S-265'), ('MF','TRACTOR','7S.180','MF-7S-180'),
              ('CASE','TRACTOR','Magnum 340','CASE-MAGNUM-340'), ('NH','COMBINE','CR8.90','NH-CR8-90'), ('NH','TRACTOR','T7.270','NH-T7-270'),
              ('LEMKEN','PLOUGH','Juwel 8','LE-JUWEL-8'), ('VAD','SEEDER','Rapid A 600J','VAD-RAPID-A600J')) AS m (brand, mtype, model, code)
-JOIN catalog.brand b ON b.code = m.brand JOIN ref.machine_type t ON t.code = m.mtype;
+JOIN catalog.brand b ON b.code = m.brand JOIN ref.machine_type t ON t.code = m.mtype ORDER BY 1, 2, 3, 4;
 
 -- OEM intervals differ by brand (finding F5, Appendix C.9)
 -- Calendar intervals (STAGE_6_PLAN F3): engine service yearly, transmission service every two years, whichever comes first.
@@ -474,7 +474,7 @@ JOIN ref.machine_type t ON t.id = mm.machine_type_id AND t.code IN ('TRACTOR', '
 CROSS JOIN LATERAL (VALUES
     (CASE b.code WHEN 'FENDT' THEN 750 WHEN 'CASE' THEN 600 WHEN 'NH' THEN 600 ELSE 500 END, 'Engine service'),
     (CASE b.code WHEN 'FENDT' THEN 1800 WHEN 'CASE' THEN 1200 WHEN 'NH' THEN 1200 ELSE 1500 END, 'Transmission & hydraulic service')
-) AS iv (h, label);
+) AS iv (h, label) ORDER BY 1, 2, 3, 4;
 
 -- Kits: engine service = oil filter + fuel filter + engine oil (+ UC02 parts for Lexion);
 --       transmission service = hydraulic filter x2 + transmission oil.
@@ -497,7 +497,7 @@ WHERE p.oem_part_number IN ('0011534571','0011534580','0011534592','0006673220',
                             '91000001','91000002','91000003','91000004','91000005')
   AND ((mp.name = 'Engine service' AND (c.code IN ('OIL_FILTER', 'FUEL_FILTER', 'ENGINE_OIL')
                                          OR (mm.model_name LIKE 'Lexion%' AND c.code IN ('HYD_FILTER', 'BELTS'))))
-    OR (mp.name LIKE 'Transmission%' AND c.code IN ('HYD_FILTER', 'TRANS_OIL')));
+    OR (mp.name LIKE 'Transmission%' AND c.code IN ('HYD_FILTER', 'TRANS_OIL'))) ORDER BY 1, 2, 3;
 
 -- The fleet gets its own random sequence: the steps above draw a number of random values that depends on the calendar
 -- (the weeks of the demand history) and on the number of SKUs, so without a new seed the generated fleet, and with it
@@ -520,7 +520,7 @@ FROM (SELECT g,
 CROSS JOIN LATERAL (SELECT x.yr) y (yr)
 JOIN (SELECT id, row_number() OVER (ORDER BY id) rn FROM fleet.machine_model) m ON m.rn = x.model_rn
 JOIN (SELECT id, region_warehouse_id, row_number() OVER (ORDER BY id) rn FROM fleet.customer) c ON c.rn = x.cust_rn
-JOIN ref.operating_condition oc ON oc.code = x.cond;
+JOIN ref.operating_condition oc ON oc.code = x.cond ORDER BY 1, 2, 3, 4, 5, 6, 7;
 
 -- Four readings per machine in the year before go-live (plausible increments).
 INSERT INTO fleet.engine_hours_reading (machine_id, reading_hours, read_at, source)
@@ -542,10 +542,10 @@ INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, h
 SELECT 'LX901PNV2026', mm.id, c.id, oc.id, w.id, 2025, DATE '2025-06-15'
 FROM fleet.machine_model mm, inventory.warehouse w, ref.operating_condition oc,
      LATERAL (SELECT id FROM fleet.customer WHERE region_warehouse_id = w.id ORDER BY id LIMIT 1) c
-WHERE mm.model_name = 'Lexion 8700' AND w.code = 'PNV' AND oc.code = 'NORMAL';
+WHERE mm.model_name = 'Lexion 8700' AND w.code = 'PNV' AND oc.code = 'NORMAL' ORDER BY 2, 3, 4, 5, 6, 7;
 INSERT INTO fleet.engine_hours_reading (machine_id, reading_hours, read_at, source)
 SELECT id, 440, ((:'go_live'::date - 20) + time '08:00') AT TIME ZONE 'Europe/Vilnius', 'service_visit'
-FROM fleet.machine WHERE vin = 'LX901PNV2026';
+FROM fleet.machine WHERE vin = 'LX901PNV2026' ORDER BY 1, 2, 3;
 
 -- ---------------------------------------------------------------------------
 -- 8. Live operations after go-live, executed through the business functions
@@ -658,7 +658,7 @@ INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, h
 SELECT 'JD6R150VLN2019OVD', mm.id, c.id, oc.id, w.id, 2019, DATE '2019-04-01'
 FROM fleet.machine_model mm, inventory.warehouse w, ref.operating_condition oc,
      LATERAL (SELECT id FROM fleet.customer WHERE region_warehouse_id = w.id ORDER BY id LIMIT 1) c
-WHERE mm.model_name = '6R 150' AND w.code = 'VLN' AND oc.code = 'NORMAL';
+WHERE mm.model_name = '6R 150' AND w.code = 'VLN' AND oc.code = 'NORMAL' ORDER BY 2, 3, 4, 5, 6, 7;
 -- Due in a few hours: three Fendt 724 Vario of one Klaipėda farm, commissioned ten months ago and 8 h before their first
 -- 750 h engine service (due by hours: the yearly calendar interval ends about six weeks later). FT724KLP2024DEMO is the
 -- one of the demo walkthrough; the end-to-end scenario (6l) uses one per viewport, as each run services its machine.
@@ -777,7 +777,7 @@ SELECT so.id, pw.service_work_id, w.norm_hours
 FROM fleet.service_order so
 JOIN fleet.maintenance_plan_work pw ON pw.maintenance_plan_id = so.maintenance_plan_id
 JOIN fleet.service_work w ON w.id = pw.service_work_id
-WHERE NOT EXISTS (SELECT 1 FROM fleet.service_order_work ow WHERE ow.service_order_id = so.id);
+WHERE NOT EXISTS (SELECT 1 FROM fleet.service_order_work ow WHERE ow.service_order_id = so.id) ORDER BY 1, 2, 3;
 
 -- The Fleet screens need every state: fail the load rather than demo an empty tab.
 DO $$
@@ -829,7 +829,7 @@ INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantit
 SELECT :po_big, p.id, sp.moq * CASE WHEN u.code = 'L' THEN 10 ELSE 30 END
 FROM catalog.part p JOIN procurement.supplier_part sp ON sp.part_id = p.id AND sp.is_preferred
 JOIN ref.unit_of_measure u ON u.id = p.uom_id
-WHERE p.oem_part_number IN ('RE900001', 'RE900002', 'RE900003', 'RE900004');
+WHERE p.oem_part_number IN ('RE900001', 'RE900002', 'RE900003', 'RE900004') ORDER BY 1, 2, 3;
 SELECT procurement.submit_purchase_order(:po_big);
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000010');   -- Vida (sponsor) approves > EUR 5,000
 SELECT procurement.approve_purchase_order(:po_big);
@@ -857,10 +857,10 @@ GROUP BY gr.id;
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000003');
 INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
 SELECT s.id, w.id, '00000000-0000-4000-8000-000000000003' FROM procurement.supplier s, inventory.warehouse w
-WHERE s.code = 'AGCO-PD' AND w.code = 'KNS' RETURNING id AS po_small \gset
+WHERE s.code = 'AGCO-PD' AND w.code = 'KNS' ORDER BY 1, 2 RETURNING id AS po_small \gset
 INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity)
 SELECT :po_small, p.id, sp.moq FROM catalog.part p JOIN procurement.supplier_part sp ON sp.part_id = p.id AND sp.is_preferred
-WHERE p.oem_part_number IN ('V900000001', 'F900001.010');
+WHERE p.oem_part_number IN ('V900000001', 'F900001.010') ORDER BY 1, 2, 3;
 SELECT procurement.submit_purchase_order(:po_small);
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
 SELECT procurement.post_goods_receipt(po.supplier_id, po.warehouse_id, NULL,
@@ -881,7 +881,7 @@ INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, is_urgent, ur
 SELECT s.id, w.id, true, 'Urgent Harvest Dispatch: Lexion breakdown, customer CUST-000017', '00000000-0000-4000-8000-000000000001'
 FROM procurement.supplier s, inventory.warehouse w WHERE s.code = 'CLAAS-PL' AND w.code = 'PNV' RETURNING id AS po_urgent \gset
 INSERT INTO procurement.purchase_order_line (purchase_order_id, part_id, quantity)
-SELECT :po_urgent, p.id, 2 FROM catalog.part p WHERE p.oem_part_number = '0006673220';
+SELECT :po_urgent, p.id, 2 FROM catalog.part p WHERE p.oem_part_number = '0006673220' ORDER BY 1, 2, 3;
 SELECT procurement.submit_purchase_order(:po_urgent);
 
 -- ---------------------------------------------------------------------------
@@ -901,7 +901,7 @@ FROM (VALUES ('zero', 0.93, 0.77), ('ma3', 0.74, 1.21), ('ses', 0.69, 1.18), ('c
              ('sba', 0.77, 1.24), ('fasttree', 0.60, 1.10)) AS m (method, rmsse, mase)
 CROSS JOIN (SELECT demand_class_code AS code, count(*)::int AS n,
                    CASE demand_class_code WHEN 'LUMPY' THEN 1.15 WHEN 'SMOOTH' THEN 0.80 WHEN 'ERRATIC' THEN 1.05 ELSE 1.0 END AS f
-            FROM mart.mv_demand_profile GROUP BY demand_class_code) c;
+            FROM mart.mv_demand_profile GROUP BY demand_class_code) c ORDER BY 1, 2, 3, 4, 5, 6;
 UPDATE forecast.ml_model_version SET status = 'candidate', rmsse = 0.6050, mase = 1.1100, mae = 0.4120, rmse = 0.9310, trained_at = now() - interval '6 days'
 WHERE id = :m10;
 SELECT forecast.promote_model(:m10) AS v10_promoted;              -- >= 10 % better than SES -> active
@@ -915,7 +915,7 @@ RETURNING id AS m11 \gset
 INSERT INTO forecast.benchmark_result (model_version_id, method, demand_class_code, series_count, rmsse, mase)
 SELECT :m11, method, demand_class_code, series_count,
        CASE WHEN method = 'fasttree' THEN round(rmsse * 1.10, 4) ELSE rmsse END, mase
-FROM forecast.benchmark_result WHERE model_version_id = :m10;
+FROM forecast.benchmark_result WHERE model_version_id = :m10 ORDER BY 1, 2, 3, 4, 5, 6;
 UPDATE forecast.ml_model_version SET status = 'candidate', rmsse = 0.6600, mase = 1.1500, trained_at = now() - interval '1 day' WHERE id = :m11;
 SELECT forecast.promote_model(:m11) AS v11_promoted;              -- only ~4 % better -> rejected, v1.0 stays active
 
@@ -945,7 +945,7 @@ INSERT INTO forecast.demand_forecast (forecast_run_id, warehouse_id, part_id, we
 SELECT :run_now, w.id, p.id, (r.first_week + 7 * h)::date, 0.5
 FROM forecast.forecast_run r, inventory.warehouse w, catalog.part p, generate_series(0, 7) h
 WHERE r.id = :run_now AND w.code = 'PNV' AND p.oem_part_number = 'CP-4821'
-ON CONFLICT (forecast_run_id, warehouse_id, part_id, week_start) DO UPDATE SET forecast_qty = EXCLUDED.forecast_qty;
+ ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (forecast_run_id, warehouse_id, part_id, week_start) DO UPDATE SET forecast_qty = EXCLUDED.forecast_qty;
 
 -- ---------------------------------------------------------------------------
 -- 12. Recommendations (simplified SQL version of the C# rebalancing engine)
@@ -1050,21 +1050,22 @@ END $$;
 -- UC01 step 11 + US11: Eglė dispatches from Klaipėda, Lukas receives in Panevėžys.
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000006');
 SELECT inventory.dispatch_transfer(t.id) FROM inventory.transfer_order t
-JOIN inventory.warehouse w ON w.id = t.from_warehouse_id WHERE w.code = 'KLP' AND t.status = 'approved';
+JOIN inventory.warehouse w ON w.id = t.from_warehouse_id WHERE w.code = 'KLP' AND t.status = 'approved' ORDER BY t.id;
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000007');
 SELECT inventory.receive_transfer(t.id) FROM inventory.transfer_order t
-JOIN inventory.warehouse w ON w.id = t.to_warehouse_id WHERE w.code = 'PNV' AND t.status = 'dispatched';
+JOIN inventory.warehouse w ON w.id = t.to_warehouse_id WHERE w.code = 'PNV' AND t.status = 'dispatched' ORDER BY t.id;
 -- Admin dispatches a few other approved transfers (they stay "in transit").
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
-SELECT inventory.dispatch_transfer(t.id) FROM inventory.transfer_order t WHERE t.status = 'approved' AND t.id % 2 = 0;
+SELECT inventory.dispatch_transfer(t.id) FROM inventory.transfer_order t WHERE t.status = 'approved' AND t.id % 2 = 0 ORDER BY t.id;
 
 -- Consolidated draft POs from purchase recommendations: submit and approve some.
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000009');
 SELECT procurement.submit_purchase_order(po.id) FROM procurement.purchase_order po
-WHERE po.status = 'draft' AND po.id % 2 = 1 AND EXISTS (SELECT 1 FROM procurement.purchase_order_line l WHERE l.purchase_order_id = po.id);
+WHERE po.status = 'draft' AND po.id % 2 = 1 AND EXISTS (SELECT 1 FROM procurement.purchase_order_line l WHERE l.purchase_order_id = po.id)
+ORDER BY po.id;
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000010');
 SELECT procurement.approve_purchase_order(po.id) FROM procurement.purchase_order po
-WHERE po.status = 'pending_approval' AND NOT po.is_urgent AND po.id % 3 <> 0;
+WHERE po.status = 'pending_approval' AND NOT po.is_urgent AND po.id % 3 <> 0 ORDER BY po.id;
 
 -- GDPR: the former employee is anonymised by the administrator.
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
@@ -1074,7 +1075,7 @@ SELECT iam.anonymise_employee('00000000-0000-4000-8000-000000000012');
 -- were written by SQL, so no event exists for them.
 INSERT INTO fleet.part_snapshot (part_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at)
 SELECT p.id, b.code, p.oem_part_number, p.description, u.code, NOT p.is_archived, now()
-FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id JOIN ref.unit_of_measure u ON u.id = p.uom_id;
+FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id JOIN ref.unit_of_measure u ON u.id = p.uom_id ORDER BY 1, 2, 3, 4, 5, 6, 7;
 
 -- Part manufacturers (STAGE_7_PLAN 3.1, PR 7h3): three makers; the oil filters of John Deere are made by MANN+HUMMEL.
 INSERT INTO catalog.manufacturer (code, name, country_code, website) VALUES
@@ -1088,17 +1089,17 @@ UPDATE catalog.part SET manufacturer_id = (SELECT id FROM catalog.manufacturer W
 -- Fleet's and Identity's copies of the brands (STAGE_7_PLAN 3.2), as if inventory.brand-catalog-publish had run; dated
 -- at the epoch, so any real BrandCatalogChanged is newer.
 INSERT INTO fleet.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
-SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
+SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ORDER BY 1, 2, 3, 4 ON CONFLICT (brand_id) DO NOTHING;
 INSERT INTO iam.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
-SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
+SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ORDER BY 1, 2, 3, 4 ON CONFLICT (brand_id) DO NOTHING;
 -- Procurement's brand copy (#53): the brand scope of purchase orders compares brand ids.
 INSERT INTO procurement.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
-SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
+SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ORDER BY 1, 2, 3, 4 ON CONFLICT (brand_id) DO NOTHING;
 -- Procurement's part copy (PR 7o2), as if inventory.part-catalog-publish had run: without it every order line has no
 -- brand (-1), so the brand scope of purchase orders refused every brand manager and the #53 assertions held vacuously.
 INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at)
 SELECT p.id, b.code, p.oem_part_number, p.description, NOT p.is_archived, 'epoch'
-FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id ON CONFLICT (part_id) DO NOTHING;
+FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (part_id) DO NOTHING;
 
 -- Inventory's expected receipts (X13, PR 7p2), as if every PurchaseOrderReleased had been delivered: the purchase orders
 -- above were released by SQL, so their events never reached Inventory. Same function and revision as the consumer.
@@ -1107,7 +1108,8 @@ SELECT inventory.apply_purchase_order_released(now(), po.id, po.number, po.suppl
                                                array_agg(l.quantity - l.received_qty ORDER BY l.part_id))
 FROM procurement.purchase_order po JOIN procurement.purchase_order_line l ON l.purchase_order_id = po.id
 WHERE po.status IN ('approved', 'exported', 'partially_received')
-GROUP BY po.id;
+GROUP BY po.id
+ORDER BY po.id;
 
 -- Service works (STAGE_7_PLAN 3.5, PR 7m1): a pre-season inspection for any machine, and an engine oil change for every
 -- CLAAS machine with its standard kit from Fleet's part copy. The maintenance plans' works follow in 7m2.
@@ -1119,28 +1121,28 @@ SELECT w.id, s.part_id, k.quantity
 FROM fleet.service_work w
 JOIN (VALUES ('0011534571', 1::numeric), ('0001970050', 18::numeric)) AS k (oem, quantity) ON true
 JOIN fleet.part_snapshot s ON s.brand_code = 'CLAAS' AND s.oem_part_number = k.oem
-WHERE w.code = 'CL-ENG-OIL';
+WHERE w.code = 'CL-ENG-OIL' ORDER BY 1, 2, 3;
 
 -- Fleet's and Identity's copies of the warehouses and Inventory's projection of Fleet's hub references (ADR 0029), as if
 -- inventory.warehouse-catalog-publish and fleet.hub-reference-publish had run; dated at the epoch, so any real event is newer.
 INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
+SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (warehouse_id) DO NOTHING;
 INSERT INTO iam.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
+SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (warehouse_id) DO NOTHING;
 -- Procurement's copy too (PR 7o1a): purchase orders and receipts name their hub from it (found by the 7s layout check).
 INSERT INTO procurement.warehouse_snapshot (warehouse_id, code, name, is_archived, source_occurred_at)
-SELECT id, code, name, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
+SELECT id, code, name, is_archived, 'epoch' FROM inventory.warehouse ORDER BY 1, 2, 3, 4 ON CONFLICT (warehouse_id) DO NOTHING;
 INSERT INTO inventory.fleet_hub_reference (record_kind, record_id, warehouse_id, is_open, source_occurred_at)
 SELECT 'machine', id, home_warehouse_id, status = 'active', 'epoch'::timestamptz FROM fleet.machine
 UNION ALL
 SELECT 'service_order', id, warehouse_id, status IN ('draft', 'parts_reserved', 'in_progress'), 'epoch' FROM fleet.service_order
-ON CONFLICT (record_kind, record_id) DO NOTHING;
+ ORDER BY 2, 3, 4, 5 ON CONFLICT (record_kind, record_id) DO NOTHING;
 
 -- Inventory's employee copy (ADR 0029 amendment 2), as if identity.employee-publish had run after the anonymisation above.
 INSERT INTO inventory.employee_snapshot (employee_id, code, display_name, is_active, account_id, source_occurred_at)
 SELECT e.id, e.code, e.full_name, NOT e.is_archived AND e.anonymised_at IS NULL, u.id, 'epoch'
 FROM iam.employee e LEFT JOIN iam.app_user u ON u.employee_id = e.id
-ON CONFLICT (employee_id) DO NOTHING;
+ ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (employee_id) DO NOTHING;
 
 SELECT pg_temp.t001_act_as(NULL);
 CALL mart.refresh_all();
