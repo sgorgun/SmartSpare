@@ -15,13 +15,17 @@ internal static class ServiceOrderEvents
             actorId, draftedAt);
     }
 
-    /// <summary>The completed order with what is still to be issued per line.</summary>
-    public static ServiceOrderCompleted Completed(ServiceOrder order, Guid actorId, DateTimeOffset completedAt)
+    /// <summary>
+    /// The completed order with what is still to be issued per line, and the part of it the plan's kit prescribes
+    /// (<see cref="PlannedKitShare"/>), so Inventory can tell planned kits from repairs in its demand (ADR 0034 amendment).
+    /// </summary>
+    public static ServiceOrderCompleted Completed(ServiceOrder order, IReadOnlyDictionary<long, decimal> planKit, Guid actorId, DateTimeOffset completedAt)
     {
         ArgumentNullException.ThrowIfNull(order);
+        var planned = PlannedKitShare.OfOpenQuantities(order, planKit);
         return new ServiceOrderCompleted(
             order.Id, order.Number, order.WarehouseId,
-            [.. order.Lines.Where(l => l.QtyOpen > 0).OrderBy(l => l.PartId).Select(l => new ServiceOrderKitLine(l.Id, l.PartId, l.QtyOpen))],
+            [.. order.Lines.Where(l => l.QtyOpen > 0).OrderBy(l => l.PartId).Select(l => new ServiceOrderKitLine(l.Id, l.PartId, l.QtyOpen, planned[l.Id]))],
             actorId, completedAt);
     }
 

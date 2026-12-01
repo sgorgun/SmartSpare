@@ -21,6 +21,9 @@ public sealed class CompletionTests
     private static readonly Guid Engineer = Guid.Parse("00000000-0000-4000-8000-000000000004");
     private static readonly DateTimeOffset Now = new(2026, 11, 27, 9, 0, 0, TimeSpan.Zero);
 
+    /// <summary>The kit of plan 21: 20 of part 1002 and 1 of part 1001 (the draft below needs 30 of part 1002).</summary>
+    private static readonly IReadOnlyDictionary<long, decimal> PlanKit = new Dictionary<long, decimal> { [1002] = 20, [1001] = 1 };
+
     /// <summary>A draft with database ids: lines 71 (part 1002, 30) and 72 (part 1001, 1).</summary>
     private static ServiceOrder Draft()
     {
@@ -68,11 +71,12 @@ public sealed class CompletionTests
         var order = Draft();
         order.Complete(515, 512, Now);
 
-        var completed = ServiceOrderEvents.Completed(order, Engineer, Now);
+        var completed = ServiceOrderEvents.Completed(order, PlanKit, Engineer, Now);
 
         (completed.ServiceOrderId, completed.Number, completed.WarehouseId, completed.ActorId, completed.CompletedAt)
             .ShouldBe((9001L, "SO-2026-000412", (short)5, Engineer, Now));
-        completed.Lines.ShouldBe([new ServiceOrderKitLine(72, 1001, 1), new ServiceOrderKitLine(71, 1002, 30)]);
+        completed.Lines.ShouldBe([new ServiceOrderKitLine(72, 1001, 1, 1), new ServiceOrderKitLine(71, 1002, 30, 20)],
+            "the plan's kit prescribes 20 of part 1002, so the other 10 count as repair demand (ADR 0034 amendment)");
         completed.ShouldBeAssignableTo<IActedByUser>();
     }
 
@@ -81,7 +85,7 @@ public sealed class CompletionTests
     {
         var order = Draft();
         order.Complete(515, 512, Now);
-        var sent = ServiceOrderEvents.Completed(order, Engineer, Now) with { OccurredAt = Now };
+        var sent = ServiceOrderEvents.Completed(order, PlanKit, Engineer, Now) with { OccurredAt = Now };
 
         var message = IntegrationEventSerializer.ToOutboxMessage(sent);
         var received = IntegrationEventSerializer.Deserialize(message.Type, message.Payload).ShouldBeOfType<ServiceOrderCompleted>();

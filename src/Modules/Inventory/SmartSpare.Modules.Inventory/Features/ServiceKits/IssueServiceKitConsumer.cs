@@ -11,10 +11,11 @@ namespace SmartSpare.Modules.Inventory.Features.ServiceKits;
 /// posts ISSUE_SERVICE for the open quantities, the unreserved rest up to the available stock, then
 /// <see cref="ServiceKitIssued"/> with issued and shortfall per line to Fleet through the outbox. Runs as the user who
 /// completed the order (ADR 0024). Redelivery is skipped by the inbox; <c>inventory.issue_service_kit</c> is idempotent per
-/// line as well and releases a late hold of a line it issued before.
+/// line as well and releases a late hold of a line it issued before. The part of each line that the plan's kit prescribes
+/// is recorded first, so Forecasting's demand copy leaves planned kits out of the statistical series (ADR 0034 amendment).
 /// </summary>
 [IntegrationEventConsumer(Name)]
-internal sealed class IssueServiceKitConsumer(ServiceKitStore store, IUnitOfWork<InventoryDbContext> unitOfWork)
+internal sealed class IssueServiceKitConsumer(ServiceKitStore store, DemandWeekStore demand, IUnitOfWork<InventoryDbContext> unitOfWork)
     : IIntegrationEventConsumer<ServiceOrderCompleted>
 {
     public const string Name = "inventory.issue-service-kit";
@@ -22,6 +23,10 @@ internal sealed class IssueServiceKitConsumer(ServiceKitStore store, IUnitOfWork
     public async Task Handle(ServiceOrderCompleted integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
+
+        // The planned-kit share first (ADR 0034 amendment): the week's demand then splits this issue into planned kit and repair.
+        await demand.RecordPlannedKitAsync([.. integrationEvent.Lines.Select(l => (l.LineId, l.PlannedQuantity))], cancellationToken)
+            .ConfigureAwait(false);
         var issued = integrationEvent.Lines.Count == 0
             ? []
             : await store.IssueAsync(

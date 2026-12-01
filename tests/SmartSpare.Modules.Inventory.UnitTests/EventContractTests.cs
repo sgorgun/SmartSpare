@@ -1,6 +1,8 @@
 using System.Text.Json;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Modules.Inventory.Contracts;
+using SmartSpare.Modules.Inventory.Features.Demand;
+using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 
 namespace SmartSpare.Modules.Inventory;
 
@@ -15,7 +17,7 @@ public sealed class EventContractTests
     private static readonly Guid Planner = Guid.Parse("6f1c2a9e-3b7d-4c11-9a52-0d8e4b7f3a21");
 
     public static TheoryData<string> EventTypes =>
-        [nameof(TransferApproved), nameof(TransferCancelled), nameof(TransferRejected), nameof(PartCatalogChanged), nameof(ServiceKitReserved), nameof(ServiceKitReservationExpired)];
+        [nameof(TransferApproved), nameof(TransferCancelled), nameof(TransferRejected), nameof(PartCatalogChanged), nameof(ServiceKitReserved), nameof(ServiceKitReservationExpired), nameof(DemandWeekChanged)];
 
     [Fact]
     public void TransferApproved_round_trips_through_the_outbox_with_a_stable_shape()
@@ -99,6 +101,35 @@ public sealed class EventContractTests
         expired.ExpiredAt.ShouldBe(At);
         PropertyNames(json).ShouldBe(["id", "occurredAt", "lineIds", "expiredAt"], ignoreOrder: true);
         ServiceKitReservationExpired.MaxLines.ShouldBe(500);
+    }
+
+    [Fact]
+    public void DemandWeekChanged_round_trips_with_the_week_as_a_date_and_the_three_quantities()
+    {
+        var sent = new DemandWeekChanged(3, new DateOnly(2026, 11, 30), 7,
+            [new DemandWeekLine(1042, 4, 1, 2), new DemandWeekLine(1043, 0, 1, 0)])
+        { OccurredAt = At };
+
+        var (received, json) = RoundTrip(sent);
+
+        var week = received.ShouldBeOfType<DemandWeekChanged>();
+        (week with { Lines = sent.Lines }).ShouldBe(sent);
+        week.Lines.ShouldBe(sent.Lines);
+        PropertyNames(json).ShouldBe(["id", "occurredAt", "warehouseId", "weekStart", "revision", "lines"], ignoreOrder: true);
+        json.GetProperty("weekStart").GetString().ShouldBe("2026-11-30");
+        PropertyNames(json.GetProperty("lines")[0]).ShouldBe(["partId", "saleQty", "repairQty", "plannedKitQty"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void A_claimed_week_becomes_one_event_in_part_order_and_an_empty_week_clears_the_copy()
+    {
+        var week = new ClaimedDemandWeek(3, new DateOnly(2026, 11, 30), 7);
+
+        var changed = DemandWeekEvents.Event(week, [new DemandWeekRow(1043, 0, 1, 0), new DemandWeekRow(1042, 4, 1, 2)]);
+
+        (changed.WarehouseId, changed.WeekStart, changed.Revision).ShouldBe(((short)3, new DateOnly(2026, 11, 30), 7L));
+        changed.Lines.ShouldBe([new DemandWeekLine(1042, 4, 1, 2), new DemandWeekLine(1043, 0, 1, 0)]);
+        DemandWeekEvents.Event(week, []).Lines.ShouldBeEmpty("a week whose demand was all flagged exceptional is cleared in the copy");
     }
 
     [Theory]

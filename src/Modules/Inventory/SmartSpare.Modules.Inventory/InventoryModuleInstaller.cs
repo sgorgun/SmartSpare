@@ -40,6 +40,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         services.AddScoped<TransferFunctions>();
         services.AddScoped<ImportStore>();
         services.AddScoped<ServiceKitStore>();
+        services.AddScoped<DemandWeekStore>();
         services.AddScoped<Features.PartAnalogues.PartAnalogueCsv>();
         services.AddScoped<Features.WarehouseRoutes.WarehouseRouteCsv>();
         services.AddScoped<Infrastructure.Queries.EmployeeCopy>();
@@ -53,6 +54,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         services.AddHostedService(sp => sp.GetRequiredService<Infrastructure.Monitoring.ArchivedHubMonitor>());
         services.AddJob<ReservationExpiryJob>();
         services.AddJob<Features.Responsibilities.ResponsibilityPublishJob>();
+        services.AddJob<Features.Demand.DemandWeekPublishJob>();
         InventoryDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), InventoryDbContext.HistorySchema);
     }
 

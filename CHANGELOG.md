@@ -14,6 +14,11 @@ API changes an existing client must follow; each merge until the API expert revi
 
 None yet.
 
+### Added
+
+- Forecasting's weekly demand copy (stage 8, PR 8c1, ADR 0034): Inventory publishes the full demand of every hub × ISO week as `DemandWeekChanged` (job `inventory.demand-publish`, every 15 minutes; the first run fills the copy), split into sales, repairs and planned maintenance kits; Forecasting keeps `forecast.demand_week_copy`, newer revision wins. Flagged exceptional demand is left out.
+- `ServiceOrderKitLine.PlannedQuantity` (additive; older messages read as 0): the part of a completed service order line that the maintenance plan's kit prescribes, so planned kits stay out of the statistical series and repairs stay in (ADR 0034 amendment).
+
 ## [0.7.0] - 2026-12-01
 
 Stage 7: master data, employee-derived authorization and procurement ([STAGE_7_PLAN.md](docs/stage-7/STAGE_7_PLAN.md)).

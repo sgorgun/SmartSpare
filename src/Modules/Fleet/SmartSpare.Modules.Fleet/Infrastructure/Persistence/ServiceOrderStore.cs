@@ -30,6 +30,17 @@ internal sealed class ServiceOrderStore(FleetDbContext db)
         db.Set<MaintenancePlan>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == id && p.IsActive, cancellationToken);
 
     /// <summary>
+    /// The kit of a maintenance plan, quantity by part (empty for a repair order, <paramref name="planId"/> null); read whether
+    /// or not the plan is still active, because an order drafted from it keeps its kit.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<long, decimal>> PlanKitAsync(int? planId, CancellationToken cancellationToken) =>
+        planId is null
+            ? new Dictionary<long, decimal>()
+            : await db.Set<MaintenancePlanPart>().AsNoTracking().Where(p => p.MaintenancePlanId == planId)
+                .GroupBy(p => p.PartId).Select(g => new { PartId = g.Key, Quantity = g.Sum(p => p.Quantity) })
+                .ToDictionaryAsync(p => p.PartId, p => p.Quantity, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
     /// Whether Fleet's warehouse copy says the hub is archived (ADR 0029); a hub missing from the copy is not known to be
     /// archived. <c>trg_service_order_hub_not_archived</c> applies the same rule in the database.
     /// </summary>

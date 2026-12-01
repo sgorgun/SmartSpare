@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Npgsql;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Fleet;
+using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Host.IntegrationTests.Support;
 
 namespace SmartSpare.Host.IntegrationTests;
@@ -154,6 +155,94 @@ public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyn
 
         using var missing = await PostAsync("/api/v1/fleet/service-orders/999999999/complete", new CompleteServiceOrderRequest(440));
         missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// The double-counting rule end to end (ADR 0034 amendment, STAGE_8_PLAN 14.2): a planned order issues its kit (30 l of oil,
+    /// one filter) and a belt added during the service; a repair order issues one filter. After <c>inventory.demand-publish</c>,
+    /// Forecasting's copy has the kit as planned, the added belt and the repair's filter as repair demand, and no sale.
+    /// </summary>
+    [Fact]
+    public async Task Planned_kits_stay_out_of_the_forecasting_series_while_repairs_and_added_parts_count()
+    {
+        var (machine, oil, filter) = await _seed.MachineWithStockedKitAsync("D", oilOnHand: 50, filterOnHand: 5);
+        var belt = await _seed.StockedPartAsync("D-BELT", 5);
+        var planned = await ReservedOrderAsync(machine);
+        using (var edited = await PutAsync($"/api/v1/fleet/service-orders/{planned}/lines",
+                   new ChangeServiceOrderLinesRequest([new(oil, 30), new(filter, 1), new(belt, 1)])))
+        {
+            edited.StatusCode.ShouldBe(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync(Ct));
+        }
+
+        await EventuallyAsync(planned, d => d.Lines.Count == 3 && d.Lines.All(l => l.QtyReserved == l.QtyRequired));
+        await CompleteAsync(planned, 515);
+
+        using var created = await PostAsync("/api/v1/fleet/service-orders", new CreateServiceOrderRequest(machine, Lines: [new(filter, 1)]));
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var repair = (await created.Content.ReadFromJsonAsync<ServiceOrderDetails>(Ct))!.Order.Id;
+        await EventuallyAsync(repair, d => d.Lines.All(l => l.QtyReserved == l.QtyRequired));
+        await CompleteAsync(repair, 515);
+        await EventuallyAsync(planned, d => d.Lines.All(l => l.QtyIssued == l.QtyRequired));
+        await EventuallyAsync(repair, d => d.Lines.All(l => l.QtyIssued == l.QtyRequired));
+
+        (await JobRunner.RunAsync(_host.Services, "inventory.demand-publish", Ct)).ShouldBe(JobRunner.Succeeded);
+
+        var copy = await EventuallyCopyAsync([oil, filter, belt]);
+        copy[oil].ShouldBe((0m, 0m, 30m), "the plan's 30 l of oil are counted by the maintenance projection, not the series");
+        copy[filter].ShouldBe((0m, 1m, 1m), "the kit's filter is planned, the repair order's filter is repair demand");
+        copy[belt].ShouldBe((0m, 1m, 0m), "a belt added beyond the kit is repair demand");
+    }
+
+    private async Task CompleteAsync(long order, decimal engineHours)
+    {
+        using (var started = await PostAsync($"/api/v1/fleet/service-orders/{order}/start", null))
+        {
+            started.StatusCode.ShouldBe(HttpStatusCode.OK, await started.Content.ReadAsStringAsync(Ct));
+        }
+
+        using var completed = await PostAsync($"/api/v1/fleet/service-orders/{order}/complete", new CompleteServiceOrderRequest(engineHours));
+        completed.StatusCode.ShouldBe(HttpStatusCode.OK, await completed.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>Sale, repair and planned kit per part in Forecasting's copy of this week at KLP, once all parts are there.</summary>
+    private async Task<IReadOnlyDictionary<long, (decimal Sale, decimal Repair, decimal Planned)>> EventuallyCopyAsync(long[] parts)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var rows = new Dictionary<long, (decimal, decimal, decimal)>();
+            await using var connection = new NpgsqlConnection(database.ApiConnectionString);
+            await connection.OpenAsync(Ct);
+            await using var command = new NpgsqlCommand(
+                """
+                SELECT c.part_id, c.sale_qty, c.repair_qty, c.planned_kit_qty
+                FROM forecast.demand_week_copy c JOIN inventory.warehouse w ON w.id = c.warehouse_id
+                WHERE w.code = 'KLP' AND c.week_start = inventory.demand_week_of(now()) AND c.part_id = ANY (@parts)
+                """, connection);
+            command.Parameters.AddWithValue("parts", parts);
+            await using (var reader = await command.ExecuteReaderAsync(Ct))
+            {
+                while (await reader.ReadAsync(Ct))
+                {
+                    rows[reader.GetInt64(0)] = (reader.GetDecimal(1), reader.GetDecimal(2), reader.GetDecimal(3));
+                }
+            }
+
+            if (rows.Count == parts.Length || attempt >= 60)
+            {
+                rows.Count.ShouldBe(parts.Length, "every issued part reaches Forecasting's demand copy within 30 s");
+                return rows;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        }
+    }
+
+    private async Task<HttpResponseMessage> PutAsync(string path, object? body)
+    {
+        using var browser = _host.NewBrowser();
+        var response = await browser.PutAsync(path, body, bearer: _host.Token(Engineer.Principal()));
+        await response.Content.LoadIntoBufferAsync(Ct);
+        return response;
     }
 
     private async Task<long> DraftedOrderAsync(long machine)

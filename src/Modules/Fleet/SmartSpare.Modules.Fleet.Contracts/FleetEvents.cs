@@ -2,8 +2,13 @@ using SmartSpare.SharedKernel;
 
 namespace SmartSpare.Modules.Fleet.Contracts;
 
-/// <summary>A part and quantity a service order needs, as carried by the service order events.</summary>
-public sealed record ServiceOrderKitLine(long LineId, long PartId, decimal Quantity);
+/// <summary>
+/// A part and quantity a service order needs, as carried by the service order events. <see cref="PlannedQuantity"/> is the
+/// part of <see cref="Quantity"/> that the maintenance plan's kit prescribes: 0 for a repair order and for parts added beyond
+/// the kit (ADR 0034 amendment, STAGE_8_PLAN 14.2). Forecasting leaves exactly that part out of its statistical series,
+/// because the maintenance projection already counts it. Additive: an older message without it reads as 0.
+/// </summary>
+public sealed record ServiceOrderKitLine(long LineId, long PartId, decimal Quantity, decimal PlannedQuantity = 0);
 
 /// <summary>
 /// A service order was drafted with its kit (UC02 steps 5–6, US06; MODULE_MAPPING X6). Inventory reserves the kit at

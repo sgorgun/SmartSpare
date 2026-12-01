@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -51,7 +51,7 @@ The product owner asked for baselines before the ML model, the method per part c
 2. **Maintenance demand is an additive, deterministic component.**
    - `MaintenanceDueCalculator.ProjectOccurrences` projects every threshold a machine will cross inside the horizon, by hours and by calendar. The plan kit's quantities fall in the week of each occurrence.
    - An occurrence already covered by an open service order is not projected; that order's unreserved kit quantity is sent instead.
-   - The stochastic **base** is trained and evaluated on non-service demand (`ISSUE_SALE` and `HISTORICAL_DEMAND`). Total demand = base + maintenance, and nothing is counted twice.
+   - The stochastic **base** is trained and evaluated on sales and repairs: `ISSUE_SALE`, `HISTORICAL_DEMAND`, and service issues of repair orders and of parts added beyond a plan's kit. Only the part of a service issue that the plan's kit prescribes is left out (see the amendment). Total demand = base + maintenance, and nothing is counted twice.
    - `HISTORICAL_DEMAND` is taken to be counter and field sales of the legacy ERP. This is a stated assumption that the synthetic data follows (CMP-4).
    - The forecast uses the OEM intervals and never changes them (CMP-2).
 3. **Baselines in pure C#:** zero, naive, seasonal naive (52 weeks), MA(3), SES (α by grid search on the training window), Croston, SBA and TSB. They are pure Domain code with hand-computed unit tests. **The BA's five (zero, MA(3), SES, Croston, SBA) remain the reference of the KPI-02 gate.** `forecast.forecast_method` gains `naive`, `snaive` and `tsb`.
@@ -109,7 +109,7 @@ The product owner asked for baselines before the ML model, the method per part c
      - otherwise a **purchase** goes to the primary supplier, rounded up to MOQ and pack size, at an estimated cost from the copy;
      - with no primary supplier, the purchase is flagged "no supplier" and kept.
    - **Stored and shown:** every proposal records its drivers, inputs, run, model version, method, class, σ, z, L and its source, pooling group, and route or supplier terms.
-   - **Safety stock:** the engine uses the computed safety stock. Inventory keeps its configured safety stock for its own donor rule (SS201) and validates against it.
+   - **Safety stock:** a level the planner set (marked "set by planner") wins; otherwise the engine uses the computed safety stock. `max_stock_qty` caps the order-up-to level whenever it is set (see the amendment). Inventory validates its own level when a transfer arrives (SS201).
 9. **Decisions are brand-scoped and travel as events.**
    - **API:** accept, override (quantity and reason) and reject need `Forecasting.Recommendation.Decide` and the part's brand in the user's brand scope, unless the user holds `DecideAnyBrand`.
    - **Database twin:** `forecast.record_recommendation_decision` (SECURITY DEFINER) checks the same through `util.require_permission` and `util.require_brand_scope`, with the brand taken from `part_snapshot`. It writes the decision and the outbox row in one transaction.
@@ -146,3 +146,19 @@ The product owner asked for baselines before the ML model, the method per part c
 - **SSA** (`ForecastBySsa`). It is weak on intermittent series and brings the Intel MKL dependency.
 - **One method per demand class only.** The owner asked for evidence per part. The class remains the fallback for short histories and the unit of the promotion gate.
 - **A materialized demand key** (#218). The views measure 4–6 ms at 2,000 and 65–80 ms at 20,000 parts.
+
+## Amendment (product owner, 2 December 2026)
+
+STAGE_8_PLAN 14.2 changes two decisions before the first SQL of stage 8:
+
+1. **Decision 2, the base series.** The original text trained the base on non-service demand only (`ISSUE_SALE` and `HISTORICAL_DEMAND`), so repair demand was dropped with the planned kits. Now only **planned maintenance kits** are left out:
+   - `ServiceOrderKitLine.PlannedQuantity` (additive) carries the part of a completed line that the plan's kit prescribes: at most the kit's quantity of the part, 0 for a repair order and for parts added beyond the kit; quantities already issued count as planned first;
+   - Inventory keeps it per line (`inventory.service_line_plan`) and splits a week's demand into `sale_qty`, `repair_qty` and `planned_kit_qty` (`DemandWeekChanged`, `forecast.demand_week_copy`);
+   - the base series is sale + repair; planned kits come from the maintenance projection.
+2. **Decision 8, safety stock.** The original text used the computed safety stock in the engine and kept Inventory's configured level for its donor rule only. Now **the planner's manual level wins**:
+   - `inventory.warehouse_part` gains a "set by planner" marker (who, when), set whenever a planner saves the level; a "Revert to computed" action clears it, with the same permission as saving the level, audited, in the API and the database;
+   - the levels (safety stock, maximum stock and the marker) reach Forecasting in `StockPositionsCaptured`;
+   - marked → the manual safety stock; unmarked → z · σ · √(L + R); `max_stock_qty` caps the order-up-to level whenever it is set;
+   - the explanation names the level used, and by whom and when for a manual one.
+
+   Publishing the computed value back to Inventory stays a future issue (#343).

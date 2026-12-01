@@ -17,6 +17,7 @@ on:
       - 'src/BuildingBlocks/SmartSpare.SharedKernel/**'
       - 'src/Modules/Forecasting/SmartSpare.Modules.Forecasting.Contracts/**'
       - 'src/Modules/Forecasting/SmartSpare.Modules.Forecasting/**'
+      - 'src/Modules/Inventory/SmartSpare.Modules.Inventory.Contracts/**'
       - 'src/Modules/Procurement/SmartSpare.Modules.Procurement.Contracts/**'
       - 'src/Web/SmartSpare.ApiContracts/**'
       - 'src/Bootstrapper/Services/Directory.Build.props'

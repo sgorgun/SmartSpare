@@ -10,6 +10,8 @@
     <ProjectReference Include="..\SmartSpare.Modules.Forecasting.Contracts\SmartSpare.Modules.Forecasting.Contracts.csproj" />
     <!-- Procurement's events for Forecasting's lead-time copies (ADR 0030 decision 4). -->
     <ProjectReference Include="..\..\Procurement\SmartSpare.Modules.Procurement.Contracts\SmartSpare.Modules.Procurement.Contracts.csproj" />
+    <!-- Inventory's events for Forecasting's demand copy (ADR 0034 decision 1). -->
+    <ProjectReference Include="..\..\Inventory\SmartSpare.Modules.Inventory.Contracts\SmartSpare.Modules.Inventory.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

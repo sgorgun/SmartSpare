@@ -133,3 +133,21 @@ public sealed record ResponsibilitiesChanged(string RecordKind, short RecordId, 
 
     public const string Warehouse = "warehouse";
 }
+
+/// <summary>
+/// One part's demand in a hub x week, split three ways (ADR 0034 decision 1 and its amendment): <see cref="SaleQty"/> every
+/// demand movement other than a service issue (counter sales, imported ERP history), <see cref="RepairQty"/> service issues
+/// of repair orders and of parts added beyond a plan's kit, <see cref="PlannedKitQty"/> the part of service issues that a
+/// maintenance plan's kit prescribes. Forecasting's statistical series is sale + repair; planned kits come from the
+/// maintenance projection, so nothing is counted twice.
+/// </summary>
+public sealed record DemandWeekLine(long PartId, decimal SaleQty, decimal RepairQty, decimal PlannedKitQty);
+
+/// <summary>
+/// The full demand of one hub in one ISO week (Monday <see cref="WeekStart"/>, Europe/Vilnius), exceptional demand left
+/// out (PR 8c1, ADR 0034 decision 1): published by <c>inventory.demand-publish</c> whenever a demand movement, an
+/// exception flag or a planned-kit share changed the week. Full state with a <see cref="Revision"/> per hub and week:
+/// Forecasting replaces the week in <c>forecast.demand_week_copy</c> only with a newer revision, so redelivered or
+/// reordered events never undo newer state. No lines = the week has no demand (left).
+/// </summary>
+public sealed record DemandWeekChanged(short WarehouseId, DateOnly WeekStart, long Revision, IReadOnlyList<DemandWeekLine> Lines) : IntegrationEvent;
