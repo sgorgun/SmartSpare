@@ -1216,6 +1216,9 @@ Total: 3 S, 15 M, 9 L (7x1–7x4 added at the second checkpoint) ≈ 14.75 PR-da
 | #204 | **Upgrade path.** Stage 7's migrations could not upgrade a v0.6.0 database in one pass: the runner applied Identity's `DropLegacyAccess` (step 3 of 1.6) before Reporting's copy (step 2), and the drift guard refused. Development databases never showed it, because they applied the steps PR by PR. | correctness | The runner holds a migration until the other module's migration it depends on has run; no applied migration changed. Each dependency is declared with `[MigrationDependsOn]` beside the migration that needs it, and `MigrationDependencyTests` guards the declarations (existing targets, no cycle, order respected). New check step `upgrade` builds v0.6.0 with demo data and migrates it with every PR (ADR 0020 amendment). |
 | 7h | **Brands are read by Identity too** (codes in the user list and form, brand assignment), which plan 3.2 did not cover. | boundary | Product owner, 28 November 2026: `iam.brand_snapshot`, the same pattern as Fleet (read-only, event-fed, ids kept, backfilled by the publish job). Brand assignment refuses archived brands (snapshot flag in Identity, checked again in Inventory); archiving a brand with active assignments is refused with SS501 and the reasons. 7h is split: **7h1** the move, `BrandCatalogChanged` and both snapshots, with the golden matrix unchanged; **7h2** the brand and manufacturer catalogues with their new permissions. |
 | 7u | **The supplier file of an exported purchase order was never built.** Plan 5.1 lists export as "sent to the supplier; CSV of the lines for the supplier", and the cut that would have dropped the file (13.3 item 5, 14.4 item 4) never fired. `POST /api/v1/procurement/purchase-orders/{id}/export` only moves the order to `exported`; no endpoint or screen produces the lines for the supplier. Found while drawing the architecture diagram, which now labels the edge "PO export (status)". | scope | Product owner, 1 December 2026: **built before 7w** (14.19 item 4); the cut trigger never fired, so the item was never cut. JSON and PDF go to #302 (`future`). |
+| 7t | **The audit trail is never purged.** `audit.purge_expired` (180-day retention, BA 2.8 and US18) exists and is tested in the SQL suite, but no job runs it: no Quartz job in the single host and no cron entry for stage 10, although ARCHITECTURE_DECISIONS section 8 lists the audit purge. | compliance | A Platform job through `JobRunner` in stage 7, before the next feature PR (#316); the cron entry recorded on #85 (14.20). |
+| 7t | **Brand and manufacturer archive guards had no database twin.** Archiving a brand or manufacturer with active parts or responsible employees is refused only by the C# guards; the database accepts `is_archived = true`. The fifth "API checked, database did not" after #186, #210, #232 and #53. | integrity | One reason function per table, called by the API guard and a trigger, with T03 assertions (#315), before the next feature PR. |
+| 7t | **Two stage 7 commitments were never built:** the T001 and `mart.v_data_quality` checks of section 7 (catalogues non-empty, a primary supplier per active part, analogue rules, demo users' rights), and the OpenAPI example check for the procurement and identity documents (exit criterion 8 is asserted only for inventory and fleet). | scope | Built in stage 7 before 7w (#317). |
 
 ### 12.2 Status and next steps (handoff after 7i, 28 November 2026; superseded by 12.4)
 
@@ -2010,3 +2013,48 @@ Decisions taken for this (recorded here, PR 7p1):
    JSON and PDF (BA scope item 6; US17 is a Could) are #302 (`future`); US17 is traced as "CSV built; JSON/PDF: #302".
 5. **Matrix drift test:** TRACEABILITY.md is checked like API_DOCUMENTATION.md. A test fails when a code path or a test name in the matrix no longer exists.
 6. **Order:** 7u (done, #301) → ADR 0033 → 7t → the supplier file → 7v → 7w.
+
+### 14.20 Gaps found by the traceability matrix (product owner, 1 December 2026, during 7t)
+
+1. **Stage 7 commitments are finished in stage 7:**
+   - the data-quality checks of section 7 and the OpenAPI example check for procurement and identity (#317);
+   - the database twins of the brand and manufacturer archive guards (#315), a standing-rule bug, so before the next feature PR;
+   - the audit purge job (#316), a compliance gap, so also before the next feature PR. Its Container Apps cron entry is recorded on #85 next to reservation expiry and outbox retention, never cut;
+   - the aria-labels on the transfer action buttons (BA 2.8), done in 7t.
+2. **No BA Must goes to `future`.** Every Must story has a stage before 3 January (8, 9, 10 or 11) or an explicit descoping by ADR. US02 (editing and importing maintenance plans, with TR-03) is a Must and goes to stage 11 (#311). US07, US09 and US10 stay in stage 8 (#305, #306).
+3. **Placement of the other BA gaps:**
+
+   | Stage | Gaps |
+   |---|---|
+   | 8 | ML pipeline and NFR02 timing (#305); recommendation engine and explain view (#306) |
+   | 9 | the audit ledger screen (#307) |
+   | 11 | the keeper notification of UC02 step 8 (#312); European number format and the Europe/Vilnius display zone (#313); the axe-core contrast check inside the layout check (#314) |
+
+4. **Stage 10 (13–14 December) takes nothing new:** it already holds the first deployment, the cron jobs, the demo refresh job and the aged-data check. These go to stage 11, before the pre-defence:
+   - the k6 load test (NFR01, with US03's update time; #308);
+   - the OWASP ZAP scan (NFR04), starting with a baseline scan in CI (#309);
+   - the availability check and the restore drill (NFR09; #310).
+
+   Stage 11 therefore holds these BA gaps besides the review fixes.
+5. **Two test gaps closed in 7t:** a reading within 50 h of the next service drafts it (US05), and no commercially licensed mediator, bus or mapper package (BA 2.8, licences).
+6. **Order of the remaining stage 7 PRs:**
+   1. 7t;
+   2. the archive twins (#315);
+   3. the audit purge job (#316);
+   4. the data-quality and OpenAPI example checks (#317);
+   5. the supplier CSV (#304);
+   6. 7v;
+   7. 7w.
+7. **Margin to 6 December**, estimated after 7t:
+
+   | Item | PR-days |
+   |---|---:|
+   | Archive twins | 0.5 (SQL with the full database steps) |
+   | Audit purge job | 0.5 |
+   | Data-quality and example checks | 0.75 |
+   | Supplier CSV | 0.5 |
+   | 7v | 0.5 |
+   | 7w | 0.75 |
+   | **Total** | **3.5** |
+
+   This is against about four and a half working days (2–6 December). The margin is therefore about one day, and the expert reviews from 2 December take priority. If fixes from the reviews arrive, the cut order of 13.3 applies from the next day, and the owner is told the same day.
