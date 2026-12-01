@@ -12,6 +12,7 @@ using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Contracts;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Features.Ping;
+using SmartSpare.Modules.Procurement.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Procurement;
 
@@ -26,6 +27,7 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
     {
         var assembly = typeof(ProcurementModuleInstaller).Assembly;
         services.AddHandlersFromAssembly(assembly);
+        services.AddSingleton<ProcurementMetrics>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<Infrastructure.Queries.SupplierContactFunctions>();
         services.AddScoped<Infrastructure.Queries.SupplierPartFunctions>();
