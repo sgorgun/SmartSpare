@@ -80,8 +80,8 @@ else
                     <MudNumericField T="decimal" @bind-Value="row.Quantity" Min="0" Max="line.OpenQty" Label="@Text["NewReceipt.Received"]"
                                      HelperText="@Text["NewReceipt.AtMost", Number(line.OpenQty)]" Variant="Variant.Outlined" Style="max-width: 12rem"
                                      aria-label="@Text["NewReceipt.QuantityOf", line.OemPartNumber]" data-testid="receipt-quantity" />
-                    <MudButton Variant="Variant.Text" OnClick="() => row.Quantity = 0" Class="touch-target" data-testid="receipt-skip">@Text["NewReceipt.Skip"]</MudButton>
-                    <MudButton Variant="Variant.Text" OnClick="() => row.Quantity = line.OpenQty" Class="touch-target" data-testid="receipt-all">@Text["NewReceipt.All"]</MudButton>
+                    <MudButton Variant="Variant.Text" Ripple="false" OnClick="() => row.Quantity = 0" Class="touch-target" data-testid="receipt-skip">@Text["NewReceipt.Skip"]</MudButton>
+                    <MudButton Variant="Variant.Text" Ripple="false" OnClick="() => row.Quantity = line.OpenQty" Class="touch-target" data-testid="receipt-all">@Text["NewReceipt.All"]</MudButton>
                 </div>
             </MudPaper>
         }
@@ -89,7 +89,7 @@ else
 
     @* The post button stays in reach while the keeper scrolls through the lines on a phone. *@
     <div class="py-2" style="position: sticky; bottom: 0; background: var(--mud-palette-background); z-index: 1;">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" OnClick="PostAsync" Disabled="_busy"
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" FullWidth="true" Ripple="false" OnClick="PostAsync" Disabled="_busy"
                    StartIcon="@Icons.Material.Filled.Inventory" Class="touch-target" data-testid="receipt-post">
             @Text["NewReceipt.Post", _rows.Count(r => r.Quantity > 0)]
         </MudButton>
