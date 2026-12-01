@@ -814,6 +814,21 @@ SELECT forecast.apply_primary_suppliers(now() - interval '1 hour', ARRAY[-7302]:
 SELECT pg_temp.ok((SELECT lead_time_days = 14 AND supplier_id = 1 FROM forecast.primary_supplier_copy WHERE part_id = -7302),
                   'ADR 0030: an older PrimarySupplierChanged never overwrites a newer one in the copy');
 
+-- PR 8c1 (ADR 0034 decision 1 and its amendment): Forecasting's demand copy and Inventory's publication state.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.demand_week_copy (warehouse_id, week_start, part_id, sale_qty, repair_qty, planned_kit_qty) VALUES (1, DATE '2020-01-06', -1, 1, 0, 0)$$,
+                             'ADR 0034: the demand copy is written only by forecast.apply_demand_week');
+SELECT pg_temp.expect_denied($$INSERT INTO inventory.demand_week_publication (warehouse_id, week_start) VALUES (1, DATE '2020-01-06')$$,
+                             'ADR 0034: the publication state of demand weeks is written only by its triggers and the claim');
+SELECT pg_temp.expect_denied($$INSERT INTO inventory.service_line_plan (service_order_line_id, planned_qty) VALUES (-1, 1)$$,
+                             'ADR 0034 amendment: planned-kit shares are written only by inventory.record_planned_kit');
+SELECT forecast.apply_demand_week(1::smallint, DATE '2020-01-06', 5, ARRAY[-7302]::bigint[], ARRAY[3]::numeric[], ARRAY[0]::numeric[], ARRAY[0]::numeric[]);
+SELECT forecast.apply_demand_week(1::smallint, DATE '2020-01-06', 4, ARRAY[-7302]::bigint[], ARRAY[9]::numeric[], ARRAY[0]::numeric[], ARRAY[0]::numeric[]);
+SELECT pg_temp.ok((SELECT sale_qty = 3 FROM forecast.demand_week_copy WHERE warehouse_id = 1 AND week_start = DATE '2020-01-06' AND part_id = -7302),
+                  'ADR 0034: an older DemandWeekChanged never overwrites a newer one in the copy');
+SELECT forecast.apply_demand_week(1::smallint, DATE '2020-01-06', 6, ARRAY[]::bigint[], ARRAY[]::numeric[], ARRAY[]::numeric[], ARRAY[]::numeric[]);
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM forecast.demand_week_copy WHERE warehouse_id = 1 AND week_start = DATE '2020-01-06'),
+                  'ADR 0034: a newer week without demand clears that week in the copy');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

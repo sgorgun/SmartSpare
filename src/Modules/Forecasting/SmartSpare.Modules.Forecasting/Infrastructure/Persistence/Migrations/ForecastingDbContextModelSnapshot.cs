@@ -233,6 +233,99 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.DemandWeekCopy", b =>
+                {
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory hub id; no cross-module FK.");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start")
+                        .HasColumnOrder(1)
+                        .HasComment("Monday of the ISO week (Europe/Vilnius).");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Inventory part id; no cross-module FK.");
+
+                    b.Property<decimal>("PlannedKitQty")
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("planned_kit_qty")
+                        .HasColumnOrder(5)
+                        .HasComment("Service issues a maintenance plan's kit prescribes; never part of the statistical series.");
+
+                    b.Property<decimal>("RepairQty")
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("repair_qty")
+                        .HasColumnOrder(4)
+                        .HasComment("Service issues of repair orders and of parts added beyond a plan's kit.");
+
+                    b.Property<decimal>("SaleQty")
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("sale_qty")
+                        .HasColumnOrder(3)
+                        .HasComment("Demand other than service issues: counter sales and imported ERP history.");
+
+                    b.HasKey("WarehouseId", "WeekStart", "PartId")
+                        .HasName("pk_demand_week_copy");
+
+                    b.HasIndex("PartId", "WarehouseId", "WeekStart")
+                        .HasDatabaseName("ix_demand_week_copy_part");
+
+                    b.ToTable("demand_week_copy", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of Inventory's weekly demand per hub and part (ADR 0034), fed by DemandWeekChanged; the statistical series is sale + repair, planned kits come from the maintenance projection. Written only by forecast.apply_demand_week.");
+
+                            t.HasCheckConstraint("ck_demand_week_copy_monday", "(EXTRACT(isodow FROM week_start) = (1)::numeric)");
+
+                            t.HasCheckConstraint("ck_demand_week_copy_qty", "((sale_qty >= (0)::numeric) AND (repair_qty >= (0)::numeric) AND (planned_kit_qty >= (0)::numeric))");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.DemandWeekRevision", b =>
+                {
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory hub id; no cross-module FK.");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start")
+                        .HasColumnOrder(1)
+                        .HasComment("Monday of the ISO week (Europe/Vilnius).");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasColumnOrder(3)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the revision was applied.");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision")
+                        .HasColumnOrder(2)
+                        .HasComment("Revision of the applied state.");
+
+                    b.HasKey("WarehouseId", "WeekStart")
+                        .HasName("pk_demand_week_revision");
+
+                    b.ToTable("demand_week_revision", "forecast", t =>
+                        {
+                            t.HasComment("Newest DemandWeekChanged revision applied per hub x week; an older or repeated event is ignored. Written only by forecast.apply_demand_week.");
+
+                            t.HasCheckConstraint("ck_demand_week_revision_monday", "(EXTRACT(isodow FROM week_start) = (1)::numeric)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.ForecastRun", b =>
                 {
                     b.Property<long>("Id")

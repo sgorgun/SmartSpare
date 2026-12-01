@@ -1972,6 +1972,57 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.DemandWeekPublication", b =>
+                {
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Hub of the week's demand.");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start")
+                        .HasColumnOrder(1)
+                        .HasComment("Monday of the ISO week (Europe/Vilnius).");
+
+                    b.Property<DateTimeOffset?>("DirtySince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dirty_since")
+                        .HasColumnOrder(3)
+                        .HasComment("Since when the week has changes not yet published; NULL = published.");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at")
+                        .HasColumnOrder(4)
+                        .HasComment("Time of the last publication.");
+
+                    b.Property<long>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("revision")
+                        .HasColumnOrder(2)
+                        .HasComment("Revision of the last published state; the copy applies only a newer one.");
+
+                    b.HasKey("WarehouseId", "WeekStart")
+                        .HasName("pk_demand_week_publication");
+
+                    b.HasIndex("DirtySince")
+                        .HasDatabaseName("ix_demand_week_publication_dirty")
+                        .HasFilter("(dirty_since IS NOT NULL)");
+
+                    b.ToTable("demand_week_publication", "inventory", t =>
+                        {
+                            t.HasComment("Publication state of each hub x ISO week of demand (ADR 0034): dirty since a demand movement, an exception flag or a planned-kit share changed it; published as DemandWeekChanged with the next revision by inventory.demand-publish.");
+
+                            t.HasCheckConstraint("ck_demand_week_publication_monday", "(EXTRACT(isodow FROM week_start) = (1)::numeric)");
+
+                            t.HasCheckConstraint("ck_demand_week_publication_revision", "(revision >= 0)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.EmployeeSnapshot", b =>
                 {
                     b.Property<Guid>("EmployeeId")
@@ -2638,6 +2689,39 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                     b.ToTable("assignment_role", "ref", t =>
                         {
                             t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ServiceLinePlan", b =>
+                {
+                    b.Property<long>("ServiceOrderLineId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("service_order_line_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Fleet service order line; no cross-module FK.");
+
+                    b.Property<decimal>("PlannedQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("planned_qty")
+                        .HasColumnOrder(1)
+                        .HasComment("Quantity of the line the plan's kit prescribes; 0 for a repair or a part added beyond the kit.");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at")
+                        .HasColumnOrder(2)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the share was recorded.");
+
+                    b.HasKey("ServiceOrderLineId")
+                        .HasName("pk_service_line_plan");
+
+                    b.ToTable("service_line_plan", "inventory", t =>
+                        {
+                            t.HasComment("Part of a service order line that the maintenance plan's kit prescribes (ADR 0034 amendment), from ServiceOrderCompleted; that part of the line's ISSUE_SERVICE is a planned kit, the rest repair demand.");
+
+                            t.HasCheckConstraint("ck_service_line_plan_qty", "(planned_qty >= (0)::numeric)");
                         });
                 });
 

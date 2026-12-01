@@ -124,7 +124,7 @@ Each copy:
 
 | Copy in `forecast` | Event (publisher) | Unit of full state and revision | Notes |
 |---|---|---|---|
-| `demand_week_copy` (hub, part, week, `sale_qty`, `service_qty`) | **`DemandWeekChanged`** (Inventory, new) | one hub × ISO week: every part's demand in it | A trigger on demand movements and on `inventory.demand_exception` queues the hub × week as dirty (`inventory.demand_week_dirty`). The job `inventory.demand-publish` publishes dirty weeks every 15 minutes and everything on demand (initial fill). That is 7 hubs × 104 weeks = 728 events for the backfill, then a few per day. US08 flags therefore reach the training data. |
+| `demand_week_copy` (hub, part, week, `sale_qty`, `repair_qty`, `planned_kit_qty`; 14.2) | **`DemandWeekChanged`** (Inventory, new) | one hub × ISO week: every part's demand in it | Triggers on demand movements, on `inventory.demand_exception` and on the planned-kit shares mark the hub × week dirty (`inventory.demand_week_publication`, which also holds the week's revision). The job `inventory.demand-publish` publishes dirty weeks every 15 minutes and everything on demand (initial fill). That is 7 hubs × 104 weeks = 728 events for the backfill, then a few per day. US08 flags therefore reach the training data. |
 | `demand_key_copy` (part, current part, group, factor), non-trivial rows only | **`PartDemandKeysChanged`** (Inventory, new) | the whole non-trivial set (371 rows in the measurement) | Computed by Q1b in the analogue write's transaction (section 1); job `inventory.demand-key-publish`. A part with no row maps to itself. |
 | `part_snapshot` (part, brand id and code, OEM number, description, unit, active) | `PartCatalogChanged` (exists; `PartSnapshot` gains `BrandId`, an additive field) | per part | X17: the explain view and the brand scope read it. Brand names stay in the client. |
 | `warehouse_copy` + `route_copy` (from, to, transit hours, cost) | `WarehouseCatalogChanged` (exists; gains the routes from each warehouse, an additive field) | per warehouse | Archived hubs are not planned. Routes travel with their origin warehouse, which saves a subscription. |
@@ -141,7 +141,7 @@ ADR 0029 amendment 2 later made event-fed copies the rule and requires an ADR ch
 
 Stock and open service orders change all day. Copying them movement by movement would be chatty: about 1 M broker messages a month is the ceiling (ADR 0017 §5). Instead, **each run asks for a snapshot**:
 1. The run starts in the new status `awaiting_inputs` and writes **`PlanningSnapshotRequested`** (run id, as-of time, horizon weeks).
-2. Inventory answers per hub with **`StockPositionsCaptured`** (run id, hub, lines: part, available, configured safety stock, in transit including expected receipts).
+2. Inventory answers per hub with **`StockPositionsCaptured`** (run id, hub, lines: part, available, in transit including expected receipts, and the levels: safety stock, maximum stock and the "set by planner" marker with who and when; 14.2).
 3. Fleet answers per hub with **`MaintenanceDemandCaptured`** (run id, hub, lines: part, week, quantity, source `projected` or `open_order`, machine count). Lines carry machine model ids, never customers.
 4. When every active hub has answered both, the run continues (section 5). A run whose inputs have not all arrived within 10 minutes fails with the missing hubs named.
 
@@ -162,7 +162,7 @@ It is unit-tested on the worked example of MAINTENANCE_PLANNING.md, extended to 
 - The BA (UC01 step 3) and NFR08 (b) describe it as a separate, deterministic part.
 
 Therefore:
-- the **base** is trained and backtested on non-service demand (`sale_qty`: `ISSUE_SALE` + `HISTORICAL_DEMAND`);
+- the **base** is trained and backtested on sales and repairs (`sale_qty` + `repair_qty`): `ISSUE_SALE`, `HISTORICAL_DEMAND`, and the service issues of repair orders and of parts added beyond a plan's kit. Only the part of a service issue that the plan's kit prescribes (`planned_kit_qty`, sent by Fleet as `PlannedQuantity`) is left out (14.2);
 - **(b) maintenance** is the projection;
 - **total demand = base + maintenance**, with nothing counted twice.
 
@@ -289,7 +289,7 @@ The decomposition is per hub and part over the cover period R + L. It keeps the 
 | (c) lead-time buffer | base forecast over L |
 | (d) safety stock | z · σ · √(L + R) |
 
-The engine uses the computed safety stock (d). Inventory keeps its configured `safety_stock_qty` for its own donor rule (SS201) and validates against it when a transfer arrives. A disagreement ends as `TransferRejected`, which is visible and compensated. Publishing the computed safety stock back to Inventory is a `future` issue.
+Safety stock (d) is the planner's level when a planner set it (the "set by planner" marker), else the computed z · σ · √(L + R); `max_stock_qty` caps the order-up-to level whenever it is set (14.2). Inventory validates its own level when a transfer arrives; a disagreement ends as `TransferRejected`, which is visible and compensated. Publishing the computed safety stock back to Inventory is `future` (#343).
 
 ### 5.3 Recommendation engine (pure C#, `Domain/Recommendations`)
 
@@ -507,12 +507,12 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 |---|---|---|---|---|
 | **8a** | This plan; the stage issue; #218 measured and closed | S | — | merged after the owner's review; on approval: per-PR issues, the `future` issue for re-measuring #218, a #85 comment for the cron jobs |
 | **8b** | ADR 0034, the ADR 0008 amendment, MODULE_MAPPING X15–X17 and X21 as planned | M | 8a | ADRs accepted by the owner before any SQL |
-| **8c1** | Demand copy: dirty-week queue (trigger on demand movements and exceptions), `DemandWeekChanged`, `inventory.demand-publish`, `forecast.demand_week_copy` with its apply function and consumer | L | 8b | backfill equals the ledger per hub × part × week (a test sums both); out-of-order and redelivery tests; T03 copy not writable |
+| **8c1** | Demand copy: dirty-week queue (trigger on demand movements and exceptions), `DemandWeekChanged`, `inventory.demand-publish`, `forecast.demand_week_copy` with its apply function and consumer; the double-counting rule (14.2: `PlannedQuantity` from Fleet, sale/repair/planned split) | L+ (1.25) | 8b | backfill equals the ledger per hub × part × week (a test sums both); out-of-order and redelivery tests; T03 copy not writable |
 | **8c2** | `PartDemandKeysChanged` from the analogue write + job; `forecast.demand_key_copy`; `part_snapshot` (+ `BrandId`); `warehouse_copy` + `route_copy`; `PrimarySupplierSnapshot` + order terms and price | M–L (0.75) | 8c1 | the mixed case pooled from the copy sums to the ledger total; newest revision wins; subscriptions ≤ 45 |
 | **8d** | #104: exceptional-demand API (candidates, flag, unflag with reason) and screen; a flag republishes its week | M | 8c1 | flagged row excluded from the copy; T03 permission assertion; bUnit |
 | **8e** | Pure forecasting domain: series and pooling/split, classification (parity with `fn_classify_demand`), the 8 baselines, RMSSE/MASE/bias, rolling-origin backtester, selector, interval, SS/ROP and decomposition calculator | L | 8b | hand-computed tests for every method and metric; coverage figure up |
 | **8f** | ML.NET: packages, features, FastTree-Tweedie direct model, `IModelStore` (Blob/Azurite, temp dir in tests), `forecasting.train`, backtest persistence (`benchmark_result` + bias, `backtest_series`, `backtest_point`), per-class promotion through `promote_model`, the models endpoints | L+ (1.25) | 8c2, 8e | training on T001 at 300 SKUs in CI is reproducible (fixed seed); promotion follows the gate; FORECASTING.md first version |
-| **8g1** | Planning snapshot: `PlanningSnapshotRequested`, Inventory `StockPositionsCaptured`, Fleet `MaintenanceDemandCaptured` with `ProjectOccurrences`; run input tables | L | 8c2 | occurrence tests on the worked example, several crossings, first occurrence equal to `fn_maintenance_due`; all-hubs-answered and timeout tests |
+| **8g1** | Planning snapshot: `PlanningSnapshotRequested`, Inventory `StockPositionsCaptured` with the levels and the "set by planner" marker, the marker and "Revert to computed" in Inventory (API + DB twin, audited; 14.2), Fleet `MaintenanceDemandCaptured` with `ProjectOccurrences`; run input tables | L+ (1.25) | 8c2 | occurrence tests on the worked example, several crossings, first occurrence equal to `fn_maintenance_due`; all-hubs-answered and timeout tests |
 | **8g2** | Forecast run: job, `POST /runs` (DB twin), `demand_forecast` with base, maintenance and interval, `series_plan`, `planning_policy`, phase timings and metric; NFR02 at 2,000 in CI | L | 8f, 8g1 | timing ≤ 15 s asserted in CI and the figure reported |
 | **8h** | Recommendation engine and explanation: transfers (≤ 24 h, cheapest, donor surplus), purchases (MOQ/pack, no-supplier flag), local `v_recommendation_explained`, `GET …/explanation`; `fn_stock_position` removed | L | 8g2 | UC01 and edge cases unit-tested; every proposal satisfies the NFR08 CHECK |
 | **8i** | Decisions as events (#14): decide endpoints with brand scope and DB twin; `TransferRequested` and the three transfer events written by Inventory; `PurchaseRequested` → `PurchaseRequestAnswered` in Procurement; consumers in Forecasting; `decide_recommendation` removed; topology round trip | L+ (1.25) | 8h | #14's acceptance list ticked; brand-scope T03 set; compensation test |
@@ -522,7 +522,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8m** | Observability: run metrics, model and promotion gauges, Grafana panels, alert on a failed or missing weekly run (Terraform rule count in `infra/grafana/tests`) | S | 8g2 | alert test green |
 | **8n** | Docs, traceability, CHANGELOG, release v0.8.0 | M+ (0.75) | all | exit criteria 13 with evidence; tag and release published |
 
-**Total:** about 14.75 PR-days.
+**Total:** about 15.25 PR-days (14.75 in 8a, plus 0.5 for the two decisions of 14.2).
 
 ---
 
@@ -596,3 +596,19 @@ Q1–Q7 are **approved as proposed**; 8a (#330) is merged and 8b starts. Recorde
 - one issue per PR in milestone v0.8.0: 8b #331, 8c1 #332, 8c2 #333, 8d #104, 8e #334, 8f #305, 8g1 #335, 8g2 #336, 8h #306, 8i #14, 8j #337, 8k #338, 8l #339, 8m #340, 8n #341;
 - `future`: re-measuring the demand key at 100,000 parts or 5,000 links (#342), publishing the computed safety stock to Inventory (#343);
 - the stage 8 cron jobs and the NFR02 measurement in Azure are noted on #85.
+
+### 14.2 Before 8c1 (product owner, 2 December 2026)
+
+1. **The double-counting rule** (amends ADR 0034 decision 2; built in 8c1, #332). Planned maintenance kits are left out of the statistical series; repairs and parts added beyond the kit stay in it. The approved Q3 had left out every service issue, which also dropped repair demand, a stochastic part of the demand.
+   - Fleet sends, on every completed line, `PlannedQuantity`: the part of the line the plan's kit prescribes (at most the kit's quantity of that part; 0 for a repair order and for an added part; issued quantities count as planned first). The rule is the pure `PlannedKitShare`.
+   - Inventory records it (`inventory.service_line_plan`) before it issues the kit, and splits each week's demand into `sale_qty`, `repair_qty` and `planned_kit_qty`. The base series is sale + repair.
+   - Tests: `PlannedKitShareTests` (Fleet), the T02 assertions of 8c1 (a planned order with 2 kit filters and an added belt, a repair order with 1 filter) and `CompletionApiTests.Planned_kits_stay_out_of_the_forecasting_series_while_repairs_and_added_parts_count` end to end into Forecasting's copy.
+2. **Q4 amended: the planner's manual stock level wins** (amends ADR 0034 decision 8; built in 8g1, #335, used in 8h, #306). Inventory's `safety_stock_qty` is NOT NULL and filled on every row, so a manual level needs a marker:
+   - an explicit "set by planner" marker (who, when) on `inventory.warehouse_part`, set whenever a planner saves the level; marked → the manual safety stock wins, unmarked → the computed z · σ · √(L + R);
+   - a "Revert to computed" action clears the marker: the same permission as saving the level, audited, in the API and the database;
+   - the marker travels in Forecasting's event-fed copy of the levels: `StockPositionsCaptured` of the planning snapshot (no new subscription);
+   - the explanation states which level was used, and by whom and when for a manual one;
+   - T001 marks only a few showcase rows, so both cases show in the demo (8k);
+   - `max_stock_qty` caps the order-up-to level whenever it is set.
+
+   Publishing the computed value back to Inventory stays `future` (#343).

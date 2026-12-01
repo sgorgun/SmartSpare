@@ -227,7 +227,8 @@ internal sealed class CompleteServiceOrderCommandHandler(
 
         await store.CompleteAsync(order.Id, command.EngineHours, cancellationToken).ConfigureAwait(false);
         unitOfWork.AddIntegrationEvent(new HubReferencesChanged(hubReferences));
-        var kit = ServiceOrderEvents.Completed(order, actor, now);
+        var planKit = await store.PlanKitAsync(order.MaintenancePlanId, cancellationToken).ConfigureAwait(false);
+        var kit = ServiceOrderEvents.Completed(order, planKit, actor, now);
         if (kit.Lines.Count > 0)
         {
             unitOfWork.AddIntegrationEvent(kit);

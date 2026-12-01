@@ -240,10 +240,17 @@
         "dependencies": {
           "SmartSpare.Infrastructure": "[1.0.0, )",
           "SmartSpare.Modules.Forecasting.Contracts": "[1.0.0, )",
+          "SmartSpare.Modules.Inventory.Contracts": "[1.0.0, )",
           "SmartSpare.Modules.Procurement.Contracts": "[1.0.0, )"
         }
       },
       "smartspare.modules.forecasting.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "smartspare.modules.inventory.contracts": {
         "type": "Project",
         "dependencies": {
           "SmartSpare.SharedKernel": "[1.0.0, )"

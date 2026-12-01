@@ -450,4 +450,48 @@ SELECT pg_temp.ok((SELECT current_engine_hours = 512 FROM fleet.machine WHERE vi
                   AND NOT EXISTS (SELECT 1 FROM fleet.service_order so JOIN fleet.machine m ON m.id = so.machine_id WHERE m.vin = 'TESTLX0000002'),
                   'ADR 0029: the reading is stored all the same (only SS100-SS104 reject a reading)');
 
+-- ---------------------------------------------------------------------------
+-- PR 8c1 (ADR 0034 decision 1 and its amendment, STAGE_8_PLAN 14.2): the weekly demand Forecasting copies. A week of
+-- 2020 at VLN, empty in the demo data: a planned order issues 2 kit filters and 1 belt added during the service, a repair
+-- order issues 1 filter, the counter sells 4 filters and 25 belts, and the 25 belts are flagged exceptional (US08).
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE smartspare_owner;
+SELECT pg_temp.act_as('mantas.petrauskas');
+CREATE TEMP TABLE t_dw AS
+SELECT (SELECT id FROM inventory.warehouse WHERE code = 'VLN') AS wh, DATE '2020-01-06' AS wk,
+       (('2020-01-07 10:00')::timestamp AT TIME ZONE 'Europe/Vilnius') AS at,
+       (SELECT array_agg(part_id ORDER BY part_id) FROM (
+            SELECT b.part_id FROM inventory.stock_balance b JOIN inventory.warehouse w ON w.id = b.warehouse_id
+            WHERE w.code = 'VLN' AND b.available_qty >= 30 ORDER BY b.part_id LIMIT 2) x) AS parts;
+SELECT inventory.record_planned_kit(ARRAY[-880001, -880002, -880003]::bigint[], ARRAY[2, 0, 0]::numeric[]);
+INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, service_order_line_id, external_doc_ref)
+SELECT d.at, d.wh, d.parts[x.p], x.code, x.qty, 10, x.line, x.doc
+FROM t_dw d, (VALUES (1, 'ISSUE_SERVICE', 2, -880001, NULL), (2, 'ISSUE_SERVICE', 1, -880002, NULL), (1, 'ISSUE_SERVICE', 1, -880003, NULL),
+                     (1, 'ISSUE_SALE', 4, NULL, 'POS-T8C1-1'), (2, 'ISSUE_SALE', 25, NULL, 'POS-T8C1-2'))
+             AS x (p, code, qty, line, doc)
+ORDER BY x.p, x.code, x.line;
+SELECT pg_temp.ok((SELECT dirty_since IS NOT NULL FROM inventory.demand_week_publication p, t_dw d
+                   WHERE p.warehouse_id = d.wh AND p.week_start = d.wk),
+                  'ADR 0034: a new demand movement marks its hub x week dirty for inventory.demand-publish');
+SELECT pg_temp.act_as('ignas.zukauskas');
+SELECT pg_temp.ok(pg_temp.holds('Inventory.Demand.Flag'), 'Fixture: the planner may flag exceptional demand');
+SELECT inventory.flag_exceptional_demand(m.id, m.occurred_at, 'One-off export order')
+FROM inventory.stock_movement m, t_dw d WHERE m.external_doc_ref = 'POS-T8C1-2' AND m.occurred_at = d.at;
+CREATE TEMP TABLE t_dw_lines AS SELECT l.* FROM t_dw d, inventory.demand_week_lines(d.wh, d.wk) l;
+SELECT pg_temp.ok((SELECT sale_qty = 4 AND repair_qty = 1 AND planned_kit_qty = 2 FROM t_dw_lines, t_dw d WHERE part_id = d.parts[1]),
+                  'ADR 0034 amendment: planned kit filters are left out of the statistical series, the repair order''s filter stays');
+SELECT pg_temp.ok((SELECT sale_qty = 0 AND repair_qty = 1 AND planned_kit_qty = 0 FROM t_dw_lines, t_dw d WHERE part_id = d.parts[2]),
+                  'ADR 0034 amendment and US08: a belt added beyond the kit is repair demand; the flagged export order is left out');
+SELECT pg_temp.act_as('admin.smartspare');
+CREATE TEMP TABLE t_dw_claim AS SELECT c.* FROM inventory.claim_demand_weeks(1000000) c, t_dw d WHERE c.warehouse_id = d.wh AND c.week_start = d.wk;
+SELECT pg_temp.ok((SELECT count(*) = 1 AND bool_and(c.revision = 1) FROM t_dw_claim c)
+                  AND (SELECT dirty_since IS NULL FROM inventory.demand_week_publication p, t_dw d WHERE p.warehouse_id = d.wh AND p.week_start = d.wk),
+                  'ADR 0034: claiming a dirty week gives it its next revision and clears the mark');
+SELECT pg_temp.act_as('ignas.zukauskas');
+SELECT inventory.flag_exceptional_demand(m.id, m.occurred_at, 'Duplicate POS entry')
+FROM inventory.stock_movement m, t_dw d WHERE m.external_doc_ref = 'POS-T8C1-1' AND m.occurred_at = d.at;
+SELECT pg_temp.ok((SELECT dirty_since IS NOT NULL AND revision = 1 FROM inventory.demand_week_publication p, t_dw d
+                   WHERE p.warehouse_id = d.wh AND p.week_start = d.wk),
+                  'US08: flagging demand of a published week marks it dirty again, so the copy follows');
+
 ROLLBACK;

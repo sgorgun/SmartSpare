@@ -164,6 +164,7 @@ The tables above map the V016 database. These objects were created later by the 
 | Inventory | `inventory.reserve_service_kit`, `issue_service_kit`, `release_service_kit` | functions | 6 (X6–X8) |
 | Inventory | `inventory.expected_receipt`, `inventory.expected_receipt_order`, `inventory.v_refused_expected_receipt` | copies, view | 7 (X13, ADR 0031): from the purchase-order events, applied only for a newer revision; refusals parked and visible |
 | Inventory | `inventory.goods_receipt_posting`, `inventory.post_goods_receipt` | key table, function | 7 (X12, ADR 0031): one `RECEIPT_PO` per goods-receipt line |
+| Inventory | `inventory.demand_week_publication`, `inventory.service_line_plan`, `inventory.claim_demand_weeks`, `inventory.demand_week_lines`, `inventory.record_planned_kit` | tables, functions | 8 (PR 8c1, ADR 0034): the weekly demand Forecasting copies, split into sale, repair and planned kit |
 | Inventory | `inventory.employee_snapshot`, `inventory.fleet_hub_reference`, `inventory.v_archived_hub_in_use` | copies, view | 7 (ADR 0029): Fleet's hub references guard the warehouse archive |
 | Fleet | `fleet.service_work`, `fleet.service_work_part`, `fleet.maintenance_plan_work`, `fleet.service_order_work` | tables | 7 (ADR 0025): `fleet.maintenance_plan_part` became a view, the sum of the works' kits (PR 7m2) |
 | Fleet | `fleet.v_customer`, `fleet.anonymise_customer`, `fleet.sees_customer_personal_data` | view, functions | 7 (STAGE_7_PLAN 14.5, 14.7): masked customers |
@@ -173,6 +174,7 @@ The tables above map the V016 database. These objects were created later by the 
 | Procurement | `procurement.goods_receipt`, `procurement.goods_receipt_line`, `procurement.post_goods_receipt` | tables, function | 7 (ADR 0031): a final document |
 | Procurement | `procurement.part_snapshot`, `procurement.brand_snapshot`, `procurement.warehouse_snapshot`, `procurement.employee_snapshot` | copies | 7 |
 | Forecasting | `forecast.primary_supplier_copy`, `forecast.lead_time_default_copy` | copies | 7 (ADR 0030): the stage 8 inputs, from `PrimarySupplierChanged` and `LeadTimeDefaultChanged` |
+| Forecasting | `forecast.demand_week_copy`, `forecast.demand_week_revision`, `forecast.apply_demand_week` | copy, function | 8 (PR 8c1, ADR 0034, X21): from `DemandWeekChanged`, newer revision per hub x week wins |
 | Every module with events | `<schema>.outbox_message`, `<schema>.inbox_message`, `<schema>.purge_processed_messages` | tables, function | 2–6 (ADR 0003): the retention job of each module |
 
 ### 1.8 Retired
@@ -334,17 +336,18 @@ Reporting never writes another schema. With microservices, the marts are fed fro
 | Inventory | `ResponsibilitiesChanged` | Identity | `iam.employee_responsibility`: brand scope and hub access (ADR 0026) |
 | Inventory | `ServiceKitReserved`, `ServiceKitIssued`, `ServiceKitReservationExpired` | Fleet | `service_order_line.qty_reserved`, `qty_issued`, order status |
 | Inventory | `TransferApproved`, `TransferRejected`, `TransferCancelled` | — (Forecasting in stage 8, UC01) | — |
-| Fleet | `ServiceOrderDrafted`, `ServiceOrderLinesChanged`, `ServiceOrderCompleted`, `ServiceOrderCancelled`, `ServiceKitReleaseRequested` | Inventory | kit holds and issues (`stock_reservation`, `ISSUE_SERVICE`) |
+| Inventory | `DemandWeekChanged` | Forecasting | `forecast.demand_week_copy`: the full demand of a hub x week (sale, repair, planned kit), newer revision wins (PR 8c1, ADR 0034) |
+| Fleet | `ServiceOrderDrafted`, `ServiceOrderLinesChanged`, `ServiceOrderCompleted`, `ServiceOrderCancelled`, `ServiceKitReleaseRequested` | Inventory | kit holds and issues (`stock_reservation`, `ISSUE_SERVICE`); from PR 8c1 the planned-kit share of completed lines (`inventory.service_line_plan`, ADR 0034 amendment) |
 | Fleet | `HubReferencesChanged` | Inventory | `inventory.fleet_hub_reference` (warehouse archive guard, ADR 0029) |
 | Procurement | `PurchaseOrderReleased`, `PurchaseOrderReturnedToDraft`, `PurchaseOrderCancelled` | Inventory | `inventory.expected_receipt(_order)`: full open state, newest revision wins (ADR 0031) |
 | Procurement | `GoodsReceiptPosted` | Inventory | one `RECEIPT_PO` per line, keyed by `inventory.goods_receipt_posting` |
 | Procurement | `PrimarySupplierChanged`, `LeadTimeDefaultChanged` | Forecasting | `forecast.primary_supplier_copy`, `forecast.lead_time_default_copy` (ADR 0030) |
 
-Every copy is written only by a `SECURITY DEFINER` apply function of the consumer (`<schema>.apply_*`) and keeps the newest event per record. The directory and catalogue copies are filled first, and repaired, by manual publish jobs (`identity.employee-publish`, `inventory.part-catalog-publish`, `inventory.brand-catalog-publish`, `inventory.warehouse-catalog-publish`, `inventory.responsibility-publish`, `fleet.hub-reference-publish`, `procurement.lead-time-publish`).
+Every copy is written only by a `SECURITY DEFINER` apply function of the consumer (`<schema>.apply_*`) and keeps the newest event per record. The directory and catalogue copies are filled first, and repaired, by manual publish jobs (`identity.employee-publish`, `inventory.part-catalog-publish`, `inventory.brand-catalog-publish`, `inventory.warehouse-catalog-publish`, `inventory.responsibility-publish`, `fleet.hub-reference-publish`, `procurement.lead-time-publish`). The demand copy is published by the scheduled `inventory.demand-publish` from the weeks its triggers mark; the migration marks every week that already has demand, so the first run fills the copy.
 
 **Contracts query interfaces.** Cross-module reads use the event-fed copies above (ADR 0029 amendment 2), so the stage 2 plans for `IStockQueries`, `IPartQueries`, `IFleetQueries`, `ISupplierQueries` and `IUserDirectory` were not built. The only synchronous Contracts calls are Identity's `ICredentialVerifier` (sign-in and the session check of the BFF) and `IRolePermissions` (the permissions of every role, which the BFF adds to a request from the session's role codes, ADR 0028).
 
-**Planned (stage 8, ADR 0034):** `TransferRequested`, `PurchaseRequested`, `PurchaseRequestAnswered` (section 3.4); `DemandWeekChanged` and `PartDemandKeysChanged` (X21); `PlanningSnapshotRequested`, `StockPositionsCaptured` and `MaintenanceDemandCaptured` (X15); additive fields on `PartCatalogChanged` (brand id), `WarehouseCatalogChanged` (routes) and `PrimarySupplierChanged` (MOQ, pack size, price, currency); `forecast.part_snapshot` and `forecast.warehouse_copy` replace the reads of `forecast.v_recommendation_explained` (X17). `DemandMartRefreshed` and `ITrainingDataQueries` are not introduced.
+**Planned (stage 8, ADR 0034):** `TransferRequested`, `PurchaseRequested`, `PurchaseRequestAnswered` (section 3.4); `PartDemandKeysChanged` (X21; `DemandWeekChanged` is built, PR 8c1); `PlanningSnapshotRequested`, `StockPositionsCaptured` and `MaintenanceDemandCaptured` (X15); additive fields on `PartCatalogChanged` (brand id), `WarehouseCatalogChanged` (routes) and `PrimarySupplierChanged` (MOQ, pack size, price, currency); `forecast.part_snapshot` and `forecast.warehouse_copy` replace the reads of `forecast.v_recommendation_explained` (X17). `DemandMartRefreshed` and `ITrainingDataQueries` are not introduced.
 
 ### 3.6 Trust model of the session context (`app.user_id`, `app.user_roles`, `app.home_warehouse_id`)
 
