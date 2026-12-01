@@ -53,7 +53,7 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
         await quantity.PressAsync("Tab");
         await buyer.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("po-1-new-desktop.png"), FullPage = true });
         await buyer.Locator("[data-testid=new-po-save]").ClickAsync();
-        await Assertions.Expect(buyer).ToHaveURLAsync(OrderUrl(), new() { Timeout = 15_000 });
+        await ExpectNextPageAsync(buyer, OrderUrl(), "[data-testid=new-po-error]", "po-1-save-failed.png");
         var orderId = long.Parse(OrderUrl().Match(buyer.Url).Groups[1].Value, CultureInfo.InvariantCulture);
 
         await buyer.Locator("[data-testid=action-submit]").ClickAsync();
@@ -94,7 +94,7 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
 
         await keeper.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("po-4-receive-phone.png"), FullPage = true });
         await keeper.Locator("[data-testid=receipt-post]").ClickAsync();
-        await Assertions.Expect(keeper).ToHaveURLAsync(ReceiptUrl(), new() { Timeout = 15_000 });
+        await ExpectNextPageAsync(keeper, ReceiptUrl(), "[data-testid=receipt-error]", "po-4-post-failed.png");
         await Assertions.Expect(keeper.Locator("[data-testid=receipt-final]")).ToBeVisibleAsync();
         await keeper.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("po-5-receipt-phone.png"), FullPage = true });
 
@@ -145,6 +145,32 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
     private async Task<decimal> OnHandAsync(short hubId, long partId) =>
         await app.ScalarAsync<decimal?>("SELECT on_hand_qty FROM inventory.stock_balance WHERE warehouse_id = @hub AND part_id = @part",
             ("hub", hubId), ("part", partId)) ?? 0;
+
+    /// <summary>
+    /// After a write: the next page, or a failure that names what the screen showed instead (the server's sentence with its
+    /// reference), with a screenshot, so a CI failure says why and not only that the URL did not change.
+    /// </summary>
+    private async Task ExpectNextPageAsync(IPage page, Regex next, string errorSelector, string screenshot)
+    {
+        var error = page.Locator(errorSelector);
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!next.IsMatch(page.Url))
+        {
+            if (await error.CountAsync() > 0 && await error.First.IsVisibleAsync())
+            {
+                await page.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact(screenshot), FullPage = true });
+                throw new InvalidOperationException($"The write was refused on {page.Url}: {await error.First.TextContentAsync()}");
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                await page.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact(screenshot), FullPage = true });
+                throw new TimeoutException($"No next page within 30 seconds; still on {page.Url}.");
+            }
+
+            await Task.Delay(250);
+        }
+    }
 
     /// <summary>Signs a demo user in from a fresh browser context at the given size and lands on the page asked for.</summary>
     private async Task<IPage> SignInAsync(string user, string path, int width, int height)
