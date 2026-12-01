@@ -8,8 +8,8 @@ using SmartSpare.Infrastructure.Csv;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.MasterData;
 using SmartSpare.Modules.Inventory.Domain.Catalog;
-using SmartSpare.Modules.Inventory.Domain.Responsibilities;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
+using SmartSpare.Modules.Inventory.Infrastructure.Queries;
 
 namespace SmartSpare.Modules.Inventory.Features.Brands;
 
@@ -69,23 +69,10 @@ internal static class BrandCatalog
     public static void Map(IEndpointRouteBuilder v1) =>
         v1.MapCatalog<InventoryDbContext, Brand, short, BrandDto, BrandWrite>(Definition);
 
-    /// <summary>SS501 reasons: active parts of the brand, and employees responsible for it (product owner, 28 November 2026).</summary>
-    private static async Task<IReadOnlyList<string>> ArchiveGuardAsync(IServiceProvider services, Brand brand, CancellationToken cancellationToken)
-    {
-        var db = services.GetRequiredService<InventoryDbContext>();
-        var parts = await db.Set<Part>().AsNoTracking().CountAsync(p => p.BrandId == brand.Id && !p.IsArchived, cancellationToken).ConfigureAwait(false);
-        var responsibles = await db.Set<BrandResponsible>().AsNoTracking().CountAsync(r => r.BrandId == brand.Id, cancellationToken).ConfigureAwait(false);
-        var reasons = new List<string>();
-        if (parts > 0)
-        {
-            reasons.Add($"{parts} active part(s)");
-        }
-
-        if (responsibles > 0)
-        {
-            reasons.Add($"{responsibles} responsible employee(s); remove them on the Responsibilities page first");
-        }
-
-        return reasons;
-    }
+    /// <summary>
+    /// SS501 reasons: active parts of the brand, and employees responsible for it (product owner, 28 November 2026), from
+    /// <c>catalog.brand_archive_reasons</c>, the function the archive trigger calls too (#315).
+    /// </summary>
+    private static Task<IReadOnlyList<string>> ArchiveGuardAsync(IServiceProvider services, Brand brand, CancellationToken cancellationToken) =>
+        CatalogArchiveReasons.ForBrandAsync(services.GetRequiredService<InventoryDbContext>(), brand.Id, cancellationToken);
 }
