@@ -39,6 +39,9 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
         new("admin.smartspare", "employees", _ => Task.FromResult("/admin/employees"), "[data-testid=new-employee]"),
         new("admin.smartspare", "responsibilities", _ => Task.FromResult("/admin/responsibilities"), "[data-testid=brand-records] .mud-list-item"),
         new("admin.smartspare", "users and their rights", _ => Task.FromResult("/admin/users"), "[data-testid=users-grid] [data-testid=user-rights]"),
+
+        // Scenario C (7s3): the planner's warehouses catalogue.
+        new("ignas.zukauskas", "warehouses", _ => Task.FromResult("/inventory/warehouses"), "[data-testid=catalog-new]"),
     ];
 
     [Fact]
