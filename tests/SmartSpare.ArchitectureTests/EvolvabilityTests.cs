@@ -45,6 +45,25 @@ public sealed class EvolvabilityTests
         offenders.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// BA 2.8 (CMP-5): every component carries a permissive licence. MediatR, MassTransit and AutoMapper are not used
+    /// (commercial licences): own handlers (ADR 0005), own transport (ADR 0017) and explicit mapping instead.
+    /// </summary>
+    [Fact]
+    public void No_commercially_licensed_mediator_bus_or_mapper_package_is_referenced()
+    {
+        string[] forbidden = ["MediatR", "MassTransit", "AutoMapper"]; // not used: commercial licences (ADR 0005)
+        var central = XDocument.Load(Path.Combine(Solution.RootDirectory, "Directory.Packages.props"))
+            .Descendants("PackageVersion")
+            .Select(e => e.Attribute("Include")?.Value)
+            .OfType<string>();
+
+        central.Concat(AllProjects().SelectMany(p => p.Packages))
+            .Where(p => forbidden.Any(f => p.StartsWith(f, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.Ordinal)
+            .ShouldBeEmpty();
+    }
+
     [Theory]
     [MemberData(nameof(Solution.ModuleNames), MemberType = typeof(Solution))]
     public void Module_ReferencesNoCloudSdk(string name)
