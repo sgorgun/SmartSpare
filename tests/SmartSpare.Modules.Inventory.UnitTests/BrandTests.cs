@@ -47,4 +47,13 @@ public sealed class BrandTests
         brand.Update(new string('x', 81), "DE").Error.Code.ShouldBe("Inventory.BrandNameTooLong");
         brand.Name.ShouldBe("John Deere GmbH", "a refused update changes nothing");
     }
+
+    [Fact]
+    public void A_rename_to_an_empty_name_is_refused_and_keeps_the_name()
+    {
+        var brand = Brand.Create("JD", "John Deere", "US").Value;
+
+        brand.Update("", "US").Error.Code.ShouldBe("Catalog.InvalidName");
+        brand.Name.ShouldBe("John Deere");
+    }
 }

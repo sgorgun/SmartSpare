@@ -89,4 +89,13 @@ public sealed class WarehouseTests
         route.Restore();
         (route.IsArchived, route.ArchivedAt, route.ArchivedBy).ShouldBe((false, (DateTimeOffset?)null, (Guid?)null));
     }
+
+    [Fact]
+    public void A_rename_to_an_empty_name_is_refused_and_keeps_the_name()
+    {
+        var warehouse = Warehouse.Create("KLP", "Klaipėda hub", Klaipeda).Value;
+
+        warehouse.Update(" ", Klaipeda).Error.Code.ShouldBe("Catalog.InvalidName");
+        warehouse.Name.ShouldBe("Klaipėda hub");
+    }
 }

@@ -207,4 +207,13 @@ public sealed class ServiceWorkTests
     /// <summary>Only the 7m2 data migration sets the mark; EF loads it through the private setter, as here.</summary>
     private static void MarkForReview(ServiceWork work) =>
         typeof(ServiceWork).GetProperty(nameof(ServiceWork.NormHoursReview))!.SetValue(work, true);
+
+    [Fact]
+    public void A_rename_to_an_empty_name_is_refused_and_keeps_the_work()
+    {
+        var work = ServiceWork.Create("ENG-OIL", "Engine oil change", 2.5m, 4, null, Kit).Value;
+
+        work.Update(" ", 2.5m, 4, null, Kit).IsFailure.ShouldBeTrue();
+        work.Name.ShouldBe("Engine oil change");
+    }
 }

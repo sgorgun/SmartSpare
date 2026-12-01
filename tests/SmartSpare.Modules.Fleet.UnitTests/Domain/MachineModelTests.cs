@@ -65,4 +65,13 @@ public sealed class MachineModelTests
         new MachineModelWriteValidator().Validate(write with { BrandId = 0 }).IsValid.ShouldBeFalse();
         new MachineModelWriteValidator().Validate(write).IsValid.ShouldBeTrue();
     }
+
+    [Fact]
+    public void A_rename_to_an_empty_name_is_refused_and_keeps_the_name()
+    {
+        var model = MachineModel.Create("CL-LEX-8900", "Lexion 8900", 1, 2).Value;
+
+        model.Update(" ", 1, 2).Error.ShouldBe(CatalogErrors.InvalidName);
+        model.Name.ShouldBe("Lexion 8900");
+    }
 }
