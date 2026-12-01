@@ -4,7 +4,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 
 ## For reviewers
 
-- **Review target:** the tag [`review-2026-12-01`](https://github.com/sgorgun/SmartSpare/tree/review-2026-12-01). `main` keeps moving (stage 7, then stage 8). Changes made after the tag: [`review-2026-12-01...main`](https://github.com/sgorgun/SmartSpare/compare/review-2026-12-01...main).
+- **Review target:** the release [`v0.7.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.7.0) (1 December 2026). `main` keeps moving with stage 8. Changes made after the release: [`v0.7.0...main`](https://github.com/sgorgun/SmartSpare/compare/v0.7.0...main). The earlier snapshot tag `review-2026-12-01` is superseded by the release.
 - **Run it:** follow [Quick start (application)](#quick-start-application): start `dotnet run --project src/SmartSpare.AppHost`, then run **Load demo data** on the `postgres` resource. The demo users and their roles are in [Sign in as a demo user](#sign-in-as-a-demo-user).
 - **What to read first:**
   - [Diploma criteria](#diploma-criteria);
@@ -12,15 +12,14 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
   - the [backend rubric mapping](docs/architecture/BACKEND_REQUIREMENTS.md);
   - the [API documentation](docs/architecture/API_DOCUMENTATION.md) (and Scalar at `/scalar` when running);
   - the [CHANGELOG](CHANGELOG.md), whose "Breaking changes" under *0.7.0* and *Unreleased* list every API and SQL change since v0.6.0.
-- **State at the tag:**
-  - Stages 1–6 are released (v0.6.0).
-  - Stage 7 is in progress ([plan](docs/stage-7/STAGE_7_PLAN.md), log on #153). Done: employee-derived rights, the master-data mechanism and its catalogues, warehouses and routes, suppliers with contacts, part suppliers, an append-only price history with currency, lead times for forecasting, and permission checks in the database for every catalogue write.
-  - Purchase orders, goods receipt and the Fleet master data follow after the tag.
-- **State of `main` (1 December 2026):** stage 7 is released as **v0.7.0** (purchase orders with four-eyes approval, goods receipts, the Fleet master data, requirements traced in [TRACEABILITY.md](docs/requirements/TRACEABILITY.md)); unit coverage of business logic 75.0 % (gate 74 %), 319 SQL assertions + concurrency test. Stage 8 (Forecasting) is next.
-- **Quality at the tag:**
-  - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end smoke tests, the schema diff against the V016 baseline and the v0.6.0 upgrade test.
-  - Unit coverage of business logic is 73.1 % (gate 71 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
-  - Database rules: 210 SQL assertions + concurrency test.
+- **State at the release:**
+  - Stages 1–7 are released. Stage 7 ([plan](docs/stage-7/STAGE_7_PLAN.md), exit criteria with evidence in section 13.4): employee-derived rights, the master-data mechanism and its catalogues, suppliers and price history, purchase orders with four-eyes approval and the supplier's CSV, goods receipts, the Fleet master data.
+  - Requirements of the BA document are traced in [TRACEABILITY.md](docs/requirements/TRACEABILITY.md): what is built, and the stage and issue of what is planned.
+  - Stage 8 (Forecasting) is next, 7–11 December.
+- **Quality at the release:**
+  - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
+  - Unit coverage of business logic is 75.0 % (gate 74 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
+  - Database rules: 319 SQL assertions + concurrency test.
 
 Stack: ASP.NET Core 10 · Blazor WebAssembly + MudBlazor · EF Core 10 + Npgsql · **PostgreSQL 17** · ML.NET · Quartz.NET ·
 YARP · RabbitMQ · OpenTelemetry + Grafana stack · Azure Container Apps.
