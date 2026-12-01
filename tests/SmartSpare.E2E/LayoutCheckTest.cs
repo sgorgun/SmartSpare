@@ -34,6 +34,11 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
             "input[data-testid=receipt-supplier], [data-testid=receipt-supplier] input"),
         new("egle.stankeviciute", "posted goods receipt", async e => "/procurement/receipts/" + await IdAsync(e,
             "SELECT min(id) FROM procurement.goods_receipt"), "[data-testid=receipt-final]"),
+
+        // Scenario A (7s2): the administrator.
+        new("admin.smartspare", "employees", _ => Task.FromResult("/admin/employees"), "[data-testid=new-employee]"),
+        new("admin.smartspare", "responsibilities", _ => Task.FromResult("/admin/responsibilities"), "[data-testid=brand-records] .mud-list-item"),
+        new("admin.smartspare", "users and their rights", _ => Task.FromResult("/admin/users"), "[data-testid=users-grid] [data-testid=user-rights]"),
     ];
 
     [Fact]

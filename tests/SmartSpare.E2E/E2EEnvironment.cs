@@ -31,6 +31,9 @@ public sealed class E2EEnvironment : IAsyncLifetime
     private HostOnKestrel? _host;
     private IPlaywright? _playwright;
 
+    /// <summary>The session check interval of the E2E host (production: 30 seconds, ADR 0026).</summary>
+    public static readonly TimeSpan SessionCheckInterval = TimeSpan.FromSeconds(5);
+
     public string DemoPassword { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
 
     public Uri BaseAddress { get; private set; } = null!;
@@ -169,6 +172,10 @@ public sealed class E2EEnvironment : IAsyncLifetime
             // Every browser of the suite signs in from the same loopback address, about 14 times in a run that can take
             // little more than a minute; the production limit (10 a minute per IP) made fast runs fail with 429.
             builder.UseSetting($"{LoginRateLimitOptions.Section}:PermitLimit", "1000");
+
+            // The rights scenario (7s2) proves that an archived employee is signed out within the session check interval;
+            // 5 seconds instead of 30 keeps it fast. The interval is a setting, so production is unchanged.
+            builder.UseSetting($"{SessionCheckOptions.Section}:CheckInterval", SessionCheckInterval.ToString());
         }
 
         protected override void Dispose(bool disposing)
