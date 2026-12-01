@@ -2649,8 +2649,11 @@
   <data name="PurchaseOrder.Action.returnToDraft" xml:space="preserve">
     <value>Return to draft</value>
   </data>
+  <data name="PurchaseOrder.SupplierFile" xml:space="preserve">
+    <value>Supplier file (CSV)</value>
+  </data>
   <data name="PurchaseOrder.Action.export" xml:space="preserve">
-    <value>Mark as sent to supplier</value>
+    <value>Export to supplier</value>
   </data>
   <data name="PurchaseOrder.Action.cancel" xml:space="preserve">
     <value>Cancel order</value>
@@ -2668,7 +2671,7 @@
     <value>Return {0} to draft? Its approval is cleared, and it is decided again when it is resubmitted.</value>
   </data>
   <data name="PurchaseOrder.Confirm.export" xml:space="preserve">
-    <value>Mark {0} as sent to the supplier?</value>
+    <value>Export {0}? It is marked as sent, and its file for the supplier is downloaded.</value>
   </data>
   <data name="PurchaseOrder.Confirm.cancel" xml:space="preserve">
     <value>Cancel {0}? Anything already received stays received.</value>
@@ -2686,7 +2689,7 @@
     <value>{0} is a draft again.</value>
   </data>
   <data name="PurchaseOrder.Done.export" xml:space="preserve">
-    <value>{0} is marked as sent to the supplier.</value>
+    <value>{0} is exported; its file for the supplier is downloading.</value>
   </data>
   <data name="PurchaseOrder.Done.cancel" xml:space="preserve">
     <value>{0} was cancelled.</value>

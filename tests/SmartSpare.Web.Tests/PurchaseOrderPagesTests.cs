@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
@@ -99,6 +100,29 @@ public sealed class PurchaseOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=po-release-note]").TextContent.ShouldBe("Released automatically: below the EUR threshold"));
         page.Find("[data-testid=po-timeline]").TextContent.ShouldContain("Released");
         page.Find("[data-testid=po-timeline]").TextContent.ShouldNotContain("Approved and released", Case.Sensitive, "a release is not an approval");
+    }
+
+    [Fact]
+    public void Exporting_downloads_the_suppliers_file_and_an_exported_order_keeps_the_link()
+    {
+        _orders.Order = FakePurchaseOrderClient.Pending with
+        {
+            Order = FakePurchaseOrderClient.Pending.Order with { Status = PurchaseOrderStatuses.Approved },
+            AllowedActions = [PurchaseOrderActions.Export],
+            ApproveBlockedBy = null,
+        };
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var page = Render<PurchaseOrderPage>(p => p.Add(x => x.Id, 412));
+        page.WaitForElement("[data-testid=action-export]");
+        page.FindAll("[data-testid=po-supplier-file]").ShouldBeEmpty("a released order has not been sent yet");
+
+        page.Find("[data-testid=action-export]").Click();
+        page.WaitForElement("[data-testid=confirm]").Click();
+
+        page.WaitForAssertion(() => navigation.Uri.ShouldEndWith("api/v1/procurement/purchase-orders/412/export.csv", Case.Sensitive, "the export step downloads the file"));
+        page.WaitForAssertion(() => page.Find("[data-testid=po-supplier-file]").GetAttribute("href")
+            .ShouldBe("api/v1/procurement/purchase-orders/412/export.csv"));
+        _orders.Steps.ShouldHaveSingleItem().Action.ShouldBe(PurchaseOrderActions.Export);
     }
 
     [Fact]
@@ -305,7 +329,12 @@ public sealed class FakePurchaseOrderClient() : ProcurementClient(new HttpClient
         Steps.Add((action, reason, version));
         var after = Order with
         {
-            Order = Order.Order with { Status = PurchaseOrderStatuses.Approved, ReleaseNote = "Approved by a second person", Version = "18" },
+            Order = Order.Order with
+            {
+                Status = action == PurchaseOrderActions.Export ? PurchaseOrderStatuses.Exported : PurchaseOrderStatuses.Approved,
+                ReleaseNote = "Approved by a second person",
+                Version = "18",
+            },
             AllowedActions = [],
             ApproveBlockedBy = null,
             PriceChanges = [],
