@@ -12,6 +12,20 @@ internal static class OrderActions
     public const string ReturnToDraft = "returnToDraft";
     public const string Export = "export";
     public const string Cancel = "cancel";
+
+    /// <summary>
+    /// The step a saved action records in <c>smartspare.procurement.purchase_orders</c> (7v): the past tense of the step
+    /// after submit, and the submit itself as released when the order needs no approval.
+    /// </summary>
+    public static string MetricStep(string action, bool releasedAtSubmit = false) => action switch
+    {
+        Submit => releasedAtSubmit ? "released" : "submitted",
+        Approve => "approved",
+        ReturnToDraft => "returned_to_draft",
+        Export => "exported",
+        Cancel => "cancelled",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Not a step of a purchase order."),
+    };
 }
 
 /// <summary>What the decisions need to know about an order.</summary>

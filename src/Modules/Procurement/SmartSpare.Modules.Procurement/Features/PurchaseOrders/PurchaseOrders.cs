@@ -151,11 +151,7 @@ internal sealed class PurchaseOrderCommandHandler(
         await PurchaseOrderEventQueue.QueueAsync(db, unitOfWork, order.Id, before, CurrentUser(), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         var submitted = (await reader.ReadAsync(order.Id, cancellationToken).ConfigureAwait(false))!;
-        metrics.Step("submitted");
-        if (submitted.Order.Status == PurchaseOrderStatuses.Approved)
-        {
-            metrics.Step("released");
-        }
+        metrics.Step(OrderActions.MetricStep(OrderActions.Submit, releasedAtSubmit: submitted.Order.Status == PurchaseOrderStatuses.Approved));
 
         return submitted;
     }
