@@ -103,6 +103,9 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'DataProtection__KeyVaultKeyId', value: dataProtectionKeyId }
             // Only the ingress reaches the gateway; trust its rightmost X-Forwarded-For (STAGE_4_PLAN 2.5, #48).
             { name: 'ForwardedHeaders__TrustContainerAppsIngress', value: 'true' }
+            // How soon a rights change or a leaving employee reaches an open session (ADR 0026 decision 4, STAGE_7_PLAN 1.4);
+            // the code's default too, stated here so the window is visible in the deployment. Stage 7 adds no consumer setting.
+            { name: 'Bff__Session__CheckInterval', value: '00:00:30' }
           ])
         }
       ]

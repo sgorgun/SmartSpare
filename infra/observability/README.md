@@ -15,7 +15,10 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 
 **Dashboards**
 - `aspnetcore` and `aspnetcore-endpoint`: the .NET team's ASP.NET Core dashboards, grafana.com IDs 19924 and 19925, which [Microsoft's metrics docs](https://learn.microsoft.com/aspnet/core/metrics/overview) link to. They are stored with the data source fixed to the uid `prometheus`.
-- `smartspare-overview`: requests, 5xx rate and p95 per service and route.
+- `smartspare-overview`: requests, 5xx rate and p95 per service and route, and a "Business (stage 7)" row (7v):
+  - purchase-order steps per day: `smartspare_procurement_purchase_orders_total` by `step`;
+  - authorization: `smartspare_identity_rights_refreshed_total` by `cause` and `smartspare_identity_session_checks_total` by `result`;
+  - catalogue imports per day: `smartspare_masterdata_imports_total` by `catalog` and `outcome`.
 - `smartspare-messaging`: outbox lag and parked events per module, broker queue depth, dead letters and the broker's cumulative publish count. The broker panels fill when the broker metrics job runs: locally, start the `broker-metrics` resource in the Aspire dashboard ([BROKER.md](../../docs/operations/BROKER.md#broker-metrics-job)).
 - `smartspare-free-tier`: active series (Grafana Cloud's `grafanacloud_instance_active_series`, locally Prometheus' head series).
 

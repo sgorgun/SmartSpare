@@ -1,7 +1,7 @@
 {
   "uid": "smartspare-overview",
   "title": "SmartSpare overview",
-  "description": "Requests, error rate and p95 latency per service and route (ADR 0018 section 4).",
+  "description": "Requests, error rate and p95 latency per service and route (ADR 0018 section 4); stage 7 business panels: purchase orders, authorization and catalogue imports (7v).",
   "tags": [
     "smartspare"
   ],
@@ -136,6 +136,123 @@
           },
           "expr": "histogram_quantile(0.95, sum by (job, http_route, le) (rate(http_server_request_duration_seconds_bucket{http_route!=\"\"}[$__rate_interval])))",
           "legendFormat": "{{job}} {{http_route}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Business (stage 7)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Purchase orders per day by step",
+      "description": "Created, submitted, released, approved, exported, returned to draft, cancelled and received (goods receipts) in the last 24 hours (STAGE_7_PLAN 7).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (step) (increase(smartspare_procurement_purchase_orders_total[1d]))",
+          "legendFormat": "{{step}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Authorization: rights refreshed and session checks",
+      "description": "Accounts whose rights changed, by cause (position, leaving, restore, assignment), and the BFF's session checks, valid or ended (ADR 0026), in the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cause) (increase(smartspare_identity_rights_refreshed_total[1d]))",
+          "legendFormat": "rights refreshed: {{cause}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (increase(smartspare_identity_session_checks_total[1d]))",
+          "legendFormat": "session checks: {{result}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Catalogue imports per day",
+      "description": "CSV imports of the catalogues by outcome: applied, dry run, or refused by the 5 % error gate (ADR 0025), in the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (catalog, outcome) (increase(smartspare_masterdata_imports_total[1d]))",
+          "legendFormat": "{{catalog}}: {{outcome}}"
         }
       ]
     }
