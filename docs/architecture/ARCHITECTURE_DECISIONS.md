@@ -24,7 +24,7 @@ Business code is identical in both. Only the composition roots differ.
 | 8 | Frontend | Blazor Web App (global InteractiveWebAssembly) + MudBlazor 9.x; the BFF with the HttpOnly cookie is the YARP gateway in production and the host in development | [0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
 | 9 | API contracts | Shared `SmartSpare.ApiContracts` project with DTOs and FluentValidation validators | [0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
 | 10 | Platform | .NET 10 LTS | [0007](../adr/0007-dotnet-10-lts.md) |
-| 11 | Machine learning | ML.NET: gradient boosting + intermittent-demand baselines | [0008](../adr/0008-mlnet-demand-forecasting.md) |
+| 11 | Machine learning | ML.NET: one global gradient-boosted model + statistical baselines, the method per series by rolling-origin backtest; inputs as event-fed copies | [0008](../adr/0008-mlnet-demand-forecasting.md), [0034](../adr/0034-forecasting-pipeline.md) |
 | 12 | Azure | Container Apps for the gateway and services, all scaling to zero; CloudAMQP (free) for RabbitMQ; Bicep, GitHub Actions with OIDC; about €22–23/month | [0009](../adr/0009-azure-hosting-and-delivery.md) |
 | 13 | Observability | OpenTelemetry → Grafana Cloud Free (Prometheus-compatible metrics, Loki, Tempo, Grafana; alerts to Telegram and e-mail); the self-hosted stack and the Aspire dashboard locally | [0018](../adr/0018-observability-with-the-grafana-stack.md) |
 | 14 | Testing | Unit, integration with Testcontainers, architecture tests, a topology test, bUnit, Playwright | — |
@@ -239,14 +239,16 @@ ML is built with **ML.NET 5.x** inside the Forecasting module: one language, one
 
 | Model | Role | Implementation |
 |---|---|---|
-| Gradient boosting (one global model for all SKUs) | Primary | ML.NET LightGBM / FastTreeTweedie; features: lags, rolling means, calendar, engine hours, demand class |
+| Gradient boosting (one global model for all SKUs) | Primary | ML.NET FastTree with the Tweedie loss, direct multi-horizon; features: lags, rolling means, non-zero rates, calendar, category, hub, demand class |
 | Croston, SBA, TSB | Baselines for intermittent demand | Own C#, a few dozen lines each |
-| Seasonal naive, SSA | Baselines for regular demand | Own C# / ML.NET `ForecastBySsa` |
+| Zero, naive, seasonal naive, MA(3), SES | Baselines for regular demand and the BA's benchmarks | Own C# |
 
-- **Model selection by demand class** — based on the existing `fn_classify_demand` and `benchmark_result`, evaluated on a chronological holdout.
+- **Model selection** ([ADR 0034](../adr/0034-forecasting-pipeline.md)) — the ML model is promoted per demand class by `promote_model` (≥ 10 % lower RMSSE than the best of the BA's five benchmarks); every series then uses the method that won its own rolling-origin backtest (8 origins, 12-week horizon), scored on origins the selection never saw. RMSSE, MASE and bias; never MAPE.
+- **Inputs** — event-fed copies in `forecast` (weekly demand per hub, demand keys of analogue groups, parts, warehouses and routes, supplier terms) and a planning snapshot per run (stock positions, maintenance demand); no read of another module.
+- **Maintenance demand** — an additive, deterministic component projected from the maintenance plans; the base is trained on non-service demand.
 - **Model lifecycle** — model file in Blob Storage, version and metrics in `ml_model_version`, promotion via `promote_model`.
-- **Training** — a background job under the `app_ml` role in the single host; a Container Apps job in production. Inference via `PredictionEnginePool` in the Forecasting service.
-- **Risk** — the time-series package depends on Intel MKL, so the image is built for linux-x64.
+- **Training** — a background job (`forecasting.train`) in the single host; a Container Apps job in production. Inference in the forecast run, timed per phase (NFR02).
+- **Image** — SSA is not used (ADR 0008 amendment), so no Intel MKL; the image is built for linux-x64.
 
 ## 10. Observability
 

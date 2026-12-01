@@ -1,0 +1,148 @@
+# ADR 0034: Forecasting pipeline
+
+- Status: Accepted
+- Date: 2026-12-01
+- Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
+
+## Context
+
+Stage 8 builds the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning (BA UC01, US07, US09, US10, US13, NFR02, NFR08, KPI-02). Four facts shape the design.
+
+1. **Demand is intermittent.** On the 2,000-SKU demo:
+   - 76 % of all hub × part weeks are zero;
+   - 73 % of the series are intermittent and 26 % lumpy (Syntetos–Boylan), with a mean ADI of 16 for the intermittent ones.
+
+   Methods built for smooth demand, and error measures that divide by the actual value (MAPE), fail on such series.
+2. **No synchronous reads between modules.** ADR 0029 amendment 2 rules them out. Stage 2 had planned that Forecasting reads stock, open maintenance demand and lead times through Contracts queries (X15), and the training data through `Reporting.Contracts.ITrainingDataQueries` (X21). Neither is allowed now. The stock ledger, the analogue links, the fleet and the supplier terms belong to Inventory, Fleet and Procurement.
+3. **The BA prescribes the evaluation:**
+   - ML.NET FastTree, scored by RMSSE against five benchmarks: zero, MA(3), SES, Croston and SBA;
+   - promoted per demand class only at a ≥ 10 % lower RMSSE (`forecast.promote_model` exists);
+   - every proposal explained by (a) base demand, (b) maintenance reserve, (c) lead-time buffer and (d) safety stock (`ck_recommendation_net_position` exists).
+4. **Maintenance demand is known in advance.** The maintenance plans and the due calculation (MAINTENANCE_PLANNING.md) say which kits will be needed when. Before go-live there is no history of what was due.
+
+The product owner asked for baselines before the ML model, the method per part chosen by a backtest rather than by assumption, metrics that work with zeros, and stored results that the thesis can show.
+
+## Decision
+
+1. **Inputs are event-fed copies in `forecast`, plus a planning snapshot per run.**
+   - Nothing in `forecast` reads another schema, and no job or run calls another module.
+   - Each copy is written only by a SECURITY DEFINER apply function that applies an event only when its revision is newer (full state, as ADR 0031 and STAGE_7_PLAN 14.14).
+   - A publish job fills each copy the first time and is its repair tool.
+
+   | Copy | Event (publisher) | Unit of full state |
+   |---|---|---|
+   | `demand_week_copy` (hub, part, week, `sale_qty`, `service_qty`) | `DemandWeekChanged` (Inventory) | one hub × ISO week |
+   | `demand_key_copy`, non-trivial rows of `catalog.v_part_demand_key` | `PartDemandKeysChanged` (Inventory) | the whole non-trivial set |
+   | `part_snapshot` | `PartCatalogChanged` (exists; `PartSnapshot` gains `BrandId`) | per part |
+   | `warehouse_copy`, `route_copy` | `WarehouseCatalogChanged` (exists; gains the routes from each warehouse) | per warehouse |
+   | `primary_supplier_copy` | `PrimarySupplierChanged` (exists; gains MOQ, pack size, price in effect, currency) | per part |
+   | `lead_time_default_copy` | `LeadTimeDefaultChanged` (exists) | single row |
+
+   - **Demand weeks.** Inventory queues a hub × week as dirty when a demand movement is posted, or when a demand exception is flagged or unflagged (US08). The job `inventory.demand-publish` sends the dirty weeks every 15 minutes.
+   - **Demand keys.** Inventory computes the non-trivial keys inside each analogue write's transaction. That costs about 60 ms at 20,000 parts (STAGE_8_PLAN section 1, #218).
+   - **Snapshot.** Stock positions and maintenance demand change all day, so each forecast run asks for them. It writes `PlanningSnapshotRequested` and waits in the status `awaiting_inputs`.
+     - Inventory answers per hub with `StockPositionsCaptured`: available, configured safety stock, in transit including expected receipts.
+     - Fleet answers per hub with `MaintenanceDemandCaptured`: kit demand by part and week, projected or from open orders, with machine counts and never customers.
+     - The answers are stored with the run, so an explanation shows the inputs as of the run.
+     - A run without every answer within 10 minutes fails and names the missing hubs.
+     - A stale snapshot is safe: Inventory validates the donor's stock again when a transfer is requested.
+   - Additive fields keep the existing consumers of the three changed events working.
+   - **This changes X21.** The training data is the demand copy, not a Contracts query on the Reporting mart, and `DemandMartRefreshed` is not introduced. X15 is resolved by the snapshot and the lead-time copies, and X17 by `part_snapshot` and `warehouse_copy`.
+2. **Maintenance demand is an additive, deterministic component.**
+   - `MaintenanceDueCalculator.ProjectOccurrences` projects every threshold a machine will cross inside the horizon, by hours and by calendar. The plan kit's quantities fall in the week of each occurrence.
+   - An occurrence already covered by an open service order is not projected; that order's unreserved kit quantity is sent instead.
+   - The stochastic **base** is trained and evaluated on non-service demand (`ISSUE_SALE` and `HISTORICAL_DEMAND`). Total demand = base + maintenance, and nothing is counted twice.
+   - `HISTORICAL_DEMAND` is taken to be counter and field sales of the legacy ERP. This is a stated assumption that the synthetic data follows (CMP-4).
+   - The forecast uses the OEM intervals and never changes them (CMP-2).
+3. **Baselines in pure C#:** zero, naive, seasonal naive (52 weeks), MA(3), SES (α by grid search on the training window), Croston, SBA and TSB. They are pure Domain code with hand-computed unit tests. **The BA's five (zero, MA(3), SES, Croston, SBA) remain the reference of the KPI-02 gate.** `forecast.forecast_method` gains `naive`, `snaive` and `tsb`.
+4. **One global ML.NET model.**
+   - FastTree with the Tweedie loss (`Microsoft.ML.FastTree`), trained on all series together.
+   - **Direct multi-horizon:** a row is (series, origin week t, horizon h ∈ 1…12) with target y(t + h). One horizon is drawn per series-week with a fixed seed, so training stays at the size of series × weeks.
+   - Features use weeks ≤ t only:
+     - lags 1, 2, 4, 13 and 52;
+     - rolling means over 4, 13 and 52 weeks;
+     - non-zero rates over 13 and 52 weeks;
+     - weeks since the last demand;
+     - mean demand size;
+     - the ISO week of t + h (sine and cosine) and its `ref.agro_calendar_week` weight;
+     - part category, brand, hub, demand class and h.
+   - Starting hyperparameters, stored in `ml_model_version.hyperparameters`: 300 trees, 31 leaves, at least 20 examples per leaf, learning rate 0.05, Tweedie index 1.5, seed 2026. They are changed only by an amendment of this ADR and are never tuned on the scoring origins.
+   - The model file goes to Blob Storage through `IModelStore` (Azurite locally, a temporary directory in tests), with its SHA-256.
+   - The training job registers **one candidate per demand class**. Each candidate points to the same file and carries its class's benchmark rows, and `forecast.promote_model` is called per class. The model serves only the classes where it passed the gate; elsewhere the baselines serve.
+5. **The method per series is chosen by a rolling-origin backtest.**
+   - **Series.** A series is a hub × demand key (ADR 0027 decision 5):
+     - superseded history moves to the end of its chain, scaled by the chain's factor;
+     - interchangeable groups are pooled, and a group forecast is split back to its members by their 52-week share.
+   - **Origins.** History is 104 weeks. There are 8 origins, 4 weeks apart, at weeks 64–92, each with a 12-week horizon. Every method is refit at every origin, and the ML model is retrained at every origin.
+   - **Selection.** A series uses the method with the lowest mean RMSSE on origins 1–6. Only the classes where the ML model is active offer it as a candidate.
+   - **Scoring.** The chosen methods are scored on origins 7–8, which the selection never saw.
+   - **Short history.** A series with fewer than 4 non-zero weeks before the selection origins takes its class's best method. A series with no demand gets zero.
+   - **Pooling.** A group is pooled only where pooling beat the per-member forecasts in its backtest.
+6. **Metrics.**
+   - **RMSSE** is primary: squared error scaled by the in-sample naive one-step squared error, counted from the first non-zero week, as in M5.
+   - **MASE** uses the same scale with absolute errors.
+   - **Scaled bias** is Σ(ŷ − y)/H divided by the in-sample mean |yₜ − yₜ₋₁|.
+   - Series without a scale are counted and listed, never dropped silently.
+   - Aggregates are series-weighted per class, as `promote_model` uses them.
+   - **MAPE is not used.**
+   - **Storage:** `benchmark_result` (gains `bias`) per model version × method × class; `backtest_series` per series × method; `backtest_point` only for the demo's showcase series.
+7. **Forecast, interval, safety stock and reorder point.**
+   - **Forecast:** each run produces per hub × part 12 weekly quantities (base, maintenance and total).
+   - **Interval:** an 80 % interval from the 10 % and 90 % quantiles of the selected method's backtest errors, per class and horizon band (1–4, 5–8, 9–12), floored at zero.
+   - **σ:** the series' backtest RMSE of one-week-ahead errors, never below its class median.
+   - **L:** in weeks, the primary supplier's lead time, else the default (ADR 0030).
+   - **Policy:** `forecast.planning_policy` holds the service level (default 95 %, z = 1.645), the review period R (1 week) and the horizon.
+   - **Formulas:** **SS = z · σ · √(L + R)** and **ROP = d̄ · L + SS**, with d̄ the mean weekly total forecast over L. With R = 0 these are the formulas of STAGE_7_PLAN section 8. The independence assumption behind √(L + R) is stated and checked by the fill-rate check on the holdout.
+8. **The NFR08 decomposition over the cover period R + L.**
+
+   | Driver | Definition |
+   |---|---|
+   | (a) base | base forecast over R |
+   | (b) maintenance | projected kit demand over R + L, plus the unreserved quantity of open orders |
+   | (c) lead-time buffer | base forecast over L |
+   | (d) safety stock | z · σ · √(L + R) |
+
+   - **Net position** = available + in transit − (a + b + c + d), as the existing CHECK requires.
+   - **The engine** is pure C#:
+     - a shortage is ⌈−net⌉;
+     - a **transfer** comes from a donor whose available stock exceeds its own (a + b + c + d), over a route of at most 24 hours, the cheapest first;
+     - otherwise a **purchase** goes to the primary supplier, rounded up to MOQ and pack size, at an estimated cost from the copy;
+     - with no primary supplier, the purchase is flagged "no supplier" and kept.
+   - **Stored and shown:** every proposal records its drivers, inputs, run, model version, method, class, σ, z, L and its source, pooling group, and route or supplier terms.
+   - **Safety stock:** the engine uses the computed safety stock. Inventory keeps its configured safety stock for its own donor rule (SS201) and validates against it.
+9. **Decisions are brand-scoped and travel as events.**
+   - **API:** accept, override (quantity and reason) and reject need `Forecasting.Recommendation.Decide` and the part's brand in the user's brand scope, unless the user holds `DecideAnyBrand`.
+   - **Database twin:** `forecast.record_recommendation_decision` (SECURITY DEFINER) checks the same through `util.require_permission` and `util.require_brand_scope`, with the brand taken from `part_snapshot`. It writes the decision and the outbox row in one transaction.
+   - **Transfer flow:**
+     1. Accept or override writes `TransferRequested`, carrying the decision (ADR 0024: Inventory's consumer acts as the user for attribution only).
+     2. Inventory creates and approves the transfer.
+     3. It answers `TransferApproved`, or `TransferRejected` on SS200/SS201, and the recommendation then returns to open.
+     4. Inventory writes `TransferCancelled` from now on.
+   - **Purchase flow:** `PurchaseRequested` goes to Procurement, which adds a line to the consolidated draft order of the supplier and hub. It answers **`PurchaseRequestAnswered`** (accepted with the order, or rejected with code and message). This one event replaces the two planned in MODULE_MAPPING 3.4.
+   - **"Awaiting fulfilment"** is an accepted recommendation without a document id yet: a label, not a status.
+   - **Removed:** `forecast.decide_recommendation`, `forecast.fn_stock_position` and the transitional `forecast.v_recommendation_explained`. A local view over `part_snapshot` and `warehouse_copy` replaces the last one.
+10. **NFR02 is the forecast run, timed per phase.**
+    - The run covers reading the inputs, features, inference, intervals, safety stock and reorder point, recommendations and writing. Training and the backtest are a separate weekly job.
+    - Budgets: ≤ 6 s at 2,000 SKUs (CI asserts ≤ 15 s for runner noise) and ≤ 60 s at 20,000 SKUs. The 20,000 figure is measured by a manual CI job now, and on a Container Apps job of B2s size in stage 10.
+    - Every run records `forecast_run.timings` and the histogram `smartspare.forecast.run.duration`.
+
+## Consequences
+
+- **Subscriptions.** Forecasting gains 10, Inventory 2, Fleet 1 and Procurement 1: 42 of the 45 the broker budget allows (`TopologyBoundaryTests`). Folding the routes, the brand id and the purchase answer into existing or single events is what keeps it under the limit.
+- **Jobs.** The new jobs (`forecasting.train`, `forecasting.forecast-run`, `inventory.demand-publish`, `inventory.demand-key-publish`) run through `JobRunner`. Their Container Apps cron entries belong to the first deployment (#85).
+- **Copy size.** The demand copy holds about 190,000 rows at 2,000 SKUs and about 1.9 million at 20,000. The backfill is 728 events (7 hubs × 104 weeks).
+- **Packages and image.** ML.NET enters as `Microsoft.ML` and `Microsoft.ML.FastTree` only, inside Forecasting (`EvolvabilityTests`). Without SSA, the image needs no Intel MKL.
+- **Results.** The thesis gets the same figures the system uses: per class and method, selected against single, pooled against per part, and the ML gain against the best of the BA's five. KPI-02 is reported whatever the result. A class in which the model does not pass the gate is a finding, not a failure.
+- **Demo data.** T001 stops writing ML outputs. The demo's forecasts and recommendations come from the pipeline after loading (STAGE_8_PLAN section 8).
+- **Breaking changes.** Removing the transitional SQL objects and changing `demand_forecast` and `recommendation` are listed in CHANGELOG under "Breaking changes" by the PRs that make them.
+
+## Considered and rejected
+
+- **Contracts queries for the job and the run** (an amendment of ADR 0029). It is less work, but the weekly run would depend on Inventory, Fleet and Reporting being awake under scale to zero, and it would reverse a rule made four days earlier.
+- **Copying stock and open orders movement by movement.** It is too chatty for the broker's monthly message budget (ADR 0017 §5) and still needs a point-in-time view for explanations.
+- **Pooling in Inventory before publishing.** A link change would then require republishing the history, which works against ADR 0027's "links are used at forecast time only".
+- **Maintenance as a model feature.** Without a pre-go-live due list, the feature would be zero in almost every training row.
+- **Recursive multi-step forecasting.** Feeding predictions back as lags compounds error on zero-heavy series.
+- **SSA** (`ForecastBySsa`). It is weak on intermittent series and brings the Intel MKL dependency.
+- **One method per demand class only.** The owner asked for evidence per part. The class remains the fallback for short histories and the unit of the promotion gate.
+- **A materialized demand key** (#218). The views measure 4–6 ms at 2,000 and 65–80 ms at 20,000 parts.
