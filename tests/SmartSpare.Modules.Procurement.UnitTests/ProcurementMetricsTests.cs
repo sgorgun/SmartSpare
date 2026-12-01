@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSpare.Modules.Procurement.Domain.PurchaseOrders;
 using SmartSpare.Modules.Procurement.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Procurement;
@@ -28,4 +29,18 @@ public sealed class ProcurementMetricsTests
 
         counted.ShouldBe(["smartspare.procurement.purchase_orders 1 step=created", "smartspare.procurement.purchase_orders 1 step=received"]);
     }
+
+    [Theory]
+    [InlineData("submit", false, "submitted")]
+    [InlineData("submit", true, "released")]
+    [InlineData("approve", false, "approved")]
+    [InlineData("returnToDraft", false, "returned_to_draft")]
+    [InlineData("export", false, "exported")]
+    [InlineData("cancel", false, "cancelled")]
+    public void A_saved_action_records_its_step(string action, bool releasedAtSubmit, string step) =>
+        OrderActions.MetricStep(action, releasedAtSubmit).ShouldBe(step);
+
+    [Fact]
+    public void An_action_that_is_not_a_step_is_a_programming_error() =>
+        Should.Throw<ArgumentOutOfRangeException>(() => OrderActions.MetricStep(OrderActions.EditLines));
 }

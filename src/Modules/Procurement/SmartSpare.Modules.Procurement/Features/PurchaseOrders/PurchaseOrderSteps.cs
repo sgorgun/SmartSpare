@@ -67,13 +67,7 @@ internal sealed class PurchaseOrderStepHandler(
         await PurchaseOrderEventQueue.QueueAsync(
             db, unitOfWork, command.Id, loaded.Order.Status, user.UserId ?? Guid.Empty, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        metrics.Step(command.Step switch
-        {
-            OrderActions.Approve => "approved",
-            OrderActions.ReturnToDraft => "returned_to_draft",
-            OrderActions.Export => "exported",
-            _ => "cancelled",
-        });
+        metrics.Step(OrderActions.MetricStep(command.Step));
         return (await reader.ReadAsync(command.Id, cancellationToken).ConfigureAwait(false))!;
     }
 
