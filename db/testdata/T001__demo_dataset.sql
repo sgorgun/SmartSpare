@@ -499,8 +499,17 @@ WHERE p.oem_part_number IN ('0011534571','0011534580','0011534592','0006673220',
                                          OR (mm.model_name LIKE 'Lexion%' AND c.code IN ('HYD_FILTER', 'BELTS'))))
     OR (mp.name LIKE 'Transmission%' AND c.code IN ('HYD_FILTER', 'TRANS_OIL')));
 
+-- The fleet gets its own random sequence: the steps above draw a number of random values that depends on the calendar
+-- (the weeks of the demand history) and on the number of SKUs, so without a new seed the generated fleet, and with it
+-- the share of calendar-overdue plans the guard below checks, changed with the day the script ran (plan 12.1).
+SELECT setseed(0.2027);
+
+-- Commissioned in April of the manufacture year as seen from 30 November 2026: the dates move with the day the script
+-- runs, like every other date here, so a machine below its first threshold (which keeps the commissioning date as its
+-- calendar anchor) does not drift into calendar-overdue as the calendar moves on (STAGE_7_PLAN 12.1, tools/demo_dates.sh).
 INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, home_warehouse_id, manufacture_year, commissioned_on)
-SELECT upper(substr(md5('vin-' || g), 1, 17)), m.id, c.id, oc.id, c.region_warehouse_id, y.yr, make_date(y.yr, 4, 1)
+SELECT upper(substr(md5('vin-' || g), 1, 17)), m.id, c.id, oc.id, c.region_warehouse_id, y.yr,
+       make_date(y.yr, 4, 1) + (current_date - DATE '2026-11-30')
 FROM (SELECT g,
              1 + floor(random() * 15)::int AS model_rn,
              1 + floor(random() * 250)::int AS cust_rn,
@@ -733,11 +742,13 @@ FROM inventory.issue_service_kit(
 WHERE l.id = k.service_order_line_id;
 
 -- Service history imported from the ERP: each plan of a generated machine that has no service order for it gets one completed
--- service at the last threshold it passed, dated across 105 % of the plan's calendar interval (spread by a hash of VIN
--- and plan, so the random sequence of this script stays as it was): a few percent of the fleet is calendar-overdue,
--- as at a real dealer, instead of almost all of it with the commissioning date as anchor. 105 %, not 107 %: the guard
--- below adds calendar months, whose lengths move the share by about half a point from one day to the next, and at
--- 107 % it sat at the 10 % edge, so 1 December 2026 broke it (plan 12.1). Machines that have not
+-- service at the last threshold it passed, placed in calendar terms from "today minus one interval" by a hash of VIN
+-- and plan (so the random sequence of this script stays as it was): about 5 % of the plans are 4 to 33 days past their
+-- calendar due date, the rest 4 days or more inside the interval. The margins absorb the month-length rounding of date
+-- arithmetic, so the overdue set is the same whatever day the script runs: as at a real dealer, a few percent of the
+-- fleet is calendar-overdue, instead of almost all of it with the commissioning date as anchor. A spread in 30.4-day
+-- months, measured against calendar months, moved the share with the date and broke the guard below on 1 December 2026
+-- and, in tools/demo_dates.sh, on 3 January 2027 (plan 12.1). Machines that have not
 -- reached their first threshold keep the commissioning date. The named machines above are left exactly as they are.
 INSERT INTO fleet.service_order (machine_id, maintenance_plan_id, warehouse_id, status, due_engine_hours, trigger_engine_hours,
                                  completed_engine_hours, completed_at, created_at)
@@ -748,7 +759,12 @@ JOIN ref.operating_condition oc ON oc.id = m.operating_condition_id
 CROSS JOIN LATERAL (SELECT round(mp.interval_hours * oc.interval_factor, 1) AS e,
                            (hashtextextended(m.vin || ':' || mp.id, 0) & 1023)::numeric / 1024 AS u) x
 CROSS JOIN LATERAL (SELECT floor(m.current_engine_hours / x.e) * x.e AS threshold,
-                           now() - make_interval(days => floor(x.u * 1.05 * mp.interval_months * 30.4)::int) AS done_at) h
+                           ((CASE WHEN x.u < 0.05
+                                  THEN (current_date - make_interval(months => mp.interval_months))::date - (4 + floor(x.u / 0.05 * 30))::int
+                                  ELSE (current_date - make_interval(months => mp.interval_months))::date
+                                       + (4 + floor((x.u - 0.05) / 0.95
+                                              * ((current_date - (current_date - make_interval(months => mp.interval_months))::date) - 8)))::int
+                             END + time '10:00') AT TIME ZONE 'Europe/Vilnius') AS done_at) h
 WHERE m.vin NOT IN ('LX901PNV2026', 'JD6R150VLN2019OVD', 'FT724KLP2024DEMO', 'FT724KLP2024DEMO2', 'FT724KLP2024DEMO3')
   AND NOT EXISTS (SELECT 1 FROM fleet.service_order so WHERE so.machine_id = m.id AND so.maintenance_plan_id = mp.id)
   AND h.threshold > 0
