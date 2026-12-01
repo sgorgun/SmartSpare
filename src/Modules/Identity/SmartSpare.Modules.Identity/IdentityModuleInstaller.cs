@@ -16,6 +16,7 @@ using SmartSpare.Modules.Identity.Domain;
 using SmartSpare.Modules.Identity.Infrastructure.Identity;
 using SmartSpare.Modules.Identity.Infrastructure.Persistence;
 using SmartSpare.Modules.Identity.Features.Ping;
+using SmartSpare.Modules.Identity.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Identity;
 
@@ -58,6 +59,7 @@ public sealed class IdentityModuleInstaller : IModuleInstaller
     {
         var assembly = typeof(IdentityModuleInstaller).Assembly;
         services.AddHandlersFromAssembly(assembly);
+        services.AddSingleton<IdentityMetrics>();
         IdentityDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), IdentityDbContext.HistorySchema);
 
         services.Configure<PasswordHasherOptions>(ConfigurePasswordHasher);

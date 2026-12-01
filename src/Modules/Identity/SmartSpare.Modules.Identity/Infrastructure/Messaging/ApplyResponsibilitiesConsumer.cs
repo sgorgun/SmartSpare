@@ -3,6 +3,7 @@ using Npgsql;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Modules.Identity.Infrastructure.Persistence;
 using SmartSpare.Modules.Inventory.Contracts;
+using SmartSpare.Modules.Identity.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Identity.Infrastructure.Messaging;
 
@@ -15,22 +16,27 @@ namespace SmartSpare.Modules.Identity.Infrastructure.Messaging;
 /// the user who made the change, for attribution only (ADR 0024).
 /// </summary>
 [IntegrationEventConsumer(Name)]
-internal sealed class ApplyResponsibilitiesConsumer(IdentityDbContext db) : IIntegrationEventConsumer<ResponsibilitiesChanged>
+internal sealed class ApplyResponsibilitiesConsumer(IdentityDbContext db, IdentityMetrics metrics) : IIntegrationEventConsumer<ResponsibilitiesChanged>
 {
     public const string Name = "identity.apply-responsibilities";
 
-    public Task Handle(ResponsibilitiesChanged integrationEvent, CancellationToken cancellationToken)
+    public async Task Handle(ResponsibilitiesChanged integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
-        return db.Database.ExecuteSqlRawAsync(
-            "SELECT iam.apply_responsibilities(@kind, @record, @occurred, @employees, @roles)",
+        var applied = await db.Database.SqlQueryRaw<bool>(
+            "SELECT iam.apply_responsibilities(@kind, @record, @occurred, @employees, @roles) AS \"Value\"",
             [
                 new NpgsqlParameter("kind", integrationEvent.RecordKind),
                 new NpgsqlParameter("record", integrationEvent.RecordId),
                 new NpgsqlParameter("occurred", integrationEvent.OccurredAt),
                 new NpgsqlParameter("employees", integrationEvent.Assignments.Select(a => a.EmployeeId).ToArray()),
                 new NpgsqlParameter("roles", integrationEvent.Assignments.Select(a => a.Role).ToArray()),
-            ],
-            cancellationToken);
+            ])
+            .SingleAsync(cancellationToken).ConfigureAwait(false);
+        if (applied)
+        {
+            // The function rotated the stamps of the record's previous and new responsible employees' accounts.
+            metrics.RightsRefreshed("assignment", integrationEvent.Assignments.Count);
+        }
     }
 }

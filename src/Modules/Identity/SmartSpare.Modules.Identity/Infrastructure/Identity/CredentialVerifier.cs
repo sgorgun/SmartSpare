@@ -7,6 +7,7 @@ using SmartSpare.Modules.Identity.Contracts;
 using SmartSpare.Modules.Identity.Domain;
 using SmartSpare.Modules.Identity.Infrastructure.Persistence;
 using SmartSpare.SharedKernel;
+using SmartSpare.Modules.Identity.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Identity.Infrastructure.Identity;
 
@@ -25,6 +26,7 @@ internal sealed partial class CredentialVerifier(
     IdentityDbContext db,
     ActingUser actingUser,
     TimeProvider time,
+    IdentityMetrics metrics,
     ILogger<CredentialVerifier> logger) : ICredentialVerifier
 {
     /// <summary>Audit reason of every write during sign-in (STAGE_3_PLAN section 2.2).</summary>
@@ -108,9 +110,11 @@ internal sealed partial class CredentialVerifier(
             || !await signIn.ValidateSecurityStampAsync(user, securityStamp).ConfigureAwait(false)
             || !await signIn.CanSignInAsync(user).ConfigureAwait(false))
         {
+            metrics.SessionChecked(valid: false);
             return IdentityContractErrors.SessionRevoked;
         }
 
+        metrics.SessionChecked(valid: true);
         return await CreateSessionAsync(user).ConfigureAwait(false);
     }
 

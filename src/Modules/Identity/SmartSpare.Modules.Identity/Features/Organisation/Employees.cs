@@ -12,6 +12,7 @@ using SmartSpare.Modules.Identity.Features.Users;
 using SmartSpare.Modules.Identity.Infrastructure.Identity;
 using SmartSpare.Modules.Identity.Infrastructure.Persistence;
 using SmartSpare.SharedKernel;
+using SmartSpare.Modules.Identity.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Identity.Features.Organisation;
 
@@ -64,7 +65,7 @@ internal sealed record AnonymiseEmployeeCommand(Guid Id) : ICommand<EmployeeSumm
 internal sealed class EmployeeAdministration(
     IdentityDbContext db, IUnitOfWork<IdentityDbContext> unitOfWork, AdminSession admin, AdministratorGuard administrators, IdentityFunctions functions,
     UserManager<AppUser> users, IPasswordHasher<AppUser> hasher, ICurrentUser currentUser, TimeProvider clock,
-    RightsGuard guard, IQueryHandler<GetEmployeeQuery, EmployeeSummary> reader)
+    RightsGuard guard, IQueryHandler<GetEmployeeQuery, EmployeeSummary> reader, IdentityMetrics metrics)
     : ICommandHandler<CreateEmployeeCommand, EmployeeSummary>,
       ICommandHandler<UpdateEmployeeCommand, EmployeeSummary>,
       ICommandHandler<ArchiveEmployeeCommand, EmployeeSummary>,
@@ -106,7 +107,7 @@ internal sealed class EmployeeAdministration(
     }
 
     public Task<Result<EmployeeSummary>> Handle(UpdateEmployeeCommand command, CancellationToken cancellationToken) =>
-        ChangeAsync(command.Id, command.Version, async (employee, account) =>
+        ChangeAsync(command.Id, command.Version, "position", async (employee, account) =>
         {
             var request = command.Request;
             if (request.PositionId != employee.PositionId)
@@ -150,7 +151,7 @@ internal sealed class EmployeeAdministration(
         }, cancellationToken);
 
     public Task<Result<EmployeeSummary>> Handle(ArchiveEmployeeCommand command, CancellationToken cancellationToken) =>
-        ChangeAsync(command.Id, command.Version, async (employee, account) =>
+        ChangeAsync(command.Id, command.Version, "leaving", async (employee, account) =>
         {
             if (OrganisationPolicy.EmployeeLeave(
                     account?.Id == currentUser.UserId,
@@ -170,7 +171,7 @@ internal sealed class EmployeeAdministration(
         }, cancellationToken);
 
     public Task<Result<EmployeeSummary>> Handle(RestoreEmployeeCommand command, CancellationToken cancellationToken) =>
-        ChangeAsync(command.Id, command.Version, async (employee, account) =>
+        ChangeAsync(command.Id, command.Version, "restore", async (employee, account) =>
         {
             if (OrganisationPolicy.PositionAvailable(await PositionArchivedAsync(employee.PositionId, cancellationToken).ConfigureAwait(false)) is { } unavailable)
             {
@@ -254,7 +255,7 @@ internal sealed class EmployeeAdministration(
     }
 
     private async Task<Result<EmployeeSummary>> ChangeAsync(
-        Guid id, uint? version, Func<Employee, AppUser?, Task<Result>> change, CancellationToken cancellationToken)
+        Guid id, uint? version, string rightsCause, Func<Employee, AppUser?, Task<Result>> change, CancellationToken cancellationToken)
     {
         if (version is null)
         {
@@ -274,6 +275,7 @@ internal sealed class EmployeeAdministration(
 
         db.Entry(employee).Property<uint>("xmin").OriginalValue = version.Value;
         var account = await db.Set<AppUser>().SingleOrDefaultAsync(u => u.EmployeeId == id, cancellationToken).ConfigureAwait(false);
+        var stamp = account?.SecurityStamp;
         var result = await change(employee, account).ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -282,6 +284,11 @@ internal sealed class EmployeeAdministration(
 
         await admin.EnterAsync(cancellationToken).ConfigureAwait(false);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (account is not null && account.SecurityStamp != stamp)
+        {
+            metrics.RightsRefreshed(rightsCause);
+        }
+
         await EmployeeDirectoryPublication.QueueAsync(db, unitOfWork, [id], cancellationToken).ConfigureAwait(false);
         return await reader.Handle(new GetEmployeeQuery(id), cancellationToken).ConfigureAwait(false);
     }
