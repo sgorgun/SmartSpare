@@ -24,6 +24,9 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
     private const string Keeper = "egle.stankeviciute";   // keeper of KLP, the receiving hub
     private const string Hub = "KLP";
 
+    /// <summary>Console errors and warnings of every page of the scenario, reported when a write does not go through.</summary>
+    private readonly List<string> _console = [];
+
     /// <summary>The brand managers of the demo data (README), by the brands they approve; never the Superadministrator.</summary>
     private static readonly Dictionary<string, string> ApproverByBrand = new(StringComparer.Ordinal)
     {
@@ -53,7 +56,7 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
         await quantity.PressAsync("Tab");
         await buyer.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("po-1-new-desktop.png"), FullPage = true });
         await buyer.Locator("[data-testid=new-po-save]").ClickAsync();
-        await Assertions.Expect(buyer).ToHaveURLAsync(OrderUrl(), new() { Timeout = 15_000 });
+        await ExpectNextPageAsync(buyer, OrderUrl(), "[data-testid=new-po-error]", "po-1-save-failed.png");
         var orderId = long.Parse(OrderUrl().Match(buyer.Url).Groups[1].Value, CultureInfo.InvariantCulture);
 
         await buyer.Locator("[data-testid=action-submit]").ClickAsync();
@@ -84,17 +87,24 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
         var number = await OrderNumberAsync(orderId);
         var lines = keeper.Locator("[data-testid=receipt-line]");
         await Assertions.Expect(lines.Filter(new() { HasText = number })).ToHaveCountAsync(1, new() { Timeout = 15_000 });
+
         for (var i = 0; i < await lines.CountAsync(); i++)
         {
             if (!(await lines.Nth(i).TextContentAsync() ?? string.Empty).Contains(number, StringComparison.Ordinal))
             {
                 await lines.Nth(i).Locator("[data-testid=receipt-skip]").ClickAsync();
+                await Assertions.Expect(lines.Nth(i).Locator("input[data-testid=receipt-quantity], [data-testid=receipt-quantity] input"))
+                    .ToHaveValueAsync("0", new() { Timeout = 15_000 });
             }
         }
 
         await keeper.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("po-4-receive-phone.png"), FullPage = true });
-        await keeper.Locator("[data-testid=receipt-post]").ClickAsync();
-        await Assertions.Expect(keeper).ToHaveURLAsync(ReceiptUrl(), new() { Timeout = 15_000 });
+        // Wait after every click (the bUnit rule, 12.1): each Skip re-renders the post button with its new count, and a click
+        // that lands while that render is in flight is dropped by Blazor, so post only once the screen shows one line.
+        var post = keeper.Locator("[data-testid=receipt-post]");
+        await Assertions.Expect(post).ToContainTextAsync("(1 lines)", new() { Timeout = 15_000 });
+        await post.ClickAsync();
+        await ExpectNextPageAsync(keeper, ReceiptUrl(), "[data-testid=receipt-error]", "po-4-post-failed.png");
         await Assertions.Expect(keeper.Locator("[data-testid=receipt-final]")).ToBeVisibleAsync();
         await keeper.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("po-5-receipt-phone.png"), FullPage = true });
 
@@ -146,6 +156,32 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
         await app.ScalarAsync<decimal?>("SELECT on_hand_qty FROM inventory.stock_balance WHERE warehouse_id = @hub AND part_id = @part",
             ("hub", hubId), ("part", partId)) ?? 0;
 
+    /// <summary>
+    /// After a write: the next page, or a failure that names what the screen showed instead (the server's sentence with its
+    /// reference), with a screenshot, so a CI failure says why and not only that the URL did not change.
+    /// </summary>
+    private async Task ExpectNextPageAsync(IPage page, Regex next, string errorSelector, string screenshot)
+    {
+        var error = page.Locator(errorSelector);
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!next.IsMatch(page.Url))
+        {
+            if (await error.CountAsync() > 0 && await error.First.IsVisibleAsync())
+            {
+                await page.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact(screenshot), FullPage = true });
+                throw new InvalidOperationException($"The write was refused on {page.Url}: {await error.First.TextContentAsync()}. Console: {string.Join(" | ", _console)}");
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                await page.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact(screenshot), FullPage = true });
+                throw new TimeoutException($"No next page within 30 seconds; still on {page.Url}. Console: {string.Join(" | ", _console)}");
+            }
+
+            await Task.Delay(250);
+        }
+    }
+
     /// <summary>Signs a demo user in from a fresh browser context at the given size and lands on the page asked for.</summary>
     private async Task<IPage> SignInAsync(string user, string path, int width, int height)
     {
@@ -156,6 +192,21 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
             ViewportSize = new ViewportSize { Width = width, Height = height },
         });
         var page = await context.NewPageAsync();
+        page.Console += (_, message) =>
+        {
+            if (message.Type is "error" or "warning")
+            {
+                _console.Add($"[{user}] {message.Type}: {message.Text}");
+            }
+        };
+        page.PageError += (_, error) => _console.Add($"[{user}] page error: {error}");
+        page.Response += (_, response) =>
+        {
+            if (response.Url.Contains("/goods-receipts", StringComparison.Ordinal) || response.Url.Contains("/purchase-orders", StringComparison.Ordinal))
+            {
+                _console.Add($"[{user}] {response.Request.Method} {new Uri(response.Url).PathAndQuery} -> {response.Status}");
+            }
+        };
         await page.GotoAsync(path);
         await Assertions.Expect(page).ToHaveURLAsync(LoginUrl());
         await WaitUntilInteractiveAsync(page);
@@ -187,7 +238,7 @@ public sealed partial class ProcurementScenarioTest(E2EEnvironment app)
                 throw new TimeoutException($"Not within 60 seconds: {what}.");
             }
 
-            await Task.Delay(500);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
         }
     }
 
