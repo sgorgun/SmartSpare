@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -179,7 +180,8 @@ internal static class ProcurementCsv
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         v1.MapPost($"/{route}/csv", async (
-                TCsv csv, IUnitOfWork<ProcurementDbContext> unitOfWork, IFormFile file, CancellationToken cancellationToken, bool dryRun = false) =>
+                TCsv csv, IUnitOfWork<ProcurementDbContext> unitOfWork, IFormFile file, CancellationToken cancellationToken,
+                [Description("true runs the import in full and rolls it back: the rows and errors are reported, nothing is written.")] bool dryRun = false) =>
             {
                 if (file.Length > CatalogLimits.MaxCsvBytes)
                 {

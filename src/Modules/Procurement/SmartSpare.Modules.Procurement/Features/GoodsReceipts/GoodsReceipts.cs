@@ -177,7 +177,11 @@ internal static class GoodsReceiptEndpoints
                 + "Permission Procurement.PurchaseOrder.Receive.")
             .Produces<IReadOnlyList<ReceivableOrderLine>>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithResponseExample(StatusCodes.Status200OK, new ReceivableOrderLine[]
+            {
+                new(9021, 3108, "PO-2026-000412", 1042, "RE504836", "Engine oil filter", 40, 15, 25, new DateOnly(2026, 12, 14)),
+            });
 
         v1.MapPost("/goods-receipts", async (
                 PostGoodsReceiptRequest request, ICommandHandler<PostGoodsReceiptCommand, GoodsReceiptDetails> handler, CancellationToken cancellationToken) =>
