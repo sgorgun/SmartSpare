@@ -30,6 +30,15 @@ public static class ServiceDefaultsExtensions
 
     /// <summary>The Inventory module's meter: archived hubs still in use (ArchivedHubMonitor, ADR 0029).</summary>
     public const string InventoryMeter = "SmartSpare.Inventory";
+
+    /// <summary>The Identity module's meter: rights refreshed and session checks (IdentityMetrics, 7v).</summary>
+    public const string IdentityMeter = "SmartSpare.Identity";
+
+    /// <summary>The Procurement module's meter: purchase-order steps (ProcurementMetrics, 7v).</summary>
+    public const string ProcurementMeter = "SmartSpare.Procurement";
+
+    /// <summary>Catalogue CSV imports of the shared master-data mechanism (MasterDataMetrics, 7v).</summary>
+    public const string MasterDataMeter = "SmartSpare.MasterData";
     private const string LiveTag = "live";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
@@ -67,7 +76,9 @@ public static class ServiceDefaultsExtensions
                 // The gateway's warm-up failures (WarmupEndpoint.MeterName, ADR 0018 §4).
                 .AddMeter(GatewayMeter)
                 // Archived hubs that still have open Fleet records (inventory.v_archived_hub_in_use, ADR 0029).
-                .AddMeter(InventoryMeter))
+                .AddMeter(InventoryMeter)
+                // Stage 7 business metrics: rights, purchase orders and catalogue imports (7v).
+                .AddMeter(IdentityMeter, ProcurementMeter, MasterDataMeter))
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
                 // Npgsql emits a span per database command under this source (ADR 0018): the SQL text with its

@@ -15,6 +15,7 @@ using SmartSpare.ApiContracts.MasterData;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.SharedKernel;
 using SmartSpare.SharedKernel.MasterData;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace SmartSpare.Infrastructure.MasterData;
 
@@ -34,6 +35,8 @@ public static class CatalogCsvEndpoints
     /// <summary>Registers the import rate limit once, however many modules call it.</summary>
     public static IServiceCollection AddCatalogCsvRateLimit(this IServiceCollection services)
     {
+        services.AddMetrics();
+        services.TryAddSingleton<MasterDataMetrics>();
         ArgumentNullException.ThrowIfNull(services);
         if (services.Any(s => s.ServiceType == typeof(IRateLimitMarker)))
         {
@@ -107,7 +110,10 @@ public static class CatalogCsvEndpoints
                     return NotUtf8.ToProblem();
                 }
 
-                return (await service(http).ImportCsvAsync(text, dryRun, cancellationToken).ConfigureAwait(false)).ToHttpResult();
+                var result = await service(http).ImportCsvAsync(text, dryRun, cancellationToken).ConfigureAwait(false);
+                http.RequestServices.GetService<MasterDataMetrics>()?.Imported(
+                    d.Noun, MasterDataMetrics.Outcome(result.IsSuccess, dryRun, result.IsSuccess && result.Value.Applied));
+                return result.ToHttpResult();
             })
             .RequireAuthorization(d.EditPermission)
             .RequireRateLimiting(RateLimitPolicy)
