@@ -59,17 +59,23 @@ var migrations = builder.AddDotnetProject("migrations", MigrationRunnerProject)
 
 // "Load demo data" on the postgres resource: T001 + set-demo-passwords with the connection and
 // passwords Aspire already holds, so nothing has to be copied from the dashboard (issue #33).
-DemoDataCommand.Add(postgres, migratorPassword, demoUserPassword, superadminPassword, Path.GetFullPath(Path.Combine(builder.AppHostDirectory, MigrationRunnerProject)));
+var migrationRunner = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, MigrationRunnerProject));
+DemoDataCommand.Add(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner);
 
 var endpoint = postgres.Resource.PrimaryEndpoint;
 
 if (ServicesTopology.IsRequested(builder.Configuration))
 {
     // `dotnet run --project src/SmartSpare.AppHost -- --topology services`: gateway, six services, broker, observability.
-    ServicesTopology.Add(builder, endpoint, serviceLogins, migrations);
+    var (messaging, management) = ServicesTopology.Add(builder, endpoint, serviceLogins, migrations);
+
+    // "Refresh demo data" (ADR 0032): also purges the broker's queues, local RabbitMQ or CloudAMQP.
+    DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, messaging.Resource, management);
 }
 else
 {
+    DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, messaging: null, management: null);
+
     // The single host (default): connects as smartspare_api (role app_write), never as owner or superuser.
     var database = builder.AddConnectionString("smartspare", ReferenceExpression.Create(
         $"Host={endpoint.Property(EndpointProperty.Host)};Port={endpoint.Property(EndpointProperty.Port)};Database=smartspare;Username=smartspare_api;Password={apiPassword}"));

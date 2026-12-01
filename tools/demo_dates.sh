@@ -17,6 +17,11 @@
 #   SOURCE=<checkout>                     another checkout's db/ and MigrationRunner (e.g. a worktree of a tag)
 #   RUNNER_ARGS="--no-build -c Release"   extra arguments for `dotnet run` (CI builds first)
 #   KEEP=1                                keep the container and each date's database (smartspare_d1, ...) to look at
+#   UPDATE_SEED=1                         rewrite db/demo/migration_seed.sql instead of failing when it differs
+#
+# It also checks the seed snapshot the demo refresh loads (db/demo/migration_seed.sql, ADR 0032): the data the
+# migrations seed, dumped from the freshly built database. A migration that seeds or changes reference data makes the
+# step fail until the snapshot is regenerated with UPDATE_SEED=1, so a refresh never restores stale seed data.
 # Exit 0 = T001 and its checks pass on every date.
 # =============================================================================
 set -euo pipefail
@@ -70,6 +75,43 @@ Migrations__AdminConnectionString="Host=localhost;Port=$PORT;Username=postgres;P
 Migrations__Passwords__Migrator="$MIGRATOR" Migrations__Passwords__Api="$(secret)" \
 Migrations__Passwords__Jobs="$(secret)" Migrations__Passwords__Reporting="$(secret)" \
   dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" > /tmp/ss-demo-dates-runner.log 2>&1 || { tail -20 /tmp/ss-demo-dates-runner.log; exit 1; }
+echo "== seed snapshot of the migrations (db/demo/migration_seed.sql)"
+seeded="$(psql_as postgres smartspare -tA -c "
+  CREATE FUNCTION pg_temp.n(t regclass) RETURNS bigint LANGUAGE plpgsql AS \$f\$
+    DECLARE c bigint; BEGIN EXECUTE format('SELECT count(*) FROM %s', t) INTO c; RETURN c; END \$f\$;
+  SELECT string_agg('-t ' || quote_ident(n.nspname) || '.' || quote_ident(c.relname), ' ' ORDER BY 1)
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+    AND n.nspname NOT LIKE 'pg\\_%' AND c.relname <> '__ef_migrations_history'
+    AND (n.nspname || '.' || c.relname) NOT IN ('audit.audit_log', 'iam.data_protection_keys', 'util.demo_refresh_log')
+    AND pg_temp.n(c.oid) > 0" | tail -1)"
+fresh="$(mktemp)"
+{
+  echo "-- GENERATED FILE - DO NOT EDIT. The data the migrations seed, loaded by the demo refresh after it truncates every"
+  echo "-- table (ADR 0032). Regenerate with: UPDATE_SEED=1 tools/demo_dates.sh (timestamps are fixed for a stable file)."
+  # shellcheck disable=SC2086
+  docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" "$NAME" pg_dump -h localhost -U postgres -d smartspare --data-only --inserts \
+      --no-owner --no-privileges $seeded \
+    | grep -vE '^(SET |SELECT pg_catalog\.set_config|\\restrict|\\unrestrict|--|$)' \
+    | sed -E "s/'[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(\+[0-9]{2}(:[0-9]{2})?)?'/'2026-12-01 00:00:00+00'/g"
+} > "$fresh"
+SEED_FILE="$ROOT/db/demo/migration_seed.sql"
+if [[ "$SOURCE" == "$ROOT" ]]; then
+  if ! cmp -s "$fresh" "$SEED_FILE"; then
+    if [[ "${UPDATE_SEED:-0}" == 1 ]]; then
+      mkdir -p "$(dirname "$SEED_FILE")"; cp "$fresh" "$SEED_FILE"
+      echo "   rewrote db/demo/migration_seed.sql ($(grep -c '^INSERT' "$SEED_FILE") rows)"
+    else
+      diff "$SEED_FILE" "$fresh" | head -20 || true
+      echo "== FAILED: db/demo/migration_seed.sql differs from what the migrations seed; regenerate it with UPDATE_SEED=1 tools/demo_dates.sh"
+      exit 1
+    fi
+  else
+    echo "   unchanged ($(grep -c '^INSERT' "$SEED_FILE") rows)"
+  fi
+fi
+rm -f "$fresh"
+
 # The template must have no connections while it is copied.
 psql_as postgres postgres -c "ALTER DATABASE smartspare WITH ALLOW_CONNECTIONS false" \
   -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'smartspare' AND pid <> pg_backend_pid()" >/dev/null

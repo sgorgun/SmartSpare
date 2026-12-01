@@ -949,5 +949,13 @@
 +^WITH\ posted\ AS\ \(\ INSERT\ INTO\ inventory\.goods_receipt_posting\ \(goods_receipt_line_id,\ goods_receipt_id,\ receipt_number,\ purchase_order_line_id,\ warehouse_id,\ part_id,\ quantity,\ unit_cost,\ movement_occurred_at\)\ SELECT\ x\.line_id,\ p_receipt_id,\ p_number,\ x\.po_line_id,\ p_warehouse_id,\ x\.part_id,\ x\.qty,\ x\.cost,\ p_occurred_at\ FROM\ unnest\(p_line_ids,\ p_po_line_ids,\ p_part_ids,\ p_quantities,\ p_costs\)\ AS\ x\ \(line_id,\ po_line_id,\ part_id,\ qty,\ cost\)\ ORDER\ BY\ x\.part_id,\ x\.line_id\ ON\ CONFLICT\ \(goods_receipt_line_id\)\ DO\ NOTHING\ \ \ \-\-\ posted\ before:\ never\ a\ second\ movement\ RETURNING\ purchase_order_line_id,\ part_id,\ quantity,\ unit_cost\)\ INSERT\ INTO\ inventory\.stock_movement\ \(occurred_at,\ warehouse_id,\ part_id,\ movement_type_code,\ quantity,\ unit_cost,\ purchase_order_line_id,\ external_doc_ref,\ created_by\)\ SELECT\ p_occurred_at,\ p_warehouse_id,\ p\.part_id,\ 'RECEIPT_PO',\ p\.quantity,\ p\.unit_cost,\ p\.purchase_order_line_id,\ p_number,\ v_user\ FROM\ posted\ p\ ORDER\ BY\ p\.part_id;$
 +^v_moved\ integer;$
 
-# fleet.create_service_order_draft numbers a drafted order's lines in part order (fleet/0024, STAGE_7_PLAN 12.1).
+# Demo refresh (STAGE_7_PLAN 14.18, ADR 0032): util.demo_refresh_log, the one table the refresh keeps, and
+# fleet.create_service_order_draft numbering a drafted order's lines in part order (fleet/0024, plan 12.1).
++^ALTER\ TABLE\ ONLY\ util\.demo_refresh_log\ ADD\ CONSTRAINT\ pk_demo_refresh_log\ PRIMARY\ KEY\ \(id\);$
++^ALTER\ TABLE\ util\.demo_refresh_log\ ALTER\ COLUMN\ id\ ADD\ GENERATED\ ALWAYS\ AS\ IDENTITY\ \(\ SEQUENCE\ NAME\ util\.demo_refresh_log_id_seq\ START\ WITH\ 1\ INCREMENT\ BY\ 1\ NO\ MINVALUE\ NO\ MAXVALUE\ CACHE\ 1\ \);$
++^ALTER\ TABLE\ util\.demo_refresh_log\ OWNER\ TO\ smartspare_owner;$
++^COMMENT\ ON\ TABLE\ util\.demo_refresh_log\ IS\ 'Every\ demo\ refresh\ \(MigrationRunner\ refresh\-demo\-data,\ ADR\ 0032\):\ kept\ by\ the\ refresh\ itself\.';$
++^CREATE\ TABLE\ util\.demo_refresh_log\ \(\ id\ bigint\ NOT\ NULL,\ refreshed_at\ timestamp\ with\ time\ zone\ DEFAULT\ now\(\)\ NOT\ NULL,\ run_by\ text\ NOT\ NULL,\ environment\ text\ NOT\ NULL,\ parts\ integer\ NOT\ NULL,\ queues_purged\ integer\ NOT\ NULL,\ CONSTRAINT\ ck_demo_refresh_log_parts\ CHECK\ \(\(parts\ >\ 0\)\),\ CONSTRAINT\ ck_demo_refresh_log_queues\ CHECK\ \(\(queues_purged\ >=\ 0\)\)\ \);$
++^CREATE\ TRIGGER\ trg_audit\ AFTER\ INSERT\ OR\ DELETE\ OR\ UPDATE\ ON\ util\.demo_refresh_log\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ audit\.trg_row_audit\(\);$
++^GRANT\ SELECT\ ON\ TABLE\ util\.demo_refresh_log\ TO\ app_read;$
 +^INSERT\ INTO\ fleet\.service_order_line\ \(service_order_id,\ part_id,\ qty_required\)\ SELECT\ v_so,\ k\.part_id,\ k\.quantity\ FROM\ fleet\.maintenance_plan_part\ k\ WHERE\ k\.maintenance_plan_id\ =\ p_plan_id\ ORDER\ BY\ k\.part_id;$

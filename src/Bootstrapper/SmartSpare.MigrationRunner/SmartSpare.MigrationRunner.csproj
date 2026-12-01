@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\SmartSpare.ServiceDefaults\SmartSpare.ServiceDefaults.csproj" />
     <ProjectReference Include="..\SmartSpare.ModuleCatalog\SmartSpare.ModuleCatalog.csproj" />
+    <ProjectReference Include="..\..\BuildingBlocks\SmartSpare.Infrastructure.RabbitMq\SmartSpare.Infrastructure.RabbitMq.csproj" />
   </ItemGroup>
 
   <!-- The cluster bootstrap stays a psql script (also run by hand on Azure); the runner interprets it. -->
@@ -25,6 +26,17 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\..\db\bootstrap\000_bootstrap_cluster.sql"
                       LogicalName="bootstrap/000_bootstrap_cluster.sql"
                       Link="Sql/000_bootstrap_cluster.sql" />
+  </ItemGroup>
+
+  <!-- The demo refresh (STAGE_7_PLAN 14.18, ADR 0032) carries what it loads, so the Azure job needs no files: the seed
+       snapshot of the migrations and the demo dataset, which it runs through PsqlScript (the image has no psql). -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\..\db\demo\migration_seed.sql"
+                      LogicalName="demo/migration_seed.sql"
+                      Link="Sql/migration_seed.sql" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\..\db\testdata\T001__demo_dataset.sql"
+                      LogicalName="demo/T001__demo_dataset.sql"
+                      Link="Sql/T001__demo_dataset.sql" />
   </ItemGroup>
 
 </Project>
