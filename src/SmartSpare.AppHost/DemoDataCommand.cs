@@ -88,6 +88,89 @@ internal static partial class DemoDataCommand
             : CommandResults.Failure($"set-demo-passwords failed: {passwords}");
     }
 
+    /// <summary>
+    /// The "Refresh demo data" command (ADR 0032, docs/operations/DEMO_REFRESH.md): <c>MigrationRunner refresh-demo-data
+    /// --confirm</c>, which wipes the demo data, purges the broker's queues (services topology) and reloads T001 with today
+    /// as "today". The local stack is a demo environment by definition, so the command sets the demo mark itself; Azure
+    /// sets it only on the demo deployment's job.
+    /// </summary>
+    public static void AddRefresh(
+        IResourceBuilder<PostgresServerResource> postgres,
+        IResourceBuilder<ParameterResource> migratorPassword,
+        IResourceBuilder<ParameterResource> demoUserPassword,
+        IResourceBuilder<ParameterResource> superadminPassword,
+        string migrationRunnerProject,
+        IResourceWithConnectionString? messaging,
+        EndpointReference? management)
+    {
+        postgres.WithCommand(
+            name: "refresh-demo-data",
+            displayName: "Refresh demo data",
+            executeCommand: context => RefreshAsync(context, postgres.Resource, migratorPassword.Resource, demoUserPassword.Resource, superadminPassword.Resource, migrationRunnerProject, messaging, management),
+            commandOptions: new CommandOptions
+            {
+                Description = "Wipes the demo data and loads it again with today as \"today\" (2,000 SKUs), purging the broker's queues in the services topology.",
+                ConfirmationMessage = "Refresh the demo data? Everything changed since the last load, the audit trail included, is replaced by a fresh demo dataset.",
+                IconName = "ArrowSync",
+            });
+    }
+
+    private static async Task<ExecuteCommandResult> RefreshAsync(
+        ExecuteCommandContext context,
+        PostgresServerResource postgres,
+        ParameterResource migratorPassword,
+        ParameterResource demoUserPassword,
+        ParameterResource superadminPassword,
+        string migrationRunnerProject,
+        IResourceWithConnectionString? messaging,
+        EndpointReference? management)
+    {
+        var cancellationToken = context.CancellationToken;
+        var migrator = await migratorPassword.GetValueAsync(cancellationToken).ConfigureAwait(false);
+        var demo = await demoUserPassword.GetValueAsync(cancellationToken).ConfigureAwait(false);
+        var superadmin = await superadminPassword.GetValueAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+        var admin = await postgres.ConnectionStringExpression.GetValueAsync(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(migrator) || string.IsNullOrEmpty(demo) || string.IsNullOrEmpty(admin))
+        {
+            return CommandResults.Failure("The postgres connection or the generated passwords are not available yet.");
+        }
+
+        var environment = new Dictionary<string, string>
+        {
+            ["DOTNET_ENVIRONMENT"] = "Development",
+            ["SMARTSPARE_DEMO_ENVIRONMENT"] = "true",
+            ["ConnectionStrings__postgres"] = admin,
+            ["Migrations__Passwords__Migrator"] = migrator,
+            ["SMARTSPARE_DEMO_USER_PASSWORD"] = demo,
+            ["SMARTSPARE_SUPERADMIN_PASSWORD"] = superadmin,
+        };
+        if (messaging is not null)
+        {
+            var broker = await messaging.ConnectionStringExpression.GetValueAsync(cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(broker))
+            {
+                return CommandResults.Failure("The broker is not available yet: start the services topology first.");
+            }
+
+            environment["ConnectionStrings__messaging"] = broker;
+            if (management is not null)
+            {
+                environment["RabbitMq__ManagementUrl"] = management.Url;
+            }
+        }
+
+        var refreshed = await RunAsync(
+            context.Logger,
+            "dotnet",
+            ["run", "--project", migrationRunnerProject, "--no-build", "--", "refresh-demo-data", "--parts", DemoSkus.ToString(System.Globalization.CultureInfo.InvariantCulture), "--confirm"],
+            environment,
+            cancellationToken).ConfigureAwait(false);
+
+        return refreshed is null
+            ? CommandResults.Success("Demo data refreshed with today as \"today\". Sign in as e.g. tomas.radzevicius with the demo-user-password parameter.")
+            : CommandResults.Failure($"refresh-demo-data failed: {refreshed}");
+    }
+
     /// <summary>Runs a process and returns <see langword="null"/> on success, otherwise the end of its error output.</summary>
     private static async Task<string?> RunAsync(
         ILogger logger, string fileName, IEnumerable<string> arguments, IReadOnlyDictionary<string, string> environment, CancellationToken cancellationToken)

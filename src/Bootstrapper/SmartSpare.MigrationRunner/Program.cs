@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SmartSpare.Infrastructure.Persistence;
+using SmartSpare.Infrastructure.RabbitMq;
 using SmartSpare.MigrationRunner;
 using SmartSpare.ModuleCatalog;
 
@@ -15,6 +16,9 @@ using SmartSpare.ModuleCatalog;
 //   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- list         print the migration order
 //   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- set-demo-passwords
 //                                hash SMARTSPARE_DEMO_USER_PASSWORD for the T001 demo users (after loading T001)
+//   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- refresh-demo-data [--parts 2000] --confirm
+//                                wipe and reload the demo data with today as "today" (ADR 0032); refused unless
+//                                SMARTSPARE_DEMO_ENVIRONMENT=true; purges the broker's queues if ConnectionStrings:messaging is set
 // The command is the first argument that is neither an option nor an option's value (--module inventory).
 var command = args.Where((a, i) => !a.StartsWith('-') && (i == 0 || !args[i - 1].StartsWith("--", StringComparison.Ordinal) || args[i - 1].Contains('=', StringComparison.Ordinal)))
     .FirstOrDefault() ?? "migrate";
@@ -85,7 +89,46 @@ switch (command)
         Console.WriteLine($"Set the password of {updated} demo users (anonymised users are skipped).");
         return 0;
 
+    case "refresh-demo-data":
+        var refusal = DemoRefresh.Refusal(builder.Configuration[DemoRefresh.EnvironmentVariable], args.Contains(DemoRefresh.ConfirmFlag, StringComparer.Ordinal));
+        var demoPassword = builder.Configuration[DemoPasswords.PasswordVariable];
+        if (refusal is null && string.IsNullOrWhiteSpace(demoPassword))
+        {
+            refusal = $"{DemoPasswords.PasswordVariable} is not set: the refreshed demo users need a password.";
+        }
+
+        if (refusal is not null)
+        {
+            await Console.Error.WriteLineAsync(refusal).ConfigureAwait(false);
+            return 1;
+        }
+
+        var broker = builder.Configuration.GetSection(RabbitMqOptions.Section).Get<RabbitMqOptions>() ?? new RabbitMqOptions();
+        broker.ConnectionString ??= builder.Configuration.GetConnectionString(RabbitMqOptions.ConnectionStringName);
+        // Read from the arguments, not the configuration: the command-line provider would take "--confirm --parts 300"
+        // as confirm=--parts and silently load the default size.
+        var partsAt = Array.IndexOf(args, "--parts");
+        var parts = 2000;
+        if (partsAt >= 0 && (partsAt + 1 >= args.Length
+            || !int.TryParse(args[partsAt + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parts) || parts < 1))
+        {
+            await Console.Error.WriteLineAsync("--parts needs a positive number of SKUs.").ConfigureAwait(false);
+            return 1;
+        }
+        // Who ran it: the Container Apps job execution in Azure, otherwise the user and the machine.
+        var runBy = builder.Configuration["CONTAINER_APP_JOB_EXECUTION_NAME"] is { Length: > 0 } execution
+            ? $"job {execution}"
+            : $"{Environment.UserName}@{Environment.MachineName}";
+        var refreshed = await DemoRefresh.RunAsync(
+            new DemoRefreshRequest(
+                options.BuildMigratorConnectionString(), demoPassword!, builder.Configuration[DemoPasswords.SuperadministratorPasswordVariable],
+                parts, runBy, builder.Environment.EnvironmentName, broker),
+            host.Services.GetRequiredService<ILogger<DatabaseMigrator>>(),
+            CancellationToken.None).ConfigureAwait(false);
+        Console.WriteLine(
+            $"Refreshed the demo data: {refreshed.TablesWiped} tables wiped, {refreshed.QueuesPurged} queue(s) purged, {refreshed.UsersWithPassword} demo users with a password.");
+        return 0;
     default:
-        await Console.Error.WriteLineAsync($"Unknown command '{command}'. Use migrate, check-model, list or set-demo-passwords.").ConfigureAwait(false);
+        await Console.Error.WriteLineAsync($"Unknown command '{command}'. Use migrate, check-model, list, set-demo-passwords or refresh-demo-data.").ConfigureAwait(false);
         return 2;
 }

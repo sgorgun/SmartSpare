@@ -1094,6 +1094,7 @@
       "smartspare.migrationrunner": {
         "type": "Project",
         "dependencies": {
+          "SmartSpare.Infrastructure.RabbitMq": "[1.0.0, )",
           "SmartSpare.ModuleCatalog": "[1.0.0, )",
           "SmartSpare.ServiceDefaults": "[1.0.0, )"
         }

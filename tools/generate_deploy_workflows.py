@@ -184,7 +184,9 @@ def main() -> int:
     outputs[WORKFLOWS / "deploy-migrations.yml"] = render(
         "migrations", "Deploy migrations",
         [relative((ROOT / MIGRATIONS).parent) + "/**", "src/Bootstrapper/SmartSpare.ModuleCatalog/**", "db/bootstrap/**",
-         "db/sql/platform/**", "src/BuildingBlocks/SmartSpare.Infrastructure/Persistence/Platform/**"]
+         "db/sql/platform/**", "src/BuildingBlocks/SmartSpare.Infrastructure/Persistence/Platform/**",
+         # The demo refresh (ADR 0032) runs from this image, which embeds the demo dataset and the seed snapshot.
+         "db/testdata/T001__demo_dataset.sql", "db/demo/**"]
         + SHARED + ["tools/run-migration-job.sh", ".github/workflows/deploy-migrations.yml"],
         MIGRATIONS_BODY)
 

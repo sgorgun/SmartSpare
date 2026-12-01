@@ -29,7 +29,8 @@ internal static class ServicesTopology
     public static bool IsRequested(IConfiguration configuration) =>
         string.Equals(configuration["topology"], ArgumentValue, StringComparison.OrdinalIgnoreCase);
 
-    public static void Add(
+    /// <summary>Adds the services topology and returns its broker, for the demo refresh's queue purge.</summary>
+    public static (IResourceBuilder<IResourceWithConnectionString> Messaging, EndpointReference? Management) Add(
         IDistributedApplicationBuilder builder,
         EndpointReference database,
         IReadOnlyDictionary<string, (string Login, IResourceBuilder<ParameterResource> Password)> logins,
@@ -100,6 +101,8 @@ internal static class ServicesTopology
         {
             gateway.WithReference(service).WaitFor(service);
         }
+
+        return (messaging, management);
     }
 
     private static void AddObservability(IDistributedApplicationBuilder builder)
