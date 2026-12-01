@@ -2012,6 +2012,8 @@ Decisions taken for this (recorded here, PR 7p1):
    - no personal data in the file: supplier contact details are not part of it.
 
    JSON and PDF (BA scope item 6; US17 is a Could) are #302 (`future`); US17 is traced as "CSV built; JSON/PDF: #302".
+
+   *As built (#304):* the export step produces the file. On the order page one click exports the order and downloads `GET /api/v1/procurement/purchase-orders/{id}/export.csv`, and a "Supplier file (CSV)" link stays while the order is exported, partially received or received. Before the export the endpoint answers 409 `Procurement.NotExported`. The rule is the pure `SupplierOrderFile` in Domain; the reader only loads.
 5. **Matrix drift test:** TRACEABILITY.md is checked like API_DOCUMENTATION.md. A test fails when a code path or a test name in the matrix no longer exists.
 6. **Order:** 7u (done, #301) → ADR 0033 → 7t → the supplier file → 7v → 7w.
 
