@@ -12,6 +12,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
 
+None yet.
+
+## [0.7.0] - 2026-12-01
+
+Stage 7: master data, employee-derived authorization and procurement ([STAGE_7_PLAN.md](docs/stage-7/STAGE_7_PLAN.md)).
+Rights come from employees, positions and assignments; every catalogue shares one master-data mechanism; purchase
+orders are released by a configurable threshold with four-eyes approval, and goods receipts reach Inventory as an
+event. Requirements are traced to code and tests.
+
+### Added
+
+- **People and rights** (ADR 0026, ADR 0028): employees and positions as the single source of rights; roles are data
+  with a locked Administrator role, permissions in code, separation of duties and no self-granting; brand scope and hub
+  access from responsible-employee assignments, projected into Identity from `ResponsibilitiesChanged`; a rights change
+  or a leaving employee reaches open sessions within the 30-second session check, and sign-in is refused at once;
+  employee anonymisation; endpoints and SQL functions check permissions, kept in parity by a test; the golden access
+  matrix.
+- **One master-data mechanism** (ADR 0025): search (trigram), filters, paging, If-Match, archive with guards that have a
+  database twin, record history from the audit trail, CSV template, dry-run import with the 5 % gate, and export, for
+  every catalogue: brands, manufacturers, parts, part analogues, warehouses, routes, adjustment reasons, suppliers,
+  part suppliers and prices, customers, machine models, machines, service works, positions and employees.
+- **Part analogues** (ADR 0027): typed links, interchangeability groups and supersession chains, with type, direction,
+  uniqueness and acyclicity enforced in the database; the demand key for stage 8.
+- **Event-fed copies** (ADR 0029): Fleet, Procurement and Identity keep read-only copies of warehouses, brands, parts and
+  employees, written only by SECURITY DEFINER apply functions; Inventory keeps Fleet's hub references to guard the
+  warehouse archive; refused events are parked and visible.
+- **Supplier prices and lead times** (ADR 0030): an append-only price history in ISO 4217 currencies, one primary supplier
+  per part, lead times copied to Forecasting; supplier contact persons masked as personal data.
+- **Purchase orders**: drafts priced from the supplier's list and checked against its terms, release at submit at or
+  below the currency's approval threshold, four-eyes approval above it within the brand scope, return to draft, export
+  with the supplier's CSV file, cancel, refresh of prices; events with the order's full open state and revision feed
+  Inventory's expected receipts.
+- **Goods receipts** (ADR 0031): a final document posted by the keeper at the own hub, no over-receipt;
+  `GoodsReceiptPosted` makes Inventory post one `RECEIPT_PO` per line.
+- **Named customers with masking** (ADR 0033): companies by name, private farmers masked to code and initials without
+  the personal-data permission, anonymisation on request.
+- **Screens** for every catalogue, rights with their origin, purchase orders, goods receipts on a phone; three E2E
+  scenarios with real users at three widths and a layout check.
+- **Demo data** that loads on any date (checked in CI at 300 and 2,000 SKUs) and a demo refresh with today as "today"
+  (ADR 0032).
+- **Requirements and traceability**: `docs/requirements/REQUIREMENTS.md` (the BA verbatim with the decisions that changed
+  it, and the stage 7 requirements) and `TRACEABILITY.md`, kept true by `TraceabilityTests`.
+- **Operations**: the daily audit purge job `reporting.audit-purge` (180-day retention); metrics and dashboard panels
+  for purchase orders, rights and catalogue imports.
+
+### Breaking changes
+
+API and SQL changes an existing client must follow.
+
 - **Brand scope is checked in the database too** (#53). `inventory.approve_transfer`, `inventory.cancel_transfer`,
   `procurement.approve_purchase_order` and `procurement.cancel_purchase_order` refuse a caller without the action's
   "any brand" permission unless every line's brand is in the session's `app.brand_ids` (SS301, "Every part of the
@@ -189,9 +238,9 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Changed
 
-- Schedule of 27 November 2026 (ARCHITECTURE_DECISIONS §13): application, thesis and presentation ready by 23 December,
-  pre-defence on 3 January 2027. Stage 7: 29 Nov – 1 Dec; 8: 2–7 Dec; 9: 8–9 Dec; 10: 10–11 Dec. Code freeze on 12 December,
-  then a full review on 12–13 December; stage 11 is limited to fixes from that review and the expert reviews.
+- Schedule (final, 27 November 2026; ARCHITECTURE_DECISIONS §13): stage 7 28 November – 6 December (released early, 1 December), stage 8 7–11 December, stage 9 12 December, stage 10 13–14 December, code freeze 15 December; application, thesis and presentation ready by 23 December, pre-defence on 3 January 2027.
+- The unit-coverage gate rises from 71 % to 74 % (75.0 % reached at the end of stage 7; STAGE_7_PLAN 12.3).
+- Heavy checks (integration tests, the database steps) run in CI; local runs keep to build, unit tests and format (STAGE_7_PLAN 14.21).
 - The architecture tests also run in Debug, where the compiler emits different IL (`tools/check.sh architecture-debug`,
   closes [#125]).
 - The schema diff against the V016 baseline is a CI gate (`tools/check.sh schema-diff`, closes [#126]).
@@ -205,6 +254,15 @@ API changes an existing client must follow; each merge until the API expert revi
 - The end-to-end suite failed with "Too many attempts" when it ran fast: its browsers sign in about 14 times from one
   loopback address, over the sign-in limit of 10 a minute per IP. The limit is now the setting `Bff:LoginRateLimit`
   (production default unchanged: 10 a minute), and the end-to-end host raises it.
+- Archiving a brand or manufacturer that is still in use is refused by the database too (`inventory/0038`); before, only the API refused ([#315]).
+- The audit trail is purged after 180 days by the daily job `reporting.audit-purge`; the procedure existed but nothing ran it, and it runs as its owner with a 180-day minimum (`platform/0015`, [#316]).
+- Every operation of the procurement and identity OpenAPI documents has its examples and parameter descriptions; the demo data fills supplier contacts and `mart.v_data_quality` checks primary suppliers and analogue rules ([#317]).
+- Exporting a purchase order produces the supplier's CSV file; before, it only changed the status ([#304]).
+- The transfer action buttons name their action and transfer for screen readers.
+
+### Deferred
+
+Gaps the requirements traceability found, placed by the product owner (STAGE_7_PLAN 14.20): stage 8 [#305], [#306]; stage 9 [#307]; stage 11 [#308]–[#314] (load test, ZAP scan, availability and restore drill, maintenance plan editing, keeper notification, number format and time zone, contrast check). Purchase orders as JSON and PDF [#302] and permission display names [#256] are `future`.
 
 ## [0.6.0] - 2026-11-27
 
@@ -616,3 +674,19 @@ Stage 1: solution skeleton.
 [#125]: https://github.com/sgorgun/SmartSpare/issues/125
 [#126]: https://github.com/sgorgun/SmartSpare/issues/126
 [#140]: https://github.com/sgorgun/SmartSpare/issues/140
+[#256]: https://github.com/sgorgun/SmartSpare/issues/256
+[#302]: https://github.com/sgorgun/SmartSpare/issues/302
+[#304]: https://github.com/sgorgun/SmartSpare/issues/304
+[#305]: https://github.com/sgorgun/SmartSpare/issues/305
+[#306]: https://github.com/sgorgun/SmartSpare/issues/306
+[#307]: https://github.com/sgorgun/SmartSpare/issues/307
+[#308]: https://github.com/sgorgun/SmartSpare/issues/308
+[#309]: https://github.com/sgorgun/SmartSpare/issues/309
+[#310]: https://github.com/sgorgun/SmartSpare/issues/310
+[#311]: https://github.com/sgorgun/SmartSpare/issues/311
+[#312]: https://github.com/sgorgun/SmartSpare/issues/312
+[#313]: https://github.com/sgorgun/SmartSpare/issues/313
+[#314]: https://github.com/sgorgun/SmartSpare/issues/314
+[#315]: https://github.com/sgorgun/SmartSpare/issues/315
+[#316]: https://github.com/sgorgun/SmartSpare/issues/316
+[#317]: https://github.com/sgorgun/SmartSpare/issues/317

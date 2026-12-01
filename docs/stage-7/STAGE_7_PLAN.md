@@ -1570,7 +1570,7 @@ No PR is open, and nothing is half-done.
 
 **Cut trigger (14.4):** met. The remaining dates are unchanged: stage 7 ends on 6 December, and the code freeze is on 15 December.
 
-### 12.9 Status and next steps (handoff after the demo refresh, 1 December 2026)
+### 12.9 Status and next steps (handoff after the demo refresh, 1 December 2026; superseded by 12.10)
 
 **Done since 12.8.** Each PR was merged on green CI and logged on #153. 7r and 7s are complete; between them, the demo data was made date-proof and the demo refresh was added at the product owner's request (14.18).
 
@@ -1604,6 +1604,39 @@ No PR is open, and nothing is half-done.
 **Next, in this order:** **7t** (#173, REQUIREMENTS.md and TRACEABILITY.md) → **7u** (#174, ERD, DDL, data dictionary, MODULE_MAPPING, diagrams) → **7v** (#175, Bicep settings, metrics, dashboard panels) → **7w** (#176, documentation consolidation, CHANGELOG, release v0.7.0). Stage 7 ends on 6 December.
 
 **Coverage to reach (12.3):** at least **75 %** by 7w, and the gate raised to **74** at the stage end. 7t to 7w are documentation and infrastructure, so the 0.3 points come from tests of real behaviour (no mock-only tests); report the figure in every PR and log entry.
+
+### 12.10 Status at the end of stage 7 (release v0.7.0, 1 December 2026)
+
+**Done since 12.9.** Each PR was merged on green CI and logged on #153.
+
+| Step | PR | What | Issue |
+|---|---|---|---|
+| 7u | #301 | DDL, data dictionary and ERDs regenerated at the end of stage 7; MODULE_MAPPING as built; MODULE_INTEGRATION.md with the module context and three event flows | closes #174 |
+| ADR | #303 | ADR 0033 named customers with masking; plan 14.19 | — |
+| 7t | #318 | REQUIREMENTS.md and TRACEABILITY.md with `TraceabilityTests`; aria-labels on the transfer actions; the US05 and licence tests; plan 14.20 | closes #173; #305–#317 created |
+| Fix | #319 | Database twins of the brand and manufacturer archive guards | closes #315 |
+| Fix | #322 | The daily audit purge `reporting.audit-purge`; the flaky purchase-order cleanup | closes #316 |
+| Fix | #324 | OpenAPI examples for every procurement and identity operation; data-quality checks; supplier contacts in the demo data | closes #317 |
+| Feature | #325 | The supplier's CSV of an exported purchase order | closes #304 |
+| 7v | #323 | Stage 7 metrics, dashboard panels, the session check interval in Bicep | closes #175 |
+| Coverage | #326 | Tests of untested refusals; the metric step as a Domain rule | part of #176 |
+| 7w | this PR | Release documents, gate 74, exit-criteria evidence (13.4) | closes #176 |
+
+#320 and #321 were replaced by #322 and #324 after rebases (force-push is not available; 14.21 item 2).
+
+**Quality (CI on #326):**
+- Unit coverage of business logic: **75.0 %** (7,950 of 10,597), gate raised to **74**. All code: 68.4 % unit, 90.8 % unit + integration.
+- **319 SQL assertions** + concurrency test.
+- Every stage 7 requirement is built and traced (TRACEABILITY.md: 20 of 20); the BA's partial and planned requirements name their stage and issue.
+
+**Open after the release:**
+- Stage 8: #305 (ML pipeline, NFR02), #306 (recommendation engine and explain view), #14, #104, #218.
+- Stage 9: #307 (audit ledger screen).
+- Stage 10: #85 (the first deployment, with the cron jobs including `reporting.audit-purge`).
+- Stage 11: #308–#314 (k6, ZAP, availability and restore, plan editing US02, keeper notification, number format and time zone, contrast check), #285, #294.
+- Future: #256 (permission display names, moved from v0.7.0 at the release), #281, #282, #298, #302.
+
+**Next:** stage 8 (Forecasting), window 7–11 December; it starts early with its plan (`docs/stage-8/STAGE_8_PLAN.md`) and the #218 measurement, with no new stage 7 scope (14.4 item 6).
 
 ## 13. Exit criteria, risk, dates and the cut order
 
@@ -1648,6 +1681,27 @@ Honestly: **only at the pace of stage 6, with no slack for surprises.** The nomi
 *Third checkpoint (29 November 2026, after the review tag):* about 7.25 PR-days remain and the actual pace finishes them by 2–3 December, so **nothing is cut** (12.4). The never-cut list gains documentation, diagrams, infrastructure and the release; the trigger for the fallback is in 14.4.
 
 ---
+
+### 13.4 Exit criteria with evidence (v0.7.0, 1 December 2026)
+
+Every criterion of 13.1 is met. The requirement ids (S7-*) point to [TRACEABILITY.md](../requirements/TRACEABILITY.md), where each names its code and tests and `TraceabilityTests` keeps them existing.
+
+| # | Criterion (13.1) | Evidence |
+|---|---|---|
+| 1 | Rights only from positions and assignments, shown with their origin; hub scope on writes only | S7-R1, S7-R2: `RightsSourceTests`, `HubAccessTests`, `UserPagesTests.Rights_are_not_edited_on_the_users_page`, T03 "rights projection not writable directly" |
+| 2 | Changes reach sessions within 30 seconds; a leaver is refused at once | S7-R3: `BffTests`, `SignInTests`, `OrganisationRulesTests` (fake clock); E2E scenario A |
+| 3 | Permissions, not role names; parity; roles as data; separation of duties; no self-granting; audit; golden matrix | S7-R4: `PolicySqlPermissionParityTests`, `AccessMatrixTests`, `RoleApiTests`, T03 "no business function checks a role code" |
+| 4 | Every catalogue with the full mechanism, in its owning module, reaching others only by events | S7-M1, S7-M2, S7-M3: `CatalogApiTests`, `CatalogCsvTests`, `ModuleBoundaryTests`; every archive guard has a database twin (#319) |
+| 5 | Analogue rules in the database; group and successor views | S7-M4: T01 ADR 0027 assertions, `PartAnalogueTests` incl. the concurrent cycle attempt |
+| 6 | Documents pick active entries and refuse archived ones; service works drive kits | S7-M5, S7-M6: `ArchivedReferenceParityTests`, `CatalogComponentsTests`, `ServiceOrderApiTests` |
+| 7 | Threshold release, four-eyes, brand scope; goods receipt as `RECEIPT_PO` through `GoodsReceiptPosted` in both topologies; X12–X14; #13 | S7-P1–S7-P4: `OrderDecisionsTests`, `PurchaseOrderApiTests`, `GoodsReceiptTopologyTests`; MODULE_MAPPING 3.1 marks X12–X14 done; the supplier's CSV on export (#325) |
+| 8 | Anonymisation; grants and SQL tests for every new object; schema diff and SQL suite; OpenAPI complete | S7-R5, S7-Q1: 319 SQL assertions, the schema diff in CI, `ApiDocumentationTests` over every operation of procurement and identity (#324), `EndpointSmokeTests` |
+| 9 | Demo data fills every catalogue; three E2E scenarios at three widths; coverage ≥ 70 % with three figures | S7-Q2, S7-Q3, S7-Q4: T001 guards every catalogue and the README's rights (#324), date-proof loads at 300 and 2,000 SKUs, the demo refresh; `LayoutCheckTest` and scenarios A–C; business logic **75.0 %** (7,950 of 10,597, gate raised to 74), all code 68.4 % unit and 90.8 % unit + integration |
+| 10 | ADRs, requirements and traceability, database docs, diagrams, README, CHANGELOG | ADRs 0025–0033; REQUIREMENTS.md and TRACEABILITY.md (7t); DDL, data dictionary, ERDs and MODULE_INTEGRATION.md (7u); README and CHANGELOG (7w) |
+
+**Coverage over the stage** (product owner, 1 December 2026: the two causes apart):
+- **Added by tests:** from 70.6 % after #237 (the low point, 5,658 of 8,006) to 75.0 % (7,950 of 10,597), less the line below: about +3.7 points. Decision logic moved into pure Domain rules and tested (Identity policy, CSV row rules, `OrderDecisions`, `GoodsReceiptRules`, `SupplierOrderFile`, `OrderActions.MetricStep`) counts here, because those lines are now covered.
+- **Moved out of the metric** (data access that left Features without new tests): about +0.7 points: the readers moved to Infrastructure in 7q1 (#284, 73.7 % → 74.3 %) and the brand and manufacturer guards in #319 (19 coverable lines). The remaining readers (#285) move in stage 11.
 
 ## 14. Review decisions
 
@@ -2061,3 +2115,10 @@ Decisions taken for this (recorded here, PR 7p1):
    | **Total** | **3.5** |
 
    This is against about four and a half working days (2–6 December). The margin is therefore about one day, and the expert reviews from 2 December take priority. If fixes from the reviews arrive, the cut order of 13.3 applies from the next day, and the owner is told the same day.
+
+### 14.21 Working rules and the release (product owner, 1 December 2026, during 7u–7w)
+
+1. **Heavy steps run in CI, not locally**, unless the owner asks: integration tests and the database steps (`database`, `schema-diff`, `upgrade`). A schema-diff failure is fixed from the CI diff in a follow-up commit. Never several background jobs at once (the machine ran out of memory on 1 December).
+2. **One PR at a time when PRs share files**: the SQL manifest, the matrix summary of TRACEABILITY.md, pinned counts. The next is branched only after the previous one merged. Parallel PRs cost two replacement PRs (#320 → #322, #321 → #324), because force-push is not available.
+3. **The coverage change is reported in two lines**, "added by tests" and "moved out of the metric" (13.4).
+4. **#256** (permission display names) is an enhancement, not a review fix, so it moves from v0.7.0 to `future` at the release.
