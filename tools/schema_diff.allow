@@ -959,3 +959,12 @@
 +^CREATE\ TRIGGER\ trg_audit\ AFTER\ INSERT\ OR\ DELETE\ OR\ UPDATE\ ON\ util\.demo_refresh_log\ FOR\ EACH\ ROW\ EXECUTE\ FUNCTION\ audit\.trg_row_audit\(\);$
 +^GRANT\ SELECT\ ON\ TABLE\ util\.demo_refresh_log\ TO\ app_read;$
 +^INSERT\ INTO\ fleet\.service_order_line\ \(service_order_id,\ part_id,\ qty_required\)\ SELECT\ v_so,\ k\.part_id,\ k\.quantity\ FROM\ fleet\.maintenance_plan_part\ k\ WHERE\ k\.maintenance_plan_id\ =\ p_plan_id\ ORDER\ BY\ k\.part_id;$
+# #316: audit.purge_expired runs as its owner with a 180-day minimum, for the job reporting.audit-purge (platform/0015)
+-^BEGIN FOR r IN SELECT c\.oid::regclass AS part, \(regexp_match\(pg_get_expr\(c\.relpartbound, c\.oid\)
+-COMMENT ON PROCEDURE audit\.purge_expired\(IN p_retention interval\) IS 'Drops audit partitions older than the retention period \(default 180 days\)\. Run monthly
+-CREATE PROCEDURE audit\.purge_expired\(IN p_retention interval DEFAULT '180 days'::interval\) LANGUAGE plpgsql AS
++^BEGIN IF p_retention IS NULL OR p_retention < interval '180 days' THEN
++COMMENT ON PROCEDURE audit\.purge_expired\(IN p_retention interval\) IS 'Drops audit partitions older than the retention period \(default and minimum 180 days
++CREATE PROCEDURE audit\.purge_expired\(IN p_retention interval DEFAULT '180 days'::interval\) LANGUAGE plpgsql SECURITY DEFINER
++^FOR r IN SELECT c\.oid::regclass AS part, \(regexp_match\(pg_get_expr\(c\.relpartbound, c\.oid\)
++GRANT ALL ON PROCEDURE audit\.purge_expired\(IN p_retention interval\) TO app_(audit|write);
