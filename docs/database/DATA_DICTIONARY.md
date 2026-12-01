@@ -1,6 +1,6 @@
 # SmartSpare — Data Dictionary
 
-_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-11-27. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
+_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-01. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
 
 The database is built by the EF Core migrations of each module (ADR 0004, ADR 0011); references between modules are plain ids, not foreign keys. Row counts are those of the synthetic demo dataset (`db/testdata/T001`, 2,000 SKUs).
 
@@ -10,18 +10,18 @@ The database is built by the EF Core migrations of each module (ADR 0004, ADR 00
 
 | Schema | Layer / module | Tables | Views | Mat. views |
 |---|---|---:|---:|---:|
-| `ref` | Platform — reference data | 9 | 0 | 0 |
-| `iam` | Identity | 8 | 1 | 0 |
-| `catalog` | Inventory — catalogue | 2 | 0 | 0 |
-| `inventory` | Inventory — stock & transfers | 12 | 2 | 0 |
-| `fleet` | Fleet | 12 | 2 | 0 |
-| `procurement` | Procurement — suppliers & purchase orders | 8 | 1 | 0 |
-| `forecast` | Forecasting (ML) | 8 | 1 | 0 |
-| `audit` | Platform — audit | 1 | 1 | 0 |
+| `ref` | Platform — reference data | 10 | 0 | 0 |
+| `iam` | Identity | 15 | 2 | 0 |
+| `catalog` | Inventory — catalogue | 7 | 3 | 0 |
+| `inventory` | Inventory — stock & transfers | 19 | 4 | 0 |
+| `fleet` | Fleet | 18 | 4 | 0 |
+| `procurement` | Procurement — suppliers & purchase orders | 18 | 2 | 0 |
+| `forecast` | Forecasting (ML) | 10 | 1 | 0 |
+| `audit` | Platform — audit | 2 | 1 | 0 |
 | `raw` | Inventory — import layer 1 (raw) | 3 | 0 | 0 |
 | `staging` | Inventory — import layer 2 (staging) | 3 | 0 | 0 |
 | `mart` | Reporting — data mart | 2 | 6 | 2 |
-| `util` | Platform — technical utilities | 2 | 1 | 0 |
+| `util` | Platform — technical utilities | 3 | 1 | 0 |
 
 ## 2. Schema `ref` — Platform — reference data
 
@@ -49,31 +49,50 @@ Rows (demo): **53**
 - `ix_agro_calendar_week_phase` — `btree (season_phase_code)`
 - `pk_agro_calendar_week` — `btree (iso_week)`
 
-### `ref.brand` (table)
+### `ref.assignment_role` (table)
 
-Machinery / OEM brands (Claas, John Deere, Fendt, Massey Ferguson, Lemken, Väderstad ...).
+Roles of responsible employees per record kind (ADR 0026); grants_scope marks the roles that give rights.
 
-Rows (demo): **8**
+Rows (demo): **10**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
-| `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `code` | `character varying(10)` | UQ, NN |  | Business code (natural key). |
-| `name` | `character varying(80)` | UQ, NN |  | Display name. |
-| `country_code` | `character(2)` | NN |  | ISO 3166-1 alpha-2 country of the manufacturer. |
+| `record_kind` | `character varying(20)` | PK, NN |  | Kind of record the role applies to. |
+| `code` | `character varying(30)` | PK, NN |  | Business code, e.g. BRAND_MANAGER. |
+| `name` | `character varying(80)` | NN |  | Display name. |
+| `grants_scope` | `boolean` | NN |  | TRUE if the assignment gives a right: brand approval scope or hub access. |
 
 **Data quality expectations / integrity rules**
 
-- Primary key `pk_brand`: `PRIMARY KEY (id)`
-- Unique `uq_brand_code`: `UNIQUE (code)`
-- Unique `uq_brand_name`: `UNIQUE (name)`
-- Check `ck_brand_country`: `CHECK ((country_code ~ '^[A-Z]{2}$'::text))`
+- Primary key `pk_assignment_role`: `PRIMARY KEY (record_kind, code)`
+- Check `ck_assignment_role_code`: `CHECK (((code)::text ~ '^[A-Z_]{3,30}$'::text))`
+- Check `ck_assignment_role_kind`: `CHECK (((record_kind)::text = ANY ((ARRAY['brand'::character varying, 'warehouse'::character varying, 'manufacturer'::character varying, 'part'::character varying, 'supplier'::character varying])::text[])))`
 
 **Indexes**
 
-- `pk_brand` — `btree (id)`
-- `uq_brand_code` — `btree (code)`
-- `uq_brand_name` — `btree (name)`
+- `pk_assignment_role` — `btree (record_kind, code)`
+
+### `ref.currency` (table)
+
+ISO 4217 currencies that prices and purchase orders may use (ADR 0030); no exchange rates are kept.
+
+Rows (demo): **10**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `code` | `character(3)` | PK, NN |  | ISO 4217 alphabetic code, e.g. EUR. |
+| `name` | `character varying(60)` | NN |  | Display name. |
+| `minor_units` | `smallint` | NN |  | ISO 4217 minor units (decimals), e.g. 2 for EUR. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_currency`: `PRIMARY KEY (code)`
+- Check `ck_currency_code`: `CHECK ((code ~ '^[A-Z]{3}$'::text))`
+- Check `ck_currency_minor_units`: `CHECK (((minor_units >= 0) AND (minor_units <= 4)))`
+
+**Indexes**
+
+- `pk_currency` — `btree (code)`
 
 ### `ref.demand_class` (table)
 
@@ -245,7 +264,7 @@ Rows (demo): **5**
 
 ### `iam.__ef_migrations_history` (table)
 
-Rows (demo): **10**
+Rows (demo): **34**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -264,47 +283,64 @@ Rows (demo): **10**
 
 Dealership employees using SmartSpare. Contains personal data (full_name, email, phone): masked for app_read / app_audit.
 
-Rows (demo): **12**
+Rows (demo): **13**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `uuid` | PK, NN | `gen_random_uuid()` | Surrogate primary key. |
 | `user_name` | `citext` | UQ, NN |  |  |
-| `email` | `citext` | UQ, NN |  | PERSONAL DATA (GDPR). Corporate e-mail; masked by util.mask_email for read-only roles. |
-| `full_name` | `character varying(150)` | NN |  | PERSONAL DATA (GDPR). Masked by util.mask_name for read-only roles. |
-| `phone` | `character varying(30)` |  |  | PERSONAL DATA (GDPR). Masked by util.mask_phone for read-only roles. |
 | `password_hash` | `text` |  |  | ASP.NET Core Identity V3 hash (PBKDF2-HMAC-SHA512, 220,000 iterations; older hashes are rehashed at sign-in). Plain text is impossible by CHECK. |
 | `security_stamp` | `uuid` | NN | `gen_random_uuid()` | Changes on password/role change; invalidates issued sign-in cookies (security stamp validation). |
 | `is_active` | `boolean` | NN | `true` | FALSE = deactivated, kept for history. |
 | `failed_login_count` | `smallint` | NN | `0` |  |
 | `lockout_end` | `timestamp with time zone` |  |  |  |
-| `home_warehouse_id` | `smallint` |  |  | Reference to inventory.warehouse. |
 | `last_login_at` | `timestamp with time zone` |  |  | Time of the last login event. |
 | `anonymised_at` | `timestamp with time zone` |  |  | Set by iam.anonymise_user() (GDPR Art. 17); the row is kept so audit references stay valid. |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `employee_id` | `uuid` | FK → `iam.employee`, NN |  | The employee the account belongs to (iam.employee); never null. |
 
 **Data quality expectations / integrity rules**
 
+- Foreign key `fk_app_user_employee`: `FOREIGN KEY (employee_id) REFERENCES iam.employee(id) ON DELETE RESTRICT`
 - Primary key `pk_app_user`: `PRIMARY KEY (id)`
-- Unique `uq_app_user_email`: `UNIQUE (email)`
 - Unique `uq_app_user_user_name`: `UNIQUE (user_name)`
 - Check `ck_app_user_active_has_password`: `CHECK (((password_hash IS NOT NULL) OR (NOT is_active)))`
 - Check `ck_app_user_anonymised_inactive`: `CHECK (((anonymised_at IS NULL) OR (NOT is_active)))`
-- Check `ck_app_user_email`: `CHECK ((email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::citext))`
 - Check `ck_app_user_failed_logins`: `CHECK (((failed_login_count >= 0) AND (failed_login_count <= 100)))`
 - Check `ck_app_user_password_hash_format`: `CHECK (((password_hash IS NULL) OR (password_hash ~ '^AQAAAA[A-Za-z0-9+/]{76,}={0,2}$'::text)))`
-- Check `ck_app_user_phone`: `CHECK (((phone IS NULL) OR ((phone)::text ~ '^\+?[0-9 ()-]{7,20}$'::text)))`
 - Check `ck_app_user_user_name`: `CHECK (((user_name ~ '^[a-z0-9._-]{3,50}$'::citext) AND ((user_name)::text = lower((user_name)::text))))`
 
 **Indexes**
 
-- `ix_app_user_home_warehouse` — `btree (home_warehouse_id)`
 - `pk_app_user` — `btree (id)`
-- `uq_app_user_email` — `btree (email)`
+- `uq_app_user_employee` — `btree (employee_id)`
 - `uq_app_user_user_name` — `btree (user_name)`
 
 **Triggers:** `trg_app_user_updated_at: util.trg_set_updated_at`, `trg_audit: audit.trg_row_audit`
+
+### `iam.brand_snapshot` (table)
+
+Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by iam.apply_brands.
+
+Rows (demo): **8**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `brand_id` | `smallint` | PK, NN |  | Inventory brand id (catalog.brand.id); no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Brand code, e.g. CLAAS. |
+| `name` | `character varying(80)` | NN |  | Brand name. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived in the catalogue; not offered for new assignments. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_brand_snapshot`: `PRIMARY KEY (brand_id)`
+
+**Indexes**
+
+- `pk_brand_snapshot` — `btree (brand_id)`
 
 ### `iam.data_protection_keys` (table)
 
@@ -325,6 +361,74 @@ Rows (demo): **0**
 **Indexes**
 
 - `pk_data_protection_keys` — `btree (id)`
+
+### `iam.employee` (table)
+
+Employees of the dealership: the single source of who is who (ADR 0026). Contains personal data (full_name, email, phone).
+
+Rows (demo): **21**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `uuid` | PK, NN | `gen_random_uuid()` |  |
+| `code` | `character varying(10)` | NN |  | Employee number, e.g. E0001. |
+| `full_name` | `character varying(150)` | NN |  | PERSONAL DATA (GDPR). Masked by util.mask_name for read-only roles. |
+| `email` | `citext` |  |  | PERSONAL DATA (GDPR). Corporate e-mail. |
+| `phone` | `character varying(30)` |  |  | PERSONAL DATA (GDPR). |
+| `position_id` | `smallint` | FK → `iam."position"`, NN |  | The position; its role template gives the account's roles. |
+| `hired_on` | `date` |  |  |  |
+| `left_on` | `date` |  |  | Set when the employee is archived (left the company). |
+| `is_archived` | `boolean` | NN | `false` | TRUE = left the company; the account cannot sign in. |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  |  |
+| `anonymised_at` | `timestamp with time zone` |  |  | Set by iam.anonymise_employee() (GDPR Art. 17). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_employee_position`: `FOREIGN KEY (position_id) REFERENCES iam."position"(id) ON DELETE RESTRICT`
+- Primary key `pk_employee`: `PRIMARY KEY (id)`
+- Check `ck_employee_anonymised_archived`: `CHECK (((anonymised_at IS NULL) OR is_archived))`
+- Check `ck_employee_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL) AND (left_on IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_employee_code`: `CHECK (((code)::text ~ '^E[0-9]{4,6}$'::text))`
+- Check `ck_employee_dates`: `CHECK (((left_on IS NULL) OR (hired_on IS NULL) OR (left_on >= hired_on)))`
+- Check `ck_employee_email`: `CHECK (((email IS NULL) OR (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::citext)))`
+- Check `ck_employee_phone`: `CHECK (((phone IS NULL) OR ((phone)::text ~ '^\+?[0-9 ()-]{7,20}$'::text)))`
+
+**Indexes**
+
+- `ix_employee_full_name_trgm` — `gin (full_name gin_trgm_ops)`
+- `ix_employee_position` — `btree (position_id)`
+- `pk_employee` — `btree (id)`
+- `uq_employee_code` — `btree (code)`
+- `uq_employee_email` — `btree (email)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_employee_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `iam.employee_responsibility` (table)
+
+Projection of the rights-bearing responsible employees of brands and warehouses (ADR 0026); written only by the ResponsibilitiesChanged consumer.
+
+Rows (demo): **16**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `record_kind` | `character varying(20)` | PK, NN |  |  |
+| `record_id` | `smallint` | PK, NN |  | Brand or warehouse id of the Inventory module; no FK across modules. |
+| `employee_id` | `uuid` | PK, FK → `iam.employee`, NN |  |  |
+| `assignment_role` | `character varying(30)` | PK, NN |  |  |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_employee_responsibility_employee`: `FOREIGN KEY (employee_id) REFERENCES iam.employee(id) ON DELETE RESTRICT`
+- Primary key `pk_employee_responsibility`: `PRIMARY KEY (record_kind, record_id, employee_id, assignment_role)`
+- Check `ck_employee_responsibility_kind`: `CHECK (((record_kind)::text = ANY ((ARRAY['brand'::character varying, 'warehouse'::character varying])::text[])))`
+
+**Indexes**
+
+- `ix_employee_responsibility_employee` — `btree (employee_id)`
+- `pk_employee_responsibility` — `btree (record_kind, record_id, employee_id, assignment_role)`
 
 ### `iam.inbox_message` (table)
 
@@ -377,11 +481,109 @@ Rows (demo): **0**
 - `ix_outbox_message_pending` — `btree (occurred_at) WHERE ((processed_at IS NULL) AND (exhausted_at IS NULL))`
 - `pk_outbox_message` — `btree (id)`
 
+### `iam.permission` (table)
+
+The fixed permission catalogue defined in code (<Module>.<Resource>.<Action>, ADR 0028); roles bundle these.
+
+Rows (demo): **92**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `code` | `character varying(100)` | PK, NN |  | Permission name, e.g. Inventory.Transfer.Approve. |
+| `module` | `character varying(30)` | NN |  | Module, for grouping in the UI. |
+| `description` | `character varying(200)` | NN |  | What the permission allows. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_permission`: `PRIMARY KEY (code)`
+- Check `ck_permission_code`: `CHECK (((code)::text ~ '^[A-Z][A-Za-z]+\.[A-Z][A-Za-z]+\.[A-Z][A-Za-z]+$'::text))`
+
+**Indexes**
+
+- `pk_permission` — `btree (code)`
+
+### `iam.position` (table)
+
+Job positions of the dealership; the role template of a position gives its employees their application roles (ADR 0026).
+
+Rows (demo): **10**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `code` | `character varying(30)` | NN |  | Business key, e.g. BRAND_MANAGER. |
+| `name` | `character varying(120)` | NN |  | Display name. |
+| `description` | `character varying(500)` |  |  |  |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted; cannot be chosen for employees. |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the position (iam.app_user). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+| `is_locked` | `boolean` | NN | `false` | A built-in position that cannot be changed or archived (the Superadministrator, ADR 0028). |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_position`: `PRIMARY KEY (id)`
+- Check `ck_position_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_position_code`: `CHECK (((code)::text ~ '^[A-Z0-9_]{2,30}$'::text))`
+
+**Indexes**
+
+- `ix_position_name_trgm` — `gin (name gin_trgm_ops)`
+- `pk_position` — `btree (id)`
+- `uq_position_code` — `btree (code)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_position_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `iam.position_role` (table)
+
+Role template: the application roles every employee of the position has.
+
+Rows (demo): **10**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `position_id` | `smallint` | PK, FK → `iam."position"`, NN |  |  |
+| `role_id` | `smallint` | PK, FK → `iam.role`, NN |  | Reference to iam.role. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_position_role_position`: `FOREIGN KEY (position_id) REFERENCES iam."position"(id) ON DELETE CASCADE`
+- Foreign key `fk_position_role_role`: `FOREIGN KEY (role_id) REFERENCES iam.role(id) ON DELETE RESTRICT`
+- Primary key `pk_position_role`: `PRIMARY KEY (position_id, role_id)`
+
+**Indexes**
+
+- `ix_position_role_role` — `btree (role_id)`
+- `pk_position_role` — `btree (position_id, role_id)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `iam.responsibility_source` (table)
+
+Newest applied ResponsibilitiesChanged per record (order-safe projection).
+
+Rows (demo): **15**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `record_kind` | `character varying(20)` | PK, NN |  |  |
+| `record_id` | `smallint` | PK, NN |  |  |
+| `source_occurred_at` | `timestamp with time zone` | NN |  |  |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_responsibility_source`: `PRIMARY KEY (record_kind, record_id)`
+
+**Indexes**
+
+- `pk_responsibility_source` — `btree (record_kind, record_id)`
+
 ### `iam.role` (table)
 
 Application (RBAC) roles from the BA: BRAND_MANAGER, SERVICE_ENGINEER, WAREHOUSE_KEEPER, INVENTORY_PLANNER, SPONSOR, ADMINISTRATOR.
 
-Rows (demo): **6**
+Rows (demo): **7**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -389,6 +591,10 @@ Rows (demo): **6**
 | `code` | `character varying(30)` | UQ, NN |  | Business code (natural key). |
 | `name` | `character varying(80)` | NN |  | Display name. |
 | `description` | `text` |  |  | Description. |
+| `is_archived` | `boolean` | NN | `false` | Archived roles cannot be put in a role template. |
+| `is_locked` | `boolean` | NN | `false` | A built-in role that cannot be changed or archived (ADR 0028). |
+| `is_customised` | `boolean` | NN | `false` | A seeded role whose permissions an administrator changed away from the shipped set (#211). |
+| `upgrade_pending` | `character varying(20)` |  |  | Version whose migration granted a permission to this customised role, until an administrator confirms it (#211). |
 
 **Data quality expectations / integrity rules**
 
@@ -401,61 +607,35 @@ Rows (demo): **6**
 - `pk_role` — `btree (id)`
 - `uq_role_code` — `btree (code)`
 
-### `iam.user_brand` (table)
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`
 
-M:N brand manager <-> brands they are responsible for (e.g. persona Tomas: Claas and Lemken).
+### `iam.role_permission` (table)
 
-Rows (demo): **8**
+Role bundles: a role grants exactly these permissions (additive, no deny rules; ADR 0028).
 
-| Column | Type | Keys / flags | Default | Description |
-|---|---|---|---|---|
-| `user_id` | `uuid` | PK, FK → `iam.app_user`, NN |  | Reference to iam.app_user. |
-| `brand_id` | `smallint` | PK, FK → `ref.brand`, NN |  | Reference to ref.brand. |
-
-**Data quality expectations / integrity rules**
-
-- Foreign key `fk_user_brand_brand`: `FOREIGN KEY (brand_id) REFERENCES ref.brand(id) ON DELETE CASCADE`
-- Foreign key `fk_user_brand_user`: `FOREIGN KEY (user_id) REFERENCES iam.app_user(id) ON DELETE CASCADE`
-- Primary key `pk_user_brand`: `PRIMARY KEY (user_id, brand_id)`
-
-**Indexes**
-
-- `ix_user_brand_brand` — `btree (brand_id)`
-- `pk_user_brand` — `btree (user_id, brand_id)`
-
-**Triggers:** `trg_audit: audit.trg_row_audit`
-
-### `iam.user_role` (table)
-
-M:N user <-> role assignment.
-
-Rows (demo): **12**
+Rows (demo): **313**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
-| `user_id` | `uuid` | PK, FK → `iam.app_user`, NN |  | Reference to iam.app_user. |
 | `role_id` | `smallint` | PK, FK → `iam.role`, NN |  | Reference to iam.role. |
-| `granted_at` | `timestamp with time zone` | NN | `now()` | Time of the granted event. |
-| `granted_by` | `uuid` | FK → `iam.app_user` |  | User who performed the step (iam.app_user). |
+| `permission` | `character varying(100)` | PK, FK → `iam.permission`, NN |  | Reference to iam.permission. |
 
 **Data quality expectations / integrity rules**
 
-- Foreign key `fk_user_role_granted_by`: `FOREIGN KEY (granted_by) REFERENCES iam.app_user(id) ON DELETE SET NULL`
-- Foreign key `fk_user_role_role`: `FOREIGN KEY (role_id) REFERENCES iam.role(id) ON DELETE RESTRICT`
-- Foreign key `fk_user_role_user`: `FOREIGN KEY (user_id) REFERENCES iam.app_user(id) ON DELETE CASCADE`
-- Primary key `pk_user_role`: `PRIMARY KEY (user_id, role_id)`
+- Foreign key `fk_role_permission_permission`: `FOREIGN KEY (permission) REFERENCES iam.permission(code) ON DELETE RESTRICT`
+- Foreign key `fk_role_permission_role`: `FOREIGN KEY (role_id) REFERENCES iam.role(id) ON DELETE CASCADE`
+- Primary key `pk_role_permission`: `PRIMARY KEY (role_id, permission)`
 
 **Indexes**
 
-- `ix_user_role_granted_by` — `btree (granted_by)`
-- `ix_user_role_role` — `btree (role_id)`
-- `pk_user_role` — `btree (user_id, role_id)`
+- `ix_role_permission_permission` — `btree (permission)`
+- `pk_role_permission` — `btree (role_id, permission)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `iam.v_app_user_masked` (view)
 
-User directory with masked personal data (name -> initials, e-mail and phone partially hidden).
+User directory with masked personal data from the employee (name -> initials, e-mail and phone partially hidden); roles from the position.
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -465,13 +645,183 @@ User directory with masked personal data (name -> initials, e-mail and phone par
 | `email_masked` | `text` |  |  |  |
 | `phone_masked` | `text` |  |  |  |
 | `is_active` | `boolean` |  |  |  |
-| `home_warehouse_id` | `smallint` |  |  |  |
 | `roles` | `character varying[]` |  |  |  |
 | `last_login_at` | `timestamp with time zone` |  |  |  |
 | `created_at` | `timestamp with time zone` |  |  |  |
 | `is_anonymised` | `boolean` |  |  |  |
 
+### `iam.v_employee_masked` (view)
+
+Employees with masked personal data, for read-only roles.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `uuid` |  |  |  |
+| `code` | `character varying(10)` |  |  |  |
+| `full_name_masked` | `text` |  |  |  |
+| `email_masked` | `text` |  |  |  |
+| `position_id` | `smallint` |  |  |  |
+| `hired_on` | `date` |  |  |  |
+| `left_on` | `date` |  |  |  |
+| `is_archived` | `boolean` |  |  |  |
+| `is_anonymised` | `boolean` |  |  |  |
+
+### `iam.warehouse_snapshot` (table)
+
+Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by iam.apply_warehouses.
+
+Rows (demo): **7**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory warehouse id (inventory.warehouse.id); no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Warehouse code, e.g. KLP. |
+| `name` | `character varying(120)` | NN |  | Warehouse name. |
+| `is_central_hub` | `boolean` | NN |  | TRUE = the central hub. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived in Inventory; not offered in the user form. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_warehouse_snapshot`: `PRIMARY KEY (warehouse_id)`
+
+**Indexes**
+
+- `pk_warehouse_snapshot` — `btree (warehouse_id)`
+
 ## 4. Schema `catalog` — Inventory — catalogue
+
+### `catalog.brand` (table)
+
+Machinery / OEM brands (Claas, John Deere, Fendt, Massey Ferguson, Lemken, Väderstad ...).
+
+Rows (demo): **8**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `code` | `character varying(10)` | NN |  | Business key, e.g. CLAAS; never changes after creation. |
+| `name` | `character varying(80)` | NN |  | Display name. |
+| `country_code` | `character(2)` | NN |  | ISO 3166-1 alpha-2 country of the manufacturer. |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_brand`: `PRIMARY KEY (id)`
+- Check `ck_brand_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_brand_country`: `CHECK ((country_code ~ '^[A-Z]{2}$'::text))`
+
+**Indexes**
+
+- `ix_brand_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_brand_name_trgm` — `gin (name gin_trgm_ops)`
+- `pk_brand` — `btree (id)`
+- `uq_brand_code` — `btree (code)`
+- `uq_brand_name` — `btree (name)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_brand_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `catalog.brand_responsible` (table)
+
+Responsible employees of a brand with their assignment role (ADR 0026); the employee is an id of the Identity module.
+
+Rows (demo): **9**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `brand_id` | `smallint` | FK → `catalog.brand`, NN |  |  |
+| `employee_id` | `uuid` | NN |  | Employee (iam.employee); no FK across modules. |
+| `assignment_role` | `character varying(30)` | FK → `ref.assignment_role`, NN |  | ref.assignment_role.code for this record kind. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `created_by` | `uuid` |  |  | User who assigned it. |
+| `record_kind` | `character varying(20)` | FK → `ref.assignment_role` | `'brand'::character varying` | Always the record kind of this table; part of the FK to ref.assignment_role. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_brand_responsible_brand`: `FOREIGN KEY (brand_id) REFERENCES catalog.brand(id) ON DELETE RESTRICT`
+- Foreign key `fk_brand_responsible_role`: `FOREIGN KEY (record_kind, assignment_role) REFERENCES ref.assignment_role(record_kind, code) ON DELETE RESTRICT`
+- Primary key `pk_brand_responsible`: `PRIMARY KEY (id)`
+- Check `ck_brand_responsible_kind`: `CHECK (((record_kind)::text = 'brand'::text))`
+
+**Indexes**
+
+- `ix_brand_responsible_employee` — `btree (employee_id)`
+- `pk_brand_responsible` — `btree (id)`
+- `uq_brand_responsible` — `btree (brand_id, employee_id, assignment_role)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_no_self_grant: inventory.trg_no_self_grant`, `trg_require_permission: inventory.trg_require_assignment_permission`
+
+### `catalog.manufacturer` (table)
+
+Makers of parts, e.g. MANN+HUMMEL; a part may name one (ADR 0025).
+
+Rows (demo): **3**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `code` | `character varying(20)` | NN |  | Business key, e.g. MANN; never changes after creation. |
+| `name` | `character varying(200)` | NN |  | Display name. |
+| `country_code` | `character(2)` |  |  | ISO 3166-1 alpha-2 country, if known. |
+| `website` | `character varying(200)` |  |  | Website, if known. |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_manufacturer`: `PRIMARY KEY (id)`
+- Check `ck_manufacturer_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_manufacturer_code`: `CHECK (((code)::text ~ '^[A-Z0-9_]{2,20}$'::text))`
+- Check `ck_manufacturer_country`: `CHECK (((country_code IS NULL) OR (country_code ~ '^[A-Z]{2}$'::text)))`
+
+**Indexes**
+
+- `ix_manufacturer_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_manufacturer_name_trgm` — `gin (name gin_trgm_ops)`
+- `pk_manufacturer` — `btree (id)`
+- `uq_manufacturer_code` — `btree (code)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_manufacturer_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `catalog.manufacturer_responsible` (table)
+
+Responsible employees of a manufacturer with their assignment role (ADR 0026); the employee is an id of the Identity module.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `manufacturer_id` | `smallint` | FK → `catalog.manufacturer`, NN |  |  |
+| `employee_id` | `uuid` | NN |  | Employee (iam.employee); no FK across modules. |
+| `assignment_role` | `character varying(30)` | FK → `ref.assignment_role`, NN |  | ref.assignment_role.code for this record kind. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `created_by` | `uuid` |  |  | User who assigned it. |
+| `record_kind` | `character varying(20)` | FK → `ref.assignment_role` | `'manufacturer'::character varying` | Always the record kind of this table; part of the FK to ref.assignment_role. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_manufacturer_responsible_manufacturer`: `FOREIGN KEY (manufacturer_id) REFERENCES catalog.manufacturer(id) ON DELETE RESTRICT`
+- Foreign key `fk_manufacturer_responsible_role`: `FOREIGN KEY (record_kind, assignment_role) REFERENCES ref.assignment_role(record_kind, code) ON DELETE RESTRICT`
+- Primary key `pk_manufacturer_responsible`: `PRIMARY KEY (id)`
+- Check `ck_manufacturer_responsible_kind`: `CHECK (((record_kind)::text = 'manufacturer'::text))`
+
+**Indexes**
+
+- `ix_manufacturer_responsible_employee` — `btree (employee_id)`
+- `pk_manufacturer_responsible` — `btree (id)`
+- `uq_manufacturer_responsible` — `btree (manufacturer_id, employee_id, assignment_role)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_permission: inventory.trg_require_assignment_permission`
 
 ### `catalog.part` (table)
 
@@ -482,7 +832,7 @@ Rows (demo): **2,032**
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `brand_id` | `smallint` | FK → `ref.brand`, NN |  | Reference to ref.brand. |
+| `brand_id` | `smallint` | FK → `catalog.brand`, NN |  | Reference to catalog.brand. |
 | `oem_part_number` | `character varying(40)` | NN |  | Manufacturer part number, upper-case, normalised during import. |
 | `description` | `character varying(300)` | NN |  | Description. |
 | `category_id` | `integer` | FK → `ref.part_category`, NN |  | Reference to ref.part_category. |
@@ -490,17 +840,22 @@ Rows (demo): **2,032**
 | `weight_kg` | `numeric(9,3)` |  |  |  |
 | `unit_cost` | `numeric(12,2)` | NN |  | Standard (valuation) cost per unit, EUR. Money is numeric, never float. |
 | `is_condition_based` | `boolean` | NN | `false` | TRUE for parts replaced "as required" (air/cab filters, finding F6): demand only from the forecast stream. |
-| `is_active` | `boolean` | NN | `true` | FALSE = deactivated, kept for history. |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `manufacturer_id` | `smallint` | FK → `catalog.manufacturer` |  | Maker of the part (catalog.manufacturer), if known. |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
 
 **Data quality expectations / integrity rules**
 
-- Foreign key `fk_part_brand`: `FOREIGN KEY (brand_id) REFERENCES ref.brand(id)`
+- Foreign key `fk_part_brand`: `FOREIGN KEY (brand_id) REFERENCES catalog.brand(id)`
 - Foreign key `fk_part_category`: `FOREIGN KEY (category_id) REFERENCES ref.part_category(id)`
+- Foreign key `fk_part_manufacturer`: `FOREIGN KEY (manufacturer_id) REFERENCES catalog.manufacturer(id)`
 - Foreign key `fk_part_uom`: `FOREIGN KEY (uom_id) REFERENCES ref.unit_of_measure(id)`
 - Primary key `pk_part`: `PRIMARY KEY (id)`
 - Unique `uq_part_brand_oem`: `UNIQUE (brand_id, oem_part_number)`
+- Check `ck_part_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
 - Check `ck_part_description`: `CHECK ((length(btrim((description)::text)) >= 3))`
 - Check `ck_part_oem_number`: `CHECK (((oem_part_number)::text ~ '^[A-Z0-9][A-Z0-9.\-/]{2,39}$'::text))`
 - Check `ck_part_unit_cost`: `CHECK ((unit_cost >= (0)::numeric))`
@@ -510,45 +865,119 @@ Rows (demo): **2,032**
 
 - `ix_part_category` — `btree (category_id)`
 - `ix_part_description_trgm` — `gin (description gin_trgm_ops)`
+- `ix_part_manufacturer` — `btree (manufacturer_id)`
 - `ix_part_oem_number_trgm` — `gin (oem_part_number gin_trgm_ops)`
 - `ix_part_uom` — `btree (uom_id)`
 - `pk_part` — `btree (id)`
 - `uq_part_brand_oem` — `btree (brand_id, oem_part_number)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_part_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_part_catalogue_guard: catalog.trg_part_catalogue_guard`, `trg_part_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `catalog.part_analogue` (table)
 
-New SKU -> historical analogue/predecessor SKU with a demand scaling factor (US15).
+Typed link between two parts (ADR 0027): interchangeable (stored once, smaller id first) or supersedes (new part -> old part), with a demand scaling factor (US15).
 
 Rows (demo): **1**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
-| `part_id` | `bigint` | PK, FK → `catalog.part`, NN |  | Reference to catalog.part. |
-| `analogue_part_id` | `bigint` | PK, FK → `catalog.part`, NN |  | Reference to catalog.part. |
-| `scaling_factor` | `numeric(5,3)` | NN | `1.000` | Multiplier applied to the analogue's demand history (US15). |
+| `part_id` | `bigint` | FK → `catalog.part`, NN |  | The part; for a supersession the new part, for an interchangeable link the smaller id. |
+| `analogue_part_id` | `bigint` | FK → `catalog.part`, NN |  | The analogue; for a supersession the old part it replaces. |
+| `scaling_factor` | `numeric(5,3)` | NN | `1.000` | Units of the analogue per unit of the part, applied to the analogue's demand history (US15). |
 | `valid_from` | `date` | NN | `CURRENT_DATE` |  |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `created_by` | `uuid` |  |  | User who linked the parts. |
+| `link_type` | `catalog.analogue_link_type` | NN |  | interchangeable (symmetric, groups) or supersedes (new -&gt; old, at most one successor, no cycles). |
+| `note` | `character varying(300)` |  |  |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_part_analogue_analogue`: `FOREIGN KEY (analogue_part_id) REFERENCES catalog.part(id) ON DELETE RESTRICT`
 - Foreign key `fk_part_analogue_part`: `FOREIGN KEY (part_id) REFERENCES catalog.part(id) ON DELETE CASCADE`
-- Primary key `pk_part_analogue`: `PRIMARY KEY (part_id, analogue_part_id)`
+- Primary key `pk_part_analogue`: `PRIMARY KEY (id)`
 - Check `ck_part_analogue_distinct`: `CHECK ((part_id <> analogue_part_id))`
 - Check `ck_part_analogue_factor`: `CHECK (((scaling_factor > (0)::numeric) AND (scaling_factor <= (10)::numeric)))`
+- Check `ck_part_analogue_interchangeable_order`: `CHECK (((link_type <> 'interchangeable'::catalog.analogue_link_type) OR (part_id < analogue_part_id)))`
 
 **Indexes**
 
 - `ix_part_analogue_analogue` — `btree (analogue_part_id)`
-- `pk_part_analogue` — `btree (part_id, analogue_part_id)`
+- `ix_part_analogue_part` — `btree (part_id)`
+- `pk_part_analogue` — `btree (id)`
+- `uq_part_analogue_one_successor` — `btree (analogue_part_id) WHERE (link_type = 'supersedes'::catalog.analogue_link_type)`
+- `uq_part_analogue_pair` — `btree (LEAST(part_id, analogue_part_id), GREATEST(part_id, analogue_part_id))`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_part_analogue_rules: catalog.trg_part_analogue_rules`, `trg_part_analogue_updated_at: util.trg_set_updated_at`
+
+### `catalog.part_responsible` (table)
+
+Responsible employees of a part with their assignment role (ADR 0026); the employee is an id of the Identity module.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `part_id` | `bigint` | FK → `catalog.part`, NN |  |  |
+| `employee_id` | `uuid` | NN |  | Employee (iam.employee); no FK across modules. |
+| `assignment_role` | `character varying(30)` | FK → `ref.assignment_role`, NN |  | ref.assignment_role.code for this record kind. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `created_by` | `uuid` |  |  | User who assigned it. |
+| `record_kind` | `character varying(20)` | FK → `ref.assignment_role` | `'part'::character varying` | Always the record kind of this table; part of the FK to ref.assignment_role. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_part_responsible_part`: `FOREIGN KEY (part_id) REFERENCES catalog.part(id) ON DELETE RESTRICT`
+- Foreign key `fk_part_responsible_role`: `FOREIGN KEY (record_kind, assignment_role) REFERENCES ref.assignment_role(record_kind, code) ON DELETE RESTRICT`
+- Primary key `pk_part_responsible`: `PRIMARY KEY (id)`
+- Check `ck_part_responsible_kind`: `CHECK (((record_kind)::text = 'part'::text))`
+
+**Indexes**
+
+- `ix_part_responsible_employee` — `btree (employee_id)`
+- `pk_part_responsible` — `btree (id)`
+- `uq_part_responsible` — `btree (part_id, employee_id, assignment_role)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_permission: inventory.trg_require_assignment_permission`
+
+### `catalog.v_part_analogue_group` (view)
+
+ADR 0027: each part with its interchangeability group (connected component of interchangeable links; group_id = smallest part id).
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` |  |  |  |
+| `group_id` | `bigint` |  |  |  |
+
+### `catalog.v_part_demand_key` (view)
+
+ADR 0027 decision 5 for stage 8: resolve to the end of the supersession chain, then pool by that part's interchangeability group; each part maps to exactly one key.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` |  |  |  |
+| `current_part_id` | `bigint` |  |  |  |
+| `group_id` | `bigint` |  |  |  |
+| `factor` | `numeric` |  |  |  |
+
+### `catalog.v_part_successor` (view)
+
+ADR 0027: each part resolved to the end of its supersession chain (current_part_id), with the chain length and the product of its scaling factors.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` |  |  |  |
+| `current_part_id` | `bigint` |  |  |  |
+| `chain_length` | `integer` |  |  |  |
+| `factor` | `numeric` |  |  |  |
 
 ## 5. Schema `inventory` — Inventory — stock & transfers
 
 ### `inventory.__ef_migrations_history` (table)
 
-Rows (demo): **11**
+Rows (demo): **38**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -562,6 +991,41 @@ Rows (demo): **11**
 **Indexes**
 
 - `pk___ef_migrations_history` — `btree (migration_id)`
+
+### `inventory.adjustment_reason` (table)
+
+Why stock is corrected; every stock adjustment names an active reason (ADR 0025).
+
+Rows (demo): **6**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `code` | `character varying(30)` | NN |  | Business key, e.g. DAMAGED; never changes after creation. |
+| `name` | `character varying(200)` | NN |  | Display name. |
+| `direction` | `character varying(4)` | NN |  | IN: surpluses only; OUT: shortages only; BOTH. |
+| `requires_note` | `boolean` | NN | `false` | An adjustment with this reason must have a note. |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_adjustment_reason`: `PRIMARY KEY (id)`
+- Check `ck_adjustment_reason_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_adjustment_reason_code`: `CHECK (((code)::text ~ '^[A-Z0-9_]{2,30}$'::text))`
+- Check `ck_adjustment_reason_direction`: `CHECK (((direction)::text = ANY (ARRAY['IN'::text, 'OUT'::text, 'BOTH'::text])))`
+
+**Indexes**
+
+- `ix_adjustment_reason_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_adjustment_reason_name_trgm` — `gin (name gin_trgm_ops)`
+- `pk_adjustment_reason` — `btree (id)`
+- `uq_adjustment_reason_code` — `btree (code)`
+
+**Triggers:** `trg_adjustment_reason_updated_at: util.trg_set_updated_at`, `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `inventory.demand_exception` (table)
 
@@ -653,6 +1117,144 @@ Rows (demo): **12**
 
 **Triggers:** `trg_audit: audit.trg_row_audit`, `trg_demand_exception_validate: inventory.trg_demand_exception_validate`
 
+### `inventory.employee_snapshot` (table)
+
+Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by inventory.apply_employees. Holds a display name (personal data, anonymised with the employee).
+
+Rows (demo): **21**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `employee_id` | `uuid` | PK, NN |  | Identity employee id (iam.employee.id); no cross-module FK. |
+| `code` | `character varying(20)` | NN |  | Employee number. |
+| `display_name` | `character varying(200)` | NN |  | Display name; 'Anonymised Employee' after a GDPR erasure. |
+| `is_active` | `boolean` | NN |  | FALSE = left or anonymised; no new assignments. |
+| `account_id` | `uuid` |  |  | The employee's account (iam.app_user.id), if any: the actor id of the audit trail. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_employee_snapshot`: `PRIMARY KEY (employee_id)`
+
+**Indexes**
+
+- `ix_employee_snapshot_account` — `btree (account_id) WHERE (account_id IS NOT NULL)`
+- `pk_employee_snapshot` — `btree (employee_id)`
+
+### `inventory.expected_receipt` (table)
+
+Open lines of released purchase orders by hub and part (X13). Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.
+
+Rows (demo): **23**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `purchase_order_line_id` | `bigint` | PK, NN |  | procurement.purchase_order_line.id; no cross-module FK. |
+| `purchase_order_id` | `bigint` | FK → `inventory.expected_receipt_order`, NN |  | The order, inventory.expected_receipt_order. |
+| `warehouse_id` | `smallint` | FK → `inventory.warehouse`, NN |  | The receiving hub. |
+| `part_id` | `bigint` | FK → `catalog.part`, NN |  | catalog.part.id. |
+| `open_qty` | `numeric(12,3)` | NN |  | Ordered minus received, still to arrive. |
+| `expected_arrival_date` | `date` |  |  | Expected arrival of the order. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_expected_receipt_order`: `FOREIGN KEY (purchase_order_id) REFERENCES inventory.expected_receipt_order(purchase_order_id) ON DELETE CASCADE`
+- Foreign key `fk_expected_receipt_part`: `FOREIGN KEY (part_id) REFERENCES catalog.part(id) ON DELETE RESTRICT`
+- Foreign key `fk_expected_receipt_warehouse`: `FOREIGN KEY (warehouse_id) REFERENCES inventory.warehouse(id) ON DELETE RESTRICT`
+- Primary key `pk_expected_receipt`: `PRIMARY KEY (purchase_order_line_id)`
+- Check `ck_expected_receipt_qty`: `CHECK ((open_qty > (0)::numeric))`
+
+**Indexes**
+
+- `ix_expected_receipt_hub_part` — `btree (warehouse_id, part_id)`
+- `ix_expected_receipt_order` — `btree (purchase_order_id)`
+- `pk_expected_receipt` — `btree (purchase_order_line_id)`
+
+### `inventory.expected_receipt_order` (table)
+
+Read-only record of the purchase orders Inventory follows, fed by Procurement's events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.
+
+Rows (demo): **13**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `purchase_order_id` | `bigint` | PK, NN |  | procurement.purchase_order.id; no cross-module FK. |
+| `number` | `character varying(20)` | NN |  | The order number, PO-YYYY-NNNNNN. |
+| `supplier_id` | `integer` |  |  | procurement.supplier.id of a released order; no cross-module FK. |
+| `warehouse_id` | `smallint` |  |  | The receiving hub of a released order. |
+| `expected_arrival_date` | `date` |  |  | Expected arrival of a released order. |
+| `is_open` | `boolean` | NN |  | TRUE = released and its receipts expected; FALSE = returned to draft or cancelled (a tombstone). |
+| `revision` | `integer` | NN |  | procurement.purchase_order.revision of the newest event handled; older events are ignored (14.14 item 5). |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+| `refused_reason` | `character varying(300)` |  |  | Why the release was refused (an archived hub), in the API's words; the order is parked, listed in inventory.v_refused_expected_receipt and monitored (ADR 0029 amendment 4). |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_expected_receipt_order`: `PRIMARY KEY (purchase_order_id)`
+- Check `ck_expected_receipt_order_open`: `CHECK (((NOT is_open) OR ((warehouse_id IS NOT NULL) AND (supplier_id IS NOT NULL) AND (refused_reason IS NULL))))`
+
+**Indexes**
+
+- `pk_expected_receipt_order` — `btree (purchase_order_id)`
+
+### `inventory.fleet_hub_reference` (table)
+
+Read-only projection of the Fleet records that hold a hub, fed by HubReferencesChanged. Written only by inventory.apply_fleet_hub_references.
+
+Rows (demo): **1,343**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `record_kind` | `character varying(20)` | PK, NN |  | service_order or machine. |
+| `record_id` | `bigint` | PK, NN |  | Fleet record id (fleet.service_order.id or fleet.machine.id); no cross-module FK. |
+| `warehouse_id` | `smallint` | NN |  | The hub the record holds: the order's hub or the machine's home hub. |
+| `is_open` | `boolean` | NN |  | TRUE = an open service order (draft, parts reserved, in progress) or an active machine. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_fleet_hub_reference`: `PRIMARY KEY (record_kind, record_id)`
+- Check `ck_fleet_hub_reference_kind`: `CHECK (((record_kind)::text = ANY ((ARRAY['service_order'::character varying, 'machine'::character varying])::text[])))`
+
+**Indexes**
+
+- `ix_fleet_hub_reference_open` — `btree (warehouse_id) WHERE is_open`
+- `pk_fleet_hub_reference` — `btree (record_kind, record_id)`
+
+### `inventory.goods_receipt_posting` (table)
+
+One row per goods-receipt line posted into stock; its key makes a second RECEIPT_PO for the line impossible (ADR 0031). Written only by inventory.post_goods_receipt.
+
+Rows (demo): **4**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `goods_receipt_line_id` | `bigint` | PK, NN |  | procurement.goods_receipt_line.id; no cross-module FK. |
+| `goods_receipt_id` | `bigint` | NN |  | procurement.goods_receipt.id; no cross-module FK. |
+| `receipt_number` | `character varying(20)` | NN |  | GR-YYYY-NNNNNN, the movement's document reference. |
+| `purchase_order_line_id` | `bigint` | NN |  | procurement.purchase_order_line.id, the movement's lineage. |
+| `warehouse_id` | `smallint` | FK → `inventory.warehouse`, NN |  | The receiving hub. |
+| `part_id` | `bigint` | FK → `catalog.part`, NN |  | The part received. |
+| `quantity` | `numeric(12,3)` | NN |  | Quantity received and moved into stock. |
+| `unit_cost` | `numeric(12,2)` | NN |  | The purchase price, the movement's cost. |
+| `movement_occurred_at` | `timestamp with time zone` | NN |  | occurred_at of the RECEIPT_PO movement (the ledger's partition key). |
+| `posted_at` | `timestamp with time zone` | NN | `now()` | When Inventory posted the line. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_goods_receipt_posting_part`: `FOREIGN KEY (part_id) REFERENCES catalog.part(id) ON DELETE RESTRICT`
+- Foreign key `fk_goods_receipt_posting_warehouse`: `FOREIGN KEY (warehouse_id) REFERENCES inventory.warehouse(id) ON DELETE RESTRICT`
+- Primary key `pk_goods_receipt_posting`: `PRIMARY KEY (goods_receipt_line_id)`
+- Check `ck_goods_receipt_posting_qty`: `CHECK ((quantity > (0)::numeric))`
+
+**Indexes**
+
+- `ix_goods_receipt_posting_receipt` — `btree (goods_receipt_id)`
+- `pk_goods_receipt_posting` — `btree (goods_receipt_line_id)`
+
 ### `inventory.inbox_message` (table)
 
 Integration events already handled by a consumer of this module (idempotent receiver, ADR 0003).
@@ -708,7 +1310,7 @@ Rows (demo): **0**
 
 Current stock per warehouse and part. Controlled redundancy: = SUM of the ledger, kept in sync by triggers for O(1) reads (NFR01).
 
-Rows (demo): **7,111**
+Rows (demo): **7,103**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -737,7 +1339,7 @@ Rows (demo): **7,111**
 
 Append-only stock ledger (single source of truth for stock and demand history). Partitioned by month; corrections only via compensating movements.
 
-Rows (demo): **198,525** · Partitioning: `RANGE (occurred_at)`, 61 partitions
+Rows (demo): **197,837** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -756,9 +1358,11 @@ Rows (demo): **198,525** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 | `note` | `character varying(300)` |  |  |  |
 | `created_by` | `uuid` |  |  | User who created the record (iam.app_user). |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
+| `adjustment_reason_id` | `smallint` | FK → `inventory.adjustment_reason` |  | Why the stock was corrected (inventory.adjustment_reason); required for new ADJUSTMENT_IN/OUT, empty on older ones. |
 
 **Data quality expectations / integrity rules**
 
+- Foreign key `fk_stock_movement_adjustment_reason`: `FOREIGN KEY (adjustment_reason_id) REFERENCES inventory.adjustment_reason(id)`
 - Foreign key `fk_stock_movement_import_batch`: `FOREIGN KEY (import_batch_id) REFERENCES raw.import_batch(id)`
 - Foreign key `fk_stock_movement_part`: `FOREIGN KEY (part_id) REFERENCES catalog.part(id)`
 - Foreign key `fk_stock_movement_transfer_line`: `FOREIGN KEY (transfer_order_line_id) REFERENCES inventory.transfer_order_line(id)`
@@ -767,7 +1371,7 @@ Rows (demo): **198,525** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 - Primary key `pk_stock_movement`: `PRIMARY KEY (id, occurred_at)`
 - Check `ck_stock_movement_quantity`: `CHECK ((quantity > (0)::numeric))`
 - Check `ck_stock_movement_single_document`: `CHECK ((num_nonnulls(service_order_line_id, transfer_order_line_id, purchase_order_line_id, import_batch_id) <= 1))`
-- Check `ck_stock_movement_source_document`: `CHECK ( CASE movement_type_code     WHEN 'RECEIPT_PO'::text THEN (purchase_order_line_id IS NOT NULL)     WHEN 'TRANSFER_OUT'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN 'TRANSFER_IN'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN 'ISSUE_SERVICE'::text THEN (service_order_line_id IS NOT NULL)     WHEN 'ISSUE_SALE'::text THEN (external_doc_ref IS NOT NULL)     WHEN 'HISTORICAL_DEMAND'::text THEN (import_batch_id IS NOT NULL)     WHEN 'ADJUSTMENT_IN'::text THEN (note IS NOT NULL)     WHEN 'ADJUSTMENT_OUT'::text THEN (note IS NOT NULL)     ELSE true END)`
+- Check `ck_stock_movement_source_document`: `CHECK ( CASE movement_type_code     WHEN 'RECEIPT_PO'::text THEN (purchase_order_line_id IS NOT NULL)     WHEN 'TRANSFER_OUT'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN 'TRANSFER_IN'::text THEN (transfer_order_line_id IS NOT NULL)     WHEN 'ISSUE_SERVICE'::text THEN (service_order_line_id IS NOT NULL)     WHEN 'ISSUE_SALE'::text THEN (external_doc_ref IS NOT NULL)     WHEN 'HISTORICAL_DEMAND'::text THEN (import_batch_id IS NOT NULL)     WHEN 'ADJUSTMENT_IN'::text THEN ((note IS NOT NULL) OR (adjustment_reason_id IS NOT NULL))     WHEN 'ADJUSTMENT_OUT'::text THEN ((note IS NOT NULL) OR (adjustment_reason_id IS NOT NULL))     ELSE true END)`
 - Check `ck_stock_movement_unit_cost`: `CHECK (((unit_cost IS NULL) OR (unit_cost >= (0)::numeric)))`
 
 **Indexes**
@@ -780,13 +1384,13 @@ Rows (demo): **198,525** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 - `ix_stock_movement_transfer_line` — `btree (transfer_order_line_id) WHERE (transfer_order_line_id IS NOT NULL)`
 - `pk_stock_movement` — `btree (id, occurred_at)`
 
-**Triggers:** `trg_stock_movement_apply: inventory.trg_stock_movement_apply`, `trg_stock_movement_immutable: util.trg_forbid_modification`
+**Triggers:** `trg_stock_adjustment_references_active: inventory.trg_stock_adjustment_references_active`, `trg_stock_movement_adjustment_reason: inventory.trg_stock_movement_adjustment_reason`, `trg_stock_movement_apply: inventory.trg_stock_movement_apply`, `trg_stock_movement_immutable: util.trg_forbid_modification`
 
 ### `inventory.stock_reservation` (table)
 
 Stock holds. Active (soft/firm) quantities are summed into stock_balance.reserved_qty by trigger.
 
-Rows (demo): **309**
+Rows (demo): **318**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -873,7 +1477,7 @@ Rows (demo): **52**
 - `pk_transfer_order` — `btree (id)`
 - `uq_transfer_order_number` — `btree (number)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_order_number: util.trg_assign_document_number`, `trg_transfer_order_status_guard: inventory.trg_transfer_order_status_guard`, `trg_transfer_order_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_order_number: util.trg_assign_document_number`, `trg_transfer_order_status_guard: inventory.trg_transfer_order_status_guard`, `trg_transfer_order_updated_at: util.trg_set_updated_at`, `trg_transfer_order_warehouses_active: inventory.trg_transfer_order_warehouses_active`, `trg_transfer_route_not_archived: inventory.trg_transfer_route_not_archived`
 
 ### `inventory.transfer_order_line` (table)
 
@@ -906,11 +1510,23 @@ Rows (demo): **52**
 - `pk_transfer_order_line` — `btree (id)`
 - `uq_transfer_order_line_part` — `btree (transfer_order_id, part_id)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_line_editable: inventory.trg_transfer_line_editable`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_line_editable: inventory.trg_transfer_line_editable`, `trg_transfer_line_part_active: inventory.trg_transfer_line_part_active`
+
+### `inventory.v_archived_hub_in_use` (view)
+
+Archived warehouses that still have open Fleet service orders or active machines: the visible trace of the event-lag window (ADR 0029 decision 5); expected to be empty.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` |  |  |  |
+| `code` | `character varying(10)` |  |  |  |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `open_service_orders` | `bigint` |  |  |  |
+| `active_machines` | `bigint` |  |  |  |
 
 ### `inventory.v_in_transit` (view)
 
-Inbound quantity per hub and part: dispatched transfers + open approved purchase orders.
+Inbound quantity per hub and part: dispatched transfers + expected receipts of released purchase orders (X13).
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -919,6 +1535,20 @@ Inbound quantity per hub and part: dispatched transfers + open approved purchase
 | `in_transit_qty` | `numeric` |  |  |  |
 | `transfer_qty` | `numeric` |  |  |  |
 | `purchase_qty` | `numeric` |  |  |  |
+
+### `inventory.v_refused_expected_receipt` (view)
+
+Released purchase orders whose expected receipts Inventory refused (an archived hub), parked for an operator: restore the hub, or return the order to draft or cancel it (ADR 0029 amendment 4).
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `purchase_order_id` | `bigint` |  |  |  |
+| `number` | `character varying(20)` |  |  |  |
+| `warehouse_id` | `smallint` |  |  |  |
+| `warehouse_code` | `character varying(10)` |  |  |  |
+| `revision` | `integer` |  |  |  |
+| `refused_reason` | `character varying(300)` |  |  |  |
+| `refused_at` | `timestamp with time zone` |  |  |  |
 
 ### `inventory.v_stock_overview` (view)
 
@@ -954,35 +1584,42 @@ Rows (demo): **7**
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `code` | `character varying(10)` | UQ, NN |  | Business code (natural key). |
+| `code` | `character varying(10)` | NN |  | Business key, e.g. KLP; fixed for everyone after creation (no UPDATE grant on the column). |
 | `name` | `character varying(120)` | NN |  | Display name. |
 | `city` | `character varying(80)` | NN |  |  |
 | `address` | `character varying(200)` |  |  |  |
 | `is_central_hub` | `boolean` | NN | `false` | Flag: central hub. |
 | `latitude` | `numeric(8,5)` |  |  |  |
 | `longitude` | `numeric(8,5)` |  |  |  |
-| `is_active` | `boolean` | NN | `true` | FALSE = deactivated, kept for history. |
-| `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
 
 **Data quality expectations / integrity rules**
 
 - Primary key `pk_warehouse`: `PRIMARY KEY (id)`
-- Unique `uq_warehouse_code`: `UNIQUE (code)`
+- Check `ck_warehouse_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
 - Check `ck_warehouse_code`: `CHECK (((code)::text ~ '^[A-Z]{3,10}$'::text))`
 - Check `ck_warehouse_lat`: `CHECK (((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)))`
 - Check `ck_warehouse_lon`: `CHECK (((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))`
 
 **Indexes**
 
+- `ix_warehouse_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_warehouse_name_trgm` — `gin (name gin_trgm_ops)`
 - `pk_warehouse` — `btree (id)`
 - `uq_warehouse_code` — `btree (code)`
 - `uq_warehouse_single_central_hub` — `btree (is_central_hub) WHERE is_central_hub`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_warehouse_catalogue_guard: inventory.trg_warehouse_catalogue_guard`, `trg_warehouse_updated_at: util.trg_set_updated_at`
 
 ### `inventory.warehouse_part` (table)
 
 Stocking policy of a part in a warehouse: shelf location, safety stock, maximum.
 
-Rows (demo): **7,594**
+Rows (demo): **7,602**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1010,6 +1647,37 @@ Rows (demo): **7,594**
 
 **Triggers:** `trg_audit: audit.trg_row_audit`, `trg_warehouse_part_updated_at: util.trg_set_updated_at`
 
+### `inventory.warehouse_responsible` (table)
+
+Responsible employees of a warehouse with their assignment role (ADR 0026); the employee is an id of the Identity module.
+
+Rows (demo): **9**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `warehouse_id` | `smallint` | FK → `inventory.warehouse`, NN |  |  |
+| `employee_id` | `uuid` | NN |  | Employee (iam.employee); no FK across modules. |
+| `assignment_role` | `character varying(30)` | FK → `ref.assignment_role`, NN |  | ref.assignment_role.code for this record kind. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `created_by` | `uuid` |  |  | User who assigned it. |
+| `record_kind` | `character varying(20)` | FK → `ref.assignment_role` | `'warehouse'::character varying` | Always the record kind of this table; part of the FK to ref.assignment_role. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_warehouse_responsible_role`: `FOREIGN KEY (record_kind, assignment_role) REFERENCES ref.assignment_role(record_kind, code) ON DELETE RESTRICT`
+- Foreign key `fk_warehouse_responsible_warehouse`: `FOREIGN KEY (warehouse_id) REFERENCES inventory.warehouse(id) ON DELETE RESTRICT`
+- Primary key `pk_warehouse_responsible`: `PRIMARY KEY (id)`
+- Check `ck_warehouse_responsible_kind`: `CHECK (((record_kind)::text = 'warehouse'::text))`
+
+**Indexes**
+
+- `ix_warehouse_responsible_employee` — `btree (employee_id)`
+- `pk_warehouse_responsible` — `btree (id)`
+- `uq_warehouse_responsible` — `btree (warehouse_id, employee_id, assignment_role)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_no_self_grant: inventory.trg_no_self_grant`, `trg_require_permission: inventory.trg_require_assignment_permission`
+
 ### `inventory.warehouse_route` (table)
 
 Fixed inter-depot transport matrix (M:N warehouse-warehouse): distance, transit time, cost. Used by the rebalancing engine (US10).
@@ -1023,12 +1691,17 @@ Rows (demo): **42**
 | `distance_km` | `numeric(6,1)` | NN |  |  |
 | `transit_hours` | `numeric(5,1)` | NN |  | Planned inter-depot transport time incl. consolidation. |
 | `transport_cost_eur` | `numeric(10,2)` | NN |  | Cost of one inter-depot shipment (EUR). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the route (iam.app_user). |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on transfers and history, no new transfers (SS500). |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_warehouse_route_from`: `FOREIGN KEY (from_warehouse_id) REFERENCES inventory.warehouse(id) ON DELETE CASCADE`
 - Foreign key `fk_warehouse_route_to`: `FOREIGN KEY (to_warehouse_id) REFERENCES inventory.warehouse(id) ON DELETE CASCADE`
 - Primary key `pk_warehouse_route`: `PRIMARY KEY (from_warehouse_id, to_warehouse_id)`
+- Check `ck_warehouse_route_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
 - Check `ck_warehouse_route_cost`: `CHECK ((transport_cost_eur >= (0)::numeric))`
 - Check `ck_warehouse_route_distance`: `CHECK ((distance_km > (0)::numeric))`
 - Check `ck_warehouse_route_distinct`: `CHECK ((from_warehouse_id <> to_warehouse_id))`
@@ -1039,11 +1712,13 @@ Rows (demo): **42**
 - `ix_warehouse_route_to` — `btree (to_warehouse_id)`
 - `pk_warehouse_route` — `btree (from_warehouse_id, to_warehouse_id)`
 
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_warehouse_route_guard: inventory.trg_warehouse_route_guard`, `trg_warehouse_route_updated_at: util.trg_set_updated_at`
+
 ## 6. Schema `fleet` — Fleet
 
 ### `fleet.__ef_migrations_history` (table)
 
-Rows (demo): **11**
+Rows (demo): **26**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1058,37 +1733,98 @@ Rows (demo): **11**
 
 - `pk___ef_migrations_history` — `btree (migration_id)`
 
+### `fleet.brand_snapshot` (table)
+
+Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by fleet.apply_brands.
+
+Rows (demo): **8**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `brand_id` | `smallint` | PK, NN |  | Inventory brand id (catalog.brand.id); no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Brand code, e.g. CLAAS. |
+| `name` | `character varying(80)` | NN |  | Brand name. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived in the catalogue. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_brand_snapshot`: `PRIMARY KEY (brand_id)`
+
+**Indexes**
+
+- `pk_brand_snapshot` — `btree (brand_id)`
+
 ### `fleet.customer` (table)
 
-Machine owner (farm). Pseudonymised: only a code and an HMAC of the ERP id are stored, no names or contacts.
+Machine owner: a farm company or a private farmer. The name is personal data (masked without Fleet.Customer.ViewPersonalData, never audited or published, erased by fleet.anonymise_customer); the ERP id is stored only as an HMAC.
 
 Rows (demo): **250**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `customer_code` | `character varying(12)` | UQ, NN |  |  |
-| `erp_ref_hash` | `bytea` | UQ |  | HMAC-SHA256 of the ERP customer id (util.pseudonymise); allows matching re-imports without storing the id. |
+| `customer_code` | `character varying(12)` | UQ, NN |  | Pseudonymous business key, e.g. CUST-000007; never changes after creation. |
+| `erp_ref_hash` | `bytea` | UQ |  | HMAC-SHA256 of the ERP customer id (util.pseudonymise); allows matching re-imports without storing the id. Erased by anonymisation. |
 | `region_warehouse_id` | `smallint` | NN |  | Reference to inventory.warehouse. |
 | `farm_size_ha` | `numeric(8,1)` |  |  |  |
-| `is_active` | `boolean` | NN | `true` | FALSE = deactivated, kept for history. |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
+| `anonymised_at` | `timestamp with time zone` |  |  | When fleet.anonymise_customer erased the personal data; an anonymised customer is never changed again (SS503). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
+| `kind` | `character varying(10)` | NN | `'company'::character varying` | company or individual (a private farmer). |
+| `name` | `character varying(200)` | NN |  | Name of the farm or the farmer: personal data. Masked without Fleet.Customer.ViewPersonalData, left out of the audit trail; 'Anonymised Customer' after anonymisation. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
 
 **Data quality expectations / integrity rules**
 
 - Primary key `pk_customer`: `PRIMARY KEY (id)`
 - Unique `uq_customer_code`: `UNIQUE (customer_code)`
 - Unique `uq_customer_erp_ref_hash`: `UNIQUE (erp_ref_hash)`
+- Check `ck_customer_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
 - Check `ck_customer_code`: `CHECK (((customer_code)::text ~ '^CUST-\d{6}$'::text))`
 - Check `ck_customer_erp_ref_hash`: `CHECK (((erp_ref_hash IS NULL) OR (length(erp_ref_hash) = 32)))`
 - Check `ck_customer_farm_size`: `CHECK (((farm_size_ha IS NULL) OR (farm_size_ha > (0)::numeric)))`
+- Check `ck_customer_kind`: `CHECK (((kind)::text = ANY (ARRAY['company'::text, 'individual'::text])))`
+- Check `ck_customer_name`: `CHECK ((length(btrim((name)::text)) >= 1))`
 
 **Indexes**
 
+- `ix_customer_code_trgm` — `gin (customer_code gin_trgm_ops)`
+- `ix_customer_name_trgm` — `gin (name gin_trgm_ops)`
 - `ix_customer_region_warehouse` — `btree (region_warehouse_id)`
 - `pk_customer` — `btree (id)`
 - `uq_customer_code` — `btree (customer_code)`
 - `uq_customer_erp_ref_hash` — `btree (erp_ref_hash)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_customer_catalogue_guard: fleet.trg_customer_catalogue_guard`, `trg_customer_personal_data: fleet.trg_customer_personal_data`, `trg_customer_region_hub_not_archived: fleet.trg_customer_region_hub_not_archived`, `trg_customer_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `fleet.employee_snapshot` (table)
+
+Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by fleet.apply_employees. Holds a display name (personal data, anonymised with the employee).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `employee_id` | `uuid` | PK, NN |  | Identity employee id (iam.employee.id); no cross-module FK. |
+| `code` | `character varying(20)` | NN |  | Employee number. |
+| `display_name` | `character varying(200)` | NN |  | Display name; 'Anonymised Employee' after a GDPR erasure. |
+| `is_active` | `boolean` | NN |  | FALSE = left or anonymised. |
+| `account_id` | `uuid` |  |  | The employee's account (iam.app_user.id), if any: the actor id of the audit trail. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_employee_snapshot`: `PRIMARY KEY (employee_id)`
+
+**Indexes**
+
+- `ix_employee_snapshot_account` — `btree (account_id) WHERE (account_id IS NOT NULL)`
+- `pk_employee_snapshot` — `btree (employee_id)`
 
 ### `fleet.engine_hours_reading` (table)
 
@@ -1144,7 +1880,7 @@ Rows (demo): **0**
 
 ### `fleet.machine` (table)
 
-Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger.
+Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger; archived = decommissioned.
 
 Rows (demo): **505**
 
@@ -1159,10 +1895,15 @@ Rows (demo): **505**
 | `manufacture_year` | `smallint` | NN |  |  |
 | `current_engine_hours` | `numeric(8,1)` | NN | `0` | Latest odometer value; maintained by the reading trigger. |
 | `engine_hours_read_at` | `timestamp with time zone` |  |  | Time of the engine hours read event. |
-| `status` | `fleet.machine_status` | NN | `'active'::fleet.machine_status` | Workflow status (state machine guarded by trigger). |
+| `status` | `fleet.machine_status` | NN | `'active'::fleet.machine_status` | active, inactive (idle, e.g. out of season) or decommissioned (= archived). |
 | `commissioned_on` | `date` |  |  |  |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `fleet_label` | `character varying(40)` |  |  | The customer's own name for the machine, e.g. Combine #2; unique per customer when set; shown instead of the name. |
+| `is_archived` | `boolean` | NN | `false` | Archived = decommissioned (ck_machine_archived_decommissioned). |
+| `name` | `character varying(200)` | NN |  | Model name and year, e.g. Lexion 8700 (2022); set by the database, never by a client. |
 
 **Data quality expectations / integrity rules**
 
@@ -1171,8 +1912,11 @@ Rows (demo): **505**
 - Foreign key `fk_machine_model`: `FOREIGN KEY (model_id) REFERENCES fleet.machine_model(id)`
 - Primary key `pk_machine`: `PRIMARY KEY (id)`
 - Unique `uq_machine_vin`: `UNIQUE (vin)`
+- Check `ck_machine_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_machine_archived_decommissioned`: `CHECK ((is_archived = (status = 'decommissioned'::fleet.machine_status)))`
 - Check `ck_machine_commissioned`: `CHECK (((commissioned_on IS NULL) OR (EXTRACT(year FROM commissioned_on) >= (manufacture_year)::numeric)))`
 - Check `ck_machine_engine_hours`: `CHECK (((current_engine_hours >= (0)::numeric) AND (current_engine_hours <= (100000)::numeric)))`
+- Check `ck_machine_fleet_label`: `CHECK (((fleet_label IS NULL) OR (length(btrim((fleet_label)::text)) >= 1)))`
 - Check `ck_machine_vin`: `CHECK (((vin)::text ~ '^[A-Z0-9]{8,20}$'::text))`
 - Check `ck_machine_year`: `CHECK (((manufacture_year >= 1950) AND (manufacture_year <= 2100)))`
 
@@ -1182,37 +1926,50 @@ Rows (demo): **505**
 - `ix_machine_customer` — `btree (customer_id)`
 - `ix_machine_home_wh_active` — `btree (home_warehouse_id) WHERE (status = 'active'::fleet.machine_status)`
 - `ix_machine_model` — `btree (model_id)`
+- `ix_machine_name_trgm` — `gin (name gin_trgm_ops)`
 - `ix_machine_vin_trgm` — `gin (vin gin_trgm_ops)`
 - `pk_machine` — `btree (id)`
+- `uq_machine_customer_fleet_label` — `btree (customer_id, fleet_label) WHERE (fleet_label IS NOT NULL)`
 - `uq_machine_vin` — `btree (vin)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_machine_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_machine_archive_status: fleet.trg_machine_archive_status`, `trg_machine_catalogue_guard: fleet.trg_machine_catalogue_guard`, `trg_machine_home_hub_not_archived: fleet.trg_machine_home_hub_not_archived`, `trg_machine_name: fleet.trg_machine_name`, `trg_machine_references_not_archived: fleet.trg_machine_references_not_archived`, `trg_machine_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `fleet.machine_model` (table)
 
-Machine model, e.g. Claas Lexion 8700, John Deere 6R 150.
+Machine model, e.g. CLAAS Lexion 8900 (code CL-LEX-8900); a catalogue of the shared master-data mechanism.
 
 Rows (demo): **15**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `integer` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `brand_id` | `smallint` | FK → `ref.brand`, NN |  | Reference to ref.brand. |
+| `brand_id` | `smallint` | NN |  | Inventory brand id (catalog.brand.id); no cross-module FK, the name comes from fleet.brand_snapshot. |
 | `machine_type_id` | `smallint` | FK → `ref.machine_type`, NN |  | Reference to ref.machine_type. |
-| `model_name` | `character varying(80)` | NN |  |  |
+| `model_name` | `character varying(80)` | NN |  | Model name, e.g. Lexion 8900; unique per brand. |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `code` | `character varying(20)` | NN |  | Business key, e.g. CL-LEX-8900; fixed after creation except for an administrator. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on machines, cannot be chosen (SS500). |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
 
 **Data quality expectations / integrity rules**
 
-- Foreign key `fk_machine_model_brand`: `FOREIGN KEY (brand_id) REFERENCES ref.brand(id)`
 - Foreign key `fk_machine_model_type`: `FOREIGN KEY (machine_type_id) REFERENCES ref.machine_type(id)`
 - Primary key `pk_machine_model`: `PRIMARY KEY (id)`
-- Unique `uq_machine_model_brand_name`: `UNIQUE (brand_id, model_name)`
+- Check `ck_machine_model_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_machine_model_code`: `CHECK (((code)::text ~ '^[A-Z0-9-]{2,20}$'::text))`
 
 **Indexes**
 
+- `ix_machine_model_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_machine_model_name_trgm` — `gin (model_name gin_trgm_ops)`
 - `ix_machine_model_type` — `btree (machine_type_id)`
 - `pk_machine_model` — `btree (id)`
 - `uq_machine_model_brand_name` — `btree (brand_id, model_name)`
+- `uq_machine_model_code` — `btree (code)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_machine_model_brand_not_archived: fleet.trg_machine_model_brand_not_archived`, `trg_machine_model_catalogue_guard: fleet.trg_machine_model_catalogue_guard`, `trg_machine_model_default_code: fleet.trg_machine_model_default_code`, `trg_machine_model_renamed: fleet.trg_machine_model_renamed`, `trg_machine_model_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `fleet.maintenance_plan` (table)
 
@@ -1244,30 +2001,39 @@ Rows (demo): **26**
 
 **Triggers:** `trg_audit: audit.trg_row_audit`
 
-### `fleet.maintenance_plan_part` (table)
+### `fleet.maintenance_plan_part` (view)
 
-Service kit / bill of materials of a maintenance plan (M:N plan <-> part with quantity).
+Service kit of a maintenance plan: the sum of the standard kits of its service works (a table until PR 7m2; same name and columns).
 
-Rows (demo): **69**
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `maintenance_plan_id` | `integer` |  |  |  |
+| `part_id` | `bigint` |  |  |  |
+| `quantity` | `numeric(12,3)` |  |  |  |
+
+**Triggers:** `trg_maintenance_plan_part_insert: fleet.trg_maintenance_plan_part_insert`
+
+### `fleet.maintenance_plan_work` (table)
+
+The service works of a maintenance plan; the plan's kit is the sum of their kits (fleet.maintenance_plan_part).
+
+Rows (demo): **26**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `maintenance_plan_id` | `integer` | PK, FK → `fleet.maintenance_plan`, NN |  | Reference to fleet.maintenance_plan. |
-| `part_id` | `bigint` | PK, NN |  | Reference to catalog.part. |
-| `quantity` | `numeric(12,3)` | NN |  | Quantity of the part in the service kit. |
+| `service_work_id` | `integer` | PK, FK → `fleet.service_work`, NN |  | Reference to fleet.service_work. |
 
 **Data quality expectations / integrity rules**
 
-- Foreign key `fk_maintenance_plan_part_plan`: `FOREIGN KEY (maintenance_plan_id) REFERENCES fleet.maintenance_plan(id) ON DELETE CASCADE`
-- Primary key `pk_maintenance_plan_part`: `PRIMARY KEY (maintenance_plan_id, part_id)`
-- Check `ck_maintenance_plan_part_qty`: `CHECK ((quantity > (0)::numeric))`
+- Foreign key `fk_maintenance_plan_work_plan`: `FOREIGN KEY (maintenance_plan_id) REFERENCES fleet.maintenance_plan(id) ON DELETE CASCADE`
+- Foreign key `fk_maintenance_plan_work_work`: `FOREIGN KEY (service_work_id) REFERENCES fleet.service_work(id)`
+- Primary key `pk_maintenance_plan_work`: `PRIMARY KEY (maintenance_plan_id, service_work_id)`
 
 **Indexes**
 
-- `ix_maintenance_plan_part_part` — `btree (part_id)`
-- `pk_maintenance_plan_part` — `btree (maintenance_plan_id, part_id)`
-
-**Triggers:** `trg_audit: audit.trg_row_audit`
+- `ix_maintenance_plan_work_work` — `btree (service_work_id)`
+- `pk_maintenance_plan_work` — `btree (maintenance_plan_id, service_work_id)`
 
 ### `fleet.outbox_message` (table)
 
@@ -1309,7 +2075,7 @@ Rows (demo): **2,032**
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `part_id` | `bigint` | PK, NN |  | Inventory part id (catalog.part.id); no cross-module FK. |
-| `brand_code` | `character varying(10)` | NN |  | Brand code (ref.brand.code). |
+| `brand_code` | `character varying(10)` | NN |  | Brand code (catalog.brand.code, copied as text). |
 | `oem_part_number` | `character varying(40)` | NN |  | OEM part number. |
 | `description` | `character varying(300)` | NN |  | Description. |
 | `unit_of_measure` | `character varying(10)` | NN |  | Unit of measure code (ref.unit_of_measure.code). |
@@ -1330,7 +2096,7 @@ Rows (demo): **2,032**
 
 Service order (SO-YYYY-NNNNNN). Planned (plan + due hours) or unplanned repair (plan NULL). Completed orders form the maintenance history.
 
-Rows (demo): **843**
+Rows (demo): **838**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1370,13 +2136,13 @@ Rows (demo): **843**
 - `uq_service_order_machine_plan_due` — `btree (machine_id, maintenance_plan_id, due_engine_hours) WHERE ((status <> 'cancelled'::fleet.service_order_status) AND (maintenance_plan_id IS NOT NULL))`
 - `uq_service_order_number` — `btree (number)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_service_order_number: util.trg_assign_document_number`, `trg_service_order_status_guard: fleet.trg_service_order_status_guard`, `trg_service_order_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_service_order_hub_not_archived: fleet.trg_service_order_hub_not_archived`, `trg_service_order_machine_active: fleet.trg_service_order_machine_active`, `trg_service_order_number: util.trg_assign_document_number`, `trg_service_order_status_guard: fleet.trg_service_order_status_guard`, `trg_service_order_updated_at: util.trg_set_updated_at`
 
 ### `fleet.service_order_line` (table)
 
 Parts required by a service order (copied from the kit, editable for repairs).
 
-Rows (demo): **260**
+Rows (demo): **267**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1402,6 +2168,115 @@ Rows (demo): **260**
 - `pk_service_order_line` — `btree (id)`
 - `uq_service_order_line_part` — `btree (service_order_id, part_id)`
 
+**Triggers:** `trg_service_order_line_part_active: fleet.trg_service_order_line_part_active`
+
+### `fleet.service_order_work` (table)
+
+The service works of a service order with their norm hours when it was drafted; a later change of the work never changes the order.
+
+Rows (demo): **835**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `service_order_id` | `bigint` | PK, FK → `fleet.service_order`, NN |  | Reference to fleet.service_order. |
+| `service_work_id` | `integer` | PK, FK → `fleet.service_work`, NN |  | Reference to fleet.service_work. |
+| `norm_hours` | `numeric(5,2)` | NN |  | Norm hours of the work when the order was drafted. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_service_order_work_order`: `FOREIGN KEY (service_order_id) REFERENCES fleet.service_order(id) ON DELETE CASCADE`
+- Foreign key `fk_service_order_work_work`: `FOREIGN KEY (service_work_id) REFERENCES fleet.service_work(id)`
+- Primary key `pk_service_order_work`: `PRIMARY KEY (service_order_id, service_work_id)`
+- Check `ck_service_order_work_norm_hours`: `CHECK (((norm_hours > (0)::numeric) AND (norm_hours <= 999.99)))`
+
+**Indexes**
+
+- `ix_service_order_work_work` — `btree (service_work_id)`
+- `pk_service_order_work` — `btree (service_order_id, service_work_id)`
+
+**Triggers:** `trg_require_write_permission: util.trg_require_write_permission`, `trg_service_order_work_valid: fleet.trg_service_order_work_valid`
+
+### `fleet.service_work` (table)
+
+Service work: an operation of a maintenance plan or a repair with norm hours and a standard kit; a catalogue of the shared master-data mechanism.
+
+Rows (demo): **28**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `integer` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `code` | `character varying(20)` | NN |  | Operation code, e.g. ENG-OIL; fixed after creation except for an administrator. |
+| `name` | `character varying(120)` | NN |  | Name, e.g. Engine oil and filter change. |
+| `norm_hours` | `numeric(5,2)` | NN |  | Norm hours of a mechanic. |
+| `model_id` | `integer` | FK → `fleet.machine_model` |  | Machine model it applies to (fleet.machine_model), or NULL. |
+| `brand_id` | `smallint` |  |  | Brand it applies to (Inventory brand id, named by fleet.brand_snapshot), or NULL; both NULL = any machine. |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on plans and orders, cannot be chosen (SS500). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `norm_hours_review` | `boolean` | NN | `false` | TRUE: the norm hours are a placeholder from the 7m2 data migration and need review; any save clears it. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_service_work_model`: `FOREIGN KEY (model_id) REFERENCES fleet.machine_model(id)`
+- Primary key `pk_service_work`: `PRIMARY KEY (id)`
+- Check `ck_service_work_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
+- Check `ck_service_work_code`: `CHECK (((code)::text ~ '^[A-Z0-9-]{2,20}$'::text))`
+- Check `ck_service_work_model_or_brand`: `CHECK (((model_id IS NULL) OR (brand_id IS NULL)))`
+- Check `ck_service_work_norm_hours`: `CHECK (((norm_hours > (0)::numeric) AND (norm_hours <= 999.99)))`
+
+**Indexes**
+
+- `ix_service_work_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_service_work_model` — `btree (model_id)`
+- `ix_service_work_name_trgm` — `gin (name gin_trgm_ops)`
+- `pk_service_work` — `btree (id)`
+- `uq_service_work_code` — `btree (code)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_service_work_catalogue_guard: fleet.trg_service_work_catalogue_guard`, `trg_service_work_references_active: fleet.trg_service_work_references_active`, `trg_service_work_updated_at: util.trg_set_updated_at`
+
+### `fleet.service_work_part` (table)
+
+Standard kit of a service work: one row per part with its quantity.
+
+Rows (demo): **71**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `service_work_id` | `integer` | PK, FK → `fleet.service_work`, NN |  | Reference to fleet.service_work. |
+| `part_id` | `bigint` | PK, NN |  | Inventory part id, from fleet.part_snapshot. |
+| `quantity` | `numeric(12,3)` | NN |  | Quantity of the part in the standard kit. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_service_work_part_work`: `FOREIGN KEY (service_work_id) REFERENCES fleet.service_work(id) ON DELETE CASCADE`
+- Primary key `pk_service_work_part`: `PRIMARY KEY (service_work_id, part_id)`
+- Check `ck_service_work_part_qty`: `CHECK ((quantity > (0)::numeric))`
+
+**Indexes**
+
+- `ix_service_work_part_part` — `btree (part_id)`
+- `pk_service_work_part` — `btree (service_work_id, part_id)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_service_work_part_active: fleet.trg_service_work_part_active`
+
+### `fleet.v_customer` (view)
+
+Customers: a private farmer's name masked as code and initials (CUST-000142 · J. P.) unless the session holds Fleet.Customer.ViewPersonalData; a company's name as it is (STAGE_7_PLAN 14.7).
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` |  |  |  |
+| `customer_code` | `character varying(12)` |  |  |  |
+| `name` | `text` |  |  |  |
+| `name_masked` | `boolean` |  |  |  |
+| `kind` | `character varying(10)` |  |  |  |
+| `region_warehouse_id` | `smallint` |  |  |  |
+| `farm_size_ha` | `numeric(8,1)` |  |  |  |
+| `anonymised_at` | `timestamp with time zone` |  |  |  |
+| `is_archived` | `boolean` |  |  |  |
+
 ### `fleet.v_machine_maintenance_status` (view)
 
 Machine card (WF03): current engine hours and the next not yet planned OEM service.
@@ -1423,6 +2298,7 @@ Machine card (WF03): current engine hours and the next not yet planned OEM servi
 | `next_service_remaining_hours` | `numeric` |  |  |  |
 | `is_overdue` | `boolean` |  |  |  |
 | `open_service_orders` | `bigint` |  |  |  |
+| `machine_status` | `fleet.machine_status` |  |  |  |
 
 ### `fleet.v_service_kit_shortage` (view)
 
@@ -1442,11 +2318,35 @@ Open service orders whose kit could not be fully reserved (input for transfers /
 | `qty_reserved` | `numeric(12,3)` |  |  |  |
 | `qty_missing` | `numeric` |  |  |  |
 
+### `fleet.warehouse_snapshot` (table)
+
+Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by fleet.apply_warehouses.
+
+Rows (demo): **7**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory warehouse id (inventory.warehouse.id); no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Warehouse code, e.g. KLP. |
+| `name` | `character varying(120)` | NN |  | Warehouse name. |
+| `is_central_hub` | `boolean` | NN |  | TRUE = the central hub. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived in Inventory; no new service order or home hub may use it (SS500). |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_warehouse_snapshot`: `PRIMARY KEY (warehouse_id)`
+
+**Indexes**
+
+- `pk_warehouse_snapshot` — `btree (warehouse_id)`
+
 ## 7. Schema `procurement` — Procurement — suppliers & purchase orders
 
 ### `procurement.__ef_migrations_history` (table)
 
-Rows (demo): **4**
+Rows (demo): **21**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1460,6 +2360,145 @@ Rows (demo): **4**
 **Indexes**
 
 - `pk___ef_migrations_history` — `btree (migration_id)`
+
+### `procurement.approval_threshold` (table)
+
+The approval threshold of a purchase order per currency (no FX): above it an order needs approval; a currency without a row always does.
+
+Rows (demo): **1**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN, ID | `identity` | Surrogate primary key (the audit trail names the record by it). |
+| `currency_code` | `character(3)` | FK → `ref.currency`, NN |  | ISO 4217 currency (ref.currency); one threshold per currency. |
+| `amount` | `numeric(14,2)` | NN |  | Orders with a total above this amount need approval by someone other than their author. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_approval_threshold_currency`: `FOREIGN KEY (currency_code) REFERENCES ref.currency(code)`
+- Primary key `pk_approval_threshold`: `PRIMARY KEY (id)`
+- Check `ck_approval_threshold_amount`: `CHECK ((amount > (0)::numeric))`
+- Check `ck_approval_threshold_currency`: `CHECK ((currency_code ~ '^[A-Z]{3}$'::text))`
+
+**Indexes**
+
+- `pk_approval_threshold` — `btree (id)`
+- `uq_approval_threshold_currency` — `btree (currency_code)`
+
+**Triggers:** `trg_approval_threshold_updated_at: util.trg_set_updated_at`, `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `procurement.brand_snapshot` (table)
+
+Read-only copy of the Inventory brands, fed by BrandCatalogChanged. Written only by procurement.apply_brands.
+
+Rows (demo): **8**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `brand_id` | `smallint` | PK, NN |  | Inventory brand id (catalog.brand.id); no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Brand code, e.g. JD; the part copy names brands by it. |
+| `name` | `character varying(120)` | NN |  | Brand name. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived in Inventory. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_brand_snapshot`: `PRIMARY KEY (brand_id)`
+
+**Indexes**
+
+- `ix_brand_snapshot_code` — `btree (code)`
+- `pk_brand_snapshot` — `btree (brand_id)`
+
+### `procurement.employee_snapshot` (table)
+
+Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by procurement.apply_employees. Holds a display name (personal data, anonymised with the employee).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `employee_id` | `uuid` | PK, NN |  | Identity employee id (iam.employee.id); no cross-module FK. |
+| `code` | `character varying(20)` | NN |  | Employee number. |
+| `display_name` | `character varying(200)` | NN |  | Display name; 'Anonymised Employee' after a GDPR erasure. |
+| `is_active` | `boolean` | NN |  | FALSE = left or anonymised. |
+| `account_id` | `uuid` |  |  | The employee's account (iam.app_user.id), if any: the actor id of the audit trail. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_employee_snapshot`: `PRIMARY KEY (employee_id)`
+
+**Indexes**
+
+- `ix_employee_snapshot_account` — `btree (account_id) WHERE (account_id IS NOT NULL)`
+- `pk_employee_snapshot` — `btree (employee_id)`
+
+### `procurement.goods_receipt` (table)
+
+Goods receipt GR-YYYY-NNNNNN: what arrived from a supplier at a hub against released purchase orders. Final once posted (ADR 0031); written only by procurement.post_goods_receipt.
+
+Rows (demo): **2**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `number` | `character varying(20)` | NN |  | GR-YYYY-NNNNNN, assigned by trigger. |
+| `supplier_id` | `integer` | FK → `procurement.supplier`, NN |  | The supplier that delivered (procurement.supplier). |
+| `warehouse_id` | `smallint` | NN |  | The receiving hub (inventory.warehouse.id); no cross-module FK. |
+| `delivery_note` | `character varying(50)` |  |  | The supplier's delivery note number, if any. |
+| `received_at` | `timestamp with time zone` | NN |  | When the goods were received and posted. |
+| `posted_by` | `uuid` | NN |  | Who posted the receipt (iam.app_user); no cross-module FK. |
+| `created_at` | `timestamp with time zone` | NN | `now()` | Time of creation; the number's year. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_goods_receipt_supplier`: `FOREIGN KEY (supplier_id) REFERENCES procurement.supplier(id) ON DELETE RESTRICT`
+- Primary key `pk_goods_receipt`: `PRIMARY KEY (id)`
+- Check `ck_goods_receipt_number`: `CHECK (((number)::text ~ '^GR-[0-9]{4}-[0-9]{6}$'::text))`
+
+**Indexes**
+
+- `ix_goods_receipt_hub` — `btree (warehouse_id, received_at)`
+- `pk_goods_receipt` — `btree (id)`
+- `uq_goods_receipt_number` — `btree (number)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_goods_receipt_final: procurement.trg_goods_receipt_final`, `trg_goods_receipt_number: util.trg_assign_document_number`
+
+### `procurement.goods_receipt_line` (table)
+
+A received quantity against one purchase-order line; final once posted (ADR 0031).
+
+Rows (demo): **4**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key; the receipt line id Inventory keys its posting by (ADR 0031 decision 7). |
+| `goods_receipt_id` | `bigint` | FK → `procurement.goods_receipt`, NN |  | The receipt. |
+| `purchase_order_line_id` | `bigint` | FK → `procurement.purchase_order_line`, NN |  | The purchase-order line received. |
+| `purchase_order_id` | `bigint` | FK → `procurement.purchase_order`, NN |  | The order of the line. |
+| `part_id` | `bigint` | NN |  | catalog.part.id; no cross-module FK. |
+| `quantity` | `numeric(12,3)` | NN |  | Quantity received, at most the open quantity of the line (SS403). |
+| `unit_cost` | `numeric(12,2)` | NN |  | The line's purchase price, the cost of the RECEIPT_PO movement. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_goods_receipt_line_order`: `FOREIGN KEY (purchase_order_id) REFERENCES procurement.purchase_order(id) ON DELETE RESTRICT`
+- Foreign key `fk_goods_receipt_line_order_line`: `FOREIGN KEY (purchase_order_line_id) REFERENCES procurement.purchase_order_line(id) ON DELETE RESTRICT`
+- Foreign key `fk_goods_receipt_line_receipt`: `FOREIGN KEY (goods_receipt_id) REFERENCES procurement.goods_receipt(id) ON DELETE RESTRICT`
+- Primary key `pk_goods_receipt_line`: `PRIMARY KEY (id)`
+- Check `ck_goods_receipt_line_qty`: `CHECK ((quantity > (0)::numeric))`
+
+**Indexes**
+
+- `ix_goods_receipt_line_order_line` — `btree (purchase_order_line_id)`
+- `pk_goods_receipt_line` — `btree (id)`
+- `uq_goods_receipt_line_order_line` — `btree (goods_receipt_id, purchase_order_line_id)`
+
+**Triggers:** `trg_goods_receipt_line_final: procurement.trg_goods_receipt_final`
 
 ### `procurement.inbox_message` (table)
 
@@ -1480,6 +2519,30 @@ Rows (demo): **0**
 **Indexes**
 
 - `pk_inbox_message` — `btree (message_id, consumer)`
+
+### `procurement.lead_time_policy` (table)
+
+The default lead time of a part without a primary supplier (ADR 0030); exactly one row.
+
+Rows (demo): **1**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN |  | Always 1: one policy. |
+| `default_lead_time_days` | `smallint` | NN |  | Lead time in days of a part without a primary supplier (1 to 365). |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_lead_time_policy`: `PRIMARY KEY (id)`
+- Check `ck_lead_time_policy_days`: `CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365)))`
+- Check `ck_lead_time_policy_single`: `CHECK ((id = 1))`
+
+**Indexes**
+
+- `pk_lead_time_policy` — `btree (id)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_lead_time_policy_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `procurement.outbox_message` (table)
 
@@ -1512,6 +2575,30 @@ Rows (demo): **0**
 - `ix_outbox_message_pending` — `btree (occurred_at) WHERE ((processed_at IS NULL) AND (exhausted_at IS NULL))`
 - `pk_outbox_message` — `btree (id)`
 
+### `procurement.part_snapshot` (table)
+
+Read-only copy of the Inventory parts, fed by PartCatalogChanged. Written only by procurement.apply_parts.
+
+Rows (demo): **2,032**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` | PK, NN |  | Inventory part id (catalog.part.id); no cross-module FK. |
+| `brand_code` | `character varying(10)` | NN |  | Brand code, copied as text. |
+| `oem_part_number` | `character varying(40)` | NN |  | OEM part number. |
+| `description` | `character varying(300)` | NN |  | Part description. |
+| `is_active` | `boolean` | NN |  | FALSE = archived in the catalogue. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_part_snapshot`: `PRIMARY KEY (part_id)`
+
+**Indexes**
+
+- `pk_part_snapshot` — `btree (part_id)`
+
 ### `procurement.purchase_order` (table)
 
 Supplier purchase order (PO-YYYY-NNNNNN). Drafts are generated from recommendations and approved by management (US14).
@@ -1527,28 +2614,37 @@ Rows (demo): **31**
 | `status` | `procurement.po_status` | NN | `'draft'::procurement.po_status` | Workflow status (state machine guarded by trigger). |
 | `is_urgent` | `boolean` | NN | `false` | US16 emergency direct purchase ("Urgent Harvest Dispatch"), bypasses weekly batching. |
 | `urgent_reason` | `character varying(300)` |  |  |  |
-| `currency_code` | `character(3)` | NN | `'EUR'::bpchar` |  |
+| `currency_code` | `character(3)` | FK → `ref.currency`, NN | `'EUR'::bpchar` |  |
 | `total_amount` | `numeric(14,2)` | NN | `0` | Controlled redundancy: SUM(line_amount), maintained by trigger; needed by the four-eyes CHECK. |
 | `expected_arrival_date` | `date` |  |  | Approval date + longest supplier lead time of the lines. |
 | `created_by` | `uuid` | NN |  | User who created the record (iam.app_user). |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
 | `submitted_at` | `timestamp with time zone` |  |  | Time of the submitted event. |
-| `approved_by` | `uuid` |  |  | User who performed the step (iam.app_user). |
+| `approved_by` | `uuid` |  |  | The approver (iam.app_user), only for an order that required approval; never its author. NULL for an automatic release. |
 | `approved_at` | `timestamp with time zone` |  |  | Time of the approved event. |
 | `exported_at` | `timestamp with time zone` |  |  | Time of the exported event. |
 | `cancel_reason` | `character varying(300)` |  |  |  |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `approval_required` | `boolean` |  |  | Decided and stored at submit (STAGE_7_PLAN 14.12): TRUE above the currency's threshold or without one; NULL before submit. |
+| `release_kind` | `character varying(25)` |  |  | AUTO_BELOW_THRESHOLD (released at submit, no approval) or APPROVED (approved by someone other than the author). |
+| `released_at` | `timestamp with time zone` |  |  | Time of the release. |
+| `released_by` | `uuid` |  |  | Who released the order: the submitter of an automatic release, the approver otherwise (iam.app_user). |
+| `revision` | `integer` | NN | `0` | Raised by every status change (trg_po_revision); carried by every purchase-order event so Inventory applies only newer ones (STAGE_7_PLAN 14.14). |
 
 **Data quality expectations / integrity rules**
 
+- Foreign key `fk_purchase_order_currency`: `FOREIGN KEY (currency_code) REFERENCES ref.currency(code)`
 - Foreign key `fk_purchase_order_supplier`: `FOREIGN KEY (supplier_id) REFERENCES procurement.supplier(id)`
 - Primary key `pk_purchase_order`: `PRIMARY KEY (id)`
 - Unique `uq_purchase_order_number`: `UNIQUE (number)`
-- Check `ck_purchase_order_approved`: `CHECK (((status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'cancelled'::procurement.po_status])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL))))`
+- Check `ck_purchase_order_approved`: `CHECK (((status = ANY (ARRAY['draft'::procurement.po_status, 'pending_approval'::procurement.po_status, 'cancelled'::procurement.po_status])) OR ((released_by IS NOT NULL) AND (released_at IS NOT NULL) AND (release_kind IS NOT NULL))))`
 - Check `ck_purchase_order_cancel`: `CHECK (((status = 'cancelled'::procurement.po_status) = (cancel_reason IS NOT NULL)))`
 - Check `ck_purchase_order_currency`: `CHECK ((currency_code ~ '^[A-Z]{3}$'::text))`
-- Check `ck_purchase_order_four_eyes`: `CHECK (((approved_by IS NULL) OR (total_amount <= (5000)::numeric) OR (approved_by <> created_by)))`
+- Check `ck_purchase_order_four_eyes`: `CHECK (((approved_by IS NULL) OR (approved_by <> created_by)))`
 - Check `ck_purchase_order_number`: `CHECK (((number)::text ~ '^PO-\d{4}-\d{6}$'::text))`
+- Check `ck_purchase_order_release_approved`: `CHECK ((((release_kind)::text IS DISTINCT FROM 'APPROVED'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL) AND approval_required)))`
+- Check `ck_purchase_order_release_auto`: `CHECK ((((release_kind)::text IS DISTINCT FROM 'AUTO_BELOW_THRESHOLD'::text) OR ((approved_by IS NULL) AND (NOT approval_required))))`
+- Check `ck_purchase_order_release_kind`: `CHECK (((release_kind IS NULL) OR ((release_kind)::text = ANY (ARRAY['AUTO_BELOW_THRESHOLD'::text, 'APPROVED'::text]))))`
 - Check `ck_purchase_order_timeline`: `CHECK (((approved_at IS NULL) OR (approved_at >= created_at)))`
 - Check `ck_purchase_order_total`: `CHECK ((total_amount >= (0)::numeric))`
 - Check `ck_purchase_order_urgent`: `CHECK (((NOT is_urgent) OR (urgent_reason IS NOT NULL)))`
@@ -1563,7 +2659,7 @@ Rows (demo): **31**
 - `pk_purchase_order` — `btree (id)`
 - `uq_purchase_order_number` — `btree (number)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_po_status_guard: procurement.trg_po_status_guard`, `trg_purchase_order_number: util.trg_assign_document_number`, `trg_purchase_order_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_po_revision: procurement.trg_po_revision`, `trg_po_status_guard: procurement.trg_po_status_guard`, `trg_purchase_order_number: util.trg_assign_document_number`, `trg_purchase_order_references_active: procurement.trg_purchase_order_references_active`, `trg_purchase_order_updated_at: util.trg_set_updated_at`
 
 ### `procurement.purchase_order_line` (table)
 
@@ -1603,28 +2699,30 @@ Rows (demo): **58**
 
 ### `procurement.supplier` (table)
 
-OEM suppliers / distributors. Business contact data only (no personal data).
+OEM suppliers and distributors. Company data only; their contact persons are personal data in procurement.supplier_contact.
 
 Rows (demo): **7**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `integer` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `code` | `character varying(20)` | UQ, NN |  | Business code (natural key). |
-| `name` | `character varying(200)` | UQ, NN |  | Display name. |
+| `code` | `character varying(20)` | NN |  | Business key, e.g. CLAAS-PL; never changes after creation. |
+| `name` | `character varying(200)` | NN |  | Display name. |
 | `country_code` | `character(2)` | NN |  |  |
 | `order_email` | `citext` |  |  | Shared order mailbox of the company (e.g. orders@...), not a personal address. |
 | `default_lead_time_days` | `smallint` | NN |  |  |
-| `currency_code` | `character(3)` | NN | `'EUR'::bpchar` |  |
-| `is_active` | `boolean` | NN | `true` | FALSE = deactivated, kept for history. |
-| `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
-| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `currency_code` | `character(3)` | FK → `ref.currency`, NN | `'EUR'::bpchar` | ISO 4217 default currency of the supplier's prices (ref.currency). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: kept on history, cannot be chosen (SS500). |
 
 **Data quality expectations / integrity rules**
 
+- Foreign key `fk_supplier_currency`: `FOREIGN KEY (currency_code) REFERENCES ref.currency(code)`
 - Primary key `pk_supplier`: `PRIMARY KEY (id)`
-- Unique `uq_supplier_code`: `UNIQUE (code)`
-- Unique `uq_supplier_name`: `UNIQUE (name)`
+- Check `ck_supplier_archived`: `CHECK (((is_archived AND (archived_at IS NOT NULL)) OR ((NOT is_archived) AND (archived_at IS NULL))))`
 - Check `ck_supplier_country`: `CHECK ((country_code ~ '^[A-Z]{2}$'::text))`
 - Check `ck_supplier_currency`: `CHECK ((currency_code ~ '^[A-Z]{3}$'::text))`
 - Check `ck_supplier_email`: `CHECK (((order_email IS NULL) OR (order_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::citext)))`
@@ -1632,11 +2730,45 @@ Rows (demo): **7**
 
 **Indexes**
 
+- `ix_supplier_code_trgm` — `gin (code gin_trgm_ops)`
+- `ix_supplier_name_trgm` — `gin (name gin_trgm_ops)`
 - `pk_supplier` — `btree (id)`
 - `uq_supplier_code` — `btree (code)`
 - `uq_supplier_name` — `btree (name)`
 
-**Triggers:** `trg_supplier_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_supplier_catalogue_guard: procurement.trg_supplier_catalogue_guard`, `trg_supplier_updated_at: util.trg_set_updated_at`
+
+### `procurement.supplier_contact` (table)
+
+Contact persons of suppliers. PERSONAL DATA (GDPR): left out of the audit trail, erased by procurement.anonymise_supplier_contact.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `supplier_id` | `integer` | FK → `procurement.supplier`, NN |  | Reference to procurement.supplier. |
+| `full_name` | `character varying(150)` | NN |  | PERSONAL DATA (GDPR). Name of the contact person. |
+| `job_title` | `character varying(100)` |  |  | PERSONAL DATA (GDPR). Job title. |
+| `email` | `citext` |  |  | PERSONAL DATA (GDPR). Personal business e-mail. |
+| `phone` | `character varying(30)` |  |  | PERSONAL DATA (GDPR). Phone number. |
+| `note` | `character varying(500)` |  |  | PERSONAL DATA (GDPR). Free note about the contact. |
+| `anonymised_at` | `timestamp with time zone` |  |  | Set by procurement.anonymise_supplier_contact (GDPR Art. 17). |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `updated_at` | `timestamp with time zone` | NN | `now()` |  |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_supplier_contact_supplier`: `FOREIGN KEY (supplier_id) REFERENCES procurement.supplier(id) ON DELETE RESTRICT`
+- Primary key `pk_supplier_contact`: `PRIMARY KEY (id)`
+- Check `ck_supplier_contact_email`: `CHECK (((email IS NULL) OR (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::citext)))`
+
+**Indexes**
+
+- `ix_supplier_contact_supplier` — `btree (supplier_id)`
+- `pk_supplier_contact` — `btree (id)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_contact_personal_data: procurement.trg_contact_personal_data`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_supplier_contact_anonymised: procurement.trg_supplier_contact_anonymised`, `trg_supplier_contact_updated_at: util.trg_set_updated_at`
 
 ### `procurement.supplier_part` (table)
 
@@ -1653,15 +2785,19 @@ Rows (demo): **2,643**
 | `moq` | `numeric(12,3)` | NN | `1` | Minimum order quantity; must be a multiple of pack_size. |
 | `pack_size` | `numeric(12,3)` | NN | `1` | Packaging increment; ordered quantities must be multiples of it. |
 | `lead_time_days` | `smallint` | NN |  | Supplier lead time for this part (calendar days). |
-| `is_preferred` | `boolean` | NN | `false` | Preferred supplier used for automatic PO drafts (max. one per part). |
+| `is_preferred` | `boolean` | NN | `false` | The part's primary supplier (at most one active per part); its lead time is the part's lead time for stage 8 (ADR 0030). |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `archived_at` | `timestamp with time zone` |  |  |  |
+| `archived_by` | `uuid` |  |  | User who archived the record (iam.app_user). |
+| `is_archived` | `boolean` | NN | `false` | Archived instead of deleted: purchase-order lines refer to it; never primary, offered no more (SS500). |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_supplier_part_supplier`: `FOREIGN KEY (supplier_id) REFERENCES procurement.supplier(id) ON DELETE RESTRICT`
 - Primary key `pk_supplier_part`: `PRIMARY KEY (id)`
 - Unique `uq_supplier_part`: `UNIQUE (supplier_id, part_id)`
+- Check `ck_supplier_part_archived`: `CHECK (((NOT is_archived) OR (NOT is_preferred)))`
 - Check `ck_supplier_part_lead_time`: `CHECK (((lead_time_days >= 1) AND (lead_time_days <= 365)))`
 - Check `ck_supplier_part_moq`: `CHECK ((moq > (0)::numeric))`
 - Check `ck_supplier_part_moq_pack`: `CHECK ((mod(moq, pack_size) = (0)::numeric))`
@@ -1672,13 +2808,13 @@ Rows (demo): **2,643**
 - `ix_supplier_part_part` — `btree (part_id)`
 - `pk_supplier_part` — `btree (id)`
 - `uq_supplier_part` — `btree (supplier_id, part_id)`
-- `uq_supplier_part_preferred` — `btree (part_id) WHERE is_preferred`
+- `uq_supplier_part_preferred` — `btree (part_id) WHERE (is_preferred AND (NOT is_archived))`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_supplier_part_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_supplier_part_guard: procurement.trg_supplier_part_guard`, `trg_supplier_part_updated_at: util.trg_set_updated_at`
 
 ### `procurement.supplier_price` (table)
 
-Supplier purchase price history; non-overlapping validity periods per supplier-part (EXCLUDE USING gist).
+Supplier purchase price history, append-only: the price at a date is the row with the latest valid_from on or before it (ADR 0030).
 
 Rows (demo): **5,286**
 
@@ -1686,35 +2822,69 @@ Rows (demo): **5,286**
 |---|---|---|---|---|
 | `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
 | `supplier_part_id` | `bigint` | FK → `procurement.supplier_part`, NN |  | Reference to procurement.supplier_part. |
-| `valid_during` | `daterange` | NN |  | Validity period [from, to); open upper bound = valid until further notice. |
 | `unit_price` | `numeric(12,2)` | NN |  |  |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `created_by` | `uuid` |  |  | User who entered the price (iam.app_user). |
+| `currency_code` | `character(3)` | FK → `ref.currency`, NN | `''::bpchar` | ISO 4217 currency of the price (ref.currency); no conversion. |
+| `valid_from` | `date` | NN | `'-infinity'::date` | First day the price applies; it applies until a row with a later valid_from. |
 
 **Data quality expectations / integrity rules**
 
+- Foreign key `fk_supplier_price_currency`: `FOREIGN KEY (currency_code) REFERENCES ref.currency(code)`
 - Foreign key `fk_supplier_price_supplier_part`: `FOREIGN KEY (supplier_part_id) REFERENCES procurement.supplier_part(id) ON DELETE CASCADE`
 - Primary key `pk_supplier_price`: `PRIMARY KEY (id)`
 - Check `ck_supplier_price_amount`: `CHECK ((unit_price > (0)::numeric))`
-- Check `ck_supplier_price_range`: `CHECK (((NOT isempty(valid_during)) AND (lower(valid_during) IS NOT NULL)))`
-- Exclusion `ex_supplier_price_no_overlap`: `EXCLUDE USING gist (supplier_part_id WITH =, valid_during WITH &&)`
 
 **Indexes**
 
-- `ex_supplier_price_no_overlap` — `gist (supplier_part_id, valid_during)`
 - `pk_supplier_price` — `btree (id)`
+- `uq_supplier_price_from` — `btree (supplier_part_id, valid_from)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_supplier_price_immutable: procurement.trg_supplier_price_immutable`, `trg_supplier_price_new: procurement.trg_supplier_price_new`
+
+### `procurement.supplier_responsible` (table)
+
+Responsible employees of a supplier with their assignment role (ADR 0026); the employee is an id of the Identity module. No role grants rights.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `supplier_id` | `integer` | FK → `procurement.supplier`, NN |  |  |
+| `employee_id` | `uuid` | NN |  | Employee (iam.employee); no FK across modules. |
+| `assignment_role` | `character varying(30)` | FK → `ref.assignment_role`, NN |  | ref.assignment_role.code for suppliers. |
+| `created_at` | `timestamp with time zone` | NN | `now()` |  |
+| `created_by` | `uuid` |  |  | User who assigned it. |
+| `record_kind` | `character varying(20)` | FK → `ref.assignment_role` | `'supplier'::character varying` | Always 'supplier'; part of the FK to ref.assignment_role. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_supplier_responsible_role`: `FOREIGN KEY (record_kind, assignment_role) REFERENCES ref.assignment_role(record_kind, code) ON DELETE RESTRICT`
+- Foreign key `fk_supplier_responsible_supplier`: `FOREIGN KEY (supplier_id) REFERENCES procurement.supplier(id) ON DELETE RESTRICT`
+- Primary key `pk_supplier_responsible`: `PRIMARY KEY (id)`
+- Check `ck_supplier_responsible_kind`: `CHECK (((record_kind)::text = 'supplier'::text))`
+
+**Indexes**
+
+- `ix_supplier_responsible_employee` — `btree (employee_id)`
+- `pk_supplier_responsible` — `btree (id)`
+- `uq_supplier_responsible` — `btree (supplier_id, employee_id, assignment_role)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `procurement.v_purchase_order_overview` (view)
 
-WF04: purchase order list with totals and approval state.
+WF04: purchase orders with totals, the approval decision stored at submit and the release (module-local, X14; STAGE_7_PLAN 14.12).
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `bigint` |  |  |  |
 | `number` | `character varying(20)` |  |  |  |
+| `supplier_id` | `integer` |  |  |  |
 | `supplier_code` | `character varying(20)` |  |  |  |
 | `supplier_name` | `character varying(200)` |  |  |  |
-| `warehouse_code` | `character varying(10)` |  |  |  |
+| `warehouse_id` | `smallint` |  |  |  |
 | `status` | `procurement.po_status` |  |  |  |
 | `is_urgent` | `boolean` |  |  |  |
 | `total_amount` | `numeric(14,2)` |  |  |  |
@@ -1722,18 +2892,59 @@ WF04: purchase order list with totals and approval state.
 | `line_count` | `bigint` |  |  |  |
 | `received_qty` | `numeric` |  |  |  |
 | `ordered_qty` | `numeric` |  |  |  |
-| `created_by_user` | `citext` |  |  |  |
-| `approved_by_user` | `citext` |  |  |  |
-| `requires_four_eyes` | `boolean` |  |  |  |
+| `created_by` | `uuid` |  |  |  |
+| `approval_required` | `boolean` |  |  |  |
+| `approved_by` | `uuid` |  |  |  |
+| `release_kind` | `character varying(25)` |  |  |  |
+| `released_by` | `uuid` |  |  |  |
+| `released_at` | `timestamp with time zone` |  |  |  |
 | `created_at` | `timestamp with time zone` |  |  |  |
 | `approved_at` | `timestamp with time zone` |  |  |  |
 | `expected_arrival_date` | `date` |  |  |  |
+
+### `procurement.v_supplier_contact_masked` (view)
+
+Supplier contacts with masked personal data (name -> initials, e-mail and phone partially hidden) for app_read.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` |  |  |  |
+| `supplier_id` | `integer` |  |  |  |
+| `full_name_masked` | `text` |  |  |  |
+| `email_masked` | `text` |  |  |  |
+| `phone_masked` | `text` |  |  |  |
+| `is_anonymised` | `boolean` |  |  |  |
+| `created_at` | `timestamp with time zone` |  |  |  |
+| `updated_at` | `timestamp with time zone` |  |  |  |
+
+### `procurement.warehouse_snapshot` (table)
+
+Read-only copy of the Inventory warehouses, fed by WarehouseCatalogChanged. Written only by procurement.apply_warehouses.
+
+Rows (demo): **7**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory warehouse id (inventory.warehouse.id); no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Warehouse code, e.g. KLP. |
+| `name` | `character varying(120)` | NN |  | Warehouse name. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived in Inventory; no new purchase order may use it (SS500). |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_warehouse_snapshot`: `PRIMARY KEY (warehouse_id)`
+
+**Indexes**
+
+- `pk_warehouse_snapshot` — `btree (warehouse_id)`
 
 ## 8. Schema `forecast` — Forecasting (ML)
 
 ### `forecast.__ef_migrations_history` (table)
 
-Rows (demo): **4**
+Rows (demo): **6**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1780,7 +2991,7 @@ Rows (demo): **48**
 
 Weekly forecast quantity per run, warehouse and part (ternary relationship run x warehouse x part, plus week).
 
-Rows (demo): **115,184**
+Rows (demo): **115,536**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1859,6 +3070,29 @@ Rows (demo): **0**
 **Indexes**
 
 - `pk_inbox_message` — `btree (message_id, consumer)`
+
+### `forecast.lead_time_default_copy` (table)
+
+Read-only copy of Procurement's default lead time, fed by LeadTimeDefaultChanged. Written only by forecast.apply_lead_time_default.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN |  | Always 1: one default. |
+| `default_lead_time_days` | `smallint` | NN |  | Default lead time in days. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_lead_time_default_copy`: `PRIMARY KEY (id)`
+- Check `ck_lead_time_default_copy_days`: `CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365)))`
+- Check `ck_lead_time_default_copy_single`: `CHECK ((id = 1))`
+
+**Indexes**
+
+- `pk_lead_time_default_copy` — `btree (id)`
 
 ### `forecast.ml_model_version` (table)
 
@@ -1943,6 +3177,29 @@ Rows (demo): **0**
 - `ix_outbox_message_exhausted` — `btree (exhausted_at) WHERE ((exhausted_at IS NOT NULL) AND (processed_at IS NULL))`
 - `ix_outbox_message_pending` — `btree (occurred_at) WHERE ((processed_at IS NULL) AND (exhausted_at IS NULL))`
 - `pk_outbox_message` — `btree (id)`
+
+### `forecast.primary_supplier_copy` (table)
+
+Read-only copy of each part's primary supplier and lead time in Procurement, fed by PrimarySupplierChanged. Written only by forecast.apply_primary_suppliers.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` | PK, NN |  | Inventory part id; no cross-module FK. |
+| `supplier_id` | `integer` |  |  | Procurement supplier id of the primary supplier; NULL = none. |
+| `lead_time_days` | `smallint` |  |  | Lead time of the primary supplier in days; NULL = none (the default applies). |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_primary_supplier_copy`: `PRIMARY KEY (part_id)`
+- Check `ck_primary_supplier_copy_lead_time`: `CHECK (((lead_time_days IS NULL) OR ((lead_time_days >= 1) AND (lead_time_days <= 365))))`
+
+**Indexes**
+
+- `pk_primary_supplier_copy` — `btree (part_id)`
 
 ### `forecast.recommendation` (table)
 
@@ -2051,7 +3308,7 @@ NFR08: decomposition (a) base demand, (b) maintenance, (c) lead-time buffer, (d)
 
 Immutable audit trail of state-changing operations: timestamp, user, action, previous and new values, reason (US18).
 
-Rows (demo): **27,803** · Partitioning: `RANGE (occurred_at)`, 49 partitions
+Rows (demo): **28,395** · Partitioning: `RANGE (occurred_at)`, 49 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2085,9 +3342,28 @@ Rows (demo): **27,803** · Partitioning: `RANGE (occurred_at)`, 49 partitions
 
 **Triggers:** `trg_audit_log_immutable: util.trg_forbid_modification`
 
+### `audit.history_table` (table)
+
+Catalogue tables whose per-record change history the application may show (audit.record_history).
+
+Rows (demo): **13**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `table_name` | `character varying(80)` | PK, NN |  |  |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_history_table`: `PRIMARY KEY (table_name)`
+- Check `ck_history_table_name`: `CHECK (((table_name)::text ~ '^[a-z_]+\.[a-z_]+$'::text))`
+
+**Indexes**
+
+- `pk_history_table` — `btree (table_name)`
+
 ### `audit.v_audit_log_masked` (view)
 
-Audit trail for the sponsor / auditors with the actor's name masked.
+Audit trail for the sponsor / auditors with the actor's name (from the employee) masked.
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2110,7 +3386,7 @@ Audit trail for the sponsor / auditors with the actor's name masked.
 
 Raw layer: historical demand (ERP sales/service issues) CSV rows as text.
 
-Rows (demo): **186,816**
+Rows (demo): **186,835**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2188,6 +3464,7 @@ Rows (demo): **2,070**
 | `weight_kg` | `text` |  |  |  |
 | `unit_cost` | `text` |  |  |  |
 | `condition_based` | `text` |  |  |  |
+| `manufacturer_code` | `text` |  |  | Manufacturer code; the column is optional in the file (PR 7h3). |
 
 **Data quality expectations / integrity rules**
 
@@ -2205,7 +3482,7 @@ Rows (demo): **2,070**
 
 Staging layer: typed historical demand rows; duplicates (same row_hash as an earlier loaded row) are flagged, not loaded.
 
-Rows (demo): **186,816**
+Rows (demo): **186,835**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2276,6 +3553,7 @@ Rows (demo): **2,070**
 | `unit_cost` | `numeric(12,2)` |  |  |  |
 | `is_condition_based` | `boolean` |  |  | Flag: condition based. |
 | `is_valid` | `boolean` | NN |  | Flag: valid. |
+| `manufacturer_id` | `smallint` |  |  | Resolved manufacturer, if the row named one (PR 7h3). |
 
 **Data quality expectations / integrity rules**
 
@@ -2291,7 +3569,7 @@ Rows (demo): **2,070**
 
 ### `mart.__ef_migrations_history` (table)
 
-Rows (demo): **3**
+Rows (demo): **9**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2310,7 +3588,7 @@ Rows (demo): **3**
 
 Data mart: ADI / CV² demand classification per series (intermittent, lumpy, smooth, erratic).
 
-Rows (demo): **7,199**
+Rows (demo): **7,221**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2336,7 +3614,7 @@ Rows (demo): **7,199**
 
 Data mart: weekly demand (only non-zero weeks) per warehouse and part; source for ML training and accuracy.
 
-Rows (demo): **190,242**
+Rows (demo): **189,695**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2476,7 +3754,7 @@ ML.NET training/inference features: dense weekly series with season, lags (1,2,4
 
 ### `util.__ef_migrations_history` (table)
 
-Rows (demo): **4**
+Rows (demo): **15**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2491,11 +3769,38 @@ Rows (demo): **4**
 
 - `pk___ef_migrations_history` — `btree (migration_id)`
 
+### `util.demo_refresh_log` (table)
+
+Every demo refresh (MigrationRunner refresh-demo-data, ADR 0032): kept by the refresh itself.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` |  |
+| `refreshed_at` | `timestamp with time zone` | NN | `now()` |  |
+| `run_by` | `text` | NN |  |  |
+| `environment` | `text` | NN |  |  |
+| `parts` | `integer` | NN |  |  |
+| `queues_purged` | `integer` | NN |  |  |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demo_refresh_log`: `PRIMARY KEY (id)`
+- Check `ck_demo_refresh_log_parts`: `CHECK ((parts > 0))`
+- Check `ck_demo_refresh_log_queues`: `CHECK ((queues_purged >= 0))`
+
+**Indexes**
+
+- `pk_demo_refresh_log` — `btree (id)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`
+
 ### `util.document_counter` (table)
 
 Last issued business document number per prefix and year (gap-less numbering).
 
-Rows (demo): **5**
+Rows (demo): **6**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2527,45 +3832,122 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 
 | Routine | Kind | Security | Returns | Description |
 |---|---|---|---|---|
+| `iam.anonymise_employee(uuid)` | function (plpgsql) | DEFINER | `void` | GDPR Art. 17: erases the employee's and the account's personal data and redacts the name in Identity's EmployeeDirectoryChanged payloads (ADR 0029). |
 | `iam.anonymise_user(uuid)` | function (plpgsql) | DEFINER | `void` | Irreversibly replaces personal data of a user; the row (and audit references) remain. |
+| `iam.apply_brands(timestamp with time zone,smallint[],text[],text[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one BrandCatalogChanged to the brand copy, newest event wins; the only write path of iam.brand_snapshot. |
+| `iam.apply_responsibilities(text,smallint,timestamp with time zone,uuid[],text[])` | function (plpgsql) | DEFINER | `boolean` | Applies one ResponsibilitiesChanged state transfer to the projection if it is newer, and rotates the affected stamps; the only write path (ADR 0026). |
+| `iam.apply_warehouses(timestamp with time zone,smallint[],text[],text[],boolean[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one WarehouseCatalogChanged to the warehouse copy, newest event wins; the only write path of iam.warehouse_snapshot. |
+| `iam.grant_default_permission(text,text,text)` | function (plpgsql) | invoker | `void` | For migrations: grants a permission to a seeded role, audited as the system user ("granted by upgrade &lt;version&gt;"); a customised role is marked upgrade_pending (#211). |
 | `iam.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
-| `iam.user_has_role(uuid,text[])` | function (sql) | invoker | `boolean` | TRUE if the active user has at least one of the given role codes. |
+| `iam.user_has_role(uuid,text[])` | function (sql) | invoker | `boolean` | TRUE if the active user's employee holds a position whose role template has at least one of the given roles (ADR 0026). |
+| `catalog.trg_part_analogue_rules()` | trigger function (plpgsql) | invoker | `trigger` | ADR 0027: no self-link, one link per pair, one successor, no supersession cycle (SS502), no archived part (SS500); serialised by an advisory lock. |
+| `catalog.trg_part_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Parts: an archived brand or manufacturer cannot be chosen (SS500); a part with stock, open transfers, kit holds, responsible employees, interchangeable links or that is another part's successor cannot be archived (SS501 with every reason). |
+| `inventory.apply_employees(timestamp with time zone,uuid[],text[],text[],boolean[],uuid[])` | function (plpgsql) | DEFINER | `integer` | Applies one EmployeeDirectoryChanged to the employee copy, newest event wins; the only write path of inventory.employee_snapshot. |
+| `inventory.apply_fleet_hub_references(timestamp with time zone,text[],bigint[],smallint[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one HubReferencesChanged to the projection, newest event wins per record; the only write path of inventory.fleet_hub_reference. |
+| `inventory.apply_purchase_order_closed(timestamp with time zone,bigint,text,integer)` | function (plpgsql) | DEFINER | `boolean` | Applies PurchaseOrderReturnedToDraft or PurchaseOrderCancelled if its revision is newer than the last handled (14.14): the open receipts go, a tombstone keeps the revision. |
+| `inventory.apply_purchase_order_released(timestamp with time zone,bigint,text,integer,smallint,date,integer,bigint[],bigint[],numeric[])` | function (plpgsql) | DEFINER | `boolean` | Applies PurchaseOrderReleased if its revision is newer than the last handled for the order (14.14); a release for an archived hub is parked with its reason, not raised (14.10 item 3, ADR 0029 amendment 4). A write path of inventory.expected_receipt. |
 | `inventory.approve_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | UC01 step 10-11: approves a proposed transfer and places firm reservations at the donor (atomic, all lines or none). |
 | `inventory.cancel_transfer(bigint,text)` | function (plpgsql) | DEFINER | `void` |  |
 | `inventory.dispatch_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | US11: consumes the firm reservations, posts TRANSFER_OUT movements, status -&gt; dispatched (stock is now in transit). |
 | `inventory.expire_soft_reservations(timestamp with time zone)` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, quantity numeric)` | Expires soft holds overdue at the given time and returns their service order lines (STAGE_6_PLAN 5.5); the job publishes ServiceKitReservationExpired. |
 | `inventory.find_exceptional_demand_candidates(numeric,interval,integer)` | function (sql) | invoker | `TABLE(movement_id bigint, occurred_at timestamp with time zone, warehouse_id smallint, part_id bigint, quantity numeric, mean_qty numeric, stddev_qty numeric, z_score numeric)` | US08: demand lines above mean + 3 sigma of the SKU (window functions), not yet flagged. |
 | `inventory.flag_exceptional_demand(bigint,timestamp with time zone,text,text)` | function (plpgsql) | DEFINER | `void` |  |
-| `inventory.fn_in_transit_qty(smallint,bigint)` | function (sql) | invoker | `numeric` | Inbound quantity: dispatched transfers + not yet received approved purchase orders. |
+| `inventory.fn_in_transit_qty(smallint,bigint)` | function (sql) | invoker | `numeric` | Inbound quantity: dispatched transfers + expected receipts of released purchase orders (inventory.expected_receipt, X13). |
 | `inventory.issue_service_kit(smallint,bigint[],bigint[],numeric[])` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, issued_qty numeric, shortfall_qty numeric)` | Consumes the holds of a completed service order and issues its kit up to the available stock, idempotent per line; returns issued and shortfall (STAGE_6_PLAN 5.4, F7). |
+| `inventory.post_goods_receipt(timestamp with time zone,bigint,text,smallint,bigint[],bigint[],bigint[],numeric[],numeric[])` | function (plpgsql) | DEFINER | `integer` | Posts a GoodsReceiptPosted into stock: one RECEIPT_PO per receipt line, guaranteed by inventory.goods_receipt_posting (ADR 0031); balances locked in (part, hub) order. Returns the movements written. |
 | `inventory.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `inventory.receive_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | US11: posts TRANSFER_IN movements at the recipient hub, status -&gt; received. |
 | `inventory.release_service_kit(bigint[])` | function (plpgsql) | DEFINER | `integer` | Releases the open holds of service order lines (cancellation, or a reservation that reached a closed order); ordered locks, idempotent (STAGE_6_PLAN 5.5). |
 | `inventory.reserve_service_kit(smallint,bigint[],bigint[],numeric[],timestamp with time zone)` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, reserved_qty numeric)` | Soft-reserves a service kit at one hub, partially if stock is short, idempotent per line; balances locked in (part_id, warehouse_id) order (STAGE_6_PLAN 5.3, 5.7). |
 | `inventory.trg_demand_exception_validate()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `inventory.trg_no_self_grant()` | trigger function (plpgsql) | invoker | `trigger` | Row trigger of the rights-bearing responsibles: the acting account's employee (from the employee copy) cannot gain or lose a rights-bearing assignment (SS301, ADR 0028); the table owner is exempt. |
+| `inventory.trg_require_assignment_permission()` | trigger function (plpgsql) | invoker | `trigger` | Statement trigger of the responsibles tables: the session must hold the permission given as argument (SS301); the table owner is exempt (ADR 0028). |
+| `inventory.trg_stock_adjustment_references_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new stock adjustment cannot use an archived warehouse, part or adjustment reason (SS500, STAGE_7_PLAN 4.1); the API checks the same (StockMovement.Adjust). |
+| `inventory.trg_stock_movement_adjustment_reason()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT on the ledger: a new adjustment names a reason that allows its direction; other movements have none (ADR 0025). |
 | `inventory.trg_stock_movement_apply()` | trigger function (plpgsql) | DEFINER | `trigger` | AFTER INSERT on the ledger: applies +/- quantity to stock_balance with a row lock; rejects issues exceeding available stock (SS200). |
 | `inventory.trg_stock_reservation_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `inventory.trg_stock_reservation_sync()` | trigger function (plpgsql) | DEFINER | `trigger` | Keeps stock_balance.reserved_qty equal to the sum of active (soft/firm) reservations. |
 | `inventory.trg_transfer_line_editable()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `inventory.trg_transfer_line_part_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new transfer line, or a changed part on one, cannot use an archived part (SS500, STAGE_7_PLAN 4.1); the API checks the same (TransferReferences). |
 | `inventory.trg_transfer_order_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `inventory.trg_transfer_order_warehouses_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new transfer, or a changed hub on one, cannot use an archived source or destination warehouse (SS500, STAGE_7_PLAN 4.1); the API checks the same (TransferReferences). |
+| `inventory.trg_transfer_route_not_archived()` | trigger function (plpgsql) | invoker | `trigger` | A new transfer cannot use an archived route (SS500, PR 7j2b). |
+| `inventory.trg_warehouse_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Warehouses: archiving is refused while inventory.warehouse_archive_reasons lists anything (SS501 with every reason). |
+| `inventory.trg_warehouse_route_guard()` | trigger function (plpgsql) | invoker | `trigger` | Routes: no route between archived warehouses (SS500); no change or archiving while open transfers run between the pair in this direction (SS501). |
+| `inventory.warehouse_archive_reasons(smallint)` | function (plpgsql) | invoker | `text[]` | What still uses a warehouse, in the API's words; empty when it may be archived. Used by the API guard and trg_warehouse_catalogue_guard (SS501). |
+| `fleet.anonymise_customer(bigint)` | function (plpgsql) | DEFINER | `void` | GDPR Art. 17: erases a private farmer's name and ERP hash (the row, its code and its machines stay for history); a company is refused (SS504); idempotent. Needs Fleet.Customer.Anonymise. |
+| `fleet.apply_brands(timestamp with time zone,smallint[],text[],text[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one BrandCatalogChanged to the brand copy, newest event wins; the only write path of fleet.brand_snapshot. |
+| `fleet.apply_employees(timestamp with time zone,uuid[],text[],text[],boolean[],uuid[])` | function (plpgsql) | DEFINER | `integer` | Applies one EmployeeDirectoryChanged to the employee copy, newest event wins; the only write path of fleet.employee_snapshot. |
+| `fleet.apply_warehouses(timestamp with time zone,smallint[],text[],text[],boolean[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one WarehouseCatalogChanged to the warehouse copy, newest event wins; the only write path of fleet.warehouse_snapshot. |
 | `fleet.cancel_service_order(bigint,text)` | function (plpgsql) | DEFINER | `void` |  |
 | `fleet.complete_service_order(bigint,numeric)` | function (plpgsql) | DEFINER | `void` | Closes an open service order; Inventory issues the kit on ServiceOrderCompleted (ISSUE_SERVICE = demand). |
 | `fleet.create_service_order_draft(bigint,integer,numeric)` | function (plpgsql) | DEFINER | `bigint` |  |
+| `fleet.customer_archive_reasons(bigint)` | function (plpgsql) | invoker | `text[]` | What still uses a customer, in the API's words; empty when it may be archived. Used by the API guard and trg_customer_catalogue_guard (SS501). |
 | `fleet.fn_maintenance_due(bigint,numeric)` | function (sql) | invoker | `TABLE(maintenance_plan_id integer, plan_name character varying, interval_hours integer, effective_interval numeric, due_engine_hours numeric, current_engine_hours numeric, remaining_hours numeric, is_overdue boolean)` | Planned services of a machine due within the horizon (effective interval = OEM interval x condition factor). |
-| `fleet.log_engine_hours(bigint,numeric,timestamp with time zone,fleet.reading_source)` | function (plpgsql) | DEFINER | `TABLE(service_order_id bigint, service_order_number character varying, due_engine_hours numeric, fully_reserved boolean)` | UC02: validates and stores a reading, then drafts service orders with their kits for every plan due within 50 h (Inventory reserves the kits on ServiceOrderDrafted). Atomic. |
+| `fleet.log_engine_hours(bigint,numeric,timestamp with time zone,fleet.reading_source)` | function (plpgsql) | DEFINER | `TABLE(service_order_id bigint, service_order_number character varying, due_engine_hours numeric, fully_reserved boolean)` | UC02: validates and stores an engine-hours reading and drafts every plan due within 50 h; at a home hub archived in the warehouse copy it stores the reading and drafts nothing (ADR 0029). |
+| `fleet.machine_archive_reasons(bigint)` | function (plpgsql) | invoker | `text[]` | What still uses a machine, in the API's words; empty when it may be decommissioned. Used by the API guard and trg_machine_catalogue_guard (SS501). |
+| `fleet.machine_model_archive_reasons(integer)` | function (plpgsql) | invoker | `text[]` | What still uses a machine model, in the API's words; empty when it may be archived. Used by the API guard and trg_machine_model_catalogue_guard (SS501). |
+| `fleet.machine_model_default_code(smallint,text,integer)` | function (plpgsql) | DEFINER | `text` | A machine model code from the brand code and the model name (CLAAS-LEXION-8700), with the id appended when it would repeat; for the backfill and SQL writers that give no code. |
+| `fleet.plan_service_work(integer)` | function (plpgsql) | DEFINER | `integer` | The plan's own service work (code PLAN-&lt;id&gt;), created on first use: norm hours of the two known plan kinds, otherwise a placeholder marked for review (ADR 0025 amendment, PR 7m2). |
 | `fleet.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
+| `fleet.require_hub_not_archived(smallint,text)` | function (plpgsql) | DEFINER | `void` | Raises SS500 when the warehouse copy says the hub is archived; a hub missing from the copy is allowed. |
+| `fleet.sees_customer_personal_data()` | function (sql) | DEFINER | `boolean` | Whether the session holds Fleet.Customer.ViewPersonalData (plan 14.5); fleet.v_customer masks the name otherwise. |
+| `fleet.service_work_archive_reasons(integer)` | function (plpgsql) | invoker | `text[]` | What still uses a service work, in the API's words; empty when it may be archived. Used by the API guard and trg_service_work_catalogue_guard (SS501). |
+| `fleet.trg_customer_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Customers: archiving is refused while fleet.customer_archive_reasons lists anything (SS501 with every reason). |
+| `fleet.trg_customer_personal_data()` | trigger function (plpgsql) | invoker | `trigger` | Customers: an insert or change (not an archive or restore) needs the personal-data permission given as the trigger's argument (SS301), so a masked name is never written back; an anonymised customer is only archived or restored (SS503). The table owner is exempt from the permission. |
+| `fleet.trg_customer_region_hub_not_archived()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `fleet.trg_engine_hours_apply()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `fleet.trg_engine_hours_validate()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `fleet.trg_machine_archive_status()` | trigger function (plpgsql) | invoker | `trigger` | Machines: archiving decommissions (status decommissioned), restoring makes active, in the same write (ADR 0025 amendment). |
+| `fleet.trg_machine_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Machines: decommissioning (archiving) is refused while fleet.machine_archive_reasons lists anything (SS501 with every reason). |
+| `fleet.trg_machine_home_hub_not_archived()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
+| `fleet.trg_machine_model_brand_not_archived()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
+| `fleet.trg_machine_model_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Machine models: archiving is refused while fleet.machine_model_archive_reasons lists anything (SS501 with every reason). |
+| `fleet.trg_machine_model_default_code()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
+| `fleet.trg_machine_model_renamed()` | trigger function (plpgsql) | DEFINER | `trigger` | A renamed machine model renames its machines (model and year); runs as the table owner. |
+| `fleet.trg_machine_name()` | trigger function (plpgsql) | DEFINER | `trigger` | A machine's name is its model and year, e.g. Lexion 8700 (2022); no client sets it. |
+| `fleet.trg_machine_references_not_archived()` | trigger function (plpgsql) | DEFINER | `trigger` | Machines: an archived model or customer cannot be chosen for a new machine or a changed reference (SS500). |
+| `fleet.trg_maintenance_plan_part_insert()` | trigger function (plpgsql) | DEFINER | `trigger` | SQL writers that insert into the plan kit view (the demo data, test setups) add the row to the plan's own service work. |
+| `fleet.trg_service_order_hub_not_archived()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
+| `fleet.trg_service_order_line_part_active()` | trigger function (plpgsql) | invoker | `trigger` | A new service-order line, or a changed part on one, cannot use a part that Fleet's copy marks inactive (SS500); a part missing from the copy passes (Inventory checks the real part). The table owner is exempt. |
+| `fleet.trg_service_order_machine_active()` | trigger function (plpgsql) | invoker | `trigger` | A new service order, or one moved to another machine, needs a machine that is not decommissioned (SS102) and an active customer (SS500); the API checks the same (OrderReferences). The table owner is exempt. |
 | `fleet.trg_service_order_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
-| `procurement.approve_purchase_order(bigint)` | function (plpgsql) | DEFINER | `void` | US14: approves a submitted PO; &gt; EUR 5,000 requires an approver other than the author (also a CHECK constraint). |
+| `fleet.trg_service_order_work_valid()` | trigger function (plpgsql) | DEFINER | `trigger` | An order's service work is active and applies to the machine's model or brand, or to any machine (SS500); the API checks the same (RepairWorks). |
+| `fleet.trg_service_work_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Service works: archiving is refused while fleet.service_work_archive_reasons lists anything (SS501 with every reason). |
+| `fleet.trg_service_work_part_active()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `fleet.trg_service_work_references_active()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
+| `procurement.anonymise_supplier_contact(bigint)` | function (plpgsql) | DEFINER | `void` | GDPR Art. 17: erases the personal data of a supplier contact (the row stays for history); idempotent. Needs Procurement.Supplier.Edit. |
+| `procurement.apply_brands(timestamp with time zone,smallint[],text[],text[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one BrandCatalogChanged to the brand copy, newest event wins; the only write path of procurement.brand_snapshot. |
+| `procurement.apply_employees(timestamp with time zone,uuid[],text[],text[],boolean[],uuid[])` | function (plpgsql) | DEFINER | `integer` | Applies one EmployeeDirectoryChanged to the employee copy, newest event wins; the only write path of procurement.employee_snapshot. |
+| `procurement.apply_parts(timestamp with time zone,bigint[],text[],text[],text[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one PartCatalogChanged to the part copy, newest event wins; the only write path of procurement.part_snapshot. |
+| `procurement.apply_warehouses(timestamp with time zone,smallint[],text[],text[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one WarehouseCatalogChanged to the warehouse copy, newest event wins; the only write path of procurement.warehouse_snapshot. |
+| `procurement.approval_required(text,numeric)` | function (sql) | DEFINER | `boolean` | Whether an order of this total needs approval: above its currency's threshold, or always without one (no FX; STAGE_7_PLAN 14.12). |
+| `procurement.approve_purchase_order(bigint)` | function (plpgsql) | DEFINER | `void` | Approves an order that requires approval: never by its author, the Superadministrator included (STAGE_7_PLAN 14.12; SS301 and ck_purchase_order_four_eyes). |
 | `procurement.cancel_purchase_order(bigint,text)` | function (plpgsql) | DEFINER | `void` |  |
+| `procurement.expected_arrival(bigint)` | function (sql) | invoker | `date` | Today plus the longest supplier lead time of the order's lines. |
 | `procurement.export_purchase_order(bigint)` | function (plpgsql) | DEFINER | `void` |  |
+| `procurement.post_goods_receipt(integer,smallint,text,bigint[],numeric[])` | function (plpgsql) | DEFINER | `bigint` | Creates and posts a goods receipt (ADR 0031): Receive permission and the hub; lines of released orders of the supplier and hub; no over-receipt (SS403); raises received_qty and the order status. The only write path of procurement.goods_receipt. |
+| `procurement.price_at(bigint,date)` | function (sql) | invoker | `procurement.supplier_price` | The price of a supplier-part at a date: the row with the latest valid_from on or before it (ADR 0030); NULL if none. |
+| `procurement.purchase_order_brand_ids(bigint)` | function (sql) | DEFINER | `smallint[]` | The brands of an order's lines by id (part copy, brand copy); -1 for a brand not copied yet, which no one manages (#53). |
 | `procurement.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
-| `procurement.receive_purchase_order_line(bigint,numeric)` | function (plpgsql) | DEFINER | `void` |  |
-| `procurement.submit_purchase_order(bigint)` | function (plpgsql) | DEFINER | `void` |  |
+| `procurement.return_purchase_order_to_draft(bigint,text)` | function (plpgsql) | DEFINER | `void` | Returns a pending or released order to draft, clearing any approval and the decision of submit (STAGE_7_PLAN 14.12 item 5); brand-scoped (#53), the reason audited. |
+| `procurement.submit_purchase_order(bigint)` | function (plpgsql) | DEFINER | `void` | Submits a draft: stores whether approval is required (STAGE_7_PLAN 14.12) and releases an order that needs none at once, without an approver. |
+| `procurement.supplier_archive_reasons(integer)` | function (plpgsql) | invoker | `text[]` | What still uses a supplier, in the API's words; empty when it may be archived. Used by the API guard and trg_supplier_catalogue_guard (SS501). |
+| `procurement.supplier_part_archive_reasons(bigint)` | function (plpgsql) | invoker | `text[]` | What still uses a part supplier, in the API's words; empty when it may be archived. Used by the API guard and trg_supplier_part_guard (SS501). |
+| `procurement.trg_contact_personal_data()` | trigger function (plpgsql) | invoker | `trigger` | Supplier contacts: an insert or change needs the personal-data permission given as the trigger's argument (SS301), so a masked contact is never written back; the table owner is exempt. |
+| `procurement.trg_goods_receipt_final()` | trigger function (plpgsql) | invoker | `trigger` | Refuses any change or removal of a posted goods receipt or its lines (ADR 0031 decision 5); corrections are stock adjustments. |
 | `procurement.trg_po_line_total()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `procurement.trg_po_line_validate()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `procurement.trg_po_revision()` | trigger function (plpgsql) | invoker | `trigger` | Raises procurement.purchase_order.revision by one on a status change or an explicit raise (a receipt), keeps it otherwise (STAGE_7_PLAN 14.14 item 5, ADR 0031). |
 | `procurement.trg_po_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `procurement.trg_purchase_order_references_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new purchase order, or a changed supplier or hub, cannot use an archived supplier or a hub that Procurement's copy marks archived (SS500, STAGE_7_PLAN 4.1). |
+| `procurement.trg_supplier_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Suppliers: archiving is refused while procurement.supplier_archive_reasons lists anything (SS501 with every reason). |
+| `procurement.trg_supplier_contact_anonymised()` | trigger function (plpgsql) | invoker | `trigger` | An anonymised supplier contact is never changed again (SS503). |
+| `procurement.trg_supplier_part_guard()` | trigger function (plpgsql) | invoker | `trigger` | Part suppliers: a new or primary one needs an active supplier and part (SS500); archiving is refused while procurement.supplier_part_archive_reasons lists anything (SS501). |
+| `procurement.trg_supplier_price_immutable()` | trigger function (plpgsql) | invoker | `trigger` | Prices are immutable (ADR 0030): no UPDATE, no DELETE of a price in effect (SS503); a future price may be withdrawn. |
+| `procurement.trg_supplier_price_new()` | trigger function (plpgsql) | invoker | `trigger` | A new price starts today or later (SS503; the table owner, i.e. seed and tests, may back-date) and never on an archived part supplier (SS500). |
+| `forecast.apply_lead_time_default(timestamp with time zone,smallint)` | function (plpgsql) | DEFINER | `integer` | Applies one LeadTimeDefaultChanged to the copy, newest event wins; the only write path of forecast.lead_time_default_copy. |
+| `forecast.apply_primary_suppliers(timestamp with time zone,bigint[],integer[],smallint[])` | function (plpgsql) | DEFINER | `integer` | Applies one PrimarySupplierChanged to the copy, newest event wins; the only write path of forecast.primary_supplier_copy. |
 | `forecast.decide_recommendation(bigint,text,numeric,text)` | function (plpgsql) | DEFINER | `bigint` | Accept / override (with reason) / reject a recommendation; creates and approves a transfer or adds a line to a consolidated draft PO, in one transaction. |
 | `forecast.expire_open_recommendations(interval)` | procedure (sql) | invoker | `procedure` |  |
 | `forecast.fn_classify_demand(numeric,numeric)` | function (sql) | invoker | `character varying` | Syntetos-Boylan class from ADI and CV² using the ranges in ref.demand_class. |
@@ -2574,6 +3956,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `forecast.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `forecast.trg_model_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `audit.purge_expired(interval)` | procedure (plpgsql) | invoker | `procedure` | Drops audit partitions older than the retention period (default 180 days). Run monthly by Quartz.NET. |
+| `audit.record_history(text,text,integer,integer)` | function (plpgsql) | DEFINER | `TABLE(occurred_at timestamp with time zone, action character varying, user_id uuid, changed_columns text[], old_values jsonb, new_values jsonb, reason character varying, total_count bigint)` | Change history of one record of an allow-listed catalogue table (audit.history_table), newest first (ADR 0025). |
 | `audit.trg_row_audit()` | trigger function (plpgsql) | DEFINER | `trigger` | AFTER ROW trigger writing changed columns into audit.audit_log; record_id = id column or the *_id columns of a composite key; arguments = excluded columns (PII, secrets). |
 | `staging.load_demand_history(bigint)` | function (plpgsql) | invoker | `integer` |  |
 | `staging.load_part_catalog(bigint)` | function (plpgsql) | invoker | `integer` |  |
@@ -2581,19 +3964,28 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `staging.validate_demand_history(bigint)` | function (plpgsql) | invoker | `integer` |  |
 | `staging.validate_part_catalog(bigint)` | function (plpgsql) | invoker | `integer` |  |
 | `mart.refresh_all()` | procedure (plpgsql) | DEFINER | `procedure` | Refreshes the data marts (concurrently once populated) and logs duration/rows/failures. Nightly Quartz.NET job and after imports. |
+| `util.current_app_permissions()` | function (sql) | invoker | `text[]` | Permissions of the application user of the current transaction (GUC app.user_permissions set by the EF Core interceptor, ADR 0028); empty for system jobs. |
 | `util.current_app_roles()` | function (sql) | invoker | `text[]` | Role codes of the application user of the current transaction (GUC app.user_roles set by the EF Core interceptor); empty for system jobs. |
 | `util.current_app_user()` | function (sql) | invoker | `uuid` | Application user of the current transaction (GUC app.user_id set by the EF Core interceptor); NULL for system jobs. |
+| `util.current_brand_ids()` | function (sql) | invoker | `smallint[]` | Brand ids of the application user's brand scope (GUC app.brand_ids set by the EF Core interceptor from the ss:brand claims, #53); empty without any. |
 | `util.current_home_warehouse_id()` | function (sql) | invoker | `smallint` | Home warehouse of the application user of the current transaction (GUC app.home_warehouse_id set by the EF Core interceptor); NULL if the user has none. |
+| `util.current_warehouse_ids()` | function (sql) | invoker | `smallint[]` | Hubs the application user of the current transaction may write at (GUC app.warehouse_ids set by the EF Core interceptor, ADR 0026); empty if none. |
 | `util.ensure_monthly_partitions(regclass,date,integer)` | function (plpgsql) | invoker | `integer` | Creates missing monthly RANGE partitions of a partitioned table; returns the number created. |
-| `util.mask_email(text)` | function (sql) | invoker | `text` | Masks an e-mail address for display to roles without access to personal data. |
-| `util.mask_name(text)` | function (sql) | invoker | `text` | Masks a full name to initials. |
-| `util.mask_phone(text)` | function (sql) | invoker | `text` | Masks a phone number, keeping the country code and last 3 digits. |
+| `util.mask_email(text)` | function (sql) | invoker | `text` | An e-mail address is fully hidden from roles without access to personal data (one masking rule): always NULL. |
+| `util.mask_name(text)` | function (sql) | invoker | `text` | Masks a person's name to initials, e.g. J. P. (one masking rule, STAGE_7_PLAN 14.7). |
+| `util.mask_phone(text)` | function (sql) | invoker | `text` | A phone number is fully hidden from roles without access to personal data (one masking rule): always NULL. |
 | `util.next_document_number(text,timestamp with time zone)` | function (plpgsql) | invoker | `text` | Returns the next gap-less document number, e.g. SO-2026-000412. Runs inside the caller's transaction, so a rollback releases nothing and no gap appears. |
 | `util.pseudonymise(text)` | function (plpgsql) | invoker | `bytea` | Keyed HMAC-SHA256 pseudonym of an external identifier (GDPR Art. 4(5)). Key supplied per session via app.pseudonym_key. |
+| `util.raise_archived_reference(text,text)` | function (plpgsql) | invoker | `void` | Raises SS500 "The &lt;what&gt; &lt;code&gt; is archived and cannot be chosen." for a document write that chooses an archived record; the C# twin is CatalogErrors.ArchivedReference (STAGE_7_PLAN 4.1). |
+| `util.require_any_permission(text)` | function (plpgsql) | invoker | `uuid` | Returns the session user if it holds any of the "\|"-separated permissions, otherwise raises SS301 (ADR 0028, #232). |
 | `util.require_app_user()` | function (plpgsql) | invoker | `uuid` |  |
+| `util.require_brand_scope(text,smallint[],text)` | function (plpgsql) | invoker | `void` | The database twin of the API's brand scope (#53): passes with the "any brand" permission or when every brand of the document is in app.brand_ids; otherwise SS301. |
+| `util.require_hub(smallint)` | function (plpgsql) | invoker | `uuid` | Returns the session user if the user may write at the hub (Organisation.Scope.AllHubs, or the hub in app.warehouse_ids), otherwise raises SS302. Writes only (ADR 0026, ADR 0028). |
+| `util.require_permission(text)` | function (plpgsql) | invoker | `uuid` | Returns the session user if it holds the permission (app.user_permissions), otherwise raises SS301 (ADR 0028). |
 | `util.require_role(text[])` | function (plpgsql) | invoker | `uuid` | Returns the session user if the session roles (app.user_roles) include one of the roles, otherwise raises SS301 (defence in depth behind API authorisation). |
 | `util.trg_assign_document_number()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `util.trg_forbid_modification()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE UPDATE/DELETE trigger for append-only tables (stock ledger, audit log). |
+| `util.trg_require_write_permission()` | trigger function (plpgsql) | invoker | `trigger` | Row trigger of catalogue tables: an insert, change (or delete) and archive need the permission of the first, second and third argument (SS301, #232); only the table owner is exempt. |
 | `util.trg_set_updated_at()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE UPDATE trigger: sets updated_at = now(). |
 | `util.try_date(text)` | function (plpgsql) | invoker | `date` | Casts an ISO-8601 date (YYYY-MM-DD) to date; NULL if invalid. |
 | `util.try_numeric(text)` | function (plpgsql) | invoker | `numeric` | Casts text to numeric (accepts decimal comma); NULL if not a number. |
