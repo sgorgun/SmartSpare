@@ -11,11 +11,12 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
   - [architecture decisions](docs/architecture/ARCHITECTURE_DECISIONS.md) and the [ADRs](docs/adr/README.md);
   - the [backend rubric mapping](docs/architecture/BACKEND_REQUIREMENTS.md);
   - the [API documentation](docs/architecture/API_DOCUMENTATION.md) (and Scalar at `/scalar` when running);
-  - the [CHANGELOG](CHANGELOG.md), whose "Breaking changes" under *Unreleased* list every API and SQL change since v0.6.0.
+  - the [CHANGELOG](CHANGELOG.md), whose "Breaking changes" under *0.7.0* and *Unreleased* list every API and SQL change since v0.6.0.
 - **State at the tag:**
   - Stages 1–6 are released (v0.6.0).
   - Stage 7 is in progress ([plan](docs/stage-7/STAGE_7_PLAN.md), log on #153). Done: employee-derived rights, the master-data mechanism and its catalogues, warehouses and routes, suppliers with contacts, part suppliers, an append-only price history with currency, lead times for forecasting, and permission checks in the database for every catalogue write.
   - Purchase orders, goods receipt and the Fleet master data follow after the tag.
+- **State of `main` (1 December 2026):** stage 7 is released as **v0.7.0** (purchase orders with four-eyes approval, goods receipts, the Fleet master data, requirements traced in [TRACEABILITY.md](docs/requirements/TRACEABILITY.md)); unit coverage of business logic 75.0 % (gate 74 %), 319 SQL assertions + concurrency test. Stage 8 (Forecasting) is next.
 - **Quality at the tag:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end smoke tests, the schema diff against the V016 baseline and the v0.6.0 upgrade test.
   - Unit coverage of business logic is 73.1 % (gate 71 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).

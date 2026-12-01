@@ -317,6 +317,56 @@ sequenceDiagram
   end
 ```
 
+### 3.11 Giving an employee rights (stage 7, ADR 0026)
+
+Rights are never edited on an account: the position gives roles, and an assignment as a responsible employee gives brand scope or hub access. E2E scenario A runs this flow.
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator (desktop)
+  participant E as EmployeesPage / ResponsibilitiesPage
+  participant Id as Identity API
+  participant Inv as Inventory API
+  participant U as Employee's open session
+  A->>E: /admin/employees: new position for the employee
+  E->>Id: PUT /api/v1/identity/employees/{id} (If-Match)
+  Note over Id: roles from the position's template; the account's security stamp rotates
+  A->>E: /admin/responsibilities: brand manager of a brand
+  E->>Inv: PUT /api/v1/inventory/brands/{id}/responsibles
+  Inv-->>Id: ResponsibilitiesChanged (event), projection and stamp rotation
+  A->>E: /admin/users: rights with their origin (position, brand, hub)
+  Note over U: within 30 seconds the session check ends the old session;<br/>the next sign-in carries the new roles and brands
+```
+
+### 3.12 Importing a catalogue and archiving a record (stage 7, ADR 0025)
+
+The same panel serves every catalogue. E2E scenario C runs this flow on the warehouses.
+
+```mermaid
+sequenceDiagram
+  participant P as Planner
+  participant C as CatalogPage + CsvPanel
+  participant S as Module API
+  P->>C: Template (GET .../csv/template), fill it in
+  P->>C: Import with dry run
+  C->>S: POST .../csv?dryRun=true
+  S-->>C: created / updated / unchanged and every row error; nothing written
+  P->>C: Apply
+  C->>S: POST .../csv
+  alt errors at most 5 % of the rows
+    S-->>C: applied; the owning module publishes the change, every copy follows
+  else more than 5 %
+    S-->>C: nothing written, every error by line and column
+  end
+  P->>C: Archive a record (If-Match)
+  C->>S: POST .../{id}/archive
+  alt still in use
+    S-->>C: 409 SS501 with every reason (the database refuses for the same reasons)
+  else unused
+    S-->>C: archived; pickers stop offering it, copies mark it archived
+  end
+```
+
 ## 4. Forms and validation
 
 - Form models (`LoginForm`) convert to the API request (`LoginRequest`) and are validated with the **same
