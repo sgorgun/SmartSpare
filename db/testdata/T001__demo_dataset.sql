@@ -1144,6 +1144,85 @@ SELECT e.id, e.code, e.full_name, NOT e.is_archived AND e.anonymised_at IS NULL,
 FROM iam.employee e LEFT JOIN iam.app_user u ON u.employee_id = e.id
  ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (employee_id) DO NOTHING;
 
+-- Supplier contact persons (ADR 0030 amendment, masked for users without Procurement.Supplier.ViewPersonalData): the one
+-- catalogue the demo left empty (#317, found by the guard below). Synthetic people at the demo suppliers.
+SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000011');
+INSERT INTO procurement.supplier_contact (supplier_id, full_name, job_title, email, phone, note)
+SELECT s.id, c.full_name, c.job_title, c.email, c.phone, c.note
+FROM (VALUES ('CLAAS-PL', 'Anna Becker',     'Key account manager', 'anna.becker@claas-parts.example',   '+49 5247 120 001', 'Orders above the approval threshold'),
+             ('JD-PD',    'Lukas Hoffmann',  'Order desk',          'lukas.hoffmann@jd-parts.example',   '+49 621 829 002',  NULL),
+             ('AGCO-PD',  'Marta Kowalska',  'Regional sales',      'marta.kowalska@agco-parts.example', '+48 22 330 0003',  'Baltic region')) AS c (code, full_name, job_title, email, phone, note)
+JOIN procurement.supplier s ON s.code = c.code
+ORDER BY s.id, c.full_name;
+
+-- Stage 7 guards (#317, STAGE_7_PLAN section 7): every catalogue has demo rows, and every demo user's rights, derived from
+-- the position and the assignments that grant scope (ADR 0026), are those of the README's demo users table. The
+-- administrators' "every hub" and the superadministrator's "every brand" come from permissions, not assignments.
+DO $$
+DECLARE
+    v_empty text;
+    v_wrong text;
+BEGIN
+    SELECT string_agg(t.name, ', ' ORDER BY t.name) INTO v_empty
+    FROM (VALUES ('catalog.brand', (SELECT count(*) FROM catalog.brand)),
+                 ('catalog.manufacturer', (SELECT count(*) FROM catalog.manufacturer)),
+                 ('catalog.part', (SELECT count(*) FROM catalog.part)),
+                 ('catalog.part_analogue', (SELECT count(*) FROM catalog.part_analogue)),
+                 ('inventory.warehouse', (SELECT count(*) FROM inventory.warehouse)),
+                 ('inventory.warehouse_route', (SELECT count(*) FROM inventory.warehouse_route)),
+                 ('inventory.adjustment_reason', (SELECT count(*) FROM inventory.adjustment_reason)),
+                 ('procurement.supplier', (SELECT count(*) FROM procurement.supplier)),
+                 ('procurement.supplier_part', (SELECT count(*) FROM procurement.supplier_part)),
+                 ('procurement.supplier_price', (SELECT count(*) FROM procurement.supplier_price)),
+                 ('procurement.supplier_contact', (SELECT count(*) FROM procurement.supplier_contact)),
+                 ('procurement.approval_threshold', (SELECT count(*) FROM procurement.approval_threshold)),
+                 ('fleet.customer', (SELECT count(*) FROM fleet.customer)),
+                 ('fleet.machine_model', (SELECT count(*) FROM fleet.machine_model)),
+                 ('fleet.machine', (SELECT count(*) FROM fleet.machine)),
+                 ('fleet.service_work', (SELECT count(*) FROM fleet.service_work)),
+                 ('iam.position', (SELECT count(*) FROM iam.position)),
+                 ('iam.employee', (SELECT count(*) FROM iam.employee))) AS t (name, n)
+    WHERE t.n = 0;
+    IF v_empty IS NOT NULL THEN
+        RAISE EXCEPTION 'T001: catalogues without demo rows: %', v_empty;
+    END IF;
+
+    WITH expected (user_name, roles, brands, hubs) AS (VALUES
+        ('tomas.radzevicius',     'BRAND_MANAGER',         'CLAAS,LEMKEN',       ''),
+        ('rasa.kazlauskiene',     'BRAND_MANAGER',         'JD,VAD',             ''),
+        ('darius.petraitis',      'BRAND_MANAGER,SPONSOR', 'CASE,FENDT,MF,NH',   ''),
+        ('mantas.petrauskas',     'SERVICE_ENGINEER',      '',                   'PNV'),
+        ('jonas.balciunas',       'SERVICE_ENGINEER',      '',                   'KNS'),
+        ('egle.stankeviciute',    'WAREHOUSE_KEEPER',      '',                   'KLP'),
+        ('lukas.vaitkus',         'WAREHOUSE_KEEPER',      '',                   'PNV'),
+        ('ruta.jankauskaite',     'WAREHOUSE_KEEPER',      '',                   'VLN'),
+        ('ignas.zukauskas',       'INVENTORY_PLANNER',     '',                   ''),
+        ('vida.mockute',          'SPONSOR',               '',                   ''),
+        ('admin.smartspare',      'ADMINISTRATOR',         '',                   ''),
+        ('superadmin.smartspare', 'SUPERADMINISTRATOR',    '',                   '')
+    ), actual AS (
+        SELECT u.user_name::text AS user_name,
+               coalesce((SELECT string_agg(r.code, ',' ORDER BY r.code) FROM iam.position_role pr JOIN iam.role r ON r.id = pr.role_id
+                         WHERE pr.position_id = e.position_id), '') AS roles,
+               coalesce((SELECT string_agg(b.code, ',' ORDER BY b.code) FROM iam.employee_responsibility er
+                         JOIN ref.assignment_role ar ON ar.record_kind = er.record_kind AND ar.code = er.assignment_role AND ar.grants_scope
+                         JOIN catalog.brand b ON b.id = er.record_id
+                         WHERE er.employee_id = e.id AND er.record_kind = 'brand'), '') AS brands,
+               coalesce((SELECT string_agg(DISTINCT w.code, ',' ORDER BY w.code) FROM iam.employee_responsibility er
+                         JOIN ref.assignment_role ar ON ar.record_kind = er.record_kind AND ar.code = er.assignment_role AND ar.grants_scope
+                         JOIN inventory.warehouse w ON w.id = er.record_id
+                         WHERE er.employee_id = e.id AND er.record_kind = 'warehouse'), '') AS hubs
+        FROM iam.app_user u JOIN iam.employee e ON e.id = u.employee_id
+        WHERE u.is_active AND NOT e.is_archived
+    )
+    SELECT string_agg(coalesce(x.user_name, a.user_name), ', ' ORDER BY coalesce(x.user_name, a.user_name)) INTO v_wrong
+    FROM expected x FULL JOIN actual a ON a.user_name = x.user_name
+    WHERE (x.roles, x.brands, x.hubs) IS DISTINCT FROM (a.roles, a.brands, a.hubs);
+    IF v_wrong IS NOT NULL THEN
+        RAISE EXCEPTION 'T001: rights differ from the README demo users table for: %', v_wrong;
+    END IF;
+END $$;
+
 SELECT pg_temp.t001_act_as(NULL);
 CALL mart.refresh_all();
 COMMIT;
