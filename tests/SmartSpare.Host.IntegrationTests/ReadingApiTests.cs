@@ -64,6 +64,20 @@ public sealed class ReadingApiTests(IdentityDatabaseFixture database) : IAsyncLi
         (await CountAsync("SELECT count(*) FROM fleet.service_order WHERE machine_id = @m", machine)).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task US05_a_reading_within_50_hours_of_the_next_service_drafts_it_ahead()
+    {
+        var machine = await _seed.MachineAsync(await _seed.ModelAsync(), "D", (-20, 400));
+
+        // 455 h: 45 h before the 500 h service, inside the 50 h horizon of US05, so the order is drafted before it is due.
+        using var response = await PostAsync(machine, new RecordReadingRequest(455, Now.AddMinutes(-5)));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var drafted = (await response.Content.ReadFromJsonAsync<RecordReadingResponse>(Ct))!;
+        drafted.EngineHours.ShouldBe(455m);
+        drafted.DraftedOrders.ShouldHaveSingleItem().DueEngineHours.ShouldBe(500m);
+    }
+
     [Theory]
     [InlineData(312, -5, "SS100")]     // A1: odometer rollback below the last reading (440 h)
     [InlineData(900, -1, "SS101")]     // +460 h within about a day
