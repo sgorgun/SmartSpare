@@ -167,6 +167,14 @@ public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyn
     {
         var (machine, oil, filter) = await _seed.MachineWithStockedKitAsync("D", oilOnHand: 50, filterOnHand: 5);
         var belt = await _seed.StockedPartAsync("D-BELT", 5);
+        foreach (var part in new[] { filter, belt })
+        {
+            // As if PartCatalogChanged had arrived: Fleet accepts only parts of its catalogue copy on an edited or repair kit.
+            await database.ExecuteAsync(
+                "INSERT INTO fleet.part_snapshot (part_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at) VALUES (@p, 'JD', 'DW-' || @p, 'Demand copy part', 'PCS', true, now()) ON CONFLICT (part_id) DO NOTHING",
+                ("p", part));
+        }
+
         var planned = await ReservedOrderAsync(machine);
         using (var edited = await PutAsync($"/api/v1/fleet/service-orders/{planned}/lines",
                    new ChangeServiceOrderLinesRequest([new(oil, 30), new(filter, 1), new(belt, 1)])))
