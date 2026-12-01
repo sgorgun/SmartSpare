@@ -733,9 +733,11 @@ FROM inventory.issue_service_kit(
 WHERE l.id = k.service_order_line_id;
 
 -- Service history imported from the ERP: each plan of a generated machine that has no service order for it gets one completed
--- service at the last threshold it passed, dated across 107 % of the plan's calendar interval (spread by a hash of VIN
+-- service at the last threshold it passed, dated across 105 % of the plan's calendar interval (spread by a hash of VIN
 -- and plan, so the random sequence of this script stays as it was): a few percent of the fleet is calendar-overdue,
--- as at a real dealer, instead of almost all of it with the commissioning date as anchor. Machines that have not
+-- as at a real dealer, instead of almost all of it with the commissioning date as anchor. 105 %, not 107 %: the guard
+-- below adds calendar months, whose lengths move the share by about half a point from one day to the next, and at
+-- 107 % it sat at the 10 % edge, so 1 December 2026 broke it (plan 12.1). Machines that have not
 -- reached their first threshold keep the commissioning date. The named machines above are left exactly as they are.
 INSERT INTO fleet.service_order (machine_id, maintenance_plan_id, warehouse_id, status, due_engine_hours, trigger_engine_hours,
                                  completed_engine_hours, completed_at, created_at)
@@ -746,7 +748,7 @@ JOIN ref.operating_condition oc ON oc.id = m.operating_condition_id
 CROSS JOIN LATERAL (SELECT round(mp.interval_hours * oc.interval_factor, 1) AS e,
                            (hashtextextended(m.vin || ':' || mp.id, 0) & 1023)::numeric / 1024 AS u) x
 CROSS JOIN LATERAL (SELECT floor(m.current_engine_hours / x.e) * x.e AS threshold,
-                           now() - make_interval(days => floor(x.u * 1.07 * mp.interval_months * 30.4)::int) AS done_at) h
+                           now() - make_interval(days => floor(x.u * 1.05 * mp.interval_months * 30.4)::int) AS done_at) h
 WHERE m.vin NOT IN ('LX901PNV2026', 'JD6R150VLN2019OVD', 'FT724KLP2024DEMO', 'FT724KLP2024DEMO2', 'FT724KLP2024DEMO3')
   AND NOT EXISTS (SELECT 1 FROM fleet.service_order so WHERE so.machine_id = m.id AND so.maintenance_plan_id = mp.id)
   AND h.threshold > 0
