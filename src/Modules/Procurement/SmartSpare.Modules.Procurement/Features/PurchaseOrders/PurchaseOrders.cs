@@ -377,7 +377,8 @@ internal static class PurchaseOrderEndpoints
         new DateOnly(2026, 12, 14), new DateTimeOffset(2026, 11, 30, 9, 12, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 30, 9, 20, 0, TimeSpan.Zero),
         false, ReleaseKinds.AutoBelowThreshold, new DateTimeOffset(2026, 11, 30, 9, 20, 0, TimeSpan.Zero), "Released automatically: below the EUR threshold");
 
-    private static readonly PurchaseOrderDetails Example = new(
+    /// <summary>A released order with one line; the steps of PR 7o2 return the same shape.</summary>
+    internal static readonly PurchaseOrderDetails Example = new(
         ExampleSummary, null, [new PurchaseOrderLineResponse(9021, 1042, "JD", "RE504836", "Engine oil filter", 40, 46.00m, 1840.00m, 0)]);
 
     /// <summary>An order above the threshold, read by its author: no approve, and the four-eyes sentence says why (PR 7r1).</summary>
