@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Modules;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Reporting.Contracts;
+using SmartSpare.Modules.Reporting.Infrastructure.Jobs;
 using SmartSpare.Modules.Reporting.Infrastructure.Persistence;
 using SmartSpare.Modules.Reporting.Features.Ping;
 
@@ -24,6 +26,7 @@ public sealed class ReportingModuleInstaller : IModuleInstaller
         var assembly = typeof(ReportingModuleInstaller).Assembly;
         services.AddHandlersFromAssembly(assembly);
         ReportingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), outboxSchema: null);
+        services.AddJob<AuditPurgeJob>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
