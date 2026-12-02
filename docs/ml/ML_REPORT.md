@@ -8,7 +8,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 |---|---|
 | 1. Task | written (8e) |
 | 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
-| 3. Evaluation design: training, validation and test | written (8e) |
+| 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December) |
 | 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a) written; the hyperparameter search follows in 8f2b |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
@@ -66,6 +66,50 @@ the whole history with the chosen settings.
 
 Code: `RollingOrigin`, `BacktestDesign` (`src/Modules/Forecasting/SmartSpare.Modules.Forecasting/Domain/Forecasting/`); tests:
 `EvaluationTests`, including one that changes the test periods and shows the choice does not move.
+
+### 3.1 The pre-registered final test
+
+Written on 2 December 2026, before any test figure is looked at again (product owner; STAGE_8_PLAN 15.17). The test origins 7–8
+are evaluated **once**, for the final configuration, and every result below is reported whatever it is, including a null or
+negative one.
+
+**The final configuration** is the one in place when 8f2b (the hyperparameter search) and 8g1b (the installed-base feature)
+are merged: the chosen hyperparameters and feature set, trained by `forecasting.train` on the 2,000-SKU demo data at the
+commit that 8l1 names. Its model versions are pinned and listed in section 7 with their hashes. Nothing is tuned, added or
+removed after that run; a fault found by the run is fixed and the whole run repeated, and the report says so.
+
+**What is compared, all on test origins 7–8, for each series and each class:** every choice below is made on validation
+origins 1–6 only, as the training job already does.
+- *Per-series choice*: the method that won the series' own validation origins (a short series takes its class's best).
+- *Best single method per class*: the method with the lowest validation RMSSE in the class, applied to every series of the
+  class.
+- The TSB + model mean, TSB and SES, for the bias comparison.
+
+**Scores:** the series' mean RMSSE and mean scaled bias over the two test origins (section 5). A series without a scale (a
+constant history) is left out of every comparison. **Uncertainty**: a paired bootstrap over series (10,000 resamples, seed 2026)
+gives a 95 % percentile interval for each difference; series are the unit, because the methods are compared on the same series.
+
+| # | Hypothesis | Measured as | Supported if | Classes judged |
+|---|---|---|---|---|
+| H1 | Choosing per series beats one method per class: the ML share is not selection noise. | Δ₁ = mean test RMSSE (per-series choice) − mean test RMSSE (class's best single method), over all series. | the upper end of Δ₁'s 95 % interval is below 0. | **primary**: all classes together |
+| H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
+| H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
+| H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0. | intermittent, lumpy |
+| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units (validation: −0.022 intermittent, −0.171 lumpy). | intermittent, lumpy |
+
+**How it is judged.** Each hypothesis is reported as supported, not supported, or inconclusive (the interval contains 0) with
+its point estimate and interval; nothing else is concluded from it. H1 is the primary claim; H1a, H1b, H2 and H2a are secondary
+and are reported as a set, without correction for multiple comparisons, and read as such. Erratic (18 series) and smooth (28)
+are reported with their figures and the small-sample caveat but not judged. The promotion decision of section 4 is not
+revisited: the gate stays as fixed before any result. The test figures are already stored by every training (so the run
+itself only reads them); until the final run nobody reads them: the CI summary shows validation only, and the models API, which
+returns them for the model screen, is not read for test rows before then.
+
+**Optional: the business effect of bias.** If 8l1 has time (otherwise it is tracked for stage 11), an inventory simulation on
+the 24 test weeks replays each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety
+stock z · σ · √(L + R), the class's service level), starting from the stock at the first test origin, with real lead times and
+the actual demand. It reports stock-out weeks, fill rate and average stock per method and class, so the effect of a systematic
+bias is shown in stock rather than in scaled error. It is reported descriptively, without a hypothesis.
 
 ## 4. Methods
 
