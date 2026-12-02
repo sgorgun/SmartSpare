@@ -1,0 +1,103 @@
+# SmartSpare — Machine learning report
+
+Spare-parts demand forecasting for agricultural machinery dealers: what is forecast, from which data, with which methods, how
+it is evaluated, and what the results are. The report grows with each stage 8 PR ([STAGE_8_PLAN](../stage-8/STAGE_8_PLAN.md)
+section 15). A section marked *follows in 8x* is not built yet; every figure in this report comes from a CI run, never typed in.
+
+| Section | State |
+|---|---|
+| 1. Task | written (8e) |
+| 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
+| 3. Evaluation design: training, validation and test | written (8e) |
+| 4. Methods | the eight baselines written (8e); the ML model follows in 8f1, its hyperparameter search in 8f2 |
+| 5. Metrics | written (8e) |
+| 6. Preprocessing and its measured impact | follows in 8l1 |
+| 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
+| 8. Explainability, data bias and ethical use | follows in 8f2 and 8l1 |
+| 9. Usage guide | follows in 8f1 and 8g2 |
+| 10. Future improvements | follows in 8l1 |
+
+## 1. Task
+
+For every hub × spare part, forecast the weekly demand of the next 12 weeks with an 80 % interval, so that the planner can
+keep the right stock at each hub: safety stock and reorder point follow from the forecast, the lead time and a service level,
+and recommendations (transfers between hubs, purchases) follow from those. Demand for spare parts is mostly **intermittent**:
+in the demo data 76 % of the weeks of a hub × part are zero. This shapes every choice below: the methods built for
+intermittent demand, the metrics that work with zero weeks, and a model loss for zero-inflated targets.
+
+Demand that maintenance plans prescribe (the planned kits of service orders) is **not** forecast statistically: it is projected
+deterministically from the fleet's maintenance plans and added (ADR 0034, decision 2 and its amendments), so it is never
+counted twice.
+
+## 2. Datasets
+
+**Synthetic demo data** (`db/testdata/T001__demo_dataset.sql`, date-proof, loaded at 300 or 2,000 SKUs): 7 hubs, 2,032 parts,
+104 weeks, 190,488 demand rows at 2,000 SKUs. Demand classes of the 7,602 hub × part series: 5,299 intermittent, 1,875 lumpy,
+30 smooth, 17 erratic. Synthetic because a dealer's real ledger is confidential; the generator gives seasonal profiles per
+part category, a superseded part, interchangeable groups, a maintenance cluster and an exceptional order, so that each method
+has something real to win or lose on (STAGE_8_PLAN section 8).
+
+**Car Parts** (real, public): *follows in 8l2* with its citation, licence and preprocessing.
+
+## 3. Evaluation design: training, validation and test
+
+A **rolling-origin** backtest (Tashman 2000): at each origin every method is refit on the periods before it and forecasts the
+12 periods after it.
+
+| Set | Synthetic data (weekly, 104 weeks) | Car Parts (monthly, 51 months) | Used for |
+|---|---|---|---|
+| **Training** | the weeks before each origin (an expanding window) | the months before each origin | fitting every method at every origin |
+| **Validation** | the 12 weeks after origins 1–6 (weeks 64, 68, …, 84) | the 12 months after origins 1–6 (months 25, 27, …, 35) | hyperparameter search, method choice per series, ML promotion per class, ablations |
+| **Test (held out)** | the 12 weeks after origins 7–8 (weeks 88 and 92) | the 12 months after origins 7–8 (months 37 and 39) | the reported scores only; nothing is chosen on it |
+
+Choosing on validation and reporting on test keeps the test result honest: an earlier draft promoted the ML model by its score
+on the test origins, which leaks them into the result (STAGE_8_PLAN 12.1 F4). A series with fewer than 4 non-zero periods
+before the first origin cannot choose by itself and takes its demand class's best method. The production model is retrained on
+the whole history with the chosen settings.
+
+Code: `RollingOrigin`, `BacktestDesign` (`src/Modules/Forecasting/SmartSpare.Modules.Forecasting/Domain/Forecasting/`); tests:
+`EvaluationTests`, including one that changes the test periods and shows the choice does not move.
+
+## 4. Methods
+
+**Demand classes** (Syntetos, Boylan & Croston 2005): ADI (average inter-demand interval) and CV² (squared coefficient of
+variation of the non-zero sizes), cut at 1.32 and 0.49: smooth, erratic, intermittent, lumpy. `DemandClassifier` matches the
+database's `forecast.fn_classify_demand` (same rounding and inclusive lower bounds).
+
+**Baselines** (`ForecastMethods`), each refit at every origin:
+
+| Method | Forecast | Why it is here |
+|---|---|---|
+| Zero | 0 | a strong benchmark on very sparse series under squared-error metrics |
+| Naive | the last period | the scale of RMSSE and MASE |
+| Seasonal naive | the same period one season earlier (52 weeks; 12 months for Car Parts) | yearly seasonality without a model |
+| MA(3) | the mean of the last 3 periods | the BA's benchmark |
+| SES | exponential smoothing, α chosen from 0.05–0.5 by in-sample one-step error | the BA's benchmark |
+| Croston | smoothed size over smoothed interval (α = 0.1) | the classic method for intermittent demand |
+| SBA | Croston × (1 − α/2) | Syntetos & Boylan's bias correction of Croston |
+| TSB | smoothed demand probability × smoothed size (α = β = 0.1) | intermittent demand that may become obsolete (Teunter, Syntetos & Babai 2011) |
+
+Croston and SBA follow the formulation of the owner's earlier Car Parts analysis, so the real-data cross-check compares like
+with like. **The ML model** (one global FastTree model with the Tweedie loss, direct multi-horizon): *follows in 8f1*;
+its hyperparameter search *in 8f2*.
+
+**Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
+interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
+A group is pooled only where pooling wins on validation (`Pooling`).
+
+## 5. Metrics
+
+All errors are scaled by the series' in-sample naive one-step error (from its first demand), so that series of any volume and
+with zero periods can be averaged (Hyndman & Koehler 2006; M5):
+
+- **RMSSE** (primary, the BA's KPI-02): √( mean (y − ŷ)² / mean (yₜ − yₜ₋₁)² );
+- **MASE**: mean |y − ŷ| / mean |yₜ − yₜ₋₁|;
+- **scaled bias**: mean (ŷ − y) / mean |yₜ − yₜ₋₁|, positive when over-forecasting (which ties up stock), negative when
+  under-forecasting (which risks stock-outs).
+
+A series whose history is constant has no scale and gets no score; it is counted, never dropped silently. **MAPE is never used**:
+it is undefined on zero periods, which are three quarters of the data. Code: `Accuracy`; tests: `EvaluationTests`.
+
+The **80 % interval** comes from the 10 % and 90 % quantiles of the chosen methods' backtest errors per demand class and horizon
+band (weeks 1–4, 5–8, 9–12); **σ** for the safety stock is a series' one-step-ahead RMSE, never below its class median; safety
+stock is z · σ · √(L + R) and the reorder point d̄ · L + SS (`ForecastUncertainty`, `StockPolicy`; tests: `PlanningMathTests`).
