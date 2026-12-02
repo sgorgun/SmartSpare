@@ -1161,6 +1161,9 @@ WHERE sp.is_preferred AND NOT sp.is_archived
 ORDER BY 1, 2, 3, 4, 5, 6, 7 ON CONFLICT (part_id) DO NOTHING;
 INSERT INTO forecast.lead_time_default_copy (id, default_lead_time_days, source_occurred_at)
 SELECT 1, default_lead_time_days, 'epoch' FROM procurement.lead_time_policy ORDER BY 1, 2 ON CONFLICT (id) DO NOTHING;
+-- The routes are copied above, so nothing is left for inventory.demand-publish to send. The demo refresh restores the seed
+-- routes after the route trigger exists and would otherwise leave marks a plain load does not (DemoRefreshTests).
+DELETE FROM inventory.route_publication;
 INSERT INTO inventory.fleet_hub_reference (record_kind, record_id, warehouse_id, is_open, source_occurred_at)
 SELECT 'machine', id, home_warehouse_id, status = 'active', 'epoch'::timestamptz FROM fleet.machine
 UNION ALL
