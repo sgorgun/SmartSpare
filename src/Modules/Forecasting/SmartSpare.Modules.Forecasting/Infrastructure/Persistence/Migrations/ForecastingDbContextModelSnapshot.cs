@@ -539,6 +539,55 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelArtifact", b =>
+                {
+                    b.Property<int>("ModelVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("model_version_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to forecast.ml_model_version.");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content")
+                        .HasColumnOrder(1)
+                        .HasComment("The ML.NET model zip.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(4)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the model was stored.");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasColumnType("character(64)")
+                        .HasColumnName("sha256")
+                        .HasColumnOrder(2)
+                        .HasComment("SHA-256 over the zip's entry names and contents in name order (not the container, whose timestamps change).");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes")
+                        .HasColumnOrder(3)
+                        .HasComment("Size of the zip in bytes.");
+
+                    b.HasKey("ModelVersionId")
+                        .HasName("pk_ml_model_artifact");
+
+                    b.ToTable("ml_model_artifact", "forecast", t =>
+                        {
+                            t.HasComment("Trained ML.NET models (ADR 0034 amendment 4): the zip of a model version with its hash over the zip's entries; written by the training job in the version's transaction, loaded only if the hash matches.");
+
+                            t.HasCheckConstraint("ck_ml_model_artifact_sha", "(sha256 ~ '^[0-9a-f]{64}$'::text)");
+
+                            t.HasCheckConstraint("ck_ml_model_artifact_size", "((size_bytes > 0) AND (size_bytes = octet_length(content)))");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", b =>
                 {
                     b.Property<int>("Id")
@@ -599,6 +648,14 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasDefaultValueSql("'{}'::jsonb")
                         .HasComment("Algorithm-specific settings as a JSON object, e.g. {\"numberOfTrees\":200,\"numberOfLeaves\":31,\"learningRate\":0.1}.");
 
+                    b.Property<bool>("IsPinned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_pinned")
+                        .HasColumnOrder(20)
+                        .HasComment("Pinned: the artefact is never deleted by the retention rule (ADR 0034 amendment 4); set with Forecasting.Model.Manage.");
+
                     b.Property<decimal?>("Mae")
                         .HasColumnType("numeric(12,4)")
                         .HasColumnName("mae")
@@ -609,6 +666,18 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("mase")
                         .HasColumnOrder(10)
                         .HasComment("Mean absolute scaled error on the holdout period.");
+
+                    b.Property<DateTimeOffset?>("PinnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pinned_at")
+                        .HasColumnOrder(22)
+                        .HasComment("When the model was pinned.");
+
+                    b.Property<Guid?>("PinnedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pinned_by")
+                        .HasColumnOrder(21)
+                        .HasComment("Who pinned the model; no cross-module FK.");
 
                     b.Property<DateTimeOffset?>("PromotedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1204,6 +1273,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_forecast_run_model");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelArtifact", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", null)
+                        .WithOne()
+                        .HasForeignKey("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelArtifact", "ModelVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ml_model_artifact_version");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", b =>

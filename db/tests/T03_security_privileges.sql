@@ -876,6 +876,12 @@ SELECT pg_temp.expect_error(
       FROM inventory.demand_exception e ORDER BY e.movement_id LIMIT 1$$,
     'SS301', 'US08: removing an exceptional-demand flag needs Inventory.Demand.Flag, in the database too');
 
+-- PR 8f1a (ADR 0034 amendment 4): the API never writes a model file, and nobody pins a model by a direct update.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.ml_model_artifact (model_version_id, content, sha256, size_bytes) VALUES (-1, '\x00', repeat('0', 64), 1)$$,
+                             'ADR 0034 amendment 4: only the training job (app_ml) stores a model file');
+SELECT pg_temp.expect_denied($$UPDATE forecast.ml_model_version SET is_pinned = true WHERE id = -1$$,
+                             'ADR 0034 amendment 4: a model is pinned only through the audited pin function, never by a direct update');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

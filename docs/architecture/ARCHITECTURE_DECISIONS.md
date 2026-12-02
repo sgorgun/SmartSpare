@@ -235,7 +235,7 @@ Production runs on **Azure Container Apps** ([ADR 0009](../adr/0009-azure-hostin
 
 ## 9. Demand forecasting (ML.NET)
 
-ML is built with **ML.NET 5.x** inside the Forecasting module: one language, one deployment, no separate Python service. ML.NET's built-in time-series forecasting offers a single algorithm (SSA), which handles intermittent spare-parts demand poorly, so the core model is gradient-boosted regression.
+ML is built with **ML.NET 6** (the current stable release) inside the Forecasting module: one language, one deployment, no separate Python service. ML.NET's built-in time-series forecasting offers a single algorithm (SSA), which handles intermittent spare-parts demand poorly, so the core model is gradient-boosted regression.
 
 | Model | Role | Implementation |
 |---|---|---|
@@ -268,7 +268,7 @@ Tests follow the pyramid and run in CI on every pull request.
 | Unit | xUnit + Shouldly/AwesomeAssertions | Domain: states, invariants, calculations |
 | Integration | Testcontainers (real PostgreSQL 17) + WebApplicationFactory on the single host | Endpoints, migrations, triggers, Outbox, cookie and internal-token authentication |
 | Topology | Testcontainers (PostgreSQL, RabbitMQ) + gateway and two services | Routing through the gateway, `/internal` never routed (route-table test), internal token, an event round trip over RabbitMQ |
-| Database | 354 SQL assertions + concurrency test | Stock, locking, permissions, audit, session context, schema boundaries, service-kit reservation |
+| Database | 356 SQL assertions + concurrency test | Stock, locking, permissions, audit, session context, schema boundaries, service-kit reservation |
 | Architecture | NetArchTest | Module and layer boundaries, no topology concerns in modules |
 | UI components | bUnit | Forms, validation, status display |
 | End-to-end | Playwright | UC01, UC02 on desktop and tablet |
