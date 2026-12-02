@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -180,3 +180,13 @@ STAGE_8_PLAN 12.1 (finding F1) and 14.3 change decision 2 again, before any trai
    - projection = due occurrences × kit × attach rate. `MaintenanceDemandCaptured` lines carry the uncalibrated quantity and the rate, so both variants are known; open orders keep rate 1.
 
    The projection is backtested with and without the rate on the same rolling origins as the base (planned kits of the demand copy as actuals), and both figures are stored for the thesis.
+
+## Amendment 3 (product owner, 2 December 2026): the university's ML assessment criteria
+
+STAGE_8_PLAN section 15 maps the criteria to PRs. It changes these decisions:
+
+1. **Hyperparameters are searched, not fixed.** The starting values of decision 3 (300 trees, 31 leaves, at least 20 examples per leaf, learning rate 0.05, Tweedie index 1.5, seed 2026) become trial 0 of a seeded random search of 24 trials on the validation origins 1–6. The chosen set and every trial are stored with the model; the search never sees the test origins.
+2. **Train / validation / test.** Origins 1–6 are the validation set: hyperparameter search, method selection per series, promotion per class through `promote_model`, and the ablations. Origins 7–8 are the held-out test set, used for reporting only. (Decision 4 had promotion scored on origins 7–8; it now runs on validation so the test set stays untouched.)
+3. **Every model is reproducible and explained:** git commit, data-snapshot hash and seed on `ml_model_version`; Permutation Feature Importance and a learning curve per trained model.
+4. **Experiment tracking** mirrors each training run to MLflow through its REST API where a tracking URL is configured (the AppHost, the evaluation CI job); the database record stays the source of truth, so production needs no MLflow service.
+5. **Real data.** The same pipeline runs, frequency-aware (monthly, period 12), on the public Car Parts dataset (Zenodo, doi:10.5281/zenodo.4656022), fetched by a script and not stored in the repository unless its licence allows; its results are reported next to the synthetic data's.
