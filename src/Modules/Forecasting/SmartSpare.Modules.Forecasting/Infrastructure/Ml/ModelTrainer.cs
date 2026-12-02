@@ -108,7 +108,14 @@ internal sealed partial class ModelTrainer(
         CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var label = string.Create(CultureInfo.InvariantCulture, $"v{now:yyyyMMdd}.{now:HHmm}");
+
+        // (algorithm, version_label) is unique: one label per class of a training, "v{training}.{class}", the training one
+        // above the highest major version so far (any earlier label, the demo's included).
+        var training = (await db.Database.SqlQueryRaw<int>(
+                """
+                SELECT coalesce(max(split_part(substr(version_label, 2), '.', 1)::int), 0) + 1 AS "Value"
+                FROM forecast.ml_model_version WHERE algorithm = 'fasttree'
+                """).ToListAsync(cancellationToken).ConfigureAwait(false)).Single();
         var testFrom = window.WeekStart(design.Origins[design.ValidationOrigins]);
         var versions = new List<(DemandClass, MlModelVersion)>();
         foreach (var demandClass in results.Select(r => r.Class).Distinct().Order())
@@ -116,7 +123,7 @@ internal sealed partial class ModelTrainer(
             var version = new MlModelVersion
             {
                 Algorithm = ForecastMethod.Fasttree,
-                VersionLabel = label,
+                VersionLabel = string.Create(CultureInfo.InvariantCulture, $"v{training}.{(int)demandClass + 1}"),
                 DemandClassCode = DemandClassifier.Code(demandClass),
                 TrainingFrom = window.FirstWeek,
                 TrainingTo = testFrom.AddDays(-1),
