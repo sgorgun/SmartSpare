@@ -15,6 +15,7 @@ internal sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<S
             t.HasCheckConstraint("ck_service_order_line_issued", "((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required))");
             t.HasCheckConstraint("ck_service_order_line_required", "(qty_required > (0)::numeric)");
             t.HasCheckConstraint("ck_service_order_line_reserved", "((qty_reserved >= (0)::numeric) AND (qty_reserved <= qty_required))");
+            t.HasCheckConstraint("ck_service_order_line_planned", "(qty_planned >= (0)::numeric)");
         });
 
         builder.HasKey(x => x.Id).HasName("pk_service_order_line");
@@ -26,6 +27,7 @@ internal sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<S
         builder.Property(x => x.QtyRequired).HasColumnName("qty_required").HasColumnOrder(3).HasColumnType("numeric(12,3)").HasComment("Quantity in the unit of measure of the part.");
         builder.Property(x => x.QtyIssued).HasColumnName("qty_issued").HasColumnOrder(4).HasColumnType("numeric(12,3)").HasDefaultValueSql("0").HasComment("Quantity already issued from stock (ISSUE_SERVICE).");
         builder.Property(x => x.QtyReserved).HasColumnName("qty_reserved").HasColumnOrder(5).HasColumnType("numeric(12,3)").HasDefaultValueSql("0").HasComment("Fleet's copy of the quantity Inventory holds for the line (ServiceKitReserved; MODULE_MAPPING 3.5).");
+        builder.Property(x => x.QtyPlanned).HasColumnName("qty_planned").HasColumnOrder(6).HasColumnType("numeric(12,3)").HasDefaultValueSql("0").HasComment("Part of the line the maintenance plan's kit prescribes, set at completion (ADR 0034 amendment); 0 for a repair or an added part.");
         // fk_service_order_line_part -> catalog.part removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
 
         // fk_service_order_line_order is configured with the Lines navigation of ServiceOrder.

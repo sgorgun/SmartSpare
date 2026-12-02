@@ -25,7 +25,9 @@ internal sealed class IssueServiceKitConsumer(ServiceKitStore store, DemandWeekS
         ArgumentNullException.ThrowIfNull(integrationEvent);
 
         // The planned-kit share first (ADR 0034 amendment): the week's demand then splits this issue into planned kit and repair.
-        await demand.RecordPlannedKitAsync([.. integrationEvent.Lines.Select(l => (l.LineId, l.PlannedQuantity))], cancellationToken)
+        // A line without a share (a message from before PR 8c1) records nothing; fleet.planned-kit-publish states it.
+        await demand.RecordPlannedKitAsync(
+                [.. integrationEvent.Lines.Where(l => l.PlannedQuantity is not null).Select(l => (l.LineId, l.PlannedQuantity!.Value))], cancellationToken)
             .ConfigureAwait(false);
         var issued = integrationEvent.Lines.Count == 0
             ? []

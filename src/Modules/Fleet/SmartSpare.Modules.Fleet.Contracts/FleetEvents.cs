@@ -6,9 +6,11 @@ namespace SmartSpare.Modules.Fleet.Contracts;
 /// A part and quantity a service order needs, as carried by the service order events. <see cref="PlannedQuantity"/> is the
 /// part of <see cref="Quantity"/> that the maintenance plan's kit prescribes: 0 for a repair order and for parts added beyond
 /// the kit (ADR 0034 amendment, STAGE_8_PLAN 14.2). Forecasting leaves exactly that part out of its statistical series,
-/// because the maintenance projection already counts it. Additive: an older message without it reads as 0.
+/// because the maintenance projection already counts it. Additive: an older message without it reads as null (unknown), and
+/// Inventory then records nothing for the line; <see cref="PlannedKitSharesStated"/> states the share of every completed
+/// line instead (the backfill of orders completed before PR 8c1).
 /// </summary>
-public sealed record ServiceOrderKitLine(long LineId, long PartId, decimal Quantity, decimal PlannedQuantity = 0);
+public sealed record ServiceOrderKitLine(long LineId, long PartId, decimal Quantity, decimal? PlannedQuantity = null);
 
 /// <summary>
 /// A service order was drafted with its kit (UC02 steps 5–6, US06; MODULE_MAPPING X6). Inventory reserves the kit at
@@ -89,4 +91,20 @@ public sealed record HubReference(string RecordKind, long RecordId, short Wareho
 public sealed record HubReferencesChanged(IReadOnlyList<HubReference> References) : IntegrationEvent
 {
     public const int MaxReferences = 500;
+}
+
+/// <summary>A completed service order line and the part of it the maintenance plan's kit prescribes (<c>qty_planned</c>).</summary>
+public sealed record PlannedKitShareLine(long LineId, decimal PlannedQuantity);
+
+/// <summary>
+/// The planned-kit share of completed service order lines (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): Inventory records
+/// it in <c>inventory.service_line_plan</c>, so the demand weeks of those issues split planned kit from repair again. Sent by
+/// the manual job <c>fleet.planned-kit-publish</c> for every completed line with a share, in chunks of at most
+/// <see cref="MaxLines"/>: the backfill of orders completed before PR 8c1, whose <c>ServiceOrderCompleted</c> carried no
+/// share, and a repair tool. Same share as the live path (<c>fleet.planned_kit_share</c>, <c>PlannedKitShare</c>). Handled as
+/// <see cref="ActorId"/>: the job's system user (ADR 0024).
+/// </summary>
+public sealed record PlannedKitSharesStated(IReadOnlyList<PlannedKitShareLine> Lines, Guid ActorId) : IntegrationEvent, IActedByUser
+{
+    public const int MaxLines = 500;
 }

@@ -43,6 +43,14 @@ internal sealed class ServiceOrderLine : Entity<long>
     /// </summary>
     public decimal QtyReserved { get; private set; }
 
+    /// <summary>
+    /// The part of the line the maintenance plan's kit prescribes (ADR 0034 amendment, STAGE_8_PLAN 14.2 and 14.3): set by
+    /// the database when the order is completed (<c>fleet.trg_service_order_planned_kit</c>, the rule of
+    /// <see cref="PlannedKitShare"/>), backfilled for orders completed before, and sent to Inventory by
+    /// <c>fleet.planned-kit-publish</c>. 0 for a repair, an added part and an order not completed.
+    /// </summary>
+    public decimal QtyPlanned { get; private set; }
+
     /// <summary>What the kit still lacks: required minus issued minus reserved.</summary>
     public decimal QtyMissing => Math.Max(0, QtyRequired - QtyIssued - QtyReserved);
 

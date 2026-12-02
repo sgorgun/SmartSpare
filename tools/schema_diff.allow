@@ -986,3 +986,9 @@
 +^BEGIN IF cardinality\(p_line_ids\) IS DISTINCT FROM cardinality\(p_planned_qty\) THEN RAISE EXCEPTION 'Planned-kit arrays differ in length'
 +^BEGIN IF cardinality\(p_parts\) IS DISTINCT FROM cardinality\(p_sale\) OR .*'Demand week arrays differ in length'
 +^IF v_applied IS NULL THEN RETURN false;$
+# PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share on Fleet's service order lines
+# (service_order_line.qty_planned >= 0, set at completion by a trigger with fleet.planned_kit_share, the rule of the C#
+# PlannedKitShare, and backfilled for orders completed before PR 8c1 by the owner-only fleet.backfill_planned_kit), sent to
+# Inventory by the manual job fleet.planned-kit-publish (Fleet migration PlannedKitBackfill, db/sql/fleet/0025).
++\bfleet\.(planned_kit_share|trg_service_order_planned_kit|backfill_planned_kit)\b
++\bqty_planned\b
