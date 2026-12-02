@@ -1046,4 +1046,7 @@
 # audited); the API reads the model versions and their benchmark rows (Forecasting migration ModelPinning,
 # db/sql/forecasting/0011).
 +\bforecast\.set_model_pinned\b
++^BEGIN IF p_reason IS NOT NULL THEN PERFORM set_config\('app\.reason', p_reason, true\);$
++^IF NOT FOUND THEN RAISE EXCEPTION 'Model version % not found'
++^RETURN p_pinned;$
 +^GRANT SELECT ON TABLE forecast\.(ml_model_version|benchmark_result) TO app_write;$
