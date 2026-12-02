@@ -18,6 +18,9 @@ public abstract class ClientTestContext : BunitContext
 {
     protected ClientTestContext()
     {
+        // bUnit waits 1 s by default; a loaded machine or CI runner renders slower, and five different waits failed in one slow
+        // local run (plan 12.1 F3). A wait still returns as soon as its assertion holds.
+        DefaultWaitTimeout = TimeSpan.FromSeconds(5);
         JSInterop.Mode = JSRuntimeMode.Loose;          // MudBlazor calls JS interop (STAGE_3_PLAN 9.3)
         Services.AddMudServices();
         Services.AddLocalization();

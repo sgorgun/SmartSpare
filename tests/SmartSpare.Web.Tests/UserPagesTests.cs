@@ -47,11 +47,16 @@ public sealed class UserPagesTests : ClientTestContext
     {
         var page = Render<UsersPage>();
 
-        page.WaitForAssertion(() => page.FindAll("tbody tr.mud-table-row").Count.ShouldBe(2));
-        page.Markup.ShouldContain("egle.stankeviciute");
-        page.FindAll("[data-testid=user-rights]")[0].TextContent.ShouldContain("Role Warehouse keeper: from position Warehouse keeper");
-        page.FindAll("[data-testid=user-rights]")[0].TextContent.ShouldContain("Hub KLP: from Keeper of KLP");
-        page.FindAll("[aria-label='Status: Locked out']").ShouldHaveSingleItem();
+        // One wait for the whole rendered state: the rows and their rights can arrive in separate renders, and a second
+        // immediate check failed once under load (plan 12.1 F3).
+        page.WaitForAssertion(() =>
+        {
+            page.FindAll("tbody tr.mud-table-row").Count.ShouldBe(2);
+            page.Markup.ShouldContain("egle.stankeviciute");
+            page.FindAll("[data-testid=user-rights]")[0].TextContent.ShouldContain("Role Warehouse keeper: from position Warehouse keeper");
+            page.FindAll("[data-testid=user-rights]")[0].TextContent.ShouldContain("Hub KLP: from Keeper of KLP");
+            page.FindAll("[aria-label='Status: Locked out']").ShouldHaveSingleItem();
+        });
     }
 
     [Fact]
