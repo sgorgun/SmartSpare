@@ -1031,7 +1031,7 @@
 # decides on the validation rows against the BA's five benchmarks (Forecasting migration TrainingResults,
 # db/sql/forecasting/0010).
 -CREATE TYPE forecast\.forecast_method AS ENUM
-+CREATE TYPE forecast\.forecast_method AS ENUM \(.*'tsb'\)
++CREATE TYPE forecast\.forecast_method AS ENUM \(.*'tsb' ?\);
 -CREATE TABLE forecast\.benchmark_result \(
 -ADD CONSTRAINT pk_benchmark_result PRIMARY KEY \(model_version_id, method, demand_class_code\)
 +\borigin_set\b
@@ -1039,5 +1039,5 @@
 +\bforecast\.backtest_series\b
 -FROM forecast\.benchmark_result WHERE model_version_id = p_candidate_id AND method = v_cand\.algorithm;$
 -AND method <> v_cand\.algorithm GROUP BY method\) b;$
--^COMMENT ON FUNCTION forecast\.promote_model\(integer, numeric\) IS 'Promotes a candidate only if its weighted RMSSE is >= 10 % lower than the best of the 5 benchmarks
-+^COMMENT ON FUNCTION forecast\.promote_model\(integer, numeric\) IS 'Promotes a candidate only if its weighted RMSSE on the validation origins
+-^COMMENT ON FUNCTION forecast\.promote_model\(.*\) IS 'Promotes a candidate only if its weighted RMSSE is >= 10 % lower than the best of the 5 benchmarks
++^COMMENT ON FUNCTION forecast\.promote_model\(.*\) IS 'Promotes a candidate only if its weighted RMSSE on the validation origins
