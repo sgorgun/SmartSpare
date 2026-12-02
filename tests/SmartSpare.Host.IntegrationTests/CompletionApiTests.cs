@@ -224,7 +224,7 @@ public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyn
                 """
                 SELECT c.part_id, c.sale_qty, c.repair_qty, c.planned_kit_qty
                 FROM forecast.demand_week_copy c JOIN inventory.warehouse w ON w.id = c.warehouse_id
-                WHERE w.code = 'KLP' AND c.week_start = inventory.demand_week_of(now()) AND c.part_id = ANY (@parts)
+                WHERE w.code = 'KLP' AND c.week_start = (date_trunc('week', now() AT TIME ZONE 'Europe/Vilnius'))::date AND c.part_id = ANY (@parts)
                 """, connection);
             command.Parameters.AddWithValue("parts", parts);
             await using (var reader = await command.ExecuteReaderAsync(Ct))
