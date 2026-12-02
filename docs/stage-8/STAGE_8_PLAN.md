@@ -723,7 +723,7 @@ The reproducibility record (15.7) and the trials (15.1) are written by the train
 - Remaining: about **18.5 PR-days**. At the pace so far (about 3 PR-days a working day, measured from the merge times) that is about 6 days: **done around 9 December, about 2 days of margin**.
 - If expert-review fixes take half of each day until 10 December, the pace halves and the stage ends around **13–14 December, 2–3 days late**. Then the cut order of 13.2 applies from the 8 December checkpoint: items 1–7 save about 2.5 PR-days and the new items 8–10 about 0.75 more, which brings it back to about 11–12 December; if that is still late, the owner decides on the next cut (proposal: the Car Parts backtest keeps the six baselines and the ML model but drops the hyperparameter search on it). 15.1, 15.3, 15.9 and 15.10 are not cut.
 
-**Issues.** 8f2, 8f3 and 8l2 get issues of their own in v0.8.0; 8f1 (#305), 8g2 (#336: 15.4, 15.8, 15.11), 8j (#337: 15.5) and 8l1 (#339: 15.3 note, 15.6, 15.9, 15.12) get the items above as comments.
+**Issues.** 8f2 #354, 8f3 #355 and 8l2 #356 in v0.8.0; 8f1 (#305), 8g2 (#336: 15.4, 15.8, 15.11), 8j (#337: 15.5) and 8l1 (#339: 15.3 note, 15.6, 15.9, 15.12) get the items above as comments.
 
 ### 15.13 Documentation in every PR (product owner, 2 December 2026)
 
