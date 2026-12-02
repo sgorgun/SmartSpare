@@ -494,7 +494,23 @@ SELECT pg_temp.ok((SELECT dirty_since IS NOT NULL AND revision = 1 FROM inventor
                    WHERE p.warehouse_id = d.wh AND p.week_start = d.wk),
                   'US08: flagging demand of a published week marks it dirty again, so the copy follows');
 
--- PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share kept on Fleet's lines and its backfill.
+-- PR 8c2a (ADR 0034 decision 1): an analogue write marks the demand keys dirty; the claim gives the next revision; the
+-- published set is the non-trivial rows of catalog.v_part_demand_key (the demo's supersession among them).
+SELECT pg_temp.act_as('admin.smartspare');
+CREATE TEMP TABLE t_dk1 AS SELECT inventory.claim_demand_keys() AS rev;
+CREATE TEMP TABLE t_dk2 AS SELECT inventory.claim_demand_keys() AS rev;
+SELECT pg_temp.ok(pg_temp.has_rows('catalog.part_analogue')
+                  AND (SELECT rev > 0 FROM t_dk1) AND (SELECT rev IS NULL FROM t_dk2)
+                  AND (SELECT dirty_since IS NULL FROM inventory.demand_key_publication WHERE id = 1),
+                  'ADR 0034: the demo''s links leave the demand keys dirty; a claim gives the next revision, a second one finds nothing');
+UPDATE catalog.part_analogue SET scaling_factor = scaling_factor WHERE id = (SELECT min(id) FROM catalog.part_analogue);
+SELECT pg_temp.ok((SELECT dirty_since IS NOT NULL FROM inventory.demand_key_publication WHERE id = 1),
+                  'ADR 0034: an analogue write marks the demand keys dirty for inventory.demand-publish');
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM inventory.demand_keys() k WHERE k.current_part_id <> k.part_id)
+                  AND (SELECT count(*) FROM inventory.demand_keys())
+                      = (SELECT count(*) FROM catalog.v_part_demand_key k WHERE k.current_part_id <> k.part_id OR k.group_id <> k.part_id OR k.factor <> 1),
+                  'ADR 0027 decision 5: the published set is every non-trivial demand key, the demo''s supersession among them');
+
 SELECT pg_temp.ok(fleet.planned_kit_share(true, 3, 0, 2) = 2 AND fleet.planned_kit_share(true, 1, 0, 2) = 1
                   AND fleet.planned_kit_share(false, 2, 0, 2) = 0 AND fleet.planned_kit_share(true, 2, 0, NULL) = 0
                   AND fleet.planned_kit_share(true, 3, 1, 2) = 1 AND fleet.planned_kit_share(true, 3, 3, 2) = 0,

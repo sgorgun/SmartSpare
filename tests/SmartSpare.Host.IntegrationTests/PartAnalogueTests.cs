@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Npgsql;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Inventory;
+using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Host.IntegrationTests.Support;
 
 namespace SmartSpare.Host.IntegrationTests;
@@ -148,6 +149,31 @@ public sealed class PartAnalogueTests(IdentityDatabaseFixture database) : IAsync
             """,
             ("a", a), ("b", b), ("c", c));
         pooled.ShouldBe(10.0m, "summing over the demand key neither doubles nor loses demand");
+
+        // Forecasting pools from its own copy (PR 8c2a): published by inventory.demand-publish, a part without a row maps to itself.
+        (await JobRunner.RunAsync(_host.Services, "inventory.demand-publish", Ct)).ShouldBe(JobRunner.Succeeded);
+        const string FromCopy =
+            """
+            WITH demand (part_id, qty) AS (VALUES (@a, 5.0), (@b, 3.0), (@c, 2.0))
+            SELECT string_agg(format('%s:%s', g.group_id, g.qty), ',' ORDER BY g.group_id)
+            FROM (SELECT coalesce(k.group_id, d.part_id) AS group_id, sum(d.qty * coalesce(k.factor, 1))::numeric(12,1) AS qty
+                  FROM demand d LEFT JOIN forecast.demand_key_copy k ON k.part_id = d.part_id
+                  GROUP BY 1) g
+            """;
+        var group = Math.Min(a, b);
+        var expected = group < c ? $"{group}:3.0,{c}:7.0" : $"{c}:7.0,{group}:3.0";
+        string? copied = null;
+        for (var attempt = 0; attempt < 60 && copied != expected; attempt++)
+        {
+            if (attempt > 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+            }
+
+            copied = await database.ScalarAsync<string>(FromCopy, ("a", a), ("b", b), ("c", c));
+        }
+
+        copied.ShouldBe(expected, "from the copy: C's series gets A's 5 and C's 2, the group of A and B keeps B's 3, and the total stays 10");
     }
 
     [Fact]

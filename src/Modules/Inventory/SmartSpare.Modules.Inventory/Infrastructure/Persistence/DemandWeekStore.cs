@@ -9,6 +9,9 @@ internal sealed record ClaimedDemandWeek(short WarehouseId, DateOnly WeekStart, 
 /// <summary>One part's demand in a claimed week, as <c>inventory.demand_week_lines</c> returns it.</summary>
 internal sealed record DemandWeekRow(long PartId, decimal SaleQty, decimal RepairQty, decimal PlannedKitQty);
 
+/// <summary>One non-trivial demand key, as <c>inventory.demand_keys</c> returns it.</summary>
+internal sealed record PartDemandKeyRow(long PartId, long CurrentPartId, long GroupId, decimal Factor);
+
 /// <summary>
 /// The SQL behind Forecasting's demand copy (PR 8c1, ADR 0034 decision 1 and its amendment): recording planned-kit shares,
 /// claiming dirty hub x weeks and reading their state. Runs in the caller's transaction.
@@ -32,6 +35,16 @@ internal sealed class DemandWeekStore(InventoryDbContext db)
         await db.Database.SqlQueryRaw<ClaimedDemandWeek>(
                 "SELECT warehouse_id, week_start, revision FROM inventory.claim_demand_weeks(@limit)",
                 new NpgsqlParameter<int>("limit", limit))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary><c>inventory.claim_demand_keys</c>: the next revision of the demand keys if they changed, otherwise null.</summary>
+    public async Task<long?> ClaimDemandKeysAsync(CancellationToken cancellationToken) =>
+        (await db.Database.SqlQueryRaw<long?>("SELECT inventory.claim_demand_keys() AS \"Value\"")
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).Single();
+
+    /// <summary><c>inventory.demand_keys</c>: the non-trivial demand keys of the catalogue, in part order.</summary>
+    public async Task<IReadOnlyList<PartDemandKeyRow>> DemandKeysAsync(CancellationToken cancellationToken) =>
+        await db.Database.SqlQueryRaw<PartDemandKeyRow>("SELECT part_id, current_part_id, group_id, factor FROM inventory.demand_keys()")
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <summary><c>inventory.demand_week_lines</c>: the week's demand per part, in part order.</summary>

@@ -17,7 +17,7 @@ public sealed class EventContractTests
     private static readonly Guid Planner = Guid.Parse("6f1c2a9e-3b7d-4c11-9a52-0d8e4b7f3a21");
 
     public static TheoryData<string> EventTypes =>
-        [nameof(TransferApproved), nameof(TransferCancelled), nameof(TransferRejected), nameof(PartCatalogChanged), nameof(ServiceKitReserved), nameof(ServiceKitReservationExpired), nameof(DemandWeekChanged)];
+        [nameof(TransferApproved), nameof(TransferCancelled), nameof(TransferRejected), nameof(PartCatalogChanged), nameof(ServiceKitReserved), nameof(ServiceKitReservationExpired), nameof(DemandWeekChanged), nameof(PartDemandKeysChanged)];
 
     [Fact]
     public void TransferApproved_round_trips_through_the_outbox_with_a_stable_shape()
@@ -69,7 +69,7 @@ public sealed class EventContractTests
 
         received.ShouldBeOfType<PartCatalogChanged>().Parts.ShouldHaveSingleItem().ShouldBe(sent.Parts[0]);
         PropertyNames(json.GetProperty("parts")[0]).ShouldBe(
-            ["partId", "brandCode", "oemPartNumber", "description", "unitOfMeasure", "isActive"], ignoreOrder: true);
+            ["partId", "brandCode", "oemPartNumber", "description", "unitOfMeasure", "isActive", "brandId"], ignoreOrder: true);
         PartCatalogChanged.MaxParts.ShouldBe(500, "40 messages for a 20,000-part import (ADR 0017 §5)");
     }
 
@@ -130,6 +130,42 @@ public sealed class EventContractTests
         (changed.WarehouseId, changed.WeekStart, changed.Revision).ShouldBe(((short)3, new DateOnly(2026, 11, 30), 7L));
         changed.Lines.ShouldBe([new DemandWeekLine(1042, 4, 1, 2), new DemandWeekLine(1043, 0, 1, 0)]);
         DemandWeekEvents.Event(week, []).Lines.ShouldBeEmpty("a week whose demand was all flagged exceptional is cleared in the copy");
+    }
+
+    [Fact]
+    public void PartDemandKeysChanged_round_trips_with_its_revision_and_the_whole_set()
+    {
+        var sent = new PartDemandKeysChanged(12, [new PartDemandKey(1042, 1044, 1044, 2), new PartDemandKey(1043, 1043, 1042, 1)]) { OccurredAt = At };
+
+        var (received, json) = RoundTrip(sent);
+
+        var keys = received.ShouldBeOfType<PartDemandKeysChanged>();
+        keys.Revision.ShouldBe(12);
+        keys.Keys.ShouldBe(sent.Keys);
+        PropertyNames(json).ShouldBe(["id", "occurredAt", "revision", "keys"], ignoreOrder: true);
+        PropertyNames(json.GetProperty("keys")[0]).ShouldBe(["partId", "currentPartId", "groupId", "factor"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void The_claimed_demand_keys_become_one_event_in_part_order_and_no_links_clear_the_copy()
+    {
+        var changed = DemandWeekEvents.Keys(5, [new PartDemandKeyRow(1043, 1043, 1042, 1), new PartDemandKeyRow(1042, 1044, 1044, 0.5m)]);
+
+        changed.Revision.ShouldBe(5);
+        changed.Keys.ShouldBe([new PartDemandKey(1042, 1044, 1044, 0.5m), new PartDemandKey(1043, 1043, 1042, 1)]);
+        DemandWeekEvents.Keys(6, []).Keys.ShouldBeEmpty("removing the last link publishes an empty set, which clears the copy");
+    }
+
+    [Fact]
+    public void A_part_snapshot_carries_its_brand_id_and_an_older_message_reads_without_it()
+    {
+        var sent = new PartCatalogChanged([new PartSnapshot(1042, "JD", "RE504836", "Oil filter", "PCS", true, 3)]) { OccurredAt = At };
+        var message = IntegrationEventSerializer.ToOutboxMessage(sent);
+        var older = message.Payload.Replace(",\"brandId\":3", string.Empty, StringComparison.Ordinal);
+        older.ShouldNotContain("brandId");
+
+        IntegrationEventSerializer.Deserialize(message.Type, message.Payload).ShouldBeOfType<PartCatalogChanged>().Parts[0].BrandId.ShouldBe((short)3);
+        IntegrationEventSerializer.Deserialize(message.Type, older).ShouldBeOfType<PartCatalogChanged>().Parts[0].BrandId.ShouldBeNull();
     }
 
     [Theory]

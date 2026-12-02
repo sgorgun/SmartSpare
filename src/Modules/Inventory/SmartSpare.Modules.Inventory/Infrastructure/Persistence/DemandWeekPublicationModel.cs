@@ -35,6 +35,41 @@ internal sealed class ServiceLinePlan
     public DateTimeOffset RecordedAt { get; set; }
 }
 
+/// <summary>
+/// The publication state of the catalogue's demand keys (PR 8c2a, ADR 0034 decision 1): one row, marked dirty by the
+/// statement trigger on <c>catalog.part_analogue</c>; <c>inventory.demand-publish</c> publishes the whole non-trivial set as
+/// <c>PartDemandKeysChanged</c> with the next revision. Written only by that trigger and <c>inventory.claim_demand_keys</c>.
+/// </summary>
+internal sealed class DemandKeyPublication
+{
+    public short Id { get; set; }
+
+    public long Revision { get; set; }
+
+    public DateTimeOffset? DirtySince { get; set; }
+
+    public DateTimeOffset? PublishedAt { get; set; }
+}
+
+/// <summary><c>inventory.demand_key_publication</c>; trigger, functions and grants in <c>db/sql/inventory/0040_demand_key_publication.sql</c>.</summary>
+internal sealed class DemandKeyPublicationConfiguration : IEntityTypeConfiguration<DemandKeyPublication>
+{
+    public void Configure(EntityTypeBuilder<DemandKeyPublication> builder)
+    {
+        builder.ToTable("demand_key_publication", "inventory", t =>
+        {
+            t.HasComment("Publication state of the catalogue's demand keys (ADR 0034): one row, dirty since an analogue link changed; published as PartDemandKeysChanged with the next revision by inventory.demand-publish.");
+            t.HasCheckConstraint("ck_demand_key_publication_single", "(id = 1)");
+            t.HasCheckConstraint("ck_demand_key_publication_revision", "(revision >= 0)");
+        });
+        builder.HasKey(x => x.Id).HasName("pk_demand_key_publication");
+        builder.Property(x => x.Id).HasColumnName("id").HasColumnOrder(0).HasColumnType("smallint").ValueGeneratedNever().HasComment("Always 1: the catalogue has one set of demand keys.");
+        builder.Property(x => x.Revision).HasColumnName("revision").HasColumnOrder(1).HasColumnType("bigint").HasDefaultValue(0L).HasComment("Revision of the last published set; the copy applies only a newer one.");
+        builder.Property(x => x.DirtySince).HasColumnName("dirty_since").HasColumnOrder(2).HasColumnType("timestamp with time zone").HasComment("Since when the keys have changes not yet published; NULL = published.");
+        builder.Property(x => x.PublishedAt).HasColumnName("published_at").HasColumnOrder(3).HasColumnType("timestamp with time zone").HasComment("Time of the last publication.");
+    }
+}
+
 /// <summary><c>inventory.demand_week_publication</c>; triggers, functions and grants in <c>db/sql/inventory/0039_demand_week_publication.sql</c>.</summary>
 internal sealed class DemandWeekPublicationConfiguration : IEntityTypeConfiguration<DemandWeekPublication>
 {

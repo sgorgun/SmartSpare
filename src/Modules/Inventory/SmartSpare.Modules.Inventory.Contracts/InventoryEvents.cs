@@ -43,8 +43,12 @@ public sealed record TransferRejected(
     string ErrorCode,
     string Message) : IntegrationEvent;
 
-/// <summary>A catalogue part as other modules copy it (<c>fleet.part_snapshot</c>, <c>procurement.part_snapshot</c>).</summary>
-public sealed record PartSnapshot(long PartId, string BrandCode, string OemPartNumber, string Description, string UnitOfMeasure, bool IsActive);
+/// <summary>
+/// A catalogue part as other modules copy it (<c>fleet.part_snapshot</c>, <c>procurement.part_snapshot</c>,
+/// <c>forecast.part_snapshot</c>). <see cref="BrandId"/> is additive (PR 8c2a, ADR 0034): Forecasting's brand scope needs the
+/// id; an older message reads as null.
+/// </summary>
+public sealed record PartSnapshot(long PartId, string BrandCode, string OemPartNumber, string Description, string UnitOfMeasure, bool IsActive, short? BrandId = null);
 
 /// <summary>
 /// Parts of the catalogue were added or changed (MODULE_MAPPING 2.3, 3.5, X22), in chunks of at most
@@ -151,3 +155,17 @@ public sealed record DemandWeekLine(long PartId, decimal SaleQty, decimal Repair
 /// reordered events never undo newer state. No lines = the week has no demand (left).
 /// </summary>
 public sealed record DemandWeekChanged(short WarehouseId, DateOnly WeekStart, long Revision, IReadOnlyList<DemandWeekLine> Lines) : IntegrationEvent;
+
+/// <summary>
+/// A part whose demand belongs to another series (ADR 0027 decision 5): resolved to <see cref="CurrentPartId"/>, the end of
+/// its supersession chain, scaled by <see cref="Factor"/>, and pooled in the interchangeability group <see cref="GroupId"/>.
+/// </summary>
+public sealed record PartDemandKey(long PartId, long CurrentPartId, long GroupId, decimal Factor);
+
+/// <summary>
+/// The demand keys of the catalogue changed (PR 8c2a, ADR 0034 decision 1, STAGE_8_PLAN 2.1, MODULE_MAPPING X21): the whole
+/// non-trivial set of <c>catalog.v_part_demand_key</c> (a part without a row maps to itself), with the next
+/// <see cref="Revision"/>; Forecasting replaces its <c>forecast.demand_key_copy</c> only with a newer revision. Published by
+/// <c>inventory.demand-publish</c> after an analogue link changed.
+/// </summary>
+public sealed record PartDemandKeysChanged(long Revision, IReadOnlyList<PartDemandKey> Keys) : IntegrationEvent;

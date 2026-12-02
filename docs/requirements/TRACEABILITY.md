@@ -15,7 +15,7 @@ Every requirement of [REQUIREMENTS.md](REQUIREMENTS.md) → the code that implem
 
 A row is updated in the same PR that moves or renames what it names.
 
-Database rules are also covered by the whole SQL suite (`db/tests`, run by `tools/verify_database.sh`, 336 assertions) and the concurrency test; the rows name the assertions closest to each requirement.
+Database rules are also covered by the whole SQL suite (`db/tests`, run by `tools/verify_database.sh`, 344 assertions) and the concurrency test; the rows name the assertions closest to each requirement.
 
 ## Summary
 
