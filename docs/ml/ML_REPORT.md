@@ -9,7 +9,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 1. Task | written (8e) |
 | 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
 | 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December) |
-| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a) written; the hyperparameter search follows in 8f2b |
+| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1) written; feature importance follows in 8f2b2 |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
@@ -178,8 +178,46 @@ before it and lets it compete with the eight baselines on the same origins; each
 short series its class's best. One model is then trained on all 104 weeks and registered once per demand class with the
 class's validation and test figures, and `promote_model` makes it active in a class only if its validation RMSSE beats the
 best of the BA's five benchmarks by at least 10 %. The full run on the 2,000-SKU demo data is its own CI job
-(`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7 and the ablation. The hyperparameter search
-follows *in 8f2b*.
+(`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7 and the ablation.
+
+**Hyperparameter search** (15.1; `HyperparameterSearch`, `ModelTuner`; job `forecasting.tune`, CI job "Hyperparameter search
+at 2,000 SKUs"). A seeded random search of 24 trials: trial 0 is ADR 0034's starting set (300 trees, 31 leaves, 20 examples per
+leaf, learning rate 0.05, Tweedie power 1.5); the others are drawn from trees 100–600, leaves 8–64, examples per leaf 5–50,
+learning rate 0.02–0.2 on a log scale and Tweedie power 1.1–1.9. Each trial is backtested on the **validation origins 1–6
+only** with every feature group, and scored by the series-weighted validation RMSSE over all 7,216 series; the lowest wins, ties
+to fewer trees. Random search rather than AutoML: a fixed, reproducible budget, no extra package, every trial visible. The search
+of 2 December 2026 (29 minutes on four cores; trials in parallel, each training single-threaded and seeded):
+
+| Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Validation RMSSE |
+|---:|---:|---:|---:|---:|---:|---:|
+| **1 (chosen)** | 150 | 24 | 47 | 0.197 | 1.83 | **0.6495** |
+| 18 | 250 | 12 | 40 | 0.167 | 1.76 | 0.6558 |
+| 4 | 250 | 37 | 10 | 0.067 | 1.73 | 0.6579 |
+| 21 | 500 | 64 | 40 | 0.066 | 1.86 | 0.6602 |
+| 14 | 500 | 19 | 33 | 0.054 | 1.55 | 0.6653 |
+| 0 (ADR 0034) | 300 | 31 | 20 | 0.050 | 1.50 | 0.6669 |
+| … 18 more | | | | | | 0.6682–0.7479 |
+
+The chosen set is 2.6 % better than trial 0 on validation. The four best trials share a Tweedie power of 1.73–1.86 and larger
+minimum leaves: a heavier-tailed, zero-inflated loss and smoother leaves suit intermittent demand; very slow learning rates
+(below 0.03) did worst. The full table is the CI artefact `trials.csv`.
+
+**Learning curve** of the chosen set (tree count varied, the rest fixed; validation RMSSE over origins 1–6, RMSE in units on
+origin 6's training and forecast rows):
+
+| Trees | Validation RMSSE | Training RMSE | Validation RMSE |
+|---:|---:|---:|---:|
+| 25 | 0.6689 | 4.540 | 4.571 |
+| 50 | 0.6618 | 4.520 | 4.565 |
+| 100 | 0.6549 | 4.509 | 4.570 |
+| 200 | 0.6455 | 4.466 | 4.574 |
+| 400 | 0.6424 | 4.365 | 4.595 |
+| 600 | 0.6400 | 4.286 | 4.634 |
+
+The training error keeps falling with more trees while the validation RMSE in units rises from about 100 trees: the model starts
+to fit the training weeks more closely than they repeat. The scaled validation RMSSE still improves slowly, because it weights
+the many small series more than the large ones in units. The chosen trial is kept as the rule fixed before the search says; the
+curve is not used to pick a tree count afterwards, which would be a second, unplanned choice on the same validation origins.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.

@@ -16,9 +16,10 @@ internal sealed record FastTreeSettings(int Trees, int Leaves, int MinExamplesPe
 
     /// <summary>
     /// The set the training job uses: the chosen trial of the search at 2,000 SKUs (ML_REPORT.md section 4, the CI job
-    /// "Hyperparameter search at 2,000 SKUs"), which reports when the code no longer matches its choice.
+    /// "Hyperparameter search at 2,000 SKUs", which reports when the code no longer matches its choice). Trial 1 of the search
+    /// of 2 December 2026 (PR 8f2b1): validation RMSSE 0.6495 against 0.6669 for trial 0, ADR 0034's <see cref="Default"/>.
     /// </summary>
-    public static FastTreeSettings Chosen { get; } = Default;
+    public static FastTreeSettings Chosen { get; } = new(150, 24, 47, 0.197, 1.83, 2026);
 
     /// <summary>The feature groups the model uses (STAGE_8_PLAN 15.15); all of them unless an ablation switches one off.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FeatureGroups>))]
