@@ -9,7 +9,7 @@ using SmartSpare.Infrastructure.Jobs;
 namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
-/// Exceptional demand end to end (US08, #104, PR 8d): a part with 20 ordinary demand lines and one of 100 at KLP; the planner
+/// Exceptional demand end to end (US08, #104, PR 8d): a part with 20 ordinary counter sales and one of 100 at KLP; the planner
 /// sees the outlier as a candidate, flags it with a reason, and Forecasting's demand copy leaves it out; unflagged, it counts
 /// again. A service engineer may not flag. Single host and PostgreSQL 17.
 /// </summary>
@@ -45,10 +45,12 @@ public sealed class ExceptionalDemandApiTests(IdentityDatabaseFixture database) 
             """
             INSERT INTO inventory.warehouse_part (warehouse_id, part_id, safety_stock_qty) VALUES (@warehouse, @part, 0);
             INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note)
-            SELECT now() - make_interval(weeks => g), @warehouse, @part, 'HISTORICAL_DEMAND', CASE WHEN g = 1 THEN 100 ELSE 1 END, 5, 'Test demand'
+            VALUES (now() - interval '30 weeks', @warehouse, @part, 'OPENING_BALANCE', 200, 5, 'Test stock');
+            INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, external_doc_ref)
+            SELECT now() - make_interval(weeks => g), @warehouse, @part, 'ISSUE_SALE', CASE WHEN g = 1 THEN 100 ELSE 1 END, 5, 'POS-' || @tag || '-' || g
             FROM generate_series(1, 21) g ORDER BY g;
             """,
-            ("warehouse", _klp), ("part", _part));
+            ("warehouse", _klp), ("part", _part), ("tag", _tag));
     }
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
