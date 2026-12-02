@@ -112,7 +112,9 @@ with none of them (8f1b's set), and its validation RMSSE per class is compared (
 section 7). A group that is off enters as a constant, which no tree splits on.
 
 **The combination** TSB + model (the mean of the two forecasts per period) is one more candidate method: it competes per series
-on validation like every other method and has its own row in the per-class tables. Combining a statistical and a learned
+on validation like every other method and has its own row in the per-class tables. **How much of the forecast the model
+serves** is therefore measured by the share of series whose chosen method uses it (the model alone or the mean), per class and
+in total, on validation (`MethodChoices`; CI summary, `GET /api/v1/forecasting/models`, the model-comparison screen). Combining a statistical and a learned
 forecast is a standard way to reduce the variance of either. It does not change promotion: `promote_model` decides on the model
 alone against the BA's five benchmarks, with the gate fixed before any result.
 
@@ -148,6 +150,18 @@ with zero periods can be averaged (Hyndman & Koehler 2006; M5):
 - **MASE**: mean |y − ŷ| / mean |yₜ − yₜ₋₁|;
 - **scaled bias**: mean (ŷ − y) / mean |yₜ − yₜ₋₁|, positive when over-forecasting (which ties up stock), negative when
   under-forecasting (which risks stock-outs).
+
+**Why bias is reported next to RMSSE.** RMSSE rewards a forecast that is close on average over the horizon; it does not say in
+which direction the misses go. For inventory the direction matters more than the size: the reorder point and the
+recommendations are built on the forecast, so a method that under-forecasts systematically keeps a hub permanently short
+(stock-outs, lost or delayed repairs during the season), and one that over-forecasts systematically keeps it permanently
+overstocked (tied-up capital, ageing stock). Safety stock covers random error, not a systematic one. Two methods with similar
+RMSSE can therefore differ a lot in what they do to stock, and the per-class tables show RMSSE and bias side by side (CI
+backtest summary, the model-comparison screen of 15.5). The zero forecast is the extreme: low RMSSE on very sparse series, but a
+bias of −1 scale unit, which is a stock-out policy.
+
+**Small samples.** The erratic (18 series) and smooth (28 series) classes of the demo data are small: their figures are
+indicative only and are cited with that caveat wherever they appear (a class under 30 series is marked in every table).
 
 A series whose history is constant has no scale and gets no score; it is counted, never dropped silently. **MAPE is never used**:
 it is undefined on zero periods, which are three quarters of the data. Code: `Accuracy`; tests: `EvaluationTests`.

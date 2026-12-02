@@ -780,3 +780,19 @@ figures honest from here on:
 
 Effort: 8f2 grows by about 0.75 (category, calendar, pooled analogue demand, combination) and 8g1b by 0.25 (installed base):
 **about 24.5 PR-days** in all.
+
+### 15.16 The evidence for the combination (product owner, 2 December 2026)
+
+8f2a accepted. The TSB + model mean is best or tied on validation in three classes and has the lowest bias in all four, so the
+model already serves forecasts through the combination, chosen per series. The evidence for that framing is collected now, on
+validation only (PR 8f2a2):
+1. **The ML share**: the share of series whose chosen method uses the model (alone or in the mean), per class and in total
+   (`MethodChoices`).
+2. **Bias next to RMSSE** per class and method; ML_REPORT.md section 5 explains why systematic bias matters for inventory
+   (permanent over- or understock).
+3. **The small-sample caveat** for erratic (18 series) and smooth (28): every table marks a class under 30 series.
+
+They are shown in the CI backtest summary and returned by the models API (`MlShare`, `SmallSample`, `MethodChoices`) for the
+model-comparison screen of 15.5 (8j, #337). Then 8f2b; installed base follows in 8g1b. The thesis framing is decided after both;
+the rules of 15.15 do not change. Effort: 0.25 (8f2a2): **about 24.75 PR-days** in all.
+
