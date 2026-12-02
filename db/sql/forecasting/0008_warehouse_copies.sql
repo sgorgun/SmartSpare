@@ -60,11 +60,13 @@ END $$;
 COMMENT ON FUNCTION forecast.apply_routes(timestamptz, smallint, smallint[], numeric[], numeric[], numeric[]) IS
     'Replaces the routes of one warehouse from a WarehouseCatalogChanged that states them, if newer than the routes copied; the only write path of forecast.route_copy.';
 
--- The primary supplier with its order terms (PR 8c2b); replaces the version of forecasting/0005.
+-- The primary supplier with its order terms (PR 8c2b); replaces the version of forecasting/0005. The terms default to
+-- NULL, so a call with the four original arguments (an older caller) still works and states no terms.
 DROP FUNCTION forecast.apply_primary_suppliers(timestamptz, bigint[], integer[], smallint[]);
 CREATE FUNCTION forecast.apply_primary_suppliers(
     p_occurred_at timestamptz, p_parts bigint[], p_suppliers integer[], p_lead_times smallint[],
-    p_moq numeric[], p_pack_size numeric[], p_unit_price numeric[], p_currency text[]) RETURNS integer
+    p_moq numeric[] DEFAULT NULL, p_pack_size numeric[] DEFAULT NULL, p_unit_price numeric[] DEFAULT NULL,
+    p_currency text[] DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     v_rows integer;
@@ -72,7 +74,11 @@ BEGIN
     INSERT INTO forecast.primary_supplier_copy AS c (part_id, supplier_id, lead_time_days, moq, pack_size, unit_price, currency_code,
                                                      source_occurred_at, updated_at)
     SELECT x.part_id, x.supplier_id, x.lead_time_days, x.moq, x.pack_size, x.unit_price, x.currency_code, p_occurred_at, now()
-    FROM unnest(p_parts, p_suppliers, p_lead_times, p_moq, p_pack_size, p_unit_price, p_currency)
+    FROM unnest(p_parts, p_suppliers, p_lead_times,
+                coalesce(p_moq, array_fill(NULL::numeric, ARRAY[cardinality(p_parts)])),
+                coalesce(p_pack_size, array_fill(NULL::numeric, ARRAY[cardinality(p_parts)])),
+                coalesce(p_unit_price, array_fill(NULL::numeric, ARRAY[cardinality(p_parts)])),
+                coalesce(p_currency, array_fill(NULL::text, ARRAY[cardinality(p_parts)])))
          AS x (part_id, supplier_id, lead_time_days, moq, pack_size, unit_price, currency_code)
     ORDER BY x.part_id
     ON CONFLICT (part_id) DO UPDATE
