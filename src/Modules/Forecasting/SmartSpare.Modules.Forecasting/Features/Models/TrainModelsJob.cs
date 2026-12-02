@@ -15,5 +15,20 @@ internal sealed class TrainModelsJob(ModelTrainer trainer) : IJob
 
     public string Name => JobName;
 
-    public Task RunAsync(CancellationToken cancellationToken) => trainer.TrainAsync(FastTreeSettings.Default, cancellationToken);
+    public Task RunAsync(CancellationToken cancellationToken) => trainer.TrainAsync(FastTreeSettings.Chosen, cancellationToken);
+}
+
+/// <summary>
+/// The hyperparameter search (STAGE_8_PLAN 15.1, PR 8f2b1): 24 seeded trials scored on the validation origins, the chosen set and
+/// its learning curve, all stored. Not scheduled: run on demand (<c>--job forecasting.tune</c>), and by the CI job that reports
+/// the search at 2,000 SKUs.
+/// </summary>
+internal sealed class TuneModelsJob(ModelTuner tuner) : IJob
+{
+    public const string JobName = "forecasting.tune";
+
+    public string Name => JobName;
+
+    public Task RunAsync(CancellationToken cancellationToken) =>
+        tuner.SearchAsync(Domain.Forecasting.HyperparameterSearch.DefaultTrials, FastTreeSettings.Default.Seed, cancellationToken);
 }

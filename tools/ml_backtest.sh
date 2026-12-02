@@ -13,6 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PARTS="${1:-2000}"
 NAME="ss-ml-backtest-$$"
 PORT="${PORT:-55437}"
+CATEGORY="${CATEGORY:-FullBacktest}"   # FullBacktest (training, backtest, ablation) or HyperparameterSearch (8f2b1)
 OUTPUT="${OUTPUT:-$ROOT/TestResults/ml-backtest}"
 PY="$(command -v python3 || command -v python)"
 
@@ -71,10 +72,10 @@ SELECT forecast.apply_demand_keys(1, coalesce(array_agg(part_id ORDER BY part_id
 FROM inventory.demand_keys();"
 psql_as smartspare_migrator -tA -c "SELECT 'demand copy: ' || count(*) || ' rows, ' || count(DISTINCT (warehouse_id, part_id)) || ' hub x part' FROM forecast.demand_week_copy"
 
-echo "== the backtest (FullBacktest test, default settings)"
+echo "== the $CATEGORY test"
 mkdir -p "$OUTPUT"
 FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
 FULL_BACKTEST_OUTPUT="$OUTPUT" \
-  dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "Category=FullBacktest" \
+  dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "Category=$CATEGORY" \
     --logger "console;verbosity=normal"
 echo "== results in $OUTPUT"
