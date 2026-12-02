@@ -212,3 +212,8 @@ STAGE_8_PLAN section 15 maps the criteria to PRs. It changes these decisions:
    last five candidates per class keep their artefact; older ones are deleted by the training job. This replaces Blob
    Storage for model files (decision 3, the plan's 3.2): one durable store fewer to secure, configure and back up in
    stage 10, and the same behaviour in the single host, the services topology and CI.
+4. **Pinned models** (owner, 2 December 2026). `ml_model_version` gains `is_pinned` with who and when. A pinned model's
+   artefact is never deleted by the retention rule. Pinning and unpinning need `Forecasting.Model.Manage` (the
+   model-management permission, introduced with the models endpoints in 8f1; also the permission to train on demand), in
+   the API and in the database, and are audited. The models behind the figures of `docs/ml/ML_REPORT.md` are pinned, and
+   the report lists their ids and model hashes, so every figure stays reproducible after later retraining.
