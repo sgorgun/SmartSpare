@@ -145,6 +145,13 @@ internal sealed class MlModelVersion
     public DateTimeOffset? RetiredAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Pinned models keep their artefact whatever the retention rule (ADR 0034 amendment 4).</summary>
+    public bool IsPinned { get; set; }
+
+    public Guid? PinnedBy { get; set; }
+
+    public DateTimeOffset? PinnedAt { get; set; }
 }
 
 /// <summary>Row of <c>forecast.recommendation</c>.</summary>

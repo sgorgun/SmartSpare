@@ -24,6 +24,7 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         var assembly = typeof(ForecastingModuleInstaller).Assembly;
         services.AddHandlersFromAssembly(assembly);
         services.AddScoped<Domain.LeadTimes.ILeadTimes, Infrastructure.Queries.LeadTimes>();
+        services.AddScoped<Infrastructure.Persistence.IModelStore, Infrastructure.Persistence.DatabaseModelStore>();
         ForecastingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), ForecastingDbContext.HistorySchema);
     }
 

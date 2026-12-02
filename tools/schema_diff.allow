@@ -1017,3 +1017,11 @@
 +^BEGIN IF length\(btrim\(coalesce\(p_reason, ''\)\)\) < 5 THEN RAISE EXCEPTION 'A reason of at least 5 characters is required to unflag demand'
 +^DELETE FROM inventory\.demand_exception WHERE movement_id = p_movement_id AND movement_occurred_at = p_occurred_at;$
 +^IF NOT FOUND THEN RAISE EXCEPTION 'Movement % is not flagged as exceptional demand'
+
+# PR 8f1a (ADR 0034 amendment 4): trained models in the database (forecast.ml_model_artifact) and the pinned flag on
+# forecast.ml_model_version, which therefore differs from the V016 table (Forecasting migration ModelArtifacts,
+# db/sql/forecasting/0009).
+-CREATE TABLE forecast\.ml_model_version \(
++\bforecast\.ml_model_artifact\b
++\b(is_pinned|pinned_by|pinned_at)\b
++\bfk_ml_model_artifact_version\b

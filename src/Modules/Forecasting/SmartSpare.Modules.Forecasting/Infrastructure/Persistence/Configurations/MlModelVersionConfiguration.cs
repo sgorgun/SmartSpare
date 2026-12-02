@@ -45,6 +45,9 @@ internal sealed class MlModelVersionConfiguration : IEntityTypeConfiguration<MlM
         builder.Property(x => x.PromotedAt).HasColumnName("promoted_at").HasColumnOrder(17).HasColumnType("timestamp with time zone").HasComment("Time of the promoted event.");
         builder.Property(x => x.RetiredAt).HasColumnName("retired_at").HasColumnOrder(18).HasColumnType("timestamp with time zone").HasComment("Time of the retired event.");
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnOrder(19).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time the record was created.");
+        builder.Property(x => x.IsPinned).HasColumnName("is_pinned").HasColumnOrder(20).HasColumnType("boolean").HasDefaultValue(false).HasComment("Pinned: the artefact is never deleted by the retention rule (ADR 0034 amendment 4); set with Forecasting.Model.Manage.");
+        builder.Property(x => x.PinnedBy).HasColumnName("pinned_by").HasColumnOrder(21).HasColumnType("uuid").HasComment("Who pinned the model; no cross-module FK.");
+        builder.Property(x => x.PinnedAt).HasColumnName("pinned_at").HasColumnOrder(22).HasColumnType("timestamp with time zone").HasComment("When the model was pinned.");
 
         builder.HasOne<RefDemandClass>().WithMany()
             .HasForeignKey(x => x.DemandClassCode)
