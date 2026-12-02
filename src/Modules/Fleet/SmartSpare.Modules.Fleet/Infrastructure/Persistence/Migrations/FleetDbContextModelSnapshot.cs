@@ -1011,6 +1011,14 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                         .HasDefaultValueSql("0")
                         .HasComment("Quantity already issued from stock (ISSUE_SERVICE).");
 
+                    b.Property<decimal>("QtyPlanned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("qty_planned")
+                        .HasColumnOrder(6)
+                        .HasDefaultValueSql("0")
+                        .HasComment("Part of the line the maintenance plan's kit prescribes, set at completion (ADR 0034 amendment); 0 for a repair or an added part.");
+
                     b.Property<decimal>("QtyRequired")
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("qty_required")
@@ -1045,6 +1053,8 @@ namespace SmartSpare.Modules.Fleet.Infrastructure.Persistence.Migrations
                             t.HasComment("Parts required by a service order (copied from the kit, editable for repairs).");
 
                             t.HasCheckConstraint("ck_service_order_line_issued", "((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required))");
+
+                            t.HasCheckConstraint("ck_service_order_line_planned", "(qty_planned >= (0)::numeric)");
 
                             t.HasCheckConstraint("ck_service_order_line_required", "(qty_required > (0)::numeric)");
 

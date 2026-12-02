@@ -199,6 +199,41 @@ public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyn
         copy[oil].ShouldBe((0m, 0m, 30m), "the plan's 30 l of oil are counted by the maintenance projection, not the series");
         copy[filter].ShouldBe((0m, 1m, 1m), "the kit's filter is planned, the repair order's filter is repair demand");
         copy[belt].ShouldBe((0m, 1m, 0m), "a belt added beyond the kit is repair demand");
+
+        // Fleet keeps the share on the line (fleet/0025 trigger), the same as the event carried.
+        foreach (var (part, share) in new[] { (oil, 30m), (filter, 1m), (belt, 0m) })
+        {
+            (await database.ScalarAsync<decimal>(
+                "SELECT qty_planned FROM fleet.service_order_line WHERE service_order_id = @o AND part_id = @p", ("o", planned), ("p", part)))
+                .ShouldBe(share);
+        }
+
+        // An order completed before PR 8c1 had no share in Inventory: its kit counted as repair demand (plan 12.1).
+        await database.ExecuteAsync(
+            "UPDATE inventory.service_line_plan SET planned_qty = 0 WHERE service_order_line_id IN (SELECT id FROM fleet.service_order_line WHERE service_order_id = @o)",
+            ("o", planned));
+        (await JobRunner.RunAsync(_host.Services, "inventory.demand-publish", Ct)).ShouldBe(JobRunner.Succeeded);
+        (await EventuallyCopyAsync([oil], c => c[oil] == (0m, 30m, 0m)))[oil].ShouldBe((0m, 30m, 0m));
+
+        // The backfill job states the share again; Inventory records it and the week is republished without the kit.
+        (await JobRunner.RunAsync(_host.Services, "fleet.planned-kit-publish", Ct)).ShouldBe(JobRunner.Succeeded);
+        await UntilAsync(async () => await database.ScalarAsync<decimal>(
+            "SELECT coalesce(sum(planned_qty), 0) FROM inventory.service_line_plan WHERE service_order_line_id IN (SELECT id FROM fleet.service_order_line WHERE service_order_id = @o)",
+            ("o", planned)) == 31, "Inventory records the stated shares");
+        (await JobRunner.RunAsync(_host.Services, "inventory.demand-publish", Ct)).ShouldBe(JobRunner.Succeeded);
+        var backfilled = await EventuallyCopyAsync([oil, filter, belt], c => c[oil] == (0m, 0m, 30m));
+        backfilled[oil].ShouldBe((0m, 0m, 30m), "after the backfill the plan's oil leaves the series again");
+        backfilled[filter].ShouldBe((0m, 1m, 1m));
+        backfilled[belt].ShouldBe((0m, 1m, 0m));
+    }
+
+    private static async Task UntilAsync(Func<Task<bool>> condition, string because)
+    {
+        for (var attempt = 0; !await condition(); attempt++)
+        {
+            attempt.ShouldBeLessThan(60, because);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        }
     }
 
     private async Task CompleteAsync(long order, decimal engineHours)
@@ -213,7 +248,8 @@ public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyn
     }
 
     /// <summary>Sale, repair and planned kit per part in Forecasting's copy of this week at KLP, once all parts are there.</summary>
-    private async Task<IReadOnlyDictionary<long, (decimal Sale, decimal Repair, decimal Planned)>> EventuallyCopyAsync(long[] parts)
+    private async Task<IReadOnlyDictionary<long, (decimal Sale, decimal Repair, decimal Planned)>> EventuallyCopyAsync(
+        long[] parts, Func<IReadOnlyDictionary<long, (decimal Sale, decimal Repair, decimal Planned)>, bool>? until = null)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -235,7 +271,7 @@ public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyn
                 }
             }
 
-            if (rows.Count == parts.Length || attempt >= 60)
+            if ((rows.Count == parts.Length && (until is null || until(rows))) || attempt >= 60)
             {
                 rows.Count.ShouldBe(parts.Length, "every issued part reaches Forecasting's demand copy within 30 s");
                 return rows;

@@ -40,6 +40,7 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         services.AddScoped<CustomerFunctions>();
         SmartSpare.Infrastructure.MasterData.CatalogCsvEndpoints.AddCatalogCsvRateLimit(services);
         services.AddJob<Features.HubReferences.HubReferencePublishJob>();
+        services.AddJob<Features.ServiceOrders.PlannedKitPublishJob>();
         FleetDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), FleetDbContext.HistorySchema);
     }
 

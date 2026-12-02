@@ -828,6 +828,10 @@ SELECT pg_temp.ok((SELECT sale_qty = 3 FROM forecast.demand_week_copy WHERE ware
 SELECT forecast.apply_demand_week(1::smallint, DATE '2020-01-06', 6, ARRAY[]::bigint[], ARRAY[]::numeric[], ARRAY[]::numeric[], ARRAY[]::numeric[]);
 SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM forecast.demand_week_copy WHERE warehouse_id = 1 AND week_start = DATE '2020-01-06'),
                   'ADR 0034: a newer week without demand clears that week in the copy');
+SELECT pg_temp.expect_denied($$UPDATE fleet.service_order_line SET qty_planned = 0 WHERE id = -1$$,
+                             'ADR 0034 amendment: the planned-kit share of a line is set only by the completion trigger and the backfill');
+SELECT pg_temp.expect_denied($$SELECT fleet.backfill_planned_kit()$$,
+                             'ADR 0034 amendment: the planned-kit backfill runs only as the owner (the migration, an operator''s repair)');
 
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');

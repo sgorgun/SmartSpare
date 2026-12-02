@@ -623,7 +623,9 @@ WHERE so.status = 'parts_reserved' AND m.vin <> 'LX901PNV2026'
 ORDER BY so.id LIMIT 10;
 
 -- Inventory issues the completed kits as its consumer of ServiceOrderCompleted does (STAGE_6_PLAN 5.4, PR 6h2), and Fleet
--- stores the issued quantities as its consumer of ServiceKitIssued does.
+-- stores the issued quantities as its consumer of ServiceKitIssued does. The planned-kit share of each line (set by Fleet's
+-- completion trigger) is recorded first, as the consumer does, so the demo's demand history keeps planned kits out of the
+-- statistical series (ADR 0034 amendment, STAGE_8_PLAN 14.3).
 DO $$
 DECLARE
     v_so record;
@@ -631,6 +633,9 @@ BEGIN
     FOR v_so IN SELECT so.id, so.warehouse_id FROM fleet.service_order so
                 WHERE so.status = 'completed' AND EXISTS (SELECT 1 FROM fleet.service_order_line l WHERE l.service_order_id = so.id AND l.qty_issued < l.qty_required)
                 ORDER BY so.id LOOP
+        PERFORM inventory.record_planned_kit(
+                    (SELECT array_agg(id ORDER BY id) FROM fleet.service_order_line WHERE service_order_id = v_so.id),
+                    (SELECT array_agg(qty_planned ORDER BY id) FROM fleet.service_order_line WHERE service_order_id = v_so.id));
         UPDATE fleet.service_order_line l SET qty_issued = k.issued_qty, qty_reserved = 0
         FROM inventory.issue_service_kit(
                  v_so.warehouse_id,
@@ -733,6 +738,9 @@ SELECT pg_temp.t001_short_repair(1, 2) AS short_order \gset
 SELECT pg_temp.t001_reserve_kit(:short_order);
 SELECT fleet.complete_service_order(:short_order, m.current_engine_hours)
 FROM fleet.service_order so JOIN fleet.machine m ON m.id = so.machine_id WHERE so.id = :short_order;
+SELECT inventory.record_planned_kit(
+           (SELECT array_agg(id ORDER BY id) FROM fleet.service_order_line WHERE service_order_id = :short_order),
+           (SELECT array_agg(qty_planned ORDER BY id) FROM fleet.service_order_line WHERE service_order_id = :short_order));
 UPDATE fleet.service_order_line l SET qty_issued = k.issued_qty, qty_reserved = 0
 FROM inventory.issue_service_kit(
          (SELECT warehouse_id FROM fleet.service_order WHERE id = :short_order),

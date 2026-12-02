@@ -494,4 +494,28 @@ SELECT pg_temp.ok((SELECT dirty_since IS NOT NULL AND revision = 1 FROM inventor
                    WHERE p.warehouse_id = d.wh AND p.week_start = d.wk),
                   'US08: flagging demand of a published week marks it dirty again, so the copy follows');
 
+-- PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share kept on Fleet's lines and its backfill.
+SELECT pg_temp.ok(fleet.planned_kit_share(true, 3, 0, 2) = 2 AND fleet.planned_kit_share(true, 1, 0, 2) = 1
+                  AND fleet.planned_kit_share(false, 2, 0, 2) = 0 AND fleet.planned_kit_share(true, 2, 0, NULL) = 0
+                  AND fleet.planned_kit_share(true, 3, 1, 2) = 1 AND fleet.planned_kit_share(true, 3, 3, 2) = 0,
+                  'ADR 0034 amendment: fleet.planned_kit_share follows PlannedKitShare (kit cap, repairs, added parts, issued counted as planned first)');
+CREATE TEMP TABLE t_pk AS
+SELECT l.id, l.qty_planned, o.maintenance_plan_id IS NOT NULL AS planned,
+       fleet.planned_kit_share(o.maintenance_plan_id IS NOT NULL, l.qty_required, 0, k.quantity) AS expected
+FROM fleet.service_order o
+JOIN fleet.service_order_line l ON l.service_order_id = o.id
+LEFT JOIN fleet.maintenance_plan_part k ON k.maintenance_plan_id = o.maintenance_plan_id AND k.part_id = l.part_id
+WHERE o.status = 'completed';
+SELECT pg_temp.ok(pg_temp.has_rows('t_pk') AND EXISTS (SELECT 1 FROM t_pk WHERE planned AND qty_planned > 0)
+                  AND EXISTS (SELECT 1 FROM t_pk WHERE NOT planned) AND NOT EXISTS (SELECT 1 FROM t_pk WHERE qty_planned <> expected),
+                  'ADR 0034 amendment: completing an order sets each line''s planned-kit share (the demo''s planned orders and its repair)');
+SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM t_pk p LEFT JOIN inventory.service_line_plan s ON s.service_order_line_id = p.id
+                              WHERE p.qty_planned > 0 AND s.planned_qty IS DISTINCT FROM p.qty_planned),
+                  'STAGE_8_PLAN 14.3: the demo history records every planned-kit share in Inventory, so planned kits stay out of the series');
+RESET ROLE;
+UPDATE fleet.service_order_line SET qty_planned = 0 WHERE id IN (SELECT id FROM t_pk WHERE qty_planned > 0);
+SELECT pg_temp.ok(fleet.backfill_planned_kit() = (SELECT count(*) FROM t_pk WHERE qty_planned > 0)
+                  AND NOT EXISTS (SELECT 1 FROM t_pk p JOIN fleet.service_order_line l ON l.id = p.id WHERE l.qty_planned <> p.expected),
+                  'STAGE_8_PLAN 12.1: the backfill restores the share of orders completed without one, with the live rule');
+
 ROLLBACK;

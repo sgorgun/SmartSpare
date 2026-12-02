@@ -56,7 +56,7 @@ public sealed class PlannedKitShareTests
     }
 
     [Fact]
-    public void A_message_written_before_the_field_existed_reads_as_no_planned_quantity()
+    public void A_message_written_before_the_field_existed_reads_as_an_unknown_planned_quantity()
     {
         var sent = new ServiceOrderCompleted(9001, "SO-2026-000412", 5, [new ServiceOrderKitLine(71, 1002, 30, 20)], Engineer, DateTimeOffset.UnixEpoch);
         var message = IntegrationEventSerializer.ToOutboxMessage(sent);
@@ -66,6 +66,18 @@ public sealed class PlannedKitShareTests
         var received = IntegrationEventSerializer.Deserialize(message.Type, older).ShouldBeOfType<ServiceOrderCompleted>();
 
         received.Lines.ShouldBe([new ServiceOrderKitLine(71, 1002, 30)]);
-        received.Lines[0].PlannedQuantity.ShouldBe(0);
+        received.Lines[0].PlannedQuantity.ShouldBeNull("unknown, not 0: Inventory records nothing and fleet.planned-kit-publish states the share");
+    }
+
+    [Fact]
+    public void The_backfill_event_carries_every_share_and_the_job_s_system_user()
+    {
+        var sent = new PlannedKitSharesStated([new PlannedKitShareLine(71, 20), new PlannedKitShareLine(72, 1)], Engineer);
+
+        var message = IntegrationEventSerializer.ToOutboxMessage(sent);
+        var received = IntegrationEventSerializer.Deserialize(message.Type, message.Payload).ShouldBeOfType<PlannedKitSharesStated>();
+
+        received.Lines.ShouldBe([new PlannedKitShareLine(71, 20), new PlannedKitShareLine(72, 1)]);
+        received.ActorId.ShouldBe(Engineer);
     }
 }
