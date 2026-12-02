@@ -69,7 +69,7 @@ public sealed class EventContractTests
 
         received.ShouldBeOfType<PartCatalogChanged>().Parts.ShouldHaveSingleItem().ShouldBe(sent.Parts[0]);
         PropertyNames(json.GetProperty("parts")[0]).ShouldBe(
-            ["partId", "brandCode", "oemPartNumber", "description", "unitOfMeasure", "isActive", "brandId"], ignoreOrder: true);
+            ["partId", "brandCode", "oemPartNumber", "description", "unitOfMeasure", "isActive", "brandId", "categoryCode"], ignoreOrder: true);
         PartCatalogChanged.MaxParts.ShouldBe(500, "40 messages for a 20,000-part import (ADR 0017 §5)");
     }
 
@@ -166,6 +166,18 @@ public sealed class EventContractTests
 
         IntegrationEventSerializer.Deserialize(message.Type, message.Payload).ShouldBeOfType<PartCatalogChanged>().Parts[0].BrandId.ShouldBe((short)3);
         IntegrationEventSerializer.Deserialize(message.Type, older).ShouldBeOfType<PartCatalogChanged>().Parts[0].BrandId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_part_snapshot_carries_its_category_and_an_older_message_reads_without_it()
+    {
+        var sent = new PartCatalogChanged([new PartSnapshot(1042, "JD", "RE504836", "Oil filter", "PCS", true, 3, "OIL_FILTER")]) { OccurredAt = At };
+        var message = IntegrationEventSerializer.ToOutboxMessage(sent);
+        var older = message.Payload.Replace(",\"categoryCode\":\"OIL_FILTER\"", string.Empty, StringComparison.Ordinal);
+        older.ShouldNotContain("categoryCode");
+
+        IntegrationEventSerializer.Deserialize(message.Type, message.Payload).ShouldBeOfType<PartCatalogChanged>().Parts[0].CategoryCode.ShouldBe("OIL_FILTER");
+        IntegrationEventSerializer.Deserialize(message.Type, older).ShouldBeOfType<PartCatalogChanged>().Parts[0].CategoryCode.ShouldBeNull();
     }
 
     [Theory]

@@ -848,6 +848,11 @@ SELECT forecast.apply_parts(now(), ARRAY[-7302]::bigint[], ARRAY[3]::smallint[],
 SELECT forecast.apply_parts(now() - interval '1 hour', ARRAY[-7302]::bigint[], ARRAY[NULL]::smallint[], ARRAY['JD'], ARRAY['O-1'], ARRAY['Old'], ARRAY['PCS'], ARRAY[false]);
 SELECT pg_temp.ok((SELECT oem_part_number = 'N-1' AND brand_id = 3 AND is_active FROM forecast.part_snapshot WHERE part_id = -7302),
                   'MODULE_MAPPING X17: an older PartCatalogChanged never overwrites a newer part in the copy');
+-- PR 8f2a (STAGE_8_PLAN 15.15): the category arrives with the part; a newer message without one keeps the copied category.
+SELECT forecast.apply_parts(now() + interval '1 hour', ARRAY[-7302]::bigint[], ARRAY[3]::smallint[], ARRAY['JD'], ARRAY['N-2'], ARRAY['New'], ARRAY['PCS'], ARRAY[true], ARRAY['AIR_FILTER']);
+SELECT forecast.apply_parts(now() + interval '2 hours', ARRAY[-7302]::bigint[], ARRAY[3]::smallint[], ARRAY['JD'], ARRAY['N-3'], ARRAY['New'], ARRAY['PCS'], ARRAY[true]);
+SELECT pg_temp.ok((SELECT oem_part_number = 'N-3' AND category_code = 'AIR_FILTER' FROM forecast.part_snapshot WHERE part_id = -7302),
+                  'STAGE_8_PLAN 15.15: the part copy keeps its category when a newer message carries none');
 
 -- PR 8c2b (ADR 0034 decision 1): Forecasting's warehouse and route copies, the supplier terms, and Inventory's route marks.
 SELECT pg_temp.expect_denied($$INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at) VALUES (-1, 'X', 'X', false, false, now())$$,

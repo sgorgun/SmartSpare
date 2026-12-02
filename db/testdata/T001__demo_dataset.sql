@@ -1143,10 +1143,11 @@ SELECT id, code, name, is_archived, 'epoch' FROM inventory.warehouse ORDER BY 1,
 -- Forecasting's copies (ADR 0034, PRs 8c2a and 8c2b), as if inventory.part-catalog-publish,
 -- inventory.warehouse-catalog-publish and procurement.lead-time-publish had run; dated at the epoch, so any real event is
 -- newer. The demand weeks and the demand keys need no fill: their triggers marked them, and inventory.demand-publish sends them.
-INSERT INTO forecast.part_snapshot (part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at)
-SELECT p.id, p.brand_id, b.code, p.oem_part_number, p.description, u.code, NOT p.is_archived, 'epoch'
+INSERT INTO forecast.part_snapshot (part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, category_code, source_occurred_at)
+SELECT p.id, p.brand_id, b.code, p.oem_part_number, p.description, u.code, NOT p.is_archived, c.code, 'epoch'
 FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id JOIN ref.unit_of_measure u ON u.id = p.uom_id
-ORDER BY 1, 2, 3, 4, 5, 6, 7 ON CONFLICT (part_id) DO NOTHING;
+LEFT JOIN ref.part_category c ON c.id = p.category_id
+ORDER BY 1, 2, 3, 4, 5, 6, 7, 8 ON CONFLICT (part_id) DO NOTHING;
 INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at, routes_occurred_at)
 SELECT id, code, name, is_central_hub, is_archived, 'epoch', 'epoch' FROM inventory.warehouse ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (warehouse_id) DO NOTHING;
 INSERT INTO forecast.route_copy (from_warehouse_id, to_warehouse_id, distance_km, transit_hours, transport_cost_eur)

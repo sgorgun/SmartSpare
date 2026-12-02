@@ -52,6 +52,8 @@ internal sealed class PartSnapshotCopy
     public DateTimeOffset SourceOccurredAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    public string? CategoryCode { get; set; }
 }
 
 /// <summary><c>forecast.demand_key_copy</c> (PR 8c2a), fed by Inventory's <c>PartDemandKeysChanged</c>; SQL in <c>db/sql/forecasting/0007_catalogue_copies.sql</c>.</summary>
@@ -107,6 +109,7 @@ internal sealed class PartSnapshotCopyConfiguration : IEntityTypeConfiguration<P
         builder.Property(x => x.IsActive).HasColumnName("is_active").HasColumnOrder(6).HasColumnType("boolean").HasComment("False for an archived part.");
         builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(7).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event the row came from; an older event is ignored.");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(8).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time the row was last applied.");
+        builder.Property(x => x.CategoryCode).HasColumnName("category_code").HasColumnOrder(9).HasColumnType("character varying(30)").HasComment("Part category code (a feature of the model, PR 8f2a); NULL until an event that carries it arrives.");
         builder.HasIndex(x => x.BrandId).HasDatabaseName("ix_part_snapshot_brand");
     }
 }

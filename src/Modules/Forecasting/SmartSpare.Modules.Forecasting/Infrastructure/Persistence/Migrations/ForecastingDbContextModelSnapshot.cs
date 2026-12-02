@@ -20,7 +20,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "forecast_method", new[] { "zero", "ma3", "ses", "croston", "sba", "fasttree", "naive", "snaive", "tsb" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "forecast_method", new[] { "zero", "ma3", "ses", "croston", "sba", "fasttree", "naive", "snaive", "tsb", "tsb_fasttree" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "model_status", new[] { "training", "candidate", "active", "retired", "rejected" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "recommendation_kind", new[] { "transfer", "purchase" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "recommendation_status", new[] { "open", "accepted", "overridden", "rejected", "expired" });
@@ -872,6 +872,12 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("brand_id")
                         .HasColumnOrder(1)
                         .HasComment("Inventory brand id; NULL until an event that carries it arrives.");
+
+                    b.Property<string>("CategoryCode")
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category_code")
+                        .HasColumnOrder(9)
+                        .HasComment("Part category code (a feature of the model, PR 8f2a); NULL until an event that carries it arrives.");
 
                     b.Property<string>("Description")
                         .IsRequired()
