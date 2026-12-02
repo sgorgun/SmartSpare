@@ -74,7 +74,8 @@ internal static class ModelEndpoints
             .WithName("GetModel")
             .WithSummary("Gets a model version with its backtest figures.")
             .WithDescription("The hyperparameters and seed, the training and test windows, the pin, every method's RMSSE, MASE and bias "
-                             + "in the version's class on validation and test, and how many series chose each method on validation." + Rules
+                             + "in the version's class on validation and test, how many series chose each method on validation, the "
+                             + "reproducibility record (commit, training-data hash, seed) and the permutation importance of each feature." + Rules
                              + " Permission Forecasting.Model.View.")
             .Produces<ModelVersionDetails>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -85,7 +86,9 @@ internal static class ModelEndpoints
                 """{"Trees":300,"Leaves":31,"MinExamplesPerLeaf":20,"LearningRate":0.05,"TweediePower":1.5,"Seed":2026}""",
                 new DateOnly(2024, 12, 2), new DateOnly(2026, 9, 6), new DateOnly(2026, 9, 7), new DateOnly(2026, 11, 29), null, null,
                 [new ModelBenchmark("tsb", "validation", 5152, 0.578m, 0.867m, -0.221m), new ModelBenchmark("tsb_fasttree", "validation", 5152, 0.596m, 1.022m, -0.022m)],
-                [new ModelMethodChoice("tsb", 2000, 150, 0.4000m, false), new ModelMethodChoice("tsb_fasttree", 800, 0, 0.1600m, true)]))
+                [new ModelMethodChoice("tsb", 2000, 150, 0.4000m, false), new ModelMethodChoice("tsb_fasttree", 800, 0, 0.1600m, true)],
+                new ModelReproducibility("1c7905715ac51ec91075a71303a1f24d2c7db14c", "5d41402abc4b2a76b9719d911017c592ae0f8e8c3f2a1b0c9d8e7f6a5b4c3d2e", 2026),
+                [new ModelFeatureImportance("Mean13", 1, 0.4120m, 0.0110m), new ModelFeatureImportance("PeerMean13", 2, 0.0950m, 0.0040m)]))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(ModelQueryHandler.NotFound));
 
         MapPin(v1, "pin", pinned: true, "Pins a model version.",

@@ -14,8 +14,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 /// <summary>The model version a training registered for one demand class, and whether <c>promote_model</c> made it active.</summary>
 internal sealed record ClassTraining(DemandClass Class, int ModelVersionId, int SeriesCount, double? ValidationRmsse, bool Promoted);
 
-/// <summary>What a training did: one version per demand class, the model's hash, the series and the time it took.</summary>
-internal sealed record TrainingOutcome(IReadOnlyList<ClassTraining> Classes, string ModelSha256, int SeriesCount, TimeSpan Duration);
+/// <summary>
+/// What a training did: one version per demand class, the model's hash, the series, the time it took, the training data's hash and
+/// the permutation importance per class.
+/// </summary>
+internal sealed record TrainingOutcome(
+    IReadOnlyList<ClassTraining> Classes, string ModelSha256, int SeriesCount, TimeSpan Duration, string DataSha256,
+    IReadOnlyDictionary<DemandClass, List<FeatureScore>> Importance);
+
+/// <summary>The reproducibility record stored with each version of a training (STAGE_8_PLAN 15.7).</summary>
+internal sealed record TrainingRecord(string? GitCommit, string DataSha256, int Seed);
 
 /// <summary>The model's validation RMSSE in one demand class with one set of feature groups (the ablation of STAGE_8_PLAN 15.15).</summary>
 internal sealed record AblationScore(FeatureGroups Features, DemandClass Class, int SeriesCount, double Rmsse, double Mase);
@@ -68,15 +76,24 @@ internal sealed partial class ModelTrainer(
         var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
         var contexts = Contexts(data, values, classes, window, calendar, settings.Features);
 
-        var predictions = BacktestPredictions(values, contexts, design.Origins, design, settings);
+        var keyRevision = await db.Set<DemandKeyRevision>().AsNoTracking().Select(r => r.Revision).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var dataSha256 = Reproducibility.DataHash(data, window, keyRevision);
+        var lastValidation = design.Origins[design.ValidationOrigins - 1];
+        var (predictions, validationModel) = BacktestPredictions(values, contexts, design.Origins, design, settings, keep: lastValidation);
         var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
             RollingOrigin.Run(v, design, Methods, extra: ModelForecasters(predictions, i, design)))).ToList();
         results = BacktestSummary.WithClassFallback(results, values, design, Methods);
         var scores = BacktestSummary.ByClass(results, Methods);
 
+        // Permutation importance on the validation rows of the last validation origin, per demand class (15.3).
+        var importanceRows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], lastValidation, design.Horizon, design.SeasonalPeriod)).ToList();
+        var importance = FeatureImportance.Compute(validationModel!, importanceRows,
+            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => classes[importanceRows[k].SeriesIndex], settings.Seed);
+
         var final = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, window.Weeks, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
+        var record = new TrainingRecord(Reproducibility.GitCommit, dataSha256, settings.Seed);
         var versions = await unitOfWork.ExecuteInTransactionAsync(
-            ct => StoreAsync(results, scores, final, window, design, ct), _ => true, cancellationToken).ConfigureAwait(false);
+            ct => StoreAsync(results, scores, importance, record, final, window, design, ct), _ => true, cancellationToken).ConfigureAwait(false);
 
         var outcome = new List<ClassTraining>();
         foreach (var (demandClass, versionId) in versions)
@@ -90,7 +107,7 @@ internal sealed partial class ModelTrainer(
         var duration = Stopwatch.GetElapsedTime(started);
         var promotedCount = outcome.Count(c => c.Promoted);
         LogOutputs(final.Sha256, outcome.Count, promotedCount, removed, duration.TotalSeconds);
-        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration);
+        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance);
     }
 
     /// <summary>
@@ -115,7 +132,7 @@ internal sealed partial class ModelTrainer(
         foreach (var features in sets)
         {
             var contexts = Contexts(data, values, classes, window, calendar, features);
-            var predictions = BacktestPredictions(values, contexts, validation.Origins, validation, settings with { Features = features });
+            var (predictions, _) = BacktestPredictions(values, contexts, validation.Origins, validation, settings with { Features = features });
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
                 RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)))).ToList();
             scores.AddRange(BacktestSummary.ByClass(results, model)
@@ -152,14 +169,24 @@ internal sealed partial class ModelTrainer(
                     ForecastMethods.Forecast(ForecastMethodKind.Tsb, history, horizon, design.SeasonalPeriod), predictions[(series, history.Count)]),
         };
 
-    /// <summary>The model's forecasts of every series at the given origins, keyed by (series, origin), from one model per origin.</summary>
-    private static Dictionary<(int Series, int Origin), double[]> BacktestPredictions(
-        IReadOnlyList<IReadOnlyList<double>> values, List<SeriesContext> contexts, IReadOnlyList<int> origins, BacktestDesign design, FastTreeSettings settings)
+    /// <summary>
+    /// The model's forecasts of every series at the given origins, keyed by (series, origin), from one model per origin; and the
+    /// model of origin <paramref name="keep"/>, if given (for the importance on the validation rows).
+    /// </summary>
+    private static (Dictionary<(int Series, int Origin), double[]> Predictions, byte[]? Kept) BacktestPredictions(
+        IReadOnlyList<IReadOnlyList<double>> values, List<SeriesContext> contexts, IReadOnlyList<int> origins, BacktestDesign design, FastTreeSettings settings,
+        int? keep = null)
     {
         var predictions = new Dictionary<(int, int), double[]>();
+        byte[]? kept = null;
         foreach (var origin in origins)
         {
             var model = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, origin, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
+            if (origin == keep)
+            {
+                kept = model.Content;
+            }
+
             var rows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], origin, design.Horizon, design.SeasonalPeriod)).ToList();
             var forecast = FastTreeModel.Predict(model.Content, rows);
             for (var i = 0; i < values.Count; i++)
@@ -168,12 +195,12 @@ internal sealed partial class ModelTrainer(
             }
         }
 
-        return predictions;
+        return (predictions, kept);
     }
 
     private async Task<List<(DemandClass Class, int VersionId)>> StoreAsync(
-        IReadOnlyList<SeriesResult> results, IReadOnlyList<MethodScore> scores, TrainedModel final, TrainingWindow window, BacktestDesign design,
-        CancellationToken cancellationToken)
+        IReadOnlyList<SeriesResult> results, IReadOnlyList<MethodScore> scores, Dictionary<DemandClass, List<FeatureScore>> importance,
+        TrainingRecord record, TrainedModel final, TrainingWindow window, BacktestDesign design, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
 
@@ -198,6 +225,9 @@ internal sealed partial class ModelTrainer(
                 HoldoutFrom = testFrom,
                 HoldoutTo = window.WeekStart(window.Weeks - 1).AddDays(6),
                 Hyperparameters = JsonSerializer.Serialize(final.Settings),
+                GitCommit = record.GitCommit,
+                DataSha256 = record.DataSha256,
+                Seed = record.Seed,
             };
             db.Add(version);
             versions.Add((demandClass, version));
@@ -224,6 +254,14 @@ internal sealed partial class ModelTrainer(
                 Mase = Round(s.Mase),
                 Bias = s.Bias is { } bias ? Round(bias) : null,
                 OriginSet = s.Set == OriginSet.Validation ? "validation" : "test",
+            }));
+            db.AddRange((importance.GetValueOrDefault(demandClass) ?? []).Select((f, k) => new FeatureImportanceRow
+            {
+                ModelVersionId = version.Id,
+                Feature = f.Feature,
+                Rank = k + 1,
+                RmseIncrease = Round(f.RmseIncrease),
+                RmseIncreaseStd = Round(f.RmseIncreaseStd),
             }));
             db.AddRange(results.Where(r => r.Class == demandClass && r.Backtest.Selected is not null).Select(r => new BacktestSeries
             {

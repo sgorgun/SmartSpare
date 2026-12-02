@@ -48,6 +48,9 @@ internal sealed class MlModelVersionConfiguration : IEntityTypeConfiguration<MlM
         builder.Property(x => x.IsPinned).HasColumnName("is_pinned").HasColumnOrder(20).HasColumnType("boolean").HasDefaultValue(false).HasComment("Pinned: the artefact is never deleted by the retention rule (ADR 0034 amendment 4); set with Forecasting.Model.Manage.");
         builder.Property(x => x.PinnedBy).HasColumnName("pinned_by").HasColumnOrder(21).HasColumnType("uuid").HasComment("Who pinned the model; no cross-module FK.");
         builder.Property(x => x.PinnedAt).HasColumnName("pinned_at").HasColumnOrder(22).HasColumnType("timestamp with time zone").HasComment("When the model was pinned.");
+        builder.Property(x => x.GitCommit).HasColumnName("git_commit").HasColumnOrder(23).HasColumnType("character varying(40)").HasComment("Commit the training code was built from (STAGE_8_PLAN 15.7); NULL when the build had no git history.");
+        builder.Property(x => x.DataSha256).HasColumnName("data_sha256").HasColumnType("character(64)").HasColumnOrder(24).HasComment("SHA-256 of the training snapshot: the ordered series, the window and the demand-key revision (15.7).");
+        builder.Property(x => x.Seed).HasColumnName("seed").HasColumnOrder(25).HasColumnType("integer").HasComment("Seed of the training (15.7); the same commit, data and seed give the same model hash.");
 
         builder.HasOne<RefDemandClass>().WithMany()
             .HasForeignKey(x => x.DemandClassCode)

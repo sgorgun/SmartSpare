@@ -53,8 +53,14 @@ internal sealed class ModelQueryHandler(ForecastingDbContext db)
         var methods = MethodChoices.Counts(choices).Where(c => c.Class is not null)
             .Select(c => new ModelMethodChoice(Name(ModelTrainer.ToStored(c.Method)), c.Series, c.ByClassFallback, Round(c.Share), MethodChoices.UsesModel(c.Method)))
             .ToList();
+        var importance = await db.Set<FeatureImportanceRow>().AsNoTracking().Where(f => f.ModelVersionId == version.Id).OrderBy(f => f.Rank)
+            .Select(f => new ModelFeatureImportance(f.Feature, f.Rank, f.RmseIncrease, f.RmseIncreaseStd))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var record = version.DataSha256 is null && version.GitCommit is null && version.Seed is null
+            ? null
+            : new ModelReproducibility(version.GitCommit, version.DataSha256?.Trim(), version.Seed);
         return new ModelVersionDetails(Summary(version, choices), version.Hyperparameters, version.TrainingFrom, version.TrainingTo,
-            version.HoldoutFrom, version.HoldoutTo, version.PinnedBy, version.PinnedAt, benchmarks, methods);
+            version.HoldoutFrom, version.HoldoutTo, version.PinnedBy, version.PinnedAt, benchmarks, methods, record, importance);
     }
 
     /// <summary>The methods the series of each version chose, by version.</summary>

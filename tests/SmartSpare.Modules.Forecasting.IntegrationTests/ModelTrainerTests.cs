@@ -103,6 +103,15 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
         details.Version.MlShare.ShouldNotBeNull().ShouldBe(details.MethodChoices.Where(c => c.UsesModel).Sum(c => c.Share), 0.001m);
         details.Version.SmallSample.ShouldBe(version.SeriesCount < 30);
         (await handler.Handle(new ListModelsQuery(), Ct)).Value.ShouldContain(v => v.Id == version.ModelVersionId && v.MlShare == details.Version.MlShare);
+
+        // STAGE_8_PLAN 15.7 and 15.3: the reproducibility record and the permutation importance of every feature.
+        second.DataSha256.ShouldBe(first.DataSha256, "the same copy is the same training snapshot");
+        details.Reproducibility.ShouldNotBeNull().DataSha256.ShouldBe(first.DataSha256);
+        details.Reproducibility.Seed.ShouldBe(Small.Seed);
+        details.Reproducibility.GitCommit.ShouldBe(Reproducibility.GitCommit);
+        details.FeatureImportance.ShouldNotBeNull().Count.ShouldBe(FeatureImportance.Features.Count);
+        details.FeatureImportance.Select(f => f.Rank).ShouldBe(Enumerable.Range(1, FeatureImportance.Features.Count));
+        details.FeatureImportance.Select(f => f.RmseIncrease).ShouldBeInOrder(SortDirection.Descending);
     }
 
     [Fact]

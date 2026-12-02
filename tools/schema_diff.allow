@@ -1055,3 +1055,8 @@
 # PR 8f2b1 (STAGE_8_PLAN 15.1): the hyperparameter search, its trials and the learning curve of the chosen set (Forecasting
 # migration HyperparameterSearch, db/sql/forecasting/0013).
 +\bforecast\.(hyperparameter_search|hyperparameter_trial|learning_curve)\b
+
+# PR 8f2b2 (STAGE_8_PLAN 15.3, 15.7): permutation feature importance per model version, and the reproducibility record on
+# ml_model_version (Forecasting migration FeatureImportance, db/sql/forecasting/0014).
++\bforecast\.feature_importance\b
++\bml_model_version\.(git_commit|data_sha256|seed)\b
