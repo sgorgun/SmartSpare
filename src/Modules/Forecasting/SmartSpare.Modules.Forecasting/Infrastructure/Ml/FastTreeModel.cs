@@ -1,0 +1,170 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using Microsoft.ML;
+using Microsoft.ML.Trainers.FastTree;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
+
+namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
+
+/// <summary>
+/// The FastTree hyperparameters (STAGE_8_PLAN 3.2). <see cref="Default"/> is ADR 0034's starting set, trial 0 of the search of
+/// 15.1 (8f2).
+/// </summary>
+internal sealed record FastTreeSettings(int Trees, int Leaves, int MinExamplesPerLeaf, double LearningRate, double TweediePower, int Seed)
+{
+    public static FastTreeSettings Default { get; } = new(300, 31, 20, 0.05, 1.5, 2026);
+}
+
+/// <summary>A trained model: the ML.NET zip, its hash over the zip's entries (ADR 0034 amendment 4), the settings and the row count.</summary>
+internal sealed record TrainedModel(byte[] Content, string Sha256, FastTreeSettings Settings, int TrainingRows);
+
+/// <summary>The row ML.NET reads; mirrors <see cref="FeatureVector"/>.</summary>
+internal sealed class ModelRow
+{
+    public float Lag1 { get; set; }
+
+    public float Lag2 { get; set; }
+
+    public float Lag4 { get; set; }
+
+    public float Lag13 { get; set; }
+
+    public float LagSeason { get; set; }
+
+    public float Mean4 { get; set; }
+
+    public float Mean13 { get; set; }
+
+    public float MeanSeason { get; set; }
+
+    public float NonZeroRate13 { get; set; }
+
+    public float NonZeroRateSeason { get; set; }
+
+    public float PeriodsSinceDemand { get; set; }
+
+    public float MeanDemandSize { get; set; }
+
+    public float SeasonSin { get; set; }
+
+    public float SeasonCos { get; set; }
+
+    public float Horizon { get; set; }
+
+    public string Hub { get; set; } = string.Empty;
+
+    public string Category { get; set; } = string.Empty;
+
+    public string Brand { get; set; } = string.Empty;
+
+    public string DemandClass { get; set; } = string.Empty;
+
+    public float Label { get; set; }
+}
+
+/// <summary>The model's output for a row: the expected demand of the target period.</summary>
+internal sealed class ModelScore
+{
+    public float Score { get; set; }
+}
+
+/// <summary>
+/// One global FastTree model with the Tweedie loss over the rows of <see cref="FeatureBuilder"/> (STAGE_8_PLAN 3.2, ADR 0034):
+/// the categorical descriptors are one-hot encoded, the numeric features enter as they are (trees need no scaling). Training
+/// is single-threaded and seeded, and the rows keep their order, so the same rows and settings give the same model
+/// (ADR 0034 amendment 4). Prediction transforms all rows in one batch.
+/// </summary>
+internal static class FastTreeModel
+{
+    private static readonly string[] NumericColumns =
+    [
+        nameof(ModelRow.Lag1), nameof(ModelRow.Lag2), nameof(ModelRow.Lag4), nameof(ModelRow.Lag13), nameof(ModelRow.LagSeason),
+        nameof(ModelRow.Mean4), nameof(ModelRow.Mean13), nameof(ModelRow.MeanSeason), nameof(ModelRow.NonZeroRate13),
+        nameof(ModelRow.NonZeroRateSeason), nameof(ModelRow.PeriodsSinceDemand), nameof(ModelRow.MeanDemandSize),
+        nameof(ModelRow.SeasonSin), nameof(ModelRow.SeasonCos), nameof(ModelRow.Horizon),
+    ];
+
+    private static readonly string[] CategoricalColumns =
+        [nameof(ModelRow.Hub), nameof(ModelRow.Category), nameof(ModelRow.Brand), nameof(ModelRow.DemandClass)];
+
+    public static TrainedModel Train(IReadOnlyList<FeatureVector> rows, FastTreeSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(settings);
+        if (rows.Count == 0)
+        {
+            throw new ArgumentException("A model needs training rows.", nameof(rows));
+        }
+
+        var ml = new MLContext(seed: settings.Seed);
+        var data = ml.Data.LoadFromEnumerable(rows.Select(ToModelRow));
+        var encoded = CategoricalColumns.Select(c => new InputOutputColumnPair(c + "Encoded", c)).ToArray();
+        var pipeline = ml.Transforms.Categorical.OneHotEncoding(encoded)
+            .Append(ml.Transforms.Concatenate("Features", [.. NumericColumns, .. encoded.Select(e => e.OutputColumnName)]))
+            .Append(ml.Regression.Trainers.FastTreeTweedie(new FastTreeTweedieTrainer.Options
+            {
+                LabelColumnName = nameof(ModelRow.Label),
+                FeatureColumnName = "Features",
+                NumberOfTrees = settings.Trees,
+                NumberOfLeaves = settings.Leaves,
+                MinimumExampleCountPerLeaf = settings.MinExamplesPerLeaf,
+                LearningRate = settings.LearningRate,
+                Index = settings.TweediePower,
+                NumberOfThreads = 1,
+            }));
+
+        var model = pipeline.Fit(data);
+        using var stream = new MemoryStream();
+        ml.Model.Save(model, data.Schema, stream);
+        var content = stream.ToArray();
+        return new TrainedModel(content, Hash(content), settings, rows.Count);
+    }
+
+    /// <summary>The model's forecasts for <paramref name="rows"/>, in their order, floored at zero.</summary>
+    public static float[] Predict(byte[] content, IReadOnlyList<FeatureVector> rows)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        var ml = new MLContext(seed: 0);
+        using var stream = new MemoryStream(content, writable: false);
+        var model = ml.Model.Load(stream, out _);
+        var scored = model.Transform(ml.Data.LoadFromEnumerable(rows.Select(ToModelRow)));
+        return [.. ml.Data.CreateEnumerable<ModelScore>(scored, reuseRowObject: false).Select(s => Math.Max(0f, s.Score))];
+    }
+
+    /// <summary>
+    /// The SHA-256 of a saved model over its entries' names and contents in ordinal name order, not over the zip container,
+    /// whose timestamps change from one save to the next (ADR 0034 amendment 4).
+    /// </summary>
+    public static string Hash(byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        using var zip = new ZipArchive(new MemoryStream(content, writable: false), ZipArchiveMode.Read);
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var entry in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
+        {
+            sha.AppendData(System.Text.Encoding.UTF8.GetBytes(entry.FullName + "\n"));
+            using var entryStream = entry.Open();
+            using var buffer = new MemoryStream();
+            entryStream.CopyTo(buffer);
+            sha.AppendData(buffer.ToArray());
+        }
+
+        return Convert.ToHexStringLower(sha.GetHashAndReset());
+    }
+
+    private static ModelRow ToModelRow(FeatureVector v) => new()
+    {
+        Lag1 = v.Lag1, Lag2 = v.Lag2, Lag4 = v.Lag4, Lag13 = v.Lag13, LagSeason = v.LagSeason,
+        Mean4 = v.Mean4, Mean13 = v.Mean13, MeanSeason = v.MeanSeason,
+        NonZeroRate13 = v.NonZeroRate13, NonZeroRateSeason = v.NonZeroRateSeason,
+        PeriodsSinceDemand = v.PeriodsSinceDemand, MeanDemandSize = v.MeanDemandSize,
+        SeasonSin = v.SeasonSin, SeasonCos = v.SeasonCos, Horizon = v.Horizon,
+        Hub = v.Hub, Category = v.Category, Brand = v.Brand, DemandClass = v.DemandClass, Label = v.Label,
+    };
+}

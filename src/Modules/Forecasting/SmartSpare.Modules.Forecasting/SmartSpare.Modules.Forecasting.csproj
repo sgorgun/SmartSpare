@@ -14,4 +14,10 @@
     <ProjectReference Include="..\..\Inventory\SmartSpare.Modules.Inventory.Contracts\SmartSpare.Modules.Inventory.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- ADR 0008 and 0034: ML.NET 6 (FastTree with the Tweedie loss); only the Forecasting module may reference it (EvolvabilityTests). -->
+    <PackageReference Include="Microsoft.ML" />
+    <PackageReference Include="Microsoft.ML.FastTree" />
+  </ItemGroup>
+
 </Project>
