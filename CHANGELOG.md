@@ -17,7 +17,8 @@ None yet.
 ### Added
 
 - Forecasting's weekly demand copy (stage 8, PR 8c1, ADR 0034): Inventory publishes the full demand of every hub × ISO week as `DemandWeekChanged` (job `inventory.demand-publish`, every 15 minutes; the first run fills the copy), split into sales, repairs and planned maintenance kits; Forecasting keeps `forecast.demand_week_copy`, newer revision wins. Flagged exceptional demand is left out.
-- `ServiceOrderKitLine.PlannedQuantity` (additive; older messages read as 0): the part of a completed service order line that the maintenance plan's kit prescribes, so planned kits stay out of the statistical series and repairs stay in (ADR 0034 amendment).
+- `ServiceOrderKitLine.PlannedQuantity` (additive and nullable; an older message reads as unknown and records nothing): the part of a completed service order line that the maintenance plan's kit prescribes, so planned kits stay out of the statistical series and repairs stay in (ADR 0034 amendment).
+- The planned-kit share of orders completed before PR 8c1 (PR 8c1b, ADR 0034 amendment 2): Fleet keeps it on the line (`fleet.service_order_line.qty_planned`, set at completion by a trigger and backfilled by the migration with the same rule); the manual job `fleet.planned-kit-publish` sends it to Inventory as `PlannedKitSharesStated`, and the affected demand weeks are republished. T001 records the demo shares.
 
 ## [0.7.0] - 2026-12-01
 

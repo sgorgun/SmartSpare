@@ -142,7 +142,7 @@ ADR 0029 amendment 2 later made event-fed copies the rule and requires an ADR ch
 Stock and open service orders change all day. Copying them movement by movement would be chatty: about 1 M broker messages a month is the ceiling (ADR 0017 §5). Instead, **each run asks for a snapshot**:
 1. The run starts in the new status `awaiting_inputs` and writes **`PlanningSnapshotRequested`** (run id, as-of time, horizon weeks).
 2. Inventory answers per hub with **`StockPositionsCaptured`** (run id, hub, lines: part, available, in transit including expected receipts, and the levels: safety stock, maximum stock and the "set by planner" marker with who and when; 14.2).
-3. Fleet answers per hub with **`MaintenanceDemandCaptured`** (run id, hub, lines: part, week, quantity, source `projected` or `open_order`, machine count). Lines carry machine model ids, never customers.
+3. Fleet answers per hub with **`MaintenanceDemandCaptured`** (run id, hub, lines: part, week, uncalibrated quantity, attach rate, source `projected` or `open_order`, machine count; 14.3). Lines carry machine model ids, never customers.
 4. When every active hub has answered both, the run continues (section 5). A run whose inputs have not all arrived within 10 minutes fails with the missing hubs named.
 
 The snapshot is stored with the run (`forecast.run_stock_input`, `forecast.run_maintenance_input`), so an explanation shows the inputs **as of the run** (NFR08). It may be minutes old when a person decides. That is safe: Inventory validates the donor's stock again when it receives `TransferRequested` (SS200/SS201 → `TransferRejected`, UC01 E1).
@@ -156,6 +156,13 @@ The snapshot is stored with the run (`forecast.run_stock_input`, `forecast.run_m
 Each occurrence contributes the plan kit's quantities in the week it falls in. An occurrence already covered by a drafted or open service order is not projected again. Instead, that order's **unreserved** kit quantity is sent as `open_order`, so a held quantity is never counted twice.
 
 It is unit-tested on the worked example of MAINTENANCE_PLANNING.md, extended to several crossings. A parity test with `fn_maintenance_due` checks that the first occurrence stays identical.
+
+**Attach rate** (14.3, ADR 0034 amendment 2). Not every due service becomes an order at the dealer. Fleet calibrates the projection, as of the snapshot, over the 52 weeks before it:
+- per brand × machine type (`machine_model.brand_id`, `machine_type_id`): attach rate = completed planned orders / due events (the occurrences `ProjectOccurrences` replays over that window from the readings), capped at 1;
+- a group with fewer than 20 due events uses the overall rate; with fewer than 20 in the whole fleet the rate is 1 (uncalibrated);
+- projection = due occurrences × kit × attach rate; open orders keep rate 1.
+
+The pure `AttachRate` calculator is unit-tested (thin groups, the fallback, the cap). Both variants are **backtested** on the base's rolling origins: Forecasting asks for a backtest snapshot at each origin (`PlanningSnapshotRequested` with that as-of; Fleet uses only readings, orders and rates from before it) and compares the 12 weeks after it with the planned kits of the demand copy. RMSSE, MASE and bias of both variants are stored in `forecast.maintenance_backtest` (section 4.4) for the thesis, whatever the result.
 
 **Additive, not a feature** (question Q3):
 - There is no history of what was due before go-live. As a feature, it would be zero in 98 % of the training rows, and the model would learn nothing from it.
@@ -252,6 +259,7 @@ Each method is a few dozen lines with unit tests on hand-computed series, includ
 - `benchmark_result` (exists) gains `bias`, and `forecast_method` gains `naive`, `snaive` and `tsb`.
 - New `forecast.backtest_series` (model version, hub, key, method, pooled, RMSSE, MASE, bias, origins scored, selected).
 - New `forecast.backtest_point` holds actual against forecast per origin and week, but **only for the showcase series** of the demo (section 8), for the thesis charts. Storing all points would be millions of rows.
+- New `forecast.maintenance_backtest` (model version, origin, hub, variant `uncalibrated` or `attach_rate`, RMSSE, MASE, bias, planned-kit weeks scored): the maintenance projection with and without the attach rate (14.3), reported by the evaluation endpoint.
 - `GET /api/v1/forecasting/models/{id}/evaluation` (+ `.csv`) returns:
   - per class × method: series, RMSSE, MASE and bias;
   - the ML gain against the best of the BA's five;
@@ -351,12 +359,12 @@ It is computed from Forecasting's own tables. A new local `forecast.v_recommenda
 | Module | Subscriptions | Count |
 |---|---|---:|
 | Forecasting | `DemandWeekChanged`, `PartDemandKeysChanged`, `PartCatalogChanged`, `WarehouseCatalogChanged`, `StockPositionsCaptured`, `MaintenanceDemandCaptured`, `TransferApproved`, `TransferRejected`, `TransferCancelled`, `PurchaseRequestAnswered` | 10 |
-| Inventory | `PlanningSnapshotRequested`, `TransferRequested` | 2 |
+| Inventory | `PlanningSnapshotRequested`, `TransferRequested`, `PlannedKitSharesStated` (8c1b, 14.3) | 3 |
 | Fleet | `PlanningSnapshotRequested` | 1 |
 | Procurement | `PurchaseRequested` | 1 |
-| **Total** | | **14** |
+| **Total** | | **15** |
 
-That gives **42 of 45**. The routes ride on `WarehouseCatalogChanged`, the brand id on `PartSnapshot`, and the purchase answer is one event. Without these three savings the total would be 45, with no room left.
+That gives **43 of 45** (42 at approval; the planned-kit backfill of 14.3 adds one). The routes ride on `WarehouseCatalogChanged`, the brand id on `PartSnapshot`, and the purchase answer is one event. Without these three savings the total would be 46, over the limit.
 
 ---
 
@@ -404,6 +412,7 @@ The story T001 must make visible, every date relative to go-live as today:
 5. **A maintenance cluster:** 12 Lexion combines based at PNV, with readings that reach 500 h in 2–6 weeks from today. Their oil and fuel filters show a visible (b) in PNV's recommendations.
 6. **An exceptional order** (US08): one bulk export row above mean + 3σ, flagged with a reason and excluded.
 7. **UC01 kept:** CP-4821 has surplus at KLP and a shortage at PNV.
+8. **A service history with kits** (14.3): the completed planned orders of the backtest window carry their kit lines, issued as `ISSUE_SERVICE` with the planned share recorded, and about 75–85 % of the due events become orders (varying by brand and machine type), so the attach rate and the projection backtest have something to measure. Planned kits never enter the base series.
 
 **The synthetic outputs leave T001:** model versions, benchmark rows, `demand_forecast`, recommendations and their decisions.
 - After T001, "Load demo data" and the demo refresh (ADR 0032) run `forecasting.train` and `forecasting.forecast-run` through `JobRunner`.
@@ -508,21 +517,31 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8a** | This plan; the stage issue; #218 measured and closed | S | — | merged after the owner's review; on approval: per-PR issues, the `future` issue for re-measuring #218, a #85 comment for the cron jobs |
 | **8b** | ADR 0034, the ADR 0008 amendment, MODULE_MAPPING X15–X17 and X21 as planned | M | 8a | ADRs accepted by the owner before any SQL |
 | **8c1** | Demand copy: dirty-week queue (trigger on demand movements and exceptions), `DemandWeekChanged`, `inventory.demand-publish`, `forecast.demand_week_copy` with its apply function and consumer; the double-counting rule (14.2: `PlannedQuantity` from Fleet, sale/repair/planned split) | L+ (1.25) | 8b | backfill equals the ledger per hub × part × week (a test sums both); out-of-order and redelivery tests; T03 copy not writable |
+| **8c1b** | Planned-kit backfill (12.1 F1, 14.3): `fleet.service_order_line.qty_planned` set at completion by a trigger with `fleet.planned_kit_share` (the rule of `PlannedKitShare`) and backfilled by the migration; `PlannedKitSharesStated` from the manual job `fleet.planned-kit-publish`, recorded by Inventory; `PlannedQuantity` nullable; T001 records the demo shares; ADR 0034 amendment 2 (the `HISTORICAL_DEMAND` limitation) | M (0.5) | 8c1 | SQL rule cases, live trigger and backfill (T02), owner-only backfill and no app write (T03); end-to-end: a kit without its share counts as repair, the job restores it in Forecasting's copy |
 | **8c2** | `PartDemandKeysChanged` from the analogue write + job; `forecast.demand_key_copy`; `part_snapshot` (+ `BrandId`); `warehouse_copy` + `route_copy`; `PrimarySupplierSnapshot` + order terms and price | M–L (0.75) | 8c1 | the mixed case pooled from the copy sums to the ledger total; newest revision wins; subscriptions ≤ 45 |
 | **8d** | #104: exceptional-demand API (candidates, flag, unflag with reason) and screen; a flag republishes its week | M | 8c1 | flagged row excluded from the copy; T03 permission assertion; bUnit |
 | **8e** | Pure forecasting domain: series and pooling/split, classification (parity with `fn_classify_demand`), the 8 baselines, RMSSE/MASE/bias, rolling-origin backtester, selector, interval, SS/ROP and decomposition calculator | L | 8b | hand-computed tests for every method and metric; coverage figure up |
 | **8f** | ML.NET: packages, features, FastTree-Tweedie direct model, `IModelStore` (Blob/Azurite, temp dir in tests), `forecasting.train`, backtest persistence (`benchmark_result` + bias, `backtest_series`, `backtest_point`), per-class promotion through `promote_model`, the models endpoints | L+ (1.25) | 8c2, 8e | training on T001 at 300 SKUs in CI is reproducible (fixed seed); promotion follows the gate; FORECASTING.md first version |
-| **8g1** | Planning snapshot: `PlanningSnapshotRequested`, Inventory `StockPositionsCaptured` with the levels and the "set by planner" marker, the marker and "Revert to computed" in Inventory (API + DB twin, audited; 14.2), Fleet `MaintenanceDemandCaptured` with `ProjectOccurrences`; run input tables | L+ (1.25) | 8c2 | occurrence tests on the worked example, several crossings, first occurrence equal to `fn_maintenance_due`; all-hubs-answered and timeout tests |
-| **8g2** | Forecast run: job, `POST /runs` (DB twin), `demand_forecast` with base, maintenance and interval, `series_plan`, `planning_policy`, phase timings and metric; NFR02 at 2,000 in CI | L | 8f, 8g1 | timing ≤ 15 s asserted in CI and the figure reported |
+| **8g1a** | Planning snapshot, stock side: `PlanningSnapshotRequested`, Inventory `StockPositionsCaptured` with the levels and the "set by planner" marker, the marker and "Revert to computed" in Inventory (API + DB twin, audited; 14.2); run input tables | M+ (0.75) | 8c2 | marker and revert tests in API and DB (T03); all-hubs-answered and timeout tests |
+| **8g1b** | Maintenance projection: Fleet `MaintenanceDemandCaptured` with `ProjectOccurrences` and the attach rate per brand × machine type with its fallback (14.3); backtest snapshots at the rolling origins; `forecast.maintenance_backtest` with and without the rate | L (1.0) | 8g1a, 8e | occurrence tests on the worked example, several crossings, first occurrence equal to `fn_maintenance_due`; `AttachRate` tests (thin group, fallback, cap); both backtest figures stored |
+| **8g2** | Forecast run: job, `POST /runs` (DB twin), `demand_forecast` with base, maintenance and interval, `series_plan`, `planning_policy`, phase timings and metric; NFR02 at 2,000 in CI | L | 8f, 8g1b | timing ≤ 15 s asserted in CI and the figure reported |
 | **8h** | Recommendation engine and explanation: transfers (≤ 24 h, cheapest, donor surplus), purchases (MOQ/pack, no-supplier flag), local `v_recommendation_explained`, `GET …/explanation`; `fn_stock_position` removed | L | 8g2 | UC01 and edge cases unit-tested; every proposal satisfies the NFR08 CHECK |
 | **8i** | Decisions as events (#14): decide endpoints with brand scope and DB twin; `TransferRequested` and the three transfer events written by Inventory; `PurchaseRequested` → `PurchaseRequestAnswered` in Procurement; consumers in Forecasting; `decide_recommendation` removed; topology round trip | L+ (1.25) | 8h | #14's acceptance list ticked; brand-scope T03 set; compensation test |
 | **8j** | Screens of section 9 (except #104, done in 8d), bUnit, layout-check entries, E2E scenario D | L+ (1.5) | 8i | bUnit incl. the four-driver assertion; scenario D green at three widths |
 | **8k** | Demo story (section 8); synthetic outputs removed; the pipeline after load and refresh; demo decisions; date guard; seed snapshot | L | 8i (can start after 8c2 for the inputs) | `demo-dates` green on every date; `DemoRefreshTests` green; story integration test green |
-| **8l** | Evaluation for the thesis: evaluation endpoint and CSV, pooled vs per part, selected vs single, KPI-01 fill-rate check on the holdout; the 20,000 `workflow_dispatch` job; FORECASTING.md figures | M+ (0.75) | 8k | figures recorded from CI runs, not typed in |
+| **8l** | Evaluation for the thesis: evaluation endpoint and CSV, pooled vs per part, selected vs single, the maintenance projection with and without the attach rate, KPI-01 fill-rate check on the holdout; the 20,000 `workflow_dispatch` job; FORECASTING.md figures | M+ (0.75) | 8k | figures recorded from CI runs, not typed in |
 | **8m** | Observability: run metrics, model and promotion gauges, Grafana panels, alert on a failed or missing weekly run (Terraform rule count in `infra/grafana/tests`) | S | 8g2 | alert test green |
 | **8n** | Docs, traceability, CHANGELOG, release v0.8.0 | M+ (0.75) | all | exit criteria 13 with evidence; tag and release published |
 
-**Total:** about 15.25 PR-days (14.75 in 8a, plus 0.5 for the two decisions of 14.2).
+**Total:** about 16.25 PR-days (14.75 in 8a, plus 0.5 for the two decisions of 14.2, 0.5 for the backfill 8c1b and 0.5 for the attach rate of 14.3).
+
+### 12.1 Found during the stage
+
+Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN 12.1).
+
+| # | Found | Finding | Fix |
+|---|---|---|---|
+| F1 | 2 Dec, owner review of 8c1 | An older `ServiceOrderCompleted` without `PlannedQuantity` read as 0, so the planned kits of every order completed before 8c1, the T001 demo history included, stayed in the statistical series: the double counting survived in the training history. | 8c1b: the share kept on Fleet's lines (trigger at completion, migration backfill with the same rule), the manual job `fleet.planned-kit-publish` → `PlannedKitSharesStated` → Inventory; `PlannedQuantity` nullable (unknown, not 0); T001 records the shares. Before any training code. `HISTORICAL_DEMAND` cannot be split: a recorded limitation (ADR 0034 amendment 2). |
 
 ---
 
@@ -533,9 +552,9 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | Day | PRs | State of `main` at the end of the day |
 |---|---|---|
 | Tue 1 Dec | 8a | plan proposed; #218 measured |
-| Wed 2 – Sun 6 Dec | 8b, 8c1, 8c2, 8d, 8e, (8k inputs) | **expert-review fixes first**; inputs copied, US08, pure methods and metrics |
+| Wed 2 – Sun 6 Dec | 8b, 8c1, 8c1b, 8c2, 8d, 8e, (8k inputs) | **expert-review fixes first**; inputs copied, US08, pure methods and metrics |
 | Mon 7 Dec | 8f | the model trains and is evaluated against the baselines |
-| Tue 8 Dec | 8g1, 8g2 | real forecast runs with intervals and ROP; NFR02 at 2,000 |
+| Tue 8 Dec | 8g1a, 8g1b, 8g2 | real forecast runs with intervals and ROP; NFR02 at 2,000 |
 | Wed 9 Dec | 8h, 8i | recommendations with explanation; decisions as events |
 | Thu 10 Dec | 8j, 8k | screens, E2E, the demo story from the real pipeline |
 | Fri 11 Dec | 8l, 8m, 8n | evaluation figures, observability, **release v0.8.0** |
@@ -565,7 +584,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 1. #218 measured and decided (section 1); the mixed-case test green.
 2. Forecasting reads only its own schema. Every input arrives as an event-fed copy or in the planning snapshot. X15–X17 and X21 are done, the transitional objects are removed, and the architecture tests and the broker budget (≤ 45) are green.
-3. The rolling-origin backtest runs every baseline and the ML model on the demo. Results are stored per class × method and per series with RMSSE, MASE and bias. The selection is scored on held-out origins, and promotion goes through `promote_model` per class (KPI-02 reported, whatever the result).
+3. The rolling-origin backtest runs every baseline and the ML model on the demo. Results are stored per class × method and per series with RMSSE, MASE and bias. The selection is scored on held-out origins, and promotion goes through `promote_model` per class (KPI-02 reported, whatever the result). The maintenance projection is backtested on the same origins with and without the attach rate, and both figures are stored (14.3).
 4. Each run produces per hub × part a 12-week weekly forecast with an 80 % interval, method and class, plus safety stock and ROP from the service level and the lead time (primary or default).
 5. NFR02: the 2,000-SKU run measured in CI within budget; the 20,000-SKU run measured and recorded against 60 s.
 6. Every recommendation shows (a)–(d), its inputs, model, method and route or supplier terms, in the API and on the card (NFR08: the DB CHECK and the bUnit assertion). Transfers respect donor surplus, ≤ 24 h and the lowest cost; purchases respect MOQ and pack.
@@ -612,3 +631,16 @@ Q1–Q7 are **approved as proposed**; 8a (#330) is merged and 8b starts. Recorde
    - `max_stock_qty` caps the order-up-to level whenever it is set.
 
    Publishing the computed value back to Inventory stays `future` (#343).
+
+### 14.3 Before 8c2 (product owner, 2 December 2026)
+
+1. **Backfill the planned-kit share** (8c1b; finding F1 in 12.1; ADR 0034 amendment 2). "Older messages without the field read as 0" put every past planned kit into the statistical series, the T001 demo history included.
+   - A migration sets the share for already completed orders from the maintenance plan each was drafted from, with the same rule as the live path (`fleet.planned_kit_share` = `PlannedKitShare`); Fleet now keeps it on the line, and a trigger sets it at every completion. The manual job `fleet.planned-kit-publish` sends it to Inventory (`PlannedKitSharesStated`, one more subscription: 43 of 45 planned), which records it and republishes the affected weeks. It runs once after the first deployment (#85).
+   - SQL tests: the rule's cases, the live trigger and the backfill (T02), the owner-only backfill and no app write to the share (T03).
+   - T001 records the share of each demo completion before its kit is issued.
+   - `HISTORICAL_DEMAND` (the legacy ERP) cannot be split and stays in the statistical series: the limitation is recorded in ADR 0034 amendment 2.
+   - Lands before any training code (8e/8f).
+2. **Calibrate the maintenance projection with an attach rate** = completed planned orders / due events, per brand and machine type, falling back to the overall rate when data is thin; projection = due services × kit × attach rate (section 2.3).
+   - It fits: it is in the projection PR, now **8g1b** (8g1 is split into 8g1a, the stock side, and 8g1b, the maintenance projection; +0.5 PR-day), so no separate issue.
+   - The projection is backtested with and without the rate, and both figures are stored (`forecast.maintenance_backtest`) and reported in 8l for the thesis.
+   - The demo needs a service history with kits for it to measure anything (section 8, item 8; built in 8k).

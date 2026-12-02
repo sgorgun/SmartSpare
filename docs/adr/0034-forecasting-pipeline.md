@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -128,7 +128,7 @@ The product owner asked for baselines before the ML model, the method per part c
 
 ## Consequences
 
-- **Subscriptions.** Forecasting gains 10, Inventory 2, Fleet 1 and Procurement 1: 42 of the 45 the broker budget allows (`TopologyBoundaryTests`). Folding the routes, the brand id and the purchase answer into existing or single events is what keeps it under the limit.
+- **Subscriptions.** Forecasting gains 10, Inventory 2, Fleet 1 and Procurement 1: 42 of the 45 the broker budget allows (`TopologyBoundaryTests`); 43 with the planned-kit backfill of amendment 2. Folding the routes, the brand id and the purchase answer into existing or single events is what keeps it under the limit.
 - **Jobs.** The new jobs (`forecasting.train`, `forecasting.forecast-run`, `inventory.demand-publish`, `inventory.demand-key-publish`) run through `JobRunner`. Their Container Apps cron entries belong to the first deployment (#85).
 - **Copy size.** The demand copy holds about 190,000 rows at 2,000 SKUs and about 1.9 million at 20,000. The backfill is 728 events (7 hubs × 104 weeks).
 - **Packages and image.** ML.NET enters as `Microsoft.ML` and `Microsoft.ML.FastTree` only, inside Forecasting (`EvolvabilityTests`). Without SSA, the image needs no Intel MKL.
@@ -162,3 +162,21 @@ STAGE_8_PLAN 14.2 changes two decisions before the first SQL of stage 8:
    - the explanation names the level used, and by whom and when for a manual one.
 
    Publishing the computed value back to Inventory stays a future issue (#343).
+
+## Amendment 2 (product owner, 2 December 2026, before 8c2)
+
+STAGE_8_PLAN 12.1 (finding F1) and 14.3 change decision 2 again, before any training code:
+
+1. **Planned kits of orders completed before PR 8c1 leave the series too.** An older `ServiceOrderCompleted` carries no share, so its planned kit had counted as repair demand, in the demo history as well. Now:
+   - Fleet keeps the share on the line (`fleet.service_order_line.qty_planned`), set by a trigger when an order is completed, with `fleet.planned_kit_share`, the rule of `PlannedKitShare`;
+   - the migration `PlannedKitBackfill` sets it for orders completed before (`fleet.backfill_planned_kit`, same rule: a kit is issued only on completion, so nothing was issued before it);
+   - the manual job `fleet.planned-kit-publish` sends the shares to Inventory as `PlannedKitSharesStated` (one more subscription, `inventory.planned-kit-shares`: 30 of 45 today, 43 planned for the stage), which records them and republishes the weeks of those issues;
+   - `ServiceOrderKitLine.PlannedQuantity` becomes nullable: an older message reads as unknown, and Inventory records nothing for it rather than 0;
+   - T001 records the share of every demo completion before the kit is issued.
+2. **Limitation: `HISTORICAL_DEMAND` cannot be split.** The legacy ERP export has no order type, so any planned kits it contains stay in the statistical series, and for that period the maintenance projection may count them a second time. The demo data follows the stated assumption (decision 2: counter and field sales), so it is not affected; on real data the effect shows as positive scaled bias for kit parts over the legacy period, which the stored backtest reports per class. The thesis states the limitation.
+3. **The maintenance projection is calibrated with an attach rate.** Not every due service becomes an order at the dealer (the customer services the machine elsewhere, or postpones it). Fleet computes, as of the snapshot, over the 52 weeks before it, per brand × machine type:
+   - attach rate = completed planned orders / due events, capped at 1;
+   - fallback to the overall rate when a group has fewer than 20 due events, and to 1 (uncalibrated) when the whole fleet has fewer than 20;
+   - projection = due occurrences × kit × attach rate. `MaintenanceDemandCaptured` lines carry the uncalibrated quantity and the rate, so both variants are known; open orders keep rate 1.
+
+   The projection is backtested with and without the rate on the same rolling origins as the base (planned kits of the demand copy as actuals), and both figures are stored for the thesis.
