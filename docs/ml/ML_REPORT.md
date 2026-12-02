@@ -13,7 +13,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
-| 8. Explainability, data bias and ethical use | follows in 8f2 and 8l1 |
+| 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
 | 9. Usage guide | follows in 8f1 and 8g2 |
 | 10. Future improvements | follows in 8l1 |
 
@@ -173,7 +173,10 @@ and shows the features do not move (no leakage).
 
 **Reproducibility** (ADR 0034 amendment 4): training is single-threaded and seeded, and the rows enter in a fixed order, so the
 same data and seed give the same model; the model's hash covers the entries of its zip, not the container's timestamps. A test
-trains twice and requires the same hash and the same forecasts. **Storage**: the model zip is kept in the database
+trains twice and requires the same hash and the same forecasts. Every model version records its **reproducibility record**
+(15.7): the git commit the code was built from (stamped into the assembly by the build), the SHA-256 of the training snapshot
+(every series in order with its descriptors and weekly demand, the window and the demand-key revision) and the seed; the models
+API returns it, and the same commit, data hash and seed give the same model hash. **Storage**: the model zip is kept in the database
 (`forecast.ml_model_artifact`), written with its version and never loaded if its hash does not match; pinned models (the ones
 behind this report's figures, listed in section 7) are never removed by retention.
 
@@ -224,6 +227,13 @@ validation RMSSE keeps falling. The two disagree because they weight series diff
 large series, while RMSSE scales each series by its own naive error and so weights the many small series equally; with more trees
 the model starts overfitting the large series while it is still improving on the small ones. The chosen trial is kept as the rule fixed before the search says; the
 curve is not used to pick a tree count afterwards, which would be a second, unplanned choice on the same validation origins.
+
+**Permutation feature importance** (15.3; `FeatureImportance`): each training shuffles every feature the model reads across the
+validation rows of origin 6 (three seeded permutations; a categorical feature as a whole, not per one-hot slot) and measures how
+much the RMSE in units rises, per demand class. It is stored with each version (`forecast.feature_importance`), returned by the
+models API and listed in the CI summary (`importance.csv`); the chart and its reading follow in section 8 (8l1). PFI measures
+what the model relies on, not causation, and correlated features (the lags, the means, the peer demand) share their importance,
+so a feature with a low score may still carry information another feature already gives.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.

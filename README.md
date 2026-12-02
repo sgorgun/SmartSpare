@@ -105,7 +105,7 @@ chosen on the validation origins and reported on held-out test origins, with RMS
 | Models API (list, details, pin with `Forecasting.Model.Manage`); the forecasting jobs in [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md) | done (8f1c) |
 | Category, calendar and peer-demand features with their ablation; the TSB + model combination | stage 8 (8f2a) |
 | Hyperparameter search and learning curve | stage 8 (8f2b1) |
-| Feature importance and the reproducibility record | stage 8 (8f2b2) |
+| Feature importance and the reproducibility record | done (8f2b2) |
 | Experiment tracking in MLflow (local container) | stage 8 (8f3) |
 | Forecast runs, recommendations with their explanation, prediction for a new series | stage 8 (8g2–8i) |
 | Model comparison screen, real-data backtest (Car Parts), the full report | stage 8 (8j, 8l1, 8l2) |
