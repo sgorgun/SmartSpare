@@ -986,4 +986,3 @@
 +^BEGIN IF cardinality\(p_line_ids\) IS DISTINCT FROM cardinality\(p_planned_qty\) THEN RAISE EXCEPTION 'Planned-kit arrays differ in length'
 +^BEGIN IF cardinality\(p_parts\) IS DISTINCT FROM cardinality\(p_sale\) OR .*'Demand week arrays differ in length'
 +^IF v_applied IS NULL THEN RETURN false;$
-+^RETURN true;$
