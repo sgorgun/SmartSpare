@@ -11,7 +11,8 @@ namespace SmartSpare.Modules.Forecasting;
 /// <summary>
 /// The full backtest on the demo data (STAGE_8_PLAN 4.2, ADR 0034 amendment 4): run only by <c>tools/ml_backtest.sh</c> in its
 /// own CI job, against a database it prepared (T001 at 2,000 SKUs, Forecasting's copies filled from the ledger). Trains with
-/// the default settings and writes the per-class results of validation and test to <c>backtest.md</c> and <c>backtest.csv</c>.
+/// the default settings and writes the per-class results of the validation origins only to <c>backtest.md</c> and
+/// <c>backtest.csv</c>: the test results stay stored and are reported once, for the final configuration (STAGE_8_PLAN 15.15).
 /// </summary>
 [Trait("Category", "FullBacktest")]
 public sealed class FullBacktestTests
@@ -33,7 +34,7 @@ public sealed class FullBacktestTests
         var outcome = await trainer.TrainAsync(FastTreeSettings.Default, ct);
 
         var ids = outcome.Classes.Select(c => c.ModelVersionId).ToList();
-        var rows = await context.Set<BenchmarkResult>().AsNoTracking().Where(b => ids.Contains(b.ModelVersionId))
+        var rows = await context.Set<BenchmarkResult>().AsNoTracking().Where(b => ids.Contains(b.ModelVersionId) && b.OriginSet == "validation")
             .OrderBy(b => b.DemandClassCode).ThenBy(b => b.OriginSet).ThenBy(b => b.Rmsse).ToListAsync(ct);
         await WriteAsync(output, outcome, rows, ct);
 
@@ -53,6 +54,7 @@ public sealed class FullBacktestTests
 
         var md = new StringBuilder();
         md.Append(CultureInfo.InvariantCulture, $"## Forecast backtest\n\n{outcome.SeriesCount} series, model `{outcome.ModelSha256}`, {outcome.Duration.TotalMinutes:0.0} min.\n\n");
+        md.Append("Validation origins 1-6 only; the test origins are reported once, for the final configuration (STAGE_8_PLAN 15.15).\n\n");
         md.Append("| Class | Model version | Series | Model validation RMSSE | Promoted |\n|---|---:|---:|---:|---|\n");
         foreach (var c in outcome.Classes)
         {

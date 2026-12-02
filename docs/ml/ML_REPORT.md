@@ -51,7 +51,14 @@ A **rolling-origin** backtest (Tashman 2000): at each origin every method is ref
 | **Test (held out)** | the 12 weeks after origins 7–8 (weeks 88 and 92) | the 12 months after origins 7–8 (months 37 and 39) | the reported scores only; nothing is chosen on it |
 
 Choosing on validation and reporting on test keeps the test result honest: an earlier draft promoted the ML model by its score
-on the test origins, which leaks them into the result (STAGE_8_PLAN 12.1 F4). A series with fewer than 4 non-zero periods
+on the test origins, which leaks them into the result (STAGE_8_PLAN 12.1 F4).
+
+**Disclosure.** The test origins 7–8 were seen once, at the untuned stage: the first full backtest (PR 8f1b, 2 December 2026,
+before any search or feature work) printed validation and test figures in its CI summary. Nothing has been chosen on them since:
+every later decision (the hyperparameter search, the features, the combination, promotion) uses the validation origins only,
+the CI summary shows validation only, the promotion gate (10 % better than the best of the BA's five benchmarks) was fixed
+before any result and does not change, and the test figures of section 7 are reported once, for the final configuration
+(STAGE_8_PLAN 15.15). A series with fewer than 4 non-zero periods
 before the first origin cannot choose by itself and takes its demand class's best method. The production model is retrained on
 the whole history with the chosen settings.
 

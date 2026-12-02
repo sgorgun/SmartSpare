@@ -750,3 +750,30 @@ The order replaces the general rule of section 13.2 where they differ:
 
 The checkpoint on 8 December stays; the report there gives the actual margin.
 6. **8f1b as built** (2 December): the training reads the category of a part nowhere yet (`forecast.part_snapshot` has the brand, not the category), so the category feature is constant until 8f2 adds it to the part copy with the feature work of 15.1/15.3; `backtest_point` (the showcase series' points for the thesis charts) moves to 8l1, which draws them; training on demand (`POST …/models/train`) moves to 8g2, which builds the same on-demand trigger for runs. Model versions per class each keep a copy of the model file (a few hundred KB), which keeps promotion and retention per class simple.
+
+### 15.15 After the first backtest (product owner, 2 December 2026)
+
+The first full backtest (8f1b, untuned, 7,216 series) promoted the model in no class; a valid, reportable result. To keep the
+figures honest from here on:
+1. **The 10 % promotion gate does not change** now that results are known: that would be tuning to the answer.
+2. **The test origins 7–8 were seen** at the untuned stage (the 8f1b job summary printed them). ML_REPORT.md says so. From now
+   on every decision (the search, features, the combination, promotion) uses the **validation origins 1–6 only**; the CI job's
+   summary shows validation figures only, the test figures stay stored, and **test results are reported once, at the end, for
+   the final configuration**.
+3. **8f2 gains** (each measured on validation with the ablation ML_REPORT.md needs anyway):
+   - **part category** as a feature (the part copy gains the category; 8f1b had it constant);
+   - **calendar and seasonality**: the ISO week's season phase and weight from `ref.agro_calendar_week` and the distance in
+     weeks to the harvest phase;
+   - **pooled analogue demand**: series are already pooled by the demand key (ADR 0027), so the added signal is the demand of
+     the other series of the same hub and category (rolling 13-week mean, excluding the series itself);
+   - **forecast combination**: the mean of TSB and FastTree as one more candidate method per series and class;
+   - then the hyperparameter search (15.1).
+   - **Installed base** (machines at the hub whose models' plans use the part, their engine hours and due services) comes from
+     Fleet, whose planning snapshot (`MaintenanceDemandCaptured`, 8g1b) already carries machine counts per part and hub: the
+     feature is added and measured in 8g1b from that snapshot, with no new subscription (a separate Fleet copy now would take
+     the broker budget from 43 to 44 of 45).
+4. **If the model is still promoted nowhere after 8f2**, the owner is told before 8g and decides the thesis framing then; the
+   rules do not change.
+
+Effort: 8f2 grows by about 0.75 (category, calendar, pooled analogue demand, combination) and 8g1b by 0.25 (installed base):
+**about 24.5 PR-days** in all.
