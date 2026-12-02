@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSpare.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
@@ -87,11 +88,27 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
 
         var benchmarks = await context.Set<BenchmarkResult>().AsNoTracking().ToListAsync(Ct);
         benchmarks.Select(b => b.OriginSet).Distinct().Order().ShouldBe(["test", "validation"]);
-        benchmarks.Select(b => b.Method).Distinct().Count().ShouldBe(9, "the eight baselines and the model");
+        benchmarks.Select(b => b.Method).Distinct().Count().ShouldBe(10, "the eight baselines, the model and the TSB + model combination");
         (await context.Set<BacktestSeries>().AsNoTracking().CountAsync(Ct)).ShouldBe(16);
 
         var second = await TrainAsync();
         second.ModelSha256.ShouldBe(first.ModelSha256, "the same copy and seed train the same model (ADR 0034 amendment 4)");
+    }
+
+    [Fact]
+    public async Task The_ablation_scores_the_model_per_class_on_validation_for_every_feature_set_and_stores_nothing()
+    {
+        await using var context = database.CreateContext();
+        var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
+            new FakeTimeProvider(Now), NullLogger<ModelTrainer>.Instance);
+
+        var scores = await trainer.AblateAsync(Small, [FeatureGroups.All, FeatureGroups.None], Ct);
+
+        scores.Select(s => s.Features).Distinct().ShouldBe([FeatureGroups.All, FeatureGroups.None]);
+        scores.GroupBy(s => s.Features).Select(g => g.Sum(s => s.SeriesCount)).Distinct().ShouldHaveSingleItem()
+            .ShouldBe(16, "every set scores the same series");
+        scores.ShouldAllBe(s => s.Rmsse > 0);
+        (await context.Set<MlModelVersion>().AsNoTracking().CountAsync(Ct)).ShouldBe(0, "the ablation stores no version");
     }
 
     [Fact]

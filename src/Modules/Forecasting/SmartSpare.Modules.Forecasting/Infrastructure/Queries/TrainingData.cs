@@ -1,12 +1,13 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 
 /// <summary>One series for training: a hub x demand key with its weekly statistical demand (sale + repair) and descriptors.</summary>
-internal sealed record TrainingSeries(short WarehouseId, long GroupId, string Hub, string Brand, double[] Weekly);
+internal sealed record TrainingSeries(short WarehouseId, long GroupId, string Hub, string Brand, string Category, double[] Weekly);
 
 /// <summary>The weeks of a training: <see cref="Weeks"/> complete ISO weeks from <see cref="FirstWeek"/> (a Monday).</summary>
 internal sealed record TrainingWindow(DateOnly FirstWeek, int Weeks)
@@ -54,7 +55,8 @@ internal static class TrainingData
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var meta = await db.Database.SqlQueryRaw<MetaRow>(
                 """
-                SELECT DISTINCT s.warehouse_id, s.group_id, coalesce(w.code, s.warehouse_id::text) AS hub, coalesce(p.brand_code, 'UNKNOWN') AS brand
+                SELECT DISTINCT s.warehouse_id, s.group_id, coalesce(w.code, s.warehouse_id::text) AS hub, coalesce(p.brand_code, 'UNKNOWN') AS brand,
+                       coalesce(p.category_code, 'UNKNOWN') AS category
                 FROM unnest(@warehouses, @groups) AS s (warehouse_id, group_id)
                 LEFT JOIN forecast.warehouse_copy w ON w.warehouse_id = s.warehouse_id
                 LEFT JOIN forecast.part_snapshot p ON p.part_id = s.group_id
@@ -74,12 +76,24 @@ internal static class TrainingData
                 }
 
                 var m = meta[g.Key];
-                return new TrainingSeries(g.Key.WarehouseId, g.Key.GroupId, m.Hub, m.Brand, weekly);
+                return new TrainingSeries(g.Key.WarehouseId, g.Key.GroupId, m.Hub, m.Brand, m.Category, weekly);
             }),
         ];
     }
 
     internal sealed record WeekRow(short WarehouseId, long GroupId, int WeekIndex, double Quantity);
 
-    internal sealed record MetaRow(short WarehouseId, long GroupId, string Hub, string Brand);
+    /// <summary>The agricultural calendar (<c>ref.agro_calendar_week</c>, platform reference data) for the calendar features.</summary>
+    public static async Task<AgroCalendar> LoadCalendarAsync(ForecastingDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var weeks = await db.Database.SqlQueryRaw<CalendarRow>(
+                "SELECT iso_week::int AS iso_week, season_phase_code AS phase, seasonal_weight::float8 AS weight FROM ref.agro_calendar_week ORDER BY iso_week")
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new AgroCalendar(weeks.Select(w => new AgroCalendarWeek(w.IsoWeek, w.Phase, w.Weight)));
+    }
+
+    internal sealed record MetaRow(short WarehouseId, long GroupId, string Hub, string Brand, string Category);
+
+    internal sealed record CalendarRow(int IsoWeek, string Phase, double Weight);
 }

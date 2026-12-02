@@ -1,10 +1,13 @@
 namespace SmartSpare.Modules.Forecasting.Domain.Forecasting;
 
 /// <summary>
-/// What the model knows about a series besides its history: its categorical descriptors and where its first period lies in
-/// the season (0 = the first week of the year, or January for monthly data).
+/// What the model knows about a series besides its history: its categorical descriptors, where its first period lies in
+/// the season (0 = the first week of the year, or January for monthly data), and, where those feature groups are on
+/// (STAGE_8_PLAN 15.15), the demand of its peers (<see cref="PeerDemand"/>) and the agricultural calendar.
 /// </summary>
-internal sealed record SeriesContext(string Hub, string Category, string Brand, DemandClass? Class, int FirstSeasonPosition);
+internal sealed record SeriesContext(
+    string Hub, string Category, string Brand, DemandClass? Class, int FirstSeasonPosition,
+    IReadOnlyList<double>? Peers = null, AgroCalendar? Calendar = null);
 
 /// <summary>
 /// One row of the direct multi-horizon model (STAGE_8_PLAN 3.2): the features at time <see cref="Time"/> (computed only from
@@ -28,6 +31,10 @@ internal sealed record FeatureVector(
     float MeanDemandSize,
     float SeasonSin,
     float SeasonCos,
+    float SeasonWeight,
+    float WeeksToHarvest,
+    float PeerMean13,
+    string SeasonPhase,
     string Hub,
     string Category,
     string Brand,
@@ -37,7 +44,9 @@ internal sealed record FeatureVector(
 /// <summary>
 /// Builds the model's rows (STAGE_8_PLAN 3.2, ADR 0034): lags 1, 2, 4, 13 and one season; rolling means over 4, 13 and one
 /// season; non-zero rates over 13 and one season; the periods since the last demand; the mean demand size; the season
-/// position of the target period (sin, cos); the hub, category, brand and demand class; and the horizon. Every feature at
+/// position of the target period (sin, cos); the hub, category, brand and demand class; the horizon; and from 8f2 (15.15)
+/// the season phase, seasonal weight and weeks to the harvest of the target week and the 13-period mean of the peers' demand
+/// (constants when their group is off). Every feature at
 /// time t uses only periods t − 1 and earlier, so nothing leaks from the target. Training gives each series and time one
 /// horizon drawn with a seeded generator, in a fixed order (series, then time), so the same data and seed give the same rows
 /// (ADR 0034 amendment 4).
@@ -104,6 +113,10 @@ internal static class FeatureBuilder
             NonZeroRate(values, t, 13), NonZeroRate(values, t, seasonalPeriod),
             PeriodsSinceDemand(values, t), MeanDemandSize(values, t),
             (float)Math.Sin(angle), (float)Math.Cos(angle),
+            context.Calendar is { } calendar ? (float)calendar.WeightAt(position) : 0f,
+            context.Calendar?.WeeksToHarvestAt(position) ?? 0,
+            context.Peers is { } peers ? Mean(peers, t, 13) : 0f,
+            context.Calendar?.PhaseAt(position) ?? "NONE",
             context.Hub, context.Category, context.Brand, context.Class is { } c ? DemandClassifier.Code(c) : "NONE",
             label);
     }

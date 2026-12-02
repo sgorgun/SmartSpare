@@ -17,6 +17,9 @@ internal sealed record ClassTraining(DemandClass Class, int ModelVersionId, int 
 /// <summary>What a training did: one version per demand class, the model's hash, the series and the time it took.</summary>
 internal sealed record TrainingOutcome(IReadOnlyList<ClassTraining> Classes, string ModelSha256, int SeriesCount, TimeSpan Duration);
 
+/// <summary>The model's validation RMSSE in one demand class with one set of feature groups (the ablation of STAGE_8_PLAN 15.15).</summary>
+internal sealed record AblationScore(FeatureGroups Features, DemandClass Class, int SeriesCount, double Rmsse, double Mase);
+
 /// <summary>
 /// Trains and evaluates the forecasting model (STAGE_8_PLAN 3.2, 4; ADR 0034 decisions 3–4 and amendments 3–4):
 /// <list type="number">
@@ -36,7 +39,15 @@ internal sealed partial class ModelTrainer(
     /// <summary>How many recent candidates per class keep their model file besides the active and pinned ones.</summary>
     public const int RetainedPerClass = 5;
 
-    public static readonly IReadOnlyList<ForecastMethodKind> Methods = [.. ForecastMethods.Baselines, ForecastMethodKind.FastTree];
+    public static readonly IReadOnlyList<ForecastMethodKind> Methods =
+        [.. ForecastMethods.Baselines, ForecastMethodKind.FastTree, ForecastMethodKind.TsbFastTree];
+
+    /// <summary>The ablation's feature sets: all groups, each group left out, and the 8f1b set (STAGE_8_PLAN 15.15).</summary>
+    public static readonly IReadOnlyList<FeatureGroups> AblationSets =
+    [
+        FeatureGroups.All, FeatureGroups.All & ~FeatureGroups.Category, FeatureGroups.All & ~FeatureGroups.Calendar,
+        FeatureGroups.All & ~FeatureGroups.PeerDemand, FeatureGroups.None,
+    ];
 
     public async Task<TrainingOutcome> TrainAsync(FastTreeSettings settings, CancellationToken cancellationToken)
     {
@@ -45,6 +56,7 @@ internal sealed partial class ModelTrainer(
         var window = TrainingWindow.EndingBefore(clock.GetUtcNow());
         var design = BacktestDesign.Weekly;
         var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
+        var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
         var nonZeroWeeks = data.Sum(s => s.Weekly.Count(x => x > 0));
         LogInputs(window.FirstWeek, window.Weeks, data.Count, nonZeroWeeks);
         if (data.Count == 0)
@@ -54,14 +66,11 @@ internal sealed partial class ModelTrainer(
 
         IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
         var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
-        var contexts = data.Select((s, i) => new SeriesContext(s.Hub, "ALL", s.Brand, classes[i], window.FirstSeasonPosition)).ToList();
+        var contexts = Contexts(data, values, classes, window, calendar, settings.Features);
 
-        var predictions = BacktestPredictions(values, contexts, design, settings);
+        var predictions = BacktestPredictions(values, contexts, design.Origins, design, settings);
         var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
-            RollingOrigin.Run(v, design, Methods, extra: new Dictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>>
-            {
-                [ForecastMethodKind.FastTree] = (history, _) => predictions[(i, history.Count)],
-            }))).ToList();
+            RollingOrigin.Run(v, design, Methods, extra: ModelForecasters(predictions, i, design)))).ToList();
         results = BacktestSummary.WithClassFallback(results, values, design, Methods);
         var scores = BacktestSummary.ByClass(results, Methods);
 
@@ -84,12 +93,71 @@ internal sealed partial class ModelTrainer(
         return new TrainingOutcome(outcome, final.Sha256, data.Count, duration);
     }
 
-    /// <summary>The model's forecasts of every series at every origin, keyed by (series, origin), from one model per origin.</summary>
+    /// <summary>
+    /// The ablation (STAGE_8_PLAN 15.15): the model's validation scores per demand class with each set of feature groups, on the
+    /// validation origins only, so no decision taken from it sees the test origins. Nothing is stored; the CI backtest job
+    /// reports it and ML_REPORT.md records it.
+    /// </summary>
+    public async Task<IReadOnlyList<AblationScore>> AblateAsync(FastTreeSettings settings, IReadOnlyList<FeatureGroups> sets, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(sets);
+        var window = TrainingWindow.EndingBefore(clock.GetUtcNow());
+        var design = BacktestDesign.Weekly;
+        var validation = design with { Origins = [.. design.Origins.Take(design.ValidationOrigins)] };
+        var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
+        var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
+        var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
+        IReadOnlyList<ForecastMethodKind> model = [ForecastMethodKind.FastTree];
+
+        var scores = new List<AblationScore>();
+        foreach (var features in sets)
+        {
+            var contexts = Contexts(data, values, classes, window, calendar, features);
+            var predictions = BacktestPredictions(values, contexts, validation.Origins, validation, settings with { Features = features });
+            var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
+                RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)))).ToList();
+            scores.AddRange(BacktestSummary.ByClass(results, model)
+                .Select(s => new AblationScore(features, s.Class, s.SeriesCount, s.Rmsse, s.Mase)));
+        }
+
+        return scores;
+    }
+
+    /// <summary>
+    /// What the model knows of each series with the given feature groups: a group that is off enters as a constant (the
+    /// category "ALL", no peers, no calendar), which no tree splits on.
+    /// </summary>
+    private static List<SeriesContext> Contexts(
+        IReadOnlyList<TrainingSeries> data, IReadOnlyList<IReadOnlyList<double>> values, List<DemandClass> classes, TrainingWindow window,
+        AgroCalendar calendar, FeatureGroups features)
+    {
+        var peers = features.HasFlag(FeatureGroups.PeerDemand) ? PeerDemand.Build(values, [.. data.Select(s => (s.Hub, s.Category))]) : null;
+        return
+        [
+            .. data.Select((s, i) => new SeriesContext(
+                s.Hub, features.HasFlag(FeatureGroups.Category) ? s.Category : "ALL", s.Brand, classes[i], window.FirstSeasonPosition,
+                peers?[i], features.HasFlag(FeatureGroups.Calendar) ? calendar : null)),
+        ];
+    }
+
+    /// <summary>The model and the TSB + model combination as forecasters of one series, from the model's backtest forecasts.</summary>
+    private static Dictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>> ModelForecasters(
+        Dictionary<(int Series, int Origin), double[]> predictions, int series, BacktestDesign design) => new()
+        {
+            [ForecastMethodKind.FastTree] = (history, _) => predictions[(series, history.Count)],
+            [ForecastMethodKind.TsbFastTree] = (history, horizon) =>
+                ForecastMethods.Combine(
+                    ForecastMethods.Forecast(ForecastMethodKind.Tsb, history, horizon, design.SeasonalPeriod), predictions[(series, history.Count)]),
+        };
+
+    /// <summary>The model's forecasts of every series at the given origins, keyed by (series, origin), from one model per origin.</summary>
     private static Dictionary<(int Series, int Origin), double[]> BacktestPredictions(
-        IReadOnlyList<IReadOnlyList<double>> values, List<SeriesContext> contexts, BacktestDesign design, FastTreeSettings settings)
+        IReadOnlyList<IReadOnlyList<double>> values, List<SeriesContext> contexts, IReadOnlyList<int> origins, BacktestDesign design, FastTreeSettings settings)
     {
         var predictions = new Dictionary<(int, int), double[]>();
-        foreach (var origin in design.Origins)
+        foreach (var origin in origins)
         {
             var model = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, origin, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
             var rows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], origin, design.Horizon, design.SeasonalPeriod)).ToList();
@@ -206,6 +274,7 @@ internal sealed partial class ModelTrainer(
         ForecastMethodKind.Sba => ForecastMethod.Sba,
         ForecastMethodKind.Tsb => ForecastMethod.Tsb,
         ForecastMethodKind.FastTree => ForecastMethod.Fasttree,
+        ForecastMethodKind.TsbFastTree => ForecastMethod.TsbFasttree,
         _ => throw new ArgumentOutOfRangeException(nameof(method), method, null),
     };
 

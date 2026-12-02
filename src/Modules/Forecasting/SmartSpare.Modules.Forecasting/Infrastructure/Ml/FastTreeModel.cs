@@ -13,6 +13,10 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 internal sealed record FastTreeSettings(int Trees, int Leaves, int MinExamplesPerLeaf, double LearningRate, double TweediePower, int Seed)
 {
     public static FastTreeSettings Default { get; } = new(300, 31, 20, 0.05, 1.5, 2026);
+
+    /// <summary>The feature groups the model uses (STAGE_8_PLAN 15.15); all of them unless an ablation switches one off.</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FeatureGroups>))]
+    public FeatureGroups Features { get; init; } = FeatureGroups.All;
 }
 
 /// <summary>A trained model: the ML.NET zip, its hash over the zip's entries (ADR 0034 amendment 4), the settings and the row count.</summary>
@@ -49,7 +53,15 @@ internal sealed class ModelRow
 
     public float SeasonCos { get; set; }
 
+    public float SeasonWeight { get; set; }
+
+    public float WeeksToHarvest { get; set; }
+
+    public float PeerMean13 { get; set; }
+
     public float Horizon { get; set; }
+
+    public string SeasonPhase { get; set; } = string.Empty;
 
     public string Hub { get; set; } = string.Empty;
 
@@ -81,11 +93,12 @@ internal static class FastTreeModel
         nameof(ModelRow.Lag1), nameof(ModelRow.Lag2), nameof(ModelRow.Lag4), nameof(ModelRow.Lag13), nameof(ModelRow.LagSeason),
         nameof(ModelRow.Mean4), nameof(ModelRow.Mean13), nameof(ModelRow.MeanSeason), nameof(ModelRow.NonZeroRate13),
         nameof(ModelRow.NonZeroRateSeason), nameof(ModelRow.PeriodsSinceDemand), nameof(ModelRow.MeanDemandSize),
-        nameof(ModelRow.SeasonSin), nameof(ModelRow.SeasonCos), nameof(ModelRow.Horizon),
+        nameof(ModelRow.SeasonSin), nameof(ModelRow.SeasonCos), nameof(ModelRow.SeasonWeight), nameof(ModelRow.WeeksToHarvest),
+        nameof(ModelRow.PeerMean13), nameof(ModelRow.Horizon),
     ];
 
     private static readonly string[] CategoricalColumns =
-        [nameof(ModelRow.Hub), nameof(ModelRow.Category), nameof(ModelRow.Brand), nameof(ModelRow.DemandClass)];
+        [nameof(ModelRow.SeasonPhase), nameof(ModelRow.Hub), nameof(ModelRow.Category), nameof(ModelRow.Brand), nameof(ModelRow.DemandClass)];
 
     public static TrainedModel Train(IReadOnlyList<FeatureVector> rows, FastTreeSettings settings)
     {
@@ -174,6 +187,10 @@ internal static class FastTreeModel
         MeanDemandSize = v.MeanDemandSize,
         SeasonSin = v.SeasonSin,
         SeasonCos = v.SeasonCos,
+        SeasonWeight = v.SeasonWeight,
+        WeeksToHarvest = v.WeeksToHarvest,
+        PeerMean13 = v.PeerMean13,
+        SeasonPhase = v.SeasonPhase,
         Horizon = v.Horizon,
         Hub = v.Hub,
         Category = v.Category,
