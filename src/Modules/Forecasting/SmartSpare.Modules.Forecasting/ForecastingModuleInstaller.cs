@@ -27,6 +27,7 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Domain.LeadTimes.ILeadTimes, Infrastructure.Queries.LeadTimes>();
         services.AddScoped<Infrastructure.Persistence.IModelStore, Infrastructure.Persistence.DatabaseModelStore>();
         services.AddScoped<Infrastructure.Ml.ModelTrainer>();
+        services.AddScoped<Infrastructure.Persistence.ModelVersionStore>();
         services.AddJob<Features.Models.TrainModelsJob>();
         ForecastingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), ForecastingDbContext.HistorySchema);
     }
@@ -35,5 +36,7 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
     {
         var group = endpoints.MapGroup($"/api/{Name}").WithTags("Forecasting");
         PingEndpoint.Map(group);
+        var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Forecasting");
+        Features.Models.ModelEndpoints.Map(v1);
     }
 }

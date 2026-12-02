@@ -566,6 +566,16 @@ SELECT pg_temp.ok(pg_temp.has_rows('t_pm')
 SELECT pg_temp.ok(forecast.promote_model((SELECT id FROM t_pm WHERE version_label = 'v8.2')),
                   'KPI-02: promotion compares with the BA''s five benchmarks; a better naive forecast does not block it');
 
+-- PR 8f1c (ADR 0034 amendment 4): a planner pins a model with a reason; who, when and the reason are recorded.
+SELECT pg_temp.act_as('ignas.zukauskas');
+SELECT forecast.set_model_pinned((SELECT id FROM t_pm WHERE version_label = 'v8.2'), true, 'Behind the figures of the report');
+SELECT pg_temp.ok(pg_temp.holds('Forecasting.Model.Manage')
+                  AND (SELECT is_pinned AND pinned_by IS NOT NULL AND pinned_at IS NOT NULL FROM forecast.ml_model_version
+                       WHERE id = (SELECT id FROM t_pm WHERE version_label = 'v8.2'))
+                  AND EXISTS (SELECT 1 FROM audit.audit_log a WHERE a.table_name LIKE '%ml_model_version' AND a.reason = 'Behind the figures of the report'),
+                  'ADR 0034 amendment 4: pinning records who and when, and the audit trail keeps the reason');
+SELECT pg_temp.act_as('admin.smartspare');
+
 -- PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share kept on Fleet's lines and its backfill.
 SELECT pg_temp.ok(fleet.planned_kit_share(true, 3, 0, 2) = 2 AND fleet.planned_kit_share(true, 1, 0, 2) = 1
                   AND fleet.planned_kit_share(false, 2, 0, 2) = 0 AND fleet.planned_kit_share(true, 2, 0, NULL) = 0
