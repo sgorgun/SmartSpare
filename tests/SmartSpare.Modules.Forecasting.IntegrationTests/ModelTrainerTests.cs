@@ -67,7 +67,7 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
     public async ValueTask DisposeAsync() =>
         await database.ExecuteAsync(
             """
-            DELETE FROM forecast.ml_model_version;
+            DELETE FROM forecast.ml_model_version; DELETE FROM forecast.hyperparameter_search;
             DELETE FROM forecast.demand_week_copy; DELETE FROM forecast.demand_week_revision;
             DELETE FROM forecast.warehouse_copy WHERE warehouse_id IN (91, 92);
             """);
@@ -119,6 +119,27 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
             .ShouldBe(16, "every set scores the same series");
         scores.ShouldAllBe(s => s.Rmsse > 0);
         (await context.Set<MlModelVersion>().AsNoTracking().CountAsync(Ct)).ShouldBe(0, "the ablation stores no version");
+    }
+
+    [Fact]
+    public async Task The_search_scores_its_trials_on_validation_stores_them_and_repeats_exactly()
+    {
+        await using var context = database.CreateContext();
+        var tuner = new ModelTuner(context, new FakeTimeProvider(Now), NullLogger<ModelTuner>.Instance);
+
+        var first = await tuner.SearchAsync(trials: 2, seed: 5, Ct);
+        var second = await tuner.SearchAsync(trials: 2, seed: 5, Ct);
+
+        first.Trials.Count.ShouldBe(2);
+        first.Trials[0].Set.Trees.ShouldBe(FastTreeSettings.Default.Trees, "trial 0 is ADR 0034's set");
+        first.Chosen.ShouldBe(HyperparameterSearch.Choose(first.Trials));
+        first.Curve.Select(c => c.Trees).ShouldBe(HyperparameterSearch.CurveTrees);
+        first.Curve.ShouldAllBe(c => c.ValidationRmsse > 0 && c.TrainingRmse >= 0);
+        second.Trials.Select(t => t.ValidationRmsse).ShouldBe(first.Trials.Select(t => t.ValidationRmsse),
+            "the same data and seed give the same scores, whatever the parallelism");
+        (await context.Set<HyperparameterTrial>().AsNoTracking().CountAsync(t => t.SearchId == first.SearchId, Ct)).ShouldBe(2);
+        (await context.Set<LearningCurvePoint>().AsNoTracking().CountAsync(p => p.SearchId == first.SearchId, Ct)).ShouldBe(HyperparameterSearch.CurveTrees.Count);
+        (await context.Set<HyperparameterSearchRun>().AsNoTracking().SingleAsync(r => r.Id == first.SearchId, Ct)).ChosenTrial.ShouldBe(first.Chosen.Trial);
     }
 
     [Fact]

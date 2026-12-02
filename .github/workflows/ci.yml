@@ -177,6 +177,39 @@ jobs:
           path: TestResults/ml-backtest
           if-no-files-found: ignore
 
+  ml-search:
+    name: Hyperparameter search at 2,000 SKUs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    # The seeded random search of STAGE_8_PLAN 15.1 (PR 8f2b1): 24 trials scored on the validation origins only, and the
+    # learning curve of the chosen set, on the same database as the backtest. Its own job, in parallel with the others; the
+    # trials run in parallel, each training single-threaded and seeded. The trial table is the job summary and the artefact
+    # "ml-search"; the summary says whether FastTreeSettings.Chosen still matches the choice.
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Search at 2,000 SKUs
+        run: CATEGORY=HyperparameterSearch OUTPUT="$PWD/TestResults/ml-search" tools/ml_backtest.sh 2000
+
+      - name: Results in the job summary
+        if: always()
+        run: cat TestResults/ml-search/search.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No search results." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the search results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ml-search
+          path: TestResults/ml-search
+          if-no-files-found: ignore
+
   coverage:
     name: Coverage report
     needs: [build, integration]

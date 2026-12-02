@@ -129,7 +129,7 @@ internal sealed partial class ModelTrainer(
     /// What the model knows of each series with the given feature groups: a group that is off enters as a constant (the
     /// category "ALL", no peers, no calendar), which no tree splits on.
     /// </summary>
-    private static List<SeriesContext> Contexts(
+    internal static List<SeriesContext> Contexts(
         IReadOnlyList<TrainingSeries> data, IReadOnlyList<IReadOnlyList<double>> values, List<DemandClass> classes, TrainingWindow window,
         AgroCalendar calendar, FeatureGroups features)
     {
@@ -143,7 +143,7 @@ internal sealed partial class ModelTrainer(
     }
 
     /// <summary>The model and the TSB + model combination as forecasters of one series, from the model's backtest forecasts.</summary>
-    private static Dictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>> ModelForecasters(
+    internal static Dictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>> ModelForecasters(
         Dictionary<(int Series, int Origin), double[]> predictions, int series, BacktestDesign design) => new()
         {
             [ForecastMethodKind.FastTree] = (history, _) => predictions[(series, history.Count)],

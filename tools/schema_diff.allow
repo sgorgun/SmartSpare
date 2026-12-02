@@ -1051,3 +1051,7 @@
 +^IF NOT FOUND THEN RAISE EXCEPTION 'Model version % not found'
 +^RETURN p_pinned;$
 +^GRANT SELECT ON TABLE forecast\.(ml_model_version|benchmark_result) TO app_write;$
+
+# PR 8f2b1 (STAGE_8_PLAN 15.1): the hyperparameter search, its trials and the learning curve of the chosen set (Forecasting
+# migration HyperparameterSearch, db/sql/forecasting/0013).
++\bforecast\.(hyperparameter_search|hyperparameter_trial|learning_curve)\b

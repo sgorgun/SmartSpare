@@ -586,6 +586,135 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.HyperparameterSearchRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Search id.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ChosenTrial")
+                        .HasColumnType("integer")
+                        .HasColumnName("chosen_trial")
+                        .HasColumnOrder(3)
+                        .HasComment("Trial with the lowest validation RMSSE (ties to fewer trees); NULL while running.");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at")
+                        .HasColumnOrder(6)
+                        .HasComment("When it finished; NULL while running.");
+
+                    b.Property<int>("Seed")
+                        .HasColumnType("integer")
+                        .HasColumnName("seed")
+                        .HasColumnOrder(1)
+                        .HasComment("Seed of the trial draw and of every training.");
+
+                    b.Property<int>("SeriesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_count")
+                        .HasColumnOrder(4)
+                        .HasComment("Series the trials were scored on.");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at")
+                        .HasColumnOrder(5)
+                        .HasComment("When the search started.");
+
+                    b.Property<int>("TrialCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial_count")
+                        .HasColumnOrder(2)
+                        .HasComment("Trials run; trial 0 is ADR 0034's set.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_hyperparameter_search");
+
+                    b.ToTable("hyperparameter_search", "forecast", t =>
+                        {
+                            t.HasComment("A run of the seeded random search over the FastTree hyperparameters, scored on the validation origins (STAGE_8_PLAN 15.1).");
+
+                            t.HasCheckConstraint("ck_hyperparameter_search_trials", "trial_count >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.HyperparameterTrial", b =>
+                {
+                    b.Property<int>("SearchId")
+                        .HasColumnType("integer")
+                        .HasColumnName("search_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Search.");
+
+                    b.Property<int>("Trial")
+                        .HasColumnType("integer")
+                        .HasColumnName("trial")
+                        .HasColumnOrder(1)
+                        .HasComment("Trial number; 0 is ADR 0034's set.");
+
+                    b.Property<decimal>("LearningRate")
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("learning_rate")
+                        .HasColumnOrder(5)
+                        .HasComment("Learning rate.");
+
+                    b.Property<int>("Leaves")
+                        .HasColumnType("integer")
+                        .HasColumnName("leaves")
+                        .HasColumnOrder(3)
+                        .HasComment("Leaves per tree.");
+
+                    b.Property<int>("MinExamplesPerLeaf")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_examples_per_leaf")
+                        .HasColumnOrder(4)
+                        .HasComment("Minimum examples per leaf.");
+
+                    b.Property<decimal>("Seconds")
+                        .HasColumnType("numeric(10,1)")
+                        .HasColumnName("seconds")
+                        .HasColumnOrder(9)
+                        .HasComment("Time the trial took.");
+
+                    b.Property<int>("Trees")
+                        .HasColumnType("integer")
+                        .HasColumnName("trees")
+                        .HasColumnOrder(2)
+                        .HasComment("Number of trees.");
+
+                    b.Property<decimal>("TweediePower")
+                        .HasColumnType("numeric(4,2)")
+                        .HasColumnName("tweedie_power")
+                        .HasColumnOrder(6)
+                        .HasComment("Tweedie variance power.");
+
+                    b.Property<decimal>("ValidationMase")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("validation_mase")
+                        .HasColumnOrder(8)
+                        .HasComment("Series-weighted mean MASE on the validation origins.");
+
+                    b.Property<decimal>("ValidationRmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("validation_rmsse")
+                        .HasColumnOrder(7)
+                        .HasComment("Series-weighted mean RMSSE on the validation origins.");
+
+                    b.HasKey("SearchId", "Trial")
+                        .HasName("pk_hyperparameter_trial");
+
+                    b.ToTable("hyperparameter_trial", "forecast", t =>
+                        {
+                            t.HasComment("One trial of a hyperparameter search with its scores on the validation origins 1-6 (STAGE_8_PLAN 15.1, 15.15).");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.LeadTimeDefaultCopy", b =>
                 {
                     b.Property<short>("Id")
@@ -624,6 +753,47 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_lead_time_default_copy_days", "((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))");
 
                             t.HasCheckConstraint("ck_lead_time_default_copy_single", "(id = 1)");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.LearningCurvePoint", b =>
+                {
+                    b.Property<int>("SearchId")
+                        .HasColumnType("integer")
+                        .HasColumnName("search_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Search.");
+
+                    b.Property<int>("Trees")
+                        .HasColumnType("integer")
+                        .HasColumnName("trees")
+                        .HasColumnOrder(1)
+                        .HasComment("Number of trees.");
+
+                    b.Property<decimal>("TrainingRmse")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("training_rmse")
+                        .HasColumnOrder(3)
+                        .HasComment("RMSE on the training rows of the last validation origin, in units.");
+
+                    b.Property<decimal>("ValidationRmse")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("validation_rmse")
+                        .HasColumnOrder(4)
+                        .HasComment("RMSE on the forecast rows of the last validation origin, in units.");
+
+                    b.Property<decimal>("ValidationRmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("validation_rmsse")
+                        .HasColumnOrder(2)
+                        .HasComment("Series-weighted mean RMSSE on the validation origins.");
+
+                    b.HasKey("SearchId", "Trees")
+                        .HasName("pk_learning_curve");
+
+                    b.ToTable("learning_curve", "forecast", t =>
+                        {
+                            t.HasComment("Learning curve of a search's chosen set per tree count: validation RMSSE and RMSE, and RMSE on the training rows (STAGE_8_PLAN 15.1).");
                         });
                 });
 
@@ -1377,6 +1547,26 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_forecast_run_model");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.HyperparameterTrial", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.HyperparameterSearchRun", null)
+                        .WithMany()
+                        .HasForeignKey("SearchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_hyperparameter_trial_search");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.LearningCurvePoint", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.HyperparameterSearchRun", null)
+                        .WithMany()
+                        .HasForeignKey("SearchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_learning_curve_search");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelArtifact", b =>
