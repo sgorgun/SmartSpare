@@ -12,6 +12,9 @@ internal enum ForecastMethodKind
     Sba,
     Tsb,
     FastTree,
+
+    /// <summary>The mean of TSB and the ML model (STAGE_8_PLAN 15.15): a combination, a candidate per series like the others.</summary>
+    TsbFastTree,
 }
 
 /// <summary>
@@ -71,6 +74,19 @@ internal static class ForecastMethods
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Not a baseline; the ML model forecasts in Infrastructure/Ml."),
         };
         return [.. Enumerable.Repeat(Math.Max(0, level), horizon)];
+    }
+
+    /// <summary>The combination of two forecasts of the same horizon: their mean per period (STAGE_8_PLAN 15.15).</summary>
+    public static double[] Combine(IReadOnlyList<double> first, IReadOnlyList<double> second)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        if (first.Count != second.Count)
+        {
+            throw new ArgumentException("A combination needs forecasts of the same horizon.", nameof(second));
+        }
+
+        return [.. first.Select((x, h) => (x + second[h]) / 2)];
     }
 
     /// <summary>The same period one season earlier; the naive forecast while the history is shorter than a season.</summary>
