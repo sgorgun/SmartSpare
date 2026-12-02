@@ -524,6 +524,24 @@ SELECT pg_temp.ok((SELECT bool_or(c.warehouse_id = t.from_warehouse_id) FROM t_r
                   AND NOT EXISTS (SELECT 1 FROM inventory.route_publication WHERE dirty_since IS NOT NULL),
                   'ADR 0034: the claim takes every marked warehouse and clears the marks');
 
+-- PR 8d (#104, US08): the planner removes the flag of the 8c1 export order with a reason; the week becomes dirty again.
+SELECT pg_temp.act_as('ignas.zukauskas');
+CREATE TEMP TABLE t_unflag AS
+SELECT e.movement_id, e.movement_occurred_at FROM inventory.demand_exception e
+JOIN inventory.stock_movement m ON m.id = e.movement_id AND m.occurred_at = e.movement_occurred_at
+WHERE m.external_doc_ref = 'POS-T8C1-2';
+UPDATE inventory.demand_week_publication p SET dirty_since = NULL FROM t_dw d WHERE p.warehouse_id = d.wh AND p.week_start = d.wk;
+SELECT inventory.unflag_exceptional_demand(u.movement_id, u.movement_occurred_at, 'Turned out to be a regular order') FROM t_unflag u;
+SELECT pg_temp.ok(pg_temp.has_rows('t_unflag') AND pg_temp.holds('Inventory.Demand.Flag')
+                  AND NOT EXISTS (SELECT 1 FROM inventory.demand_exception e JOIN t_unflag u ON u.movement_id = e.movement_id)
+                  AND (SELECT dirty_since IS NOT NULL FROM inventory.demand_week_publication p, t_dw d WHERE p.warehouse_id = d.wh AND p.week_start = d.wk),
+                  'US08: unflagging removes the flag and marks the week dirty, so the line returns to the forecasting series');
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Inventory.Demand.Flag') AND pg_temp.has_rows('t_unflag'),
+    $$SELECT inventory.unflag_exceptional_demand(u.movement_id, u.movement_occurred_at, 'Twice is once too often') FROM t_unflag u$$,
+    'P0002', 'US08: a line that is not flagged cannot be unflagged');
+SELECT pg_temp.act_as('admin.smartspare');
+
 -- PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share kept on Fleet's lines and its backfill.
 SELECT pg_temp.ok(fleet.planned_kit_share(true, 3, 0, 2) = 2 AND fleet.planned_kit_share(true, 1, 0, 2) = 1
                   AND fleet.planned_kit_share(false, 2, 0, 2) = 0 AND fleet.planned_kit_share(true, 2, 0, NULL) = 0

@@ -239,4 +239,22 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
         SendAsync<PagedResponse<ImportBatchResponse>>(
             new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/imports?page={page}&pageSize={pageSize}")),
             cancellationToken);
+
+    /// <summary>The demand lines above mean + 3σ that are not flagged yet (US08, #104).</summary>
+    public virtual Task<ApiResult<List<ExceptionalDemandCandidate>>> ListExceptionalDemandCandidatesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<List<ExceptionalDemandCandidate>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/exceptional-demand/candidates"), cancellationToken);
+
+    /// <summary>The demand lines flagged as exceptional, newest flag first.</summary>
+    public virtual Task<ApiResult<List<ExceptionalDemandFlag>>> ListExceptionalDemandFlagsAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<List<ExceptionalDemandFlag>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/exceptional-demand"), cancellationToken);
+
+    /// <summary>Flags a demand line as exceptional with the planner's reason.</summary>
+    public virtual Task<ApiResult<NoContent>> FlagExceptionalDemandAsync(ExceptionalDemandChange request, CancellationToken cancellationToken = default) =>
+        SendAsync<NoContent>(
+            new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/exceptional-demand/flag") { Content = JsonContent.Create(request) }, cancellationToken);
+
+    /// <summary>Removes the flag of a demand line with the planner's reason.</summary>
+    public virtual Task<ApiResult<NoContent>> UnflagExceptionalDemandAsync(ExceptionalDemandChange request, CancellationToken cancellationToken = default) =>
+        SendAsync<NoContent>(
+            new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/exceptional-demand/unflag") { Content = JsonContent.Create(request) }, cancellationToken);
 }

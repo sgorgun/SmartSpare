@@ -72,6 +72,8 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
             "/api/v1/inventory/assignment-roles", "/api/v1/inventory/brands", "/api/v1/inventory/brands/csv", "/api/v1/inventory/brands/csv/template",
             "/api/v1/inventory/brands/lookup", "/api/v1/inventory/brands/{id}", "/api/v1/inventory/brands/{id}/archive", "/api/v1/inventory/brands/{id}/history",
             "/api/v1/inventory/brands/{id}/responsibles", "/api/v1/inventory/brands/{id}/restore", "/api/v1/inventory/direct-analogues",
+            "/api/v1/inventory/exceptional-demand", "/api/v1/inventory/exceptional-demand/candidates", "/api/v1/inventory/exceptional-demand/flag",
+            "/api/v1/inventory/exceptional-demand/unflag",
             "/api/v1/inventory/imports", "/api/v1/inventory/imports/export", "/api/v1/inventory/imports/template", "/api/v1/inventory/imports/{id}",
             "/api/v1/inventory/manufacturers", "/api/v1/inventory/manufacturers/csv", "/api/v1/inventory/manufacturers/csv/template",
             "/api/v1/inventory/manufacturers/lookup", "/api/v1/inventory/manufacturers/{id}", "/api/v1/inventory/manufacturers/{id}/archive",

@@ -116,6 +116,12 @@ public sealed class EndpointTableTests
             "GET /api/v1/inventory/parts/{id:long}/direct-analogues",
             "GET /api/v1/inventory/direct-analogues",
 
+            // PR 8d (#104, US08): exceptional demand.
+            "GET /api/v1/inventory/exceptional-demand/candidates",
+            "GET /api/v1/inventory/exceptional-demand",
+            "POST /api/v1/inventory/exceptional-demand/flag",
+            "POST /api/v1/inventory/exceptional-demand/unflag",
+
             // PR 7j2: warehouses on the catalogue mechanism (the list keeps GET /warehouses, now paged).
             "POST /api/v1/inventory/warehouses",
             "GET /api/v1/inventory/warehouses/lookup",

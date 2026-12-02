@@ -1010,3 +1010,10 @@
 +\binventory\.(route_publication|trg_warehouse_route_publication|claim_route_warehouses)\b
 +\bforecast\.(warehouse_copy|route_copy|apply_warehouses|apply_routes)\b
 +^BEGIN IF cardinality\(p_to\) IS DISTINCT FROM cardinality\(p_distance\) OR .*'Route arrays differ in length'
+
+# PR 8d (#104, US08): unflagging exceptional demand with the user's reason, Inventory.Demand.Flag checked in the database
+# (Inventory migration UnflagExceptionalDemand, db/sql/inventory/0042).
++\binventory\.unflag_exceptional_demand\b
++^BEGIN IF length\(btrim\(coalesce\(p_reason, ''\)\)\) < 5 THEN RAISE EXCEPTION 'A reason of at least 5 characters is required to unflag demand'
++^DELETE FROM inventory\.demand_exception WHERE movement_id = p_movement_id AND movement_occurred_at = p_occurred_at;$
++^IF NOT FOUND THEN RAISE EXCEPTION 'Movement % is not flagged as exceptional demand'
