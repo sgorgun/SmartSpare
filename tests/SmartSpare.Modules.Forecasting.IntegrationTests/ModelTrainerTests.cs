@@ -93,6 +93,16 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
 
         var second = await TrainAsync();
         second.ModelSha256.ShouldBe(first.ModelSha256, "the same copy and seed train the same model (ADR 0034 amendment 4)");
+
+        // STAGE_8_PLAN 15.16: the API counts the methods the series chose, and the model's share of them.
+        var handler = new ModelQueryHandler(context);
+        var version = first.Classes[0];
+        var details = (await handler.Handle(new GetModelQuery(version.ModelVersionId), Ct)).Value;
+        details.MethodChoices.ShouldNotBeNull().Sum(c => c.Series).ShouldBe(version.SeriesCount);
+        details.Version.SeriesCount.ShouldBe(version.SeriesCount);
+        details.Version.MlShare.ShouldNotBeNull().ShouldBe(details.MethodChoices.Where(c => c.UsesModel).Sum(c => c.Share), 0.001m);
+        details.Version.SmallSample.ShouldBe(version.SeriesCount < 30);
+        (await handler.Handle(new ListModelsQuery(), Ct)).Value.ShouldContain(v => v.Id == version.ModelVersionId && v.MlShare == details.Version.MlShare);
     }
 
     [Fact]

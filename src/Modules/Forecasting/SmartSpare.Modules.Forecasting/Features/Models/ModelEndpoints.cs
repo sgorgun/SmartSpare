@@ -48,7 +48,8 @@ internal static class ModelEndpoints
         + "origins 1-6, where promotion is decided; the test origins 7-8 are reported only (STAGE_8_PLAN 4.2, 15.15).";
 
     private static readonly ModelVersionSummary Example = new(12, "v3.3", "fasttree", "INTERMITTENT", "rejected", 0.643m, 0.712m,
-        new DateTimeOffset(2026, 12, 6, 3, 2, 0, TimeSpan.Zero), null, false, "70a0def1d4c6b283806b5f033144a5ec5c55fee926efd719b45b59e6a0fc1b9d");
+        new DateTimeOffset(2026, 12, 6, 3, 2, 0, TimeSpan.Zero), null, false, "70a0def1d4c6b283806b5f033144a5ec5c55fee926efd719b45b59e6a0fc1b9d",
+        5000, 0.2500m, false);
 
     public static void Map(IEndpointRouteBuilder v1)
     {
@@ -57,7 +58,9 @@ internal static class ModelEndpoints
             .RequireAuthorization(Permissions.Forecasting.Model.View)
             .WithName("ListModels")
             .WithSummary("Lists the forecasting model versions.")
-            .WithDescription("The 200 newest versions, newest first, with their status, validation figures, model hash and pin." + Rules
+            .WithDescription("The 200 newest versions, newest first, with their status, validation figures, model hash, pin, and the share of "
+                             + "their class's series whose chosen method uses the model (alone or in the TSB + model mean); a class under 30 "
+                             + "series is marked as a small sample." + Rules
                              + " Permission Forecasting.Model.View.")
             .Produces<IReadOnlyList<ModelVersionSummary>>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -70,8 +73,9 @@ internal static class ModelEndpoints
             .RequireAuthorization(Permissions.Forecasting.Model.View)
             .WithName("GetModel")
             .WithSummary("Gets a model version with its backtest figures.")
-            .WithDescription("The hyperparameters and seed, the training and test windows, the pin, and every method's RMSSE, MASE and bias "
-                             + "in the version's class on validation and test." + Rules + " Permission Forecasting.Model.View.")
+            .WithDescription("The hyperparameters and seed, the training and test windows, the pin, every method's RMSSE, MASE and bias "
+                             + "in the version's class on validation and test, and how many series chose each method on validation." + Rules
+                             + " Permission Forecasting.Model.View.")
             .Produces<ModelVersionDetails>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -80,7 +84,8 @@ internal static class ModelEndpoints
                 Example,
                 """{"Trees":300,"Leaves":31,"MinExamplesPerLeaf":20,"LearningRate":0.05,"TweediePower":1.5,"Seed":2026}""",
                 new DateOnly(2024, 12, 2), new DateOnly(2026, 9, 6), new DateOnly(2026, 9, 7), new DateOnly(2026, 11, 29), null, null,
-                [new ModelBenchmark("tsb", "validation", 5308, 0.578m, 0.701m, 0.012m), new ModelBenchmark("fasttree", "validation", 5308, 0.643m, 0.712m, -0.020m)]))
+                [new ModelBenchmark("tsb", "validation", 5152, 0.578m, 0.867m, -0.221m), new ModelBenchmark("tsb_fasttree", "validation", 5152, 0.596m, 1.022m, -0.022m)],
+                [new ModelMethodChoice("tsb", 2000, 150, 0.4000m, false), new ModelMethodChoice("tsb_fasttree", 800, 0, 0.1600m, true)]))
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(ModelQueryHandler.NotFound));
 
         MapPin(v1, "pin", pinned: true, "Pins a model version.",
