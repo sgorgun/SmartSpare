@@ -9,7 +9,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 1. Task | written (8e) |
 | 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
 | 3. Evaluation design: training, validation and test | written (8e) |
-| 4. Methods | the eight baselines (8e) and the ML model (8f1a) written; its training and results follow in 8f1b, its hyperparameter search in 8f2 |
+| 4. Methods | the eight baselines (8e), the ML model (8f1a) and its training (8f1b) written; the hyperparameter search follows in 8f2 |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
@@ -104,8 +104,13 @@ trains twice and requires the same hash and the same forecasts. **Storage**: the
 (`forecast.ml_model_artifact`), written with its version and never loaded if its hash does not match; pinned models (the ones
 behind this report's figures, listed in section 7) are never removed by retention.
 
-Its training on the demand copy, the backtest results and the promotion per class *follow in 8f1b*; the hyperparameter search
-*in 8f2*.
+**Training** (`forecasting.train`, weekly; `ModelTrainer`): the series are the hub × demand-key sums of sale + repair demand
+of the last 104 complete weeks in Forecasting's own copy. The backtest retrains the model at each of the 8 origins on the weeks
+before it and lets it compete with the eight baselines on the same origins; each series takes its method on validation, a
+short series its class's best. One model is then trained on all 104 weeks and registered once per demand class with the
+class's validation and test figures, and `promote_model` makes it active in a class only if its validation RMSSE beats the
+best of the BA's five benchmarks by at least 10 %. The full run on the 2,000-SKU demo data is its own CI job
+(`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7. The hyperparameter search follows *in 8f2*.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
