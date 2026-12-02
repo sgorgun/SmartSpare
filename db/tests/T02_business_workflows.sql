@@ -514,7 +514,9 @@ SELECT pg_temp.ok(NOT EXISTS (SELECT 1 FROM t_pk p LEFT JOIN inventory.service_l
                   'STAGE_8_PLAN 14.3: the demo history records every planned-kit share in Inventory, so planned kits stay out of the series');
 RESET ROLE;
 UPDATE fleet.service_order_line SET qty_planned = 0 WHERE id IN (SELECT id FROM t_pk WHERE qty_planned > 0);
-SELECT pg_temp.ok(fleet.backfill_planned_kit() = (SELECT count(*) FROM t_pk WHERE qty_planned > 0)
+-- Called in its own statement: a check in the same statement would read the snapshot taken before the function's update.
+CREATE TEMP TABLE t_pk_backfill AS SELECT fleet.backfill_planned_kit() AS rows;
+SELECT pg_temp.ok((SELECT rows FROM t_pk_backfill) = (SELECT count(*) FROM t_pk WHERE qty_planned > 0)
                   AND NOT EXISTS (SELECT 1 FROM t_pk p JOIN fleet.service_order_line l ON l.id = p.id WHERE l.qty_planned <> p.expected),
                   'STAGE_8_PLAN 12.1: the backfill restores the share of orders completed without one, with the live rule');
 
