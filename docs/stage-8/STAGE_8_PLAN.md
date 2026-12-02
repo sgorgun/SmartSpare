@@ -777,3 +777,7 @@ figures honest from here on:
 
 Effort: 8f2 grows by about 0.75 (category, calendar, pooled analogue demand, combination) and 8g1b by 0.25 (installed base):
 **about 24.5 PR-days** in all.
+7. **8f1c as built:** the models API and `Forecasting.Model.View`/`Forecasting.Model.Manage` (administrators and planners manage;
+   brand managers and the sponsor read); the operations of the forecasting jobs are in `docs/operations/FORECASTING_JOBS.md`
+   (15.13). FORECASTING.md is not a separate document: the method and the figures are ML_REPORT.md (15.9), the operations
+   FORECASTING_JOBS.md, so nothing is written twice.

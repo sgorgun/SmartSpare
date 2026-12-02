@@ -1,0 +1,40 @@
+# Forecasting jobs
+
+How the forecasting pipeline runs in operation: its jobs, when they run, how to run them again, and what happens when they
+fail. The method and its results are in [ML_REPORT.md](../ml/ML_REPORT.md); the decisions in
+[ADR 0034](../adr/0034-forecasting-pipeline.md). Stage 8 adds the forecast run (8g2) and MLflow (8f3) to this page.
+
+## Jobs
+
+| Job | Schedule (single host, Quartz) | What it does | Services topology |
+|---|---|---|---|
+| `inventory.demand-publish` | every 15 minutes (`0 5/15 * * * ?`) | publishes the demand weeks, demand keys and routes that changed to Forecasting's copies (8c1, 8c2a, 8c2b) | `--job` from the Inventory image (Container Apps cron, #85) |
+| `procurement.lead-time-publish` | daily 02:45 | publishes every part's primary supplier, lead time and order terms, so a future price reaches Forecasting when it takes effect (8c2b) | `--job` from the Procurement image |
+| `forecasting.train` | weekly, Sunday 03:00 (`0 0 3 ? * SUN`) | trains and backtests the model, registers a version per demand class, promotes on validation, applies the retention of model files (8f1b) | `--job` from the Forecasting image; replica timeout ≥ 45 minutes |
+
+Every job runs through `JobRunner` as the system user, so its writes are attributed to `job:<name>` (ADR 0024).
+
+## Running a job again
+
+- **Single host:** `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train` (any job name above).
+- **Services topology:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
+- Each job is safe to run again: the publishers send full state with revisions, so a repeated event changes nothing; a new
+  training adds new versions and never changes an old one.
+
+## When a job fails
+
+| Failure | What happens | What to do |
+|---|---|---|
+| `forecasting.train` finds no demand in the training window | the job fails with "nothing to train on"; no version is written | check that `inventory.demand-publish` runs and Forecasting's demand copy has weeks (`forecast.demand_week_copy`) |
+| `forecasting.train` fails part-way | the versions of a training are written in one transaction, so nothing partial is kept; the previous active models keep serving | read the job's log (Grafana, `job:forecasting.train`), fix, run again |
+| A stored model fails its hash check | it is never loaded (`ModelArtifactException`); the run falls back to the class's best baseline (8g2) | retrain; investigate how the file changed |
+| A publisher fails | the changes stay marked (dirty) and the next run publishes them | nothing, unless it keeps failing |
+
+## Models
+
+- `GET /api/v1/forecasting/models` and `GET /api/v1/forecasting/models/{id}` list the versions with their status, validation
+  figures, model hash and pin (`Forecasting.Model.View`).
+- **Retention:** each training keeps the model file of the active version, of every pinned version and of the last five
+  versions per demand class; older files are deleted, their versions and figures stay.
+- **Pinning:** `POST …/models/{id}/pin` and `…/unpin` with a reason (`Forecasting.Model.Manage`, audited). The versions behind
+  the figures of ML_REPORT.md are pinned and listed there with their hashes, so every figure can be reproduced.
