@@ -750,6 +750,7 @@ The order replaces the general rule of section 13.2 where they differ:
 
 The checkpoint on 8 December stays; the report there gives the actual margin.
 6. **8f1b as built** (2 December): the training reads the category of a part nowhere yet (`forecast.part_snapshot` has the brand, not the category), so the category feature is constant until 8f2 adds it to the part copy with the feature work of 15.1/15.3; `backtest_point` (the showcase series' points for the thesis charts) moves to 8l1, which draws them; training on demand (`POST …/models/train`) moves to 8g2, which builds the same on-demand trigger for runs. Model versions per class each keep a copy of the model file (a few hundred KB), which keeps promotion and retention per class simple.
+7. **8f1c as built:** the models API and `Forecasting.Model.View`/`Forecasting.Model.Manage` (administrators and planners manage; brand managers and the sponsor read; Manage also covers training on demand when 8g2 adds it). The operations of the forecasting jobs are in `docs/operations/FORECASTING_JOBS.md` (15.13). FORECASTING.md is not a separate document: the method and the figures are in ML_REPORT.md (15.9), the operations in FORECASTING_JOBS.md, so nothing is written twice.
 
 ### 15.15 After the first backtest (product owner, 2 December 2026)
 
@@ -777,7 +778,3 @@ figures honest from here on:
 
 Effort: 8f2 grows by about 0.75 (category, calendar, pooled analogue demand, combination) and 8g1b by 0.25 (installed base):
 **about 24.5 PR-days** in all.
-7. **8f1c as built:** the models API and `Forecasting.Model.View`/`Forecasting.Model.Manage` (administrators and planners manage;
-   brand managers and the sponsor read); the operations of the forecasting jobs are in `docs/operations/FORECASTING_JOBS.md`
-   (15.13). FORECASTING.md is not a separate document: the method and the figures are ML_REPORT.md (15.9), the operations
-   FORECASTING_JOBS.md, so nothing is written twice.
