@@ -1,4 +1,6 @@
+using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Modules.Inventory.Domain.Catalog;
+using SmartSpare.Modules.Inventory.Infrastructure.Queries;
 
 namespace SmartSpare.Modules.Inventory.UnitTests;
 
@@ -97,5 +99,27 @@ public sealed class WarehouseTests
 
         warehouse.Update(" ", Klaipeda).Error.Code.ShouldBe("Catalog.InvalidName");
         warehouse.Name.ShouldBe("Klaipėda hub");
+    }
+
+    [Fact]
+    public void A_warehouse_snapshot_states_its_active_routes_in_destination_order()
+    {
+        var warehouse = Warehouse.Create("KLP", "Klaipėda hub", Klaipeda).Value;
+        typeof(Warehouse).GetProperty(nameof(Warehouse.Id))!.SetValue(warehouse, (short)3);
+        var archived = WarehouseRoute.Create(3, 7, new RouteTerms(50, 1, 40)).Value;
+        archived.Archive(DateTimeOffset.UnixEpoch, null);
+        WarehouseRoute[] routes =
+        [
+            WarehouseRoute.Create(3, 5, new RouteTerms(310.5m, 5.5m, 180)).Value,
+            WarehouseRoute.Create(3, 1, new RouteTerms(220, 3.5m, 120)).Value,
+            archived,
+            WarehouseRoute.Create(4, 3, new RouteTerms(90, 1.5m, 60)).Value,
+        ];
+
+        var snapshot = WarehouseSnapshots.WithRoutes(warehouse, routes);
+
+        (snapshot.WarehouseId, snapshot.Code).ShouldBe(((short)3, "KLP"));
+        snapshot.Routes.ShouldBe([new WarehouseRouteSnapshot(1, 220, 3.5m, 120), new WarehouseRouteSnapshot(5, 310.5m, 5.5m, 180)],
+            "only the warehouse's own active routes travel with it");
     }
 }

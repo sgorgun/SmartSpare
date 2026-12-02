@@ -101,6 +101,16 @@ internal sealed class SupplierPriceHandler(ProcurementDbContext db, IUnitOfWork<
             CreatedBy = user.UserId,
         };
         db.Add(row);
+
+        // A price that takes effect today changes the primary's terms Forecasting copies (PR 8c2b); a future one reaches it
+        // through the daily procurement.lead-time-publish.
+        var offer = await db.Set<SupplierPart>().AsNoTracking().SingleAsync(sp => sp.Id == command.SupplierPartId, cancellationToken).ConfigureAwait(false);
+        if (offer.IsPrimary && row.ValidFrom <= Today)
+        {
+            var prices = await db.Set<SupplierPrice>().AsNoTracking().Where(p => p.SupplierPartId == offer.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            LeadTimes.LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimes.LeadTimePublication.After(offer, [.. prices, row], Today)]);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         var history = await db.Set<SupplierPrice>().AsNoTracking().Where(p => p.SupplierPartId == command.SupplierPartId).ToListAsync(cancellationToken).ConfigureAwait(false);

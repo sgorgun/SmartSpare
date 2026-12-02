@@ -2733,6 +2733,35 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.RoutePublication", b =>
+                {
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Origin warehouse of the changed routes.");
+
+                    b.Property<DateTimeOffset?>("DirtySince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dirty_since")
+                        .HasColumnOrder(1)
+                        .HasComment("Since when the routes have changes not yet published; NULL = published.");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at")
+                        .HasColumnOrder(2)
+                        .HasComment("Time of the last publication.");
+
+                    b.HasKey("WarehouseId")
+                        .HasName("pk_route_publication");
+
+                    b.ToTable("route_publication", "inventory", t =>
+                        {
+                            t.HasComment("Warehouses whose routes changed (ADR 0034): dirty since a route of the warehouse was written; published with the warehouse as WarehouseCatalogChanged by inventory.demand-publish.");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.ServiceLinePlan", b =>
                 {
                     b.Property<long>("ServiceOrderLineId")

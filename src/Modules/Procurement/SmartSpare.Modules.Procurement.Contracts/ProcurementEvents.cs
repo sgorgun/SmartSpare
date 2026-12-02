@@ -2,8 +2,14 @@ using SmartSpare.SharedKernel;
 
 namespace SmartSpare.Modules.Procurement.Contracts;
 
-/// <summary>A part's primary supplier and its lead time, or none (ADR 0030 decision 4).</summary>
-public sealed record PrimarySupplierSnapshot(long PartId, int? SupplierId, short? LeadTimeDays);
+/// <summary>
+/// A part's primary supplier and its lead time, or none (ADR 0030 decision 4). The order terms are additive (PR 8c2b,
+/// ADR 0034, STAGE_8_PLAN 2.1): the primary's minimum order quantity and pack size, and its price in effect with the
+/// currency (null without a price in effect); an older message reads as null. The price is an estimate for the
+/// recommendation; Procurement fixes the real price on the order line (ADR 0030).
+/// </summary>
+public sealed record PrimarySupplierSnapshot(long PartId, int? SupplierId, short? LeadTimeDays,
+    decimal? Moq = null, decimal? PackSize = null, decimal? UnitPrice = null, string? CurrencyCode = null);
 
 /// <summary>
 /// The primary supplier of parts, or its lead time, changed (ADR 0030 decision 4, PR 7k3c2): a part supplier was offered as

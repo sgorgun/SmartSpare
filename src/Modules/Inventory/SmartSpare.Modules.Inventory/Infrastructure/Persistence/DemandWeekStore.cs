@@ -47,6 +47,11 @@ internal sealed class DemandWeekStore(InventoryDbContext db)
         await db.Database.SqlQueryRaw<PartDemandKeyRow>("SELECT part_id, current_part_id, group_id, factor FROM inventory.demand_keys()")
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    /// <summary><c>inventory.claim_route_warehouses</c>: the warehouses whose routes changed, in id order.</summary>
+    public async Task<IReadOnlyList<short>> ClaimRouteWarehousesAsync(CancellationToken cancellationToken) =>
+        await db.Database.SqlQueryRaw<short>("SELECT warehouse_id AS \"Value\" FROM inventory.claim_route_warehouses()")
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     /// <summary><c>inventory.demand_week_lines</c>: the week's demand per part, in part order.</summary>
     public async Task<IReadOnlyList<DemandWeekRow>> LinesAsync(short warehouseId, DateOnly weekStart, CancellationToken cancellationToken) =>
         await db.Database.SqlQueryRaw<DemandWeekRow>(

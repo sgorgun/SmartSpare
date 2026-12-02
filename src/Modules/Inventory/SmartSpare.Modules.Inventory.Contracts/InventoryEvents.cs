@@ -72,8 +72,17 @@ public sealed record BrandSnapshot(short BrandId, string Code, string Name, bool
 /// </summary>
 public sealed record BrandCatalogChanged(IReadOnlyList<BrandSnapshot> Brands) : IntegrationEvent;
 
-/// <summary>A warehouse as the other modules copy it: id, code, name, the central hub flag and whether it is archived.</summary>
-public sealed record WarehouseSnapshot(short WarehouseId, string Code, string Name, bool IsCentralHub, bool IsArchived);
+/// <summary>An active transfer route from a warehouse, as Forecasting copies it (PR 8c2b): destination, distance, transit time and cost.</summary>
+public sealed record WarehouseRouteSnapshot(short ToWarehouseId, decimal DistanceKm, decimal TransitHours, decimal TransportCostEur);
+
+/// <summary>
+/// A warehouse as the other modules copy it: id, code, name, the central hub flag and whether it is archived.
+/// <see cref="Routes"/> is additive (PR 8c2b, ADR 0034, STAGE_8_PLAN 2.1): the warehouse's active routes when the event
+/// states them (a route write, the publish job), null when it does not (a warehouse write, an older message); Forecasting
+/// replaces its routes of the warehouse only from an event that states them.
+/// </summary>
+public sealed record WarehouseSnapshot(short WarehouseId, string Code, string Name, bool IsCentralHub, bool IsArchived,
+    IReadOnlyList<WarehouseRouteSnapshot>? Routes = null);
 
 /// <summary>
 /// Warehouses of Inventory's network were added or changed (ADR 0029, PR 7j). Fleet and Identity keep read-only copies

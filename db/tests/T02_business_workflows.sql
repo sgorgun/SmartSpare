@@ -511,6 +511,20 @@ SELECT pg_temp.ok(EXISTS (SELECT 1 FROM inventory.demand_keys() k WHERE k.curren
                       = (SELECT count(*) FROM catalog.v_part_demand_key k WHERE k.current_part_id <> k.part_id OR k.group_id <> k.part_id OR k.factor <> 1),
                   'ADR 0027 decision 5: the published set is every non-trivial demand key, the demo''s supersession among them');
 
+-- PR 8c2b (ADR 0034 decision 1): a route write marks its origin warehouse for inventory.demand-publish; a claim takes it.
+CREATE TEMP TABLE t_rt AS
+SELECT r.from_warehouse_id, r.to_warehouse_id FROM inventory.warehouse_route r WHERE NOT r.is_archived ORDER BY 1, 2 LIMIT 1;
+UPDATE inventory.warehouse_route r SET transit_hours = r.transit_hours FROM t_rt t
+ WHERE r.from_warehouse_id = t.from_warehouse_id AND r.to_warehouse_id = t.to_warehouse_id;
+SELECT pg_temp.ok(pg_temp.has_rows('t_rt')
+                  AND (SELECT p.dirty_since IS NOT NULL FROM inventory.route_publication p, t_rt t WHERE p.warehouse_id = t.from_warehouse_id),
+                  'ADR 0034: a route write marks its origin warehouse, so its routes reach Forecasting with the warehouse');
+CREATE TEMP TABLE t_rt_claim AS SELECT c.warehouse_id FROM inventory.claim_route_warehouses() c;
+SELECT pg_temp.ok((SELECT bool_or(c.warehouse_id = t.from_warehouse_id) FROM t_rt_claim c, t_rt t)
+                  AND NOT EXISTS (SELECT 1 FROM inventory.route_publication WHERE dirty_since IS NOT NULL),
+                  'ADR 0034: the claim takes every marked warehouse and clears the marks');
+
+-- PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share kept on Fleet's lines and its backfill.
 SELECT pg_temp.ok(fleet.planned_kit_share(true, 3, 0, 2) = 2 AND fleet.planned_kit_share(true, 1, 0, 2) = 1
                   AND fleet.planned_kit_share(false, 2, 0, 2) = 0 AND fleet.planned_kit_share(true, 2, 0, NULL) = 0
                   AND fleet.planned_kit_share(true, 3, 1, 2) = 1 AND fleet.planned_kit_share(true, 3, 3, 2) = 0,

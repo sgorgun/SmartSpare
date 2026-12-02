@@ -63,6 +63,9 @@ public sealed class LeadTimeCopyTests(IdentityDatabaseFixture database) : IAsync
         offered.StatusCode.ShouldBe(HttpStatusCode.Created, await offered.Content.ReadAsStringAsync(Ct));
         var offer = (await offered.Content.ReadFromJsonAsync<SupplierPartDto>(Ct))!;
         await EventuallyAsync(async () => await CopyAsync() == (supplierId, (short?)21));
+        (await database.ScalarAsync<bool>(
+                "SELECT moq = 1 AND pack_size = 1 AND unit_price IS NULL FROM forecast.primary_supplier_copy WHERE part_id = @part", ("part", _partId)))
+            .ShouldBeTrue("the order terms travel with the primary (PR 8c2b); no price is in effect yet");
 
         using var changed = await SendAsync(HttpMethod.Put, $"/api/v1/procurement/supplier-parts/{offer.Id}", new SupplierPartChange(null, 1, 1, 35), offer.Version);
         changed.StatusCode.ShouldBe(HttpStatusCode.OK, await changed.Content.ReadAsStringAsync(Ct));

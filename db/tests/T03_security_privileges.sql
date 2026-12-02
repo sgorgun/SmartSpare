@@ -849,6 +849,25 @@ SELECT forecast.apply_parts(now() - interval '1 hour', ARRAY[-7302]::bigint[], A
 SELECT pg_temp.ok((SELECT oem_part_number = 'N-1' AND brand_id = 3 AND is_active FROM forecast.part_snapshot WHERE part_id = -7302),
                   'MODULE_MAPPING X17: an older PartCatalogChanged never overwrites a newer part in the copy');
 
+-- PR 8c2b (ADR 0034 decision 1): Forecasting's warehouse and route copies, the supplier terms, and Inventory's route marks.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at) VALUES (-1, 'X', 'X', false, false, now())$$,
+                             'ADR 0034: the warehouse copy is written only by forecast.apply_warehouses');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.route_copy (from_warehouse_id, to_warehouse_id, distance_km, transit_hours, transport_cost_eur) VALUES (-1, -2, 1, 1, 1)$$,
+                             'ADR 0034: the route copy is written only by forecast.apply_routes');
+SELECT pg_temp.expect_denied($$UPDATE inventory.route_publication SET dirty_since = now()$$,
+                             'ADR 0034: the route marks are written only by their trigger and the claim');
+SELECT forecast.apply_warehouses(now(), ARRAY[-31]::smallint[], ARRAY['NEW'], ARRAY['New name'], ARRAY[false], ARRAY[false]);
+SELECT forecast.apply_routes(now(), -31::smallint, ARRAY[-32]::smallint[], ARRAY[100]::numeric[], ARRAY[2]::numeric[], ARRAY[80]::numeric[]);
+SELECT forecast.apply_warehouses(now() - interval '1 hour', ARRAY[-31]::smallint[], ARRAY['OLD'], ARRAY['Old name'], ARRAY[false], ARRAY[true]);
+SELECT forecast.apply_routes(now() - interval '1 hour', -31::smallint, ARRAY[]::smallint[], ARRAY[]::numeric[], ARRAY[]::numeric[], ARRAY[]::numeric[]);
+SELECT pg_temp.ok((SELECT code = 'NEW' AND NOT is_archived FROM forecast.warehouse_copy WHERE warehouse_id = -31)
+                  AND (SELECT count(*) = 1 FROM forecast.route_copy WHERE from_warehouse_id = -31 AND to_warehouse_id = -32 AND transit_hours = 2),
+                  'ADR 0034: an older WarehouseCatalogChanged never overwrites newer warehouse fields or routes in the copy');
+SELECT forecast.apply_primary_suppliers(now() + interval '1 hour', ARRAY[-7302]::bigint[], ARRAY[1]::integer[], ARRAY[14]::smallint[],
+                                        ARRAY[5]::numeric[], ARRAY[2]::numeric[], ARRAY[19.10]::numeric[], ARRAY['EUR']);
+SELECT pg_temp.ok((SELECT moq = 5 AND pack_size = 2 AND unit_price = 19.10 AND currency_code = 'EUR' FROM forecast.primary_supplier_copy WHERE part_id = -7302),
+                  'STAGE_8_PLAN 2.1: the primary supplier copy keeps the order terms and the price in effect');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

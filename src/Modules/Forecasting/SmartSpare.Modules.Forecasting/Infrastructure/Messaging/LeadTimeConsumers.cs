@@ -21,11 +21,16 @@ internal sealed class PrimarySupplierChangedConsumer(ForecastingDbContext db) : 
         var parts = integrationEvent.Parts;
         return parts.Count == 0
             ? Task.CompletedTask
-            : db.Database.ExecuteSqlRawAsync("SELECT forecast.apply_primary_suppliers(@occurred_at, @parts, @suppliers, @lead_times)",
+            : db.Database.ExecuteSqlRawAsync(
+                "SELECT forecast.apply_primary_suppliers(@occurred_at, @parts, @suppliers, @lead_times, @moq, @pack_size, @unit_price, @currency)",
             [
                 new NpgsqlParameter<long[]>("parts", [.. parts.Select(p => p.PartId)]),
                 new NpgsqlParameter<int?[]>("suppliers", [.. parts.Select(p => p.SupplierId)]),
                 new NpgsqlParameter<short?[]>("lead_times", [.. parts.Select(p => p.LeadTimeDays)]),
+                new NpgsqlParameter<decimal?[]>("moq", [.. parts.Select(p => p.Moq)]),
+                new NpgsqlParameter<decimal?[]>("pack_size", [.. parts.Select(p => p.PackSize)]),
+                new NpgsqlParameter<decimal?[]>("unit_price", [.. parts.Select(p => p.UnitPrice)]),
+                new NpgsqlParameter<string?[]>("currency", [.. parts.Select(p => p.CurrencyCode)]),
                 new NpgsqlParameter<DateTimeOffset>("occurred_at", integrationEvent.OccurredAt),
             ],
             cancellationToken);

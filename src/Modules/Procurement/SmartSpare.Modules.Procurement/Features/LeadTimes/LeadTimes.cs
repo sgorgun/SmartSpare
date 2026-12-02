@@ -26,19 +26,21 @@ namespace SmartSpare.Modules.Procurement.Features.LeadTimes;
 /// </summary>
 internal static class LeadTimePublication
 {
-    /// <summary>The snapshot of each part from the given part suppliers (all of each part's rows, as they stand after the change).</summary>
-    public static IReadOnlyList<PrimarySupplierSnapshot> Snapshots(IEnumerable<long> partIds, IEnumerable<SupplierPart> supplierParts)
+    /// <summary>
+    /// The snapshot of each part from the given part suppliers (all of each part's rows, as they stand after the change),
+    /// with the primary's order terms and its price in effect on <paramref name="today"/> among <paramref name="prices"/>.
+    /// </summary>
+    public static IReadOnlyList<PrimarySupplierSnapshot> Snapshots(
+        IEnumerable<long> partIds, IEnumerable<SupplierPart> supplierParts, IEnumerable<SupplierPrice> prices, DateOnly today)
     {
         var byPart = supplierParts.Where(sp => sp.IsPrimary && !sp.IsArchived).GroupBy(sp => sp.PartId).ToDictionary(g => g.Key, g => g.First());
-        return
-        [
-            .. partIds.Distinct().Order().Select(partId =>
-            {
-                var (supplierId, leadTime) = LeadTimePolicy.PrimaryOf(byPart.GetValueOrDefault(partId));
-                return new PrimarySupplierSnapshot(partId, supplierId, leadTime);
-            }),
-        ];
+        var priceList = prices as IReadOnlyCollection<SupplierPrice> ?? [.. prices];
+        return [.. partIds.Distinct().Order().Select(partId => Snapshot(partId, byPart.GetValueOrDefault(partId), priceList, today))];
     }
+
+    /// <summary>The price of a part supplier in effect on <paramref name="today"/>: the newest that has started, or none.</summary>
+    public static SupplierPrice? InEffect(long supplierPartId, IEnumerable<SupplierPrice> prices, DateOnly today) =>
+        prices.Where(p => p.SupplierPartId == supplierPartId && p.ValidFrom <= today).MaxBy(p => p.ValidFrom);
 
     public static void QueuePrimaries(IUnitOfWork unitOfWork, IReadOnlyList<PrimarySupplierSnapshot> parts)
     {
@@ -53,18 +55,32 @@ internal static class LeadTimePublication
     public static bool Matters(bool wasPrimary, SupplierPart after) => wasPrimary || after.IsPrimary;
 
     /// <summary>The snapshot of one part supplier's part after a change (one primary per part, so it is this one or none).</summary>
-    public static PrimarySupplierSnapshot After(SupplierPart supplierPart)
+    public static PrimarySupplierSnapshot After(SupplierPart supplierPart, IEnumerable<SupplierPrice> prices, DateOnly today)
     {
-        var (supplierId, leadTime) = LeadTimePolicy.PrimaryOf(supplierPart);
-        return new PrimarySupplierSnapshot(supplierPart.PartId, supplierId, leadTime);
+        ArgumentNullException.ThrowIfNull(supplierPart);
+        return Snapshot(supplierPart.PartId, supplierPart, [.. prices], today);
+    }
+
+    private static PrimarySupplierSnapshot Snapshot(long partId, SupplierPart? candidate, IReadOnlyCollection<SupplierPrice> prices, DateOnly today)
+    {
+        var (supplierId, leadTime) = LeadTimePolicy.PrimaryOf(candidate);
+        if (supplierId is null || candidate is null)
+        {
+            return new PrimarySupplierSnapshot(partId, null, null);
+        }
+
+        var price = InEffect(candidate.Id, prices, today);
+        return new PrimarySupplierSnapshot(partId, supplierId, leadTime, candidate.Moq, candidate.PackSize, price?.UnitPrice, price?.CurrencyCode);
     }
 }
 
 /// <summary>
-/// Publishes the primary supplier of every part that has a part supplier, and the default (ADR 0030): the initial fill of
-/// Forecasting's copies and a repair tool. <c>--job procurement.lead-time-publish</c> in the services topology (#85).
+/// Publishes the primary supplier of every part that has a part supplier, with its order terms and price in effect, and the
+/// default (ADR 0030; terms from PR 8c2b): the initial fill of Forecasting's copies and a repair tool. Daily from Quartz in
+/// the single host, so a future price that takes effect reaches the copy (STAGE_8_PLAN 2.1);
+/// <c>--job procurement.lead-time-publish</c> in the services topology (a Container Apps cron job from stage 10, #85).
 /// </summary>
-internal sealed class LeadTimePublishJob(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork) : IJob
+internal sealed class LeadTimePublishJob(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, TimeProvider clock) : IJob
 {
     public const string JobName = "procurement.lead-time-publish";
 
@@ -73,7 +89,9 @@ internal sealed class LeadTimePublishJob(ProcurementDbContext db, IUnitOfWork<Pr
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var supplierParts = await db.Set<SupplierPart>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var chunk in LeadTimePublication.Snapshots(supplierParts.Select(sp => sp.PartId), supplierParts).Chunk(500))
+        var prices = await db.Set<SupplierPrice>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        foreach (var chunk in LeadTimePublication.Snapshots(supplierParts.Select(sp => sp.PartId), supplierParts, prices, today).Chunk(500))
         {
             LeadTimePublication.QueuePrimaries(unitOfWork, chunk);
         }

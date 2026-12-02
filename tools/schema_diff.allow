@@ -1002,3 +1002,11 @@
 +^v_revision bigint;$
 +^RETURN v_revision;$
 +^BEGIN IF cardinality\(p_parts\) IS DISTINCT FROM cardinality\(p_current\) OR .*'Demand key arrays differ in length'
+
+# PR 8c2b (ADR 0034 decision 1, STAGE_8_PLAN 2.1, MODULE_MAPPING X17): the warehouses whose routes changed, with the row
+# trigger on inventory.warehouse_route and the claim (Inventory migration RoutePublication, db/sql/inventory/0041), and
+# Forecasting's warehouse and route copies with their write functions; forecast.apply_primary_suppliers gains the order
+# terms (Forecasting migration WarehouseCopies, db/sql/forecasting/0008).
++\binventory\.(route_publication|trg_warehouse_route_publication|claim_route_warehouses)\b
++\bforecast\.(warehouse_copy|route_copy|apply_warehouses|apply_routes)\b
++^BEGIN IF cardinality\(p_to\) IS DISTINCT FROM cardinality\(p_distance\) OR .*'Route arrays differ in length'

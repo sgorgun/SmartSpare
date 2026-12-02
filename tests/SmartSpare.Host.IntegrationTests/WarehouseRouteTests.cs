@@ -7,6 +7,7 @@ using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.ApiContracts.MasterData;
 using SmartSpare.Host.IntegrationTests.Support;
+using SmartSpare.Infrastructure.Jobs;
 
 namespace SmartSpare.Host.IntegrationTests;
 
@@ -40,7 +41,10 @@ public sealed class WarehouseRouteTests(IdentityDatabaseFixture database) : IAsy
 
     public async ValueTask DisposeAsync()
     {
-        await database.ExecuteAsync("DELETE FROM inventory.warehouse WHERE id IN (@a, @b)", ("a", _from), ("b", _to));
+        await database.ExecuteAsync(
+            "DELETE FROM forecast.route_copy WHERE from_warehouse_id IN (@a, @b); DELETE FROM forecast.warehouse_copy WHERE warehouse_id IN (@a, @b); "
+            + "DELETE FROM inventory.route_publication WHERE warehouse_id IN (@a, @b); DELETE FROM inventory.warehouse WHERE id IN (@a, @b);",
+            ("a", _from), ("b", _to));
         await _host.DisposeAsync();
     }
 
@@ -49,6 +53,23 @@ public sealed class WarehouseRouteTests(IdentityDatabaseFixture database) : IAsy
     {
         var route = await CreateAsync(_from, _to);
         (route.FromCode, route.ToCode, route.DistanceKm, route.OpenTransfers).ShouldBe((_a, _b, 120.5m, 0));
+
+        // The route reaches Forecasting with its origin warehouse (PR 8c2b): marked by the trigger, sent by inventory.demand-publish.
+        (await JobRunner.RunAsync(_host.Services, "inventory.demand-publish", Ct)).ShouldBe(JobRunner.Succeeded);
+        var copied = 0L;
+        for (var attempt = 0; attempt < 60 && copied == 0; attempt++)
+        {
+            if (attempt > 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+            }
+
+            copied = await database.ScalarAsync<long>(
+                "SELECT count(*) FROM forecast.route_copy r JOIN forecast.warehouse_copy w ON w.warehouse_id = r.from_warehouse_id WHERE r.from_warehouse_id = @a AND r.to_warehouse_id = @b AND r.distance_km = 120.5 AND w.code = @code",
+                ("a", _from), ("b", _to), ("code", _a));
+        }
+
+        copied.ShouldBe(1L, "the route and its origin warehouse are in Forecasting's copies");
 
         using (var listed = await SendAsync(HttpMethod.Get, $"/api/v1/inventory/warehouses/{_from}/routes", null, Keeper))
         {
