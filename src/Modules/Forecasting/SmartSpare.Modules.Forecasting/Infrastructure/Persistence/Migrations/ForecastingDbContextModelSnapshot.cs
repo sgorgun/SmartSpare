@@ -487,6 +487,47 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.FeatureImportanceRow", b =>
+                {
+                    b.Property<int>("ModelVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("model_version_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Model version.");
+
+                    b.Property<string>("Feature")
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("feature")
+                        .HasColumnOrder(1)
+                        .HasComment("Feature as the model reads it (a categorical feature is shuffled as a whole).");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank")
+                        .HasColumnOrder(2)
+                        .HasComment("1 for the most important feature.");
+
+                    b.Property<decimal>("RmseIncrease")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("rmse_increase")
+                        .HasColumnOrder(3)
+                        .HasComment("Mean rise of the validation RMSE in units over the seeded permutations.");
+
+                    b.Property<decimal>("RmseIncreaseStd")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("rmse_increase_std")
+                        .HasColumnOrder(4)
+                        .HasComment("Standard deviation of the rise over the permutations.");
+
+                    b.HasKey("ModelVersionId", "Feature")
+                        .HasName("pk_feature_importance");
+
+                    b.ToTable("feature_importance", "forecast", t =>
+                        {
+                            t.HasComment("Permutation feature importance of a model version on the validation rows of its demand class: RMSE rise when a feature is shuffled (STAGE_8_PLAN 15.3).");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.ForecastRun", b =>
                 {
                     b.Property<long>("Id")
@@ -881,11 +922,23 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasDefaultValueSql("now()")
                         .HasComment("Time the record was created.");
 
+                    b.Property<string>("DataSha256")
+                        .HasColumnType("character(64)")
+                        .HasColumnName("data_sha256")
+                        .HasColumnOrder(24)
+                        .HasComment("SHA-256 of the training snapshot: the ordered series, the window and the demand-key revision (15.7).");
+
                     b.Property<string>("DemandClassCode")
                         .HasColumnType("character varying(15)")
                         .HasColumnName("demand_class_code")
                         .HasColumnOrder(3)
                         .HasComment("Reference to ref.demand_class.");
+
+                    b.Property<string>("GitCommit")
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("git_commit")
+                        .HasColumnOrder(23)
+                        .HasComment("Commit the training code was built from (STAGE_8_PLAN 15.7); NULL when the build had no git history.");
 
                     b.Property<DateOnly>("HoldoutFrom")
                         .HasColumnType("date")
@@ -959,6 +1012,12 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("rmsse")
                         .HasColumnOrder(9)
                         .HasComment("Root mean squared scaled error on the holdout period (KPI-02 metric).");
+
+                    b.Property<int?>("Seed")
+                        .HasColumnType("integer")
+                        .HasColumnName("seed")
+                        .HasColumnOrder(25)
+                        .HasComment("Seed of the training (15.7); the same commit, data and seed give the same model hash.");
 
                     b.Property<ModelStatus>("Status")
                         .HasColumnType("forecast.model_status")
@@ -1537,6 +1596,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_demand_forecast_run");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.FeatureImportanceRow", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feature_importance_model");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.ForecastRun", b =>

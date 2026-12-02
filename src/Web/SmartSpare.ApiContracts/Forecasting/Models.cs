@@ -48,7 +48,22 @@ public sealed record ModelVersionDetails(
     [property: Description("Who pinned it, if pinned.")] Guid? PinnedBy,
     [property: Description("When it was pinned.")] DateTimeOffset? PinnedAt,
     [property: Description("Backtest figures of every method in the version's class.")] IReadOnlyList<ModelBenchmark> Benchmarks,
-    [property: Description("The methods the class's series chose on validation, most chosen first (STAGE_8_PLAN 15.16).")] IReadOnlyList<ModelMethodChoice>? MethodChoices = null);
+    [property: Description("The methods the class's series chose on validation, most chosen first (STAGE_8_PLAN 15.16).")] IReadOnlyList<ModelMethodChoice>? MethodChoices = null,
+    [property: Description("The reproducibility record (STAGE_8_PLAN 15.7): commit, training-data hash and seed; null for a version trained before PR 8f2b2.")] ModelReproducibility? Reproducibility = null,
+    [property: Description("Permutation feature importance on the validation rows of the version's class, most important first (15.3).")] IReadOnlyList<ModelFeatureImportance>? FeatureImportance = null);
+
+/// <summary>What a model was trained from: the same commit, data hash and seed give the same model hash (STAGE_8_PLAN 15.7).</summary>
+public sealed record ModelReproducibility(
+    [property: Description("Git commit the training code was built from; null when the build had no git history.")] string? GitCommit,
+    [property: Description("SHA-256 of the training snapshot: the ordered series, the window and the demand-key revision.")] string? DataSha256,
+    [property: Description("Seed of the training.")] int? Seed);
+
+/// <summary>One feature's permutation importance (STAGE_8_PLAN 15.3).</summary>
+public sealed record ModelFeatureImportance(
+    [property: Description("Feature as the model reads it; a categorical one is shuffled as a whole.")] string Feature,
+    [property: Description("1 for the most important.")] int Rank,
+    [property: Description("Mean rise of the validation RMSE in units when the feature is shuffled.")] decimal RmseIncrease,
+    [property: Description("Standard deviation of the rise over the seeded permutations.")] decimal RmseIncreaseStd);
 
 /// <summary>Pins or unpins a model version, with the user's reason (it goes into the audit trail).</summary>
 public sealed record ModelPinChange([property: Description("The user's reason, 5 to 300 characters.")] string Reason);

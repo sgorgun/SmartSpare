@@ -73,7 +73,7 @@ public sealed class FullBacktestTests
             : code;
 
         var md = new StringBuilder();
-        md.Append(CultureInfo.InvariantCulture, $"## Forecast backtest\n\n{outcome.SeriesCount} series, model `{outcome.ModelSha256}`, {outcome.Duration.TotalMinutes:0.0} min.\n\n");
+        md.Append(CultureInfo.InvariantCulture, $"## Forecast backtest\n\n{outcome.SeriesCount} series, model `{outcome.ModelSha256}`, training data `{outcome.DataSha256}`, {outcome.Duration.TotalMinutes:0.0} min.\n\n");
         md.Append("Validation origins 1-6 only; the test origins are reported once, for the final configuration (STAGE_8_PLAN 15.15). ");
         md.Append(CultureInfo.InvariantCulture, $"A class with fewer than {MethodChoices.SmallSampleSeries} series is a small sample: its figures are indicative only.\n\n");
         md.Append("| Class | Model version | Series | Model validation RMSSE | Promoted |\n|---|---:|---:|---:|---|\n");
@@ -120,6 +120,25 @@ public sealed class FullBacktestTests
             csv.Append(CultureInfo.InvariantCulture, $"{r.DemandClassCode},{r.OriginSet},{Name(r.Method)},{r.SeriesCount},{r.Rmsse},{r.Mase},{r.Bias}\n");
             md.Append(CultureInfo.InvariantCulture, $"| {Label(r.DemandClassCode)} | {r.OriginSet} | {Name(r.Method)} | {r.SeriesCount} | {r.Rmsse:0.000} | {r.Mase:0.000} | {r.Bias:0.000} |\n");
         }
+
+        // 3. Permutation feature importance on the validation rows of origin 6, per class (STAGE_8_PLAN 15.3).
+        var importanceCsv = new StringBuilder("demand_class,rank,feature,rmse_increase,rmse_increase_std\n");
+        md.Append("\n### Permutation feature importance (validation rows of origin 6)\n\nRise of the RMSE in units when a feature is shuffled (3 seeded permutations); the ten most important per class.\n\n");
+        md.Append("| Class | Rank | Feature | RMSE rise | Spread |\n|---|---:|---|---:|---:|\n");
+        foreach (var (demandClass, scores) in outcome.Importance.OrderBy(kv => kv.Key))
+        {
+            for (var k = 0; k < scores.Count; k++)
+            {
+                var f = scores[k];
+                importanceCsv.Append(CultureInfo.InvariantCulture, $"{DemandClassifier.Code(demandClass)},{k + 1},{f.Feature},{f.RmseIncrease:0.0000},{f.RmseIncreaseStd:0.0000}\n");
+                if (k < 10)
+                {
+                    md.Append(CultureInfo.InvariantCulture, $"| {Label(DemandClassifier.Code(demandClass))} | {k + 1} | {f.Feature} | {f.RmseIncrease:0.000} | {f.RmseIncreaseStd:0.000} |\n");
+                }
+            }
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, "importance.csv"), importanceCsv.ToString(), ct);
 
         var all = ablation.Where(a => a.Features == FeatureGroups.All).ToDictionary(a => a.Class);
         var ablationCsv = new StringBuilder("features,demand_class,series,rmsse,mase,rmsse_change_vs_all\n");

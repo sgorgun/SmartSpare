@@ -162,6 +162,12 @@ internal sealed class MlModelVersion
     public Guid? PinnedBy { get; set; }
 
     public DateTimeOffset? PinnedAt { get; set; }
+
+    public string? GitCommit { get; set; }
+
+    public string? DataSha256 { get; set; }
+
+    public int? Seed { get; set; }
 }
 
 /// <summary>Row of <c>forecast.recommendation</c>.</summary>
