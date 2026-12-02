@@ -215,7 +215,7 @@ Each method is a few dozen lines with unit tests on hand-computed series, includ
 
   The model becomes active only in the classes where it beats the best benchmark by ≥ 10 % (KPI-02). Elsewhere the benchmarks keep serving: a legitimate result for the thesis, not a failure.
 - **Inference** uses a `PredictionEngine` pool over the active file, in batches.
-- **Hyperparameters** (trees, leaves, minimum examples per leaf, learning rate, Tweedie power) are fixed by ADR 0034 and stored in `hyperparameters`. No tuning against the scoring origins.
+- **Hyperparameters** (trees, leaves, minimum examples per leaf, learning rate, Tweedie power) are **chosen by a seeded random search on the validation origins 1–6** (section 15, item 1; ADR 0034 amendment 3). The values of ADR 0034 are trial 0, the starting point. The chosen set and every trial are stored with the model; the test origins 7–8 never influence the choice.
 - `EvolvabilityTests.MachineLearningPackages_AreReferencedOnlyByForecasting` keeps ML.NET inside the module. The image stays linux-x64; without SSA it needs no MKL.
 
 ---
@@ -240,6 +240,15 @@ Each method is a few dozen lines with unit tests on hand-computed series, includ
   - the chosen methods are scored on **origins 7–8** only;
   - the thesis reports that score next to the best single method and the ML model on the same origins.
 - **Too little history** (fewer than 4 non-zero weeks before the selection origins): the series takes its class's best method on origins 1–6. A series without any demand gets zero, and the run reports it as such.
+- **Train / validation / test** (section 15):
+
+  | Set | What | Used for |
+  |---|---|---|
+  | **Training** | the weeks before each origin (expanding window; every method and the ML model are refit at each origin) | fitting |
+  | **Validation** | the 12-week windows after **origins 1–6** (weeks 64–87 as forecast targets) | hyperparameter search (15.1), method selection per series, ML promotion per class (`promote_model`), ablations (15.9) |
+  | **Test (held out)** | the 12-week windows after **origins 7–8** (weeks 88–104) | the reported scores only; nothing is chosen on them |
+
+  The production model is then retrained on all 104 weeks with the chosen hyperparameters. Promotion moves from "scored on 7–8" to validation so that the test set stays untouched; the thesis reports the promoted model's test score.
 
 ### 4.3 Metrics
 
@@ -522,19 +531,22 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8c2b** | `warehouse_copy` + `route_copy` (routes on `WarehouseCatalogChanged`); `PrimarySupplierSnapshot` + order terms and price | M (0.5) | 8c2a | newest event wins; routes and terms in the copies; subscriptions ≤ 45 |
 | **8d** | #104: exceptional-demand API (candidates, flag, unflag with reason) and screen; a flag republishes its week | M | 8c1 | flagged row excluded from the copy; T03 permission assertion; bUnit |
 | **8e** | Pure forecasting domain: series and pooling/split, classification (parity with `fn_classify_demand`), the 8 baselines, RMSSE/MASE/bias, rolling-origin backtester, selector, interval, SS/ROP and decomposition calculator | L | 8b | hand-computed tests for every method and metric; coverage figure up |
-| **8f** | ML.NET: packages, features, FastTree-Tweedie direct model, `IModelStore` (Blob/Azurite, temp dir in tests), `forecasting.train`, backtest persistence (`benchmark_result` + bias, `backtest_series`, `backtest_point`), per-class promotion through `promote_model`, the models endpoints | L+ (1.25) | 8c2, 8e | training on T001 at 300 SKUs in CI is reproducible (fixed seed); promotion follows the gate; FORECASTING.md first version |
+| **8f1** | ML.NET: packages, features, FastTree-Tweedie direct model, `IModelStore` (Blob/Azurite, temp dir in tests), `forecasting.train`, backtest persistence (`benchmark_result` + bias, `backtest_series`, `backtest_point`), per-class promotion through `promote_model`, the models endpoints | L+ (1.25) | 8c2, 8e | training on T001 at 300 SKUs in CI is reproducible (fixed seed); promotion follows the gate; FORECASTING.md first version |
+| **8f2** | Model quality for the assessment (15.1, 15.3, 15.7): seeded random search over the FastTree hyperparameters on the validation origins (`forecast.hyperparameter_trial`), Permutation Feature Importance (`forecast.feature_importance`), learning curve per tree count (`forecast.learning_curve`), reproducibility record (git commit, data-snapshot SHA-256, seed) on `ml_model_version` and in the models API | L (1.0) | 8f1 | the chosen set is the best validation RMSSE, trial 0 is ADR 0034's; PFI and the curve reproducible with the seed; the record shown by `GET …/models/{id}` |
+| **8f3** | Experiment tracking (15.2): MLflow in the AppHost, `IExperimentTracker` over MLflow's REST API (run per training, parameters, metrics per origin and class, model version, chart artefacts), a no-op where it is not configured | M (0.5) | 8f2 | unit tests against a recorded HTTP exchange; one CI run against an MLflow service container in the evaluation job (8l1) |
 | **8g1a** | Planning snapshot, stock side: `PlanningSnapshotRequested`, Inventory `StockPositionsCaptured` with the levels and the "set by planner" marker, the marker and "Revert to computed" in Inventory (API + DB twin, audited; 14.2); run input tables | M+ (0.75) | 8c2 | marker and revert tests in API and DB (T03); all-hubs-answered and timeout tests |
 | **8g1b** | Maintenance projection: Fleet `MaintenanceDemandCaptured` with `ProjectOccurrences` and the attach rate per brand × machine type with its fallback (14.3); backtest snapshots at the rolling origins; `forecast.maintenance_backtest` with and without the rate | L (1.0) | 8g1a, 8e | occurrence tests on the worked example, several crossings, first occurrence equal to `fn_maintenance_due`; `AttachRate` tests (thin group, fallback, cap); both backtest figures stored |
-| **8g2** | Forecast run: job, `POST /runs` (DB twin), `demand_forecast` with base, maintenance and interval, `series_plan`, `planning_policy`, phase timings and metric; NFR02 at 2,000 in CI | L | 8f, 8g1b | timing ≤ 15 s asserted in CI and the figure reported |
+| **8g2** | Forecast run: job, `POST /runs` (DB twin), `demand_forecast` with base, maintenance and interval, `series_plan`, `planning_policy`, phase timings and metric; NFR02 at 2,000 in CI | L | 8f1, 8g1b | timing ≤ 15 s asserted in CI and the figure reported |
 | **8h** | Recommendation engine and explanation: transfers (≤ 24 h, cheapest, donor surplus), purchases (MOQ/pack, no-supplier flag), local `v_recommendation_explained`, `GET …/explanation`; `fn_stock_position` removed | L | 8g2 | UC01 and edge cases unit-tested; every proposal satisfies the NFR08 CHECK |
 | **8i** | Decisions as events (#14): decide endpoints with brand scope and DB twin; `TransferRequested` and the three transfer events written by Inventory; `PurchaseRequested` → `PurchaseRequestAnswered` in Procurement; consumers in Forecasting; `decide_recommendation` removed; topology round trip | L+ (1.25) | 8h | #14's acceptance list ticked; brand-scope T03 set; compensation test |
 | **8j** | Screens of section 9 (except #104, done in 8d), bUnit, layout-check entries, E2E scenario D | L+ (1.5) | 8i | bUnit incl. the four-driver assertion; scenario D green at three widths |
 | **8k** | Demo story (section 8); synthetic outputs removed; the pipeline after load and refresh; demo decisions; date guard; seed snapshot | L | 8i (can start after 8c2 for the inputs) | `demo-dates` green on every date; `DemoRefreshTests` green; story integration test green |
-| **8l** | Evaluation for the thesis: evaluation endpoint and CSV, pooled vs per part, selected vs single, the maintenance projection with and without the attach rate, KPI-01 fill-rate check on the holdout; the 20,000 `workflow_dispatch` job; FORECASTING.md figures | M+ (0.75) | 8k | figures recorded from CI runs, not typed in |
+| **8l1** | Evaluation for the thesis: evaluation endpoint and CSV, pooled vs per part, selected vs single, the maintenance projection with and without the attach rate, KPI-01 fill-rate check on the holdout; the 20,000 `workflow_dispatch` job; FORECASTING.md figures | M+ (0.75) | 8k | figures recorded from CI runs, not typed in |
+| **8l2** | The real-data backtest (15.10): a download script for the Car Parts dataset (Zenodo, doi:10.5281/zenodo.4656022, SHA-256 checked, data not committed), the frequency-aware backtest (monthly, period 12) as the job `forecasting.carparts-backtest`, results stored with `dataset = 'carparts'` and reported next to the synthetic ones | L (1.0) | 8f2 | class mix and the six baselines' MASE/RMSSE agree with the earlier analysis (`carparts_analysis.py`, single holdout) before the rolling-origin figures are reported |
 | **8m** | Observability: run metrics, model and promotion gauges, Grafana panels, alert on a failed or missing weekly run (Terraform rule count in `infra/grafana/tests`) | S | 8g2 | alert test green |
 | **8n** | Docs, traceability, CHANGELOG, release v0.8.0 | M+ (0.75) | all | exit criteria 13 with evidence; tag and release published |
 
-**Total:** about 16.5 PR-days (14.75 in 8a, plus 0.5 for the two decisions of 14.2, 0.5 for the backfill 8c1b, 0.5 for the attach rate of 14.3, and 0.25 for splitting 8c2 into 8c2a and 8c2b, 14.4).
+**Total:** about 22.5 PR-days: 16.5 before section 15 (14.75 in 8a, 0.5 for 14.2, 0.5 for 8c1b, 0.5 for the attach rate of 14.3, 0.25 for the 8c2 split) plus **6.0** for the university's ML assessment criteria (section 15). The effort column above includes them: 8f2 and 8f3 and 8l2 are new rows; 8g2 grows by 1.0 (15.4, 15.8, 15.11), 8j by 0.5 (15.5) and 8l1 by 2.0 (15.3 note, 15.6, 15.9, 15.12), stated in their issues.
 
 ### 12.1 Found during the stage
 
@@ -545,6 +557,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F1 | 2 Dec, owner review of 8c1 | An older `ServiceOrderCompleted` without `PlannedQuantity` read as 0, so the planned kits of every order completed before 8c1, the T001 demo history included, stayed in the statistical series: the double counting survived in the training history. | 8c1b: the share kept on Fleet's lines (trigger at completion, migration backfill with the same rule), the manual job `fleet.planned-kit-publish` → `PlannedKitSharesStated` → Inventory; `PlannedQuantity` nullable (unknown, not 0); T001 records the shares. Before any training code. `HISTORICAL_DEMAND` cannot be split: a recorded limitation (ADR 0034 amendment 2). |
 | F2 | 2 Dec, 8c2b | T001 fills every other module's copies directly ("as if the publish jobs had run"), but none of Forecasting's: after "Load demo data" or a demo refresh, `forecast.part_snapshot` (8c2a) and the lead-time copies (7k3c2) stayed empty until a real event arrived. | 8c2b: T001 fills `forecast.part_snapshot`, `warehouse_copy`, `route_copy`, `primary_supplier_copy` (with terms and the price in effect) and `lead_time_default_copy`, dated at the epoch; the demand weeks and keys are sent by `inventory.demand-publish` from their trigger marks. |
 | F3 | 2 Dec, 8d | bUnit waits time out after bUnit's default 1 s: `StockPagesTests.A_search_reloads_from_the_first_page_with_the_text` failed once in a full local run, and one slow run (47 s against 3–10 s) failed five different tests. A loaded machine or CI runner renders slower than the default allows; the search test also waited on the wall clock for MudBlazor's debounce. | 8d: `ClientTestContext` sets bUnit's `DefaultWaitTimeout` to 5 s (a wait still returns as soon as it holds); the search test advances a `FakeTimeProvider` past the debounce; `UserPagesTests` waits once for the whole rendered state. Then 8 full runs in a row green, three of them slow (52 s to 81 s). |
+| F4 | 2 Dec, the ML rubric review (section 15) | ADR 0034 decision 4 promoted the ML model per class by its score on origins 7–8, the same origins the thesis reports as the held-out test: choosing on the test set leaks it into the result. | Promotion, method selection, hyperparameter search and ablations all run on the validation origins 1–6; origins 7–8 are only reported (4.2, ADR 0034 amendment 3), approved by the owner on 2 December. |
 
 ---
 
@@ -568,6 +581,8 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 - **Checkpoint: Tuesday 8 December, evening.** If 8f and 8g2 are not merged by then, the cut order applies from the next morning, and the owner is told the same day.
 
 ### 13.2 Cut order (each cut becomes an issue in v0.11.0 or `future`)
+
+Item 3 below (the exceptional-demand screen) is done (8d). The assessment items of section 15 add three cut candidates, used only after items 1–7 and in this order: (8) MLflow (15.2) reduced to the database record (trials, metrics and the reproducibility record are kept; the REST logger becomes an issue); (9) the model screen (15.5) reduced to its tables, without charts; (10) the residual charts (15.6) kept in ML_REPORT.md only, not on the screen. **Never cut:** 15.1, 15.3, 15.9 and 15.10 (owner, 2 December 2026).
 
 1. The "covered by an interchangeable part at the same hub" note on recommendations (STAGE_7_PLAN section 8): not in the PR list above. It is the first thing not to add.
 2. The planning-policy **screen**. The table and default stay; the policy is edited through the API only.
@@ -597,6 +612,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 10. Screens with layout checks at three widths; E2E scenario D green.
 11. API documentation, OpenAPI examples, smoke samples, DB twins with T03 assertions, schema diff, SQL suite and coverage (gate 74, figure ≥ 76 % reported in two lines) are green; TRACEABILITY rows are updated.
 12. FORECASTING.md with the evaluation figures and timings from CI; ADR 0034; CHANGELOG with the breaking changes; release v0.8.0 published.
+13. **Documentation** (section 15.13), with evidence per document: README (the "Forecasting (ML)" section, "For reviewers" and the quality lines at stage 8, install and launch verified from a clean clone), `docs/ml/ML_REPORT.md`, API_DOCUMENTATION.md and OpenAPI for every new endpoint, ARCHITECTURE_DECISIONS, MODULE_MAPPING and the event-flow diagrams, DATA_DICTIONARY, ERD and DDL regenerated, FRONTEND.md, REQUIREMENTS.md and TRACEABILITY.md (US07–US10, NFR02, NFR08 and the ML rubric; the drift test green), the forecasting jobs and MLflow in docs/operations, CHANGELOG 0.8.0.
 
 ---
 
@@ -655,3 +671,79 @@ Q1–Q7 are **approved as proposed**; 8a (#330) is merged and 8b starts. Recorde
 3. **A 46th subscription stops the work.** If a stage 8 PR would need one, the owner decides; events are not merged just to fit.
 4. **8c2 is split** into 8c2a (demand keys and the part copy) and 8c2b (warehouse and route copies, supplier order terms). In 8c2a the key set is marked dirty by a trigger on `catalog.part_analogue` and published by the existing `inventory.demand-publish` (within 15 minutes), instead of evaluating Q1b in each write's handler: one path covers the API, the CSV import, T001 and any direct write, and no new job or cron entry is needed. Subscriptions after 8c2a: 32 of 45 (Forecasting `PartDemandKeysChanged` and `PartCatalogChanged`).
 5. **8c2b as built:** routes are marked by a row trigger on `inventory.warehouse_route` and published with their origin warehouse by the existing `inventory.demand-publish` (no new job); `WarehouseSnapshot.Routes` is null when an event does not state them, so a warehouse rename never clears the copied routes. `procurement.lead-time-publish` runs daily (02:45) so a future price reaches the copy when it takes effect: one more cron entry for #85. A price that takes effect today, or a change of the primary, is published at once. Subscriptions after 8c2b: 33 of 45.
+
+## 15. University ML assessment criteria (product owner, 2 December 2026)
+
+The owner checked this plan against the university's assessment criteria for the ML part (the minimum for a 5, the maximum for a 10, the penalties) and listed ten gaps; the rubric itself (the owner's `ML_Requrements.pdf`) adds two more (15.11, 15.12). They are built in the PRs below, after this amendment is merged; 15.1, 15.3, 15.9 and 15.10 are never cut. ADR 0034 amendment 3 records the model decisions. **Approved by the owner on 2 December 2026**, including moving promotion to the validation origins (finding F4 in 12.1); built only after this amendment is merged.
+
+| # | Criterion | How | PR | Effort |
+|---|---|---|---|---:|
+| 15.1 | Hyperparameter optimisation | Seeded **random search**, 24 trials, over trees (100–600), leaves (8–64), minimum examples per leaf (5–50), learning rate (0.02–0.2, log scale) and Tweedie power (1.1–1.9), scored by mean RMSSE on the **validation origins 1–6**. Trial 0 is ADR 0034's set. Every trial is stored (`forecast.hyperparameter_trial`); the chosen set is the lowest validation RMSSE, ties to fewer trees, and the report justifies it with the trial table and the gain over trial 0. Random search over AutoML: a fixed, reproducible budget that CI can run at 300 SKUs, no extra package, and every trial visible. | 8f2 | 0.5 |
+| 15.2 | Experiment tracking | **MLflow** 2.x as a container in the AppHost. .NET has no official client, but MLflow's REST API is small and stable: `runs/create`, `runs/log-batch` (parameters, metrics with a step per origin and a key per class), `runs/set-tag` (model version, git commit, data hash), artefacts through the tracking server's proxied artefact endpoint. `IExperimentTracker` with an MLflow implementation and a no-op one where no URL is configured (production on Azure: the database record in 15.7 stays the source of truth, MLflow would cost a hosted service). Workable from .NET, so no substitute is proposed. | 8f3 | 0.5 |
+| 15.3 | Explainability and ethics | ML.NET **Permutation Feature Importance** on the validation rows (seeded, 3 permutations, RMSE change per feature), stored (`forecast.feature_importance`) and drawn as a bar chart (report, model screen). **Bias and ethical-use note** in ML_REPORT.md and on the model screen: the data are synthetic (and Car Parts is one US retailer); brand and hub skew of the demo; seasonality learned from two years only; the forecast supports planners and never decides alone (decisions stay brand-scoped human acts); it must not be used to judge staff or customers, to set prices, or outside the parts and hubs it was trained on. | 8f2 (PFI), 8l1 (note) | 0.5 |
+| 15.4 | Inference optimisation | Measured on the 2,000-SKU run: a `PredictionEngine` per series against one batched `Transform` over an `IDataView` of all rows, plus feature building with shared rolling windows. Before and after timings in ML_REPORT.md and FORECASTING.md; the faster path is the one used. | 8g2 | 0.25 |
+| 15.5 | Metrics in the app | A **model comparison** screen: per demand class and method, RMSSE, MASE and bias on validation and on test; the promotion decision per class; the chosen method per series (searchable); the PFI chart and the reproducibility record. | 8j | 0.5 |
+| 15.6 | Visualisations | **Learning curve** of the FastTree model: validation RMSSE against the number of trees, computed from the trained ensemble's first k trees at k = 25, 50, … (no retraining). **Forecast vs actual** for the showcase series and **residuals** (histogram, residual against forecast). Drawn as SVG by a small report tool from the evaluation endpoint's CSV into `docs/ml/figures`; forecast vs actual also on the model screen. | 8l1 | 0.5 |
+| 15.7 | Reproducibility | Each trained model records the **git commit** (stamped at build), the **data-snapshot hash** (SHA-256 over the ordered training rows and the demand-key revision) and the **seed**, on `ml_model_version`, in `GET /api/v1/forecasting/models/{id}` and on the model screen. Retraining with the same commit, hash and seed gives the same file hash (a test). | 8f2 | 0.25 |
+| 15.8 | Structured logging and invalid input | Per training and run, one structured log record each for the inputs (series, rows, hubs, weeks, the copy revisions) and the outputs (forecasts, recommendations, timings). **Invalid input** (negative or missing quantities, a hub or part missing from the copies, an empty series, a key pointing to an unknown part) is logged with a code and the series is skipped and listed in `forecast.run_issue`; a **missing or corrupt model file** (hash mismatch) is logged, the affected classes fall back to their best baseline, and the run records it. Alerts in 8m. | 8g2 | 0.25 |
+| 15.9 | `docs/ml/ML_REPORT.md` | Dataset description and source; preprocessing with **measured impact** (ablations on the validation origins: with and without exceptional-demand cleaning, with and without pooling by the demand key, with and without the planned-kit split); architecture and hyperparameters (15.1); metrics and comparison on validation and test; the bias note (15.3); usage guide (training, promotion, the screens and the API); future improvements. Figures from CI runs, not typed in. | 8l1 | 0.75 |
+| 15.10 | Real data: Car Parts | The public **Car Parts** dataset (Godahewa et al., Monash Forecasting Archive, Zenodo, doi:10.5281/zenodo.4656022: 2,674 monthly series of a US car-parts retailer, about 51 months, many intermittent). A **download script** in the repository fetches and checks the archive; the data stay out of the repository unless the record's licence allows it (checked in 8l2 and stated in the report). The same pipeline runs **frequency-aware**: monthly, seasonal period 12, origins every 2 months over the last 26 months (8 origins, validation 1–6, test 7–8, horizon 12), calendar features by month instead of ISO week. The results sit next to the synthetic data's in ML_REPORT.md and the evaluation endpoint. The owner's earlier single-holdout analysis (`carparts_analysis.py`: class shares, six baselines) is the cross-check. ML_REPORT.md cites the dataset with its DOI and licence; the repository holds only the download script. | 8l2 | 1.0 |
+
+| 15.11 | An interface that takes new input (rubric minimum 5) | `POST /api/v1/forecasting/predictions`: a weekly demand history (and optionally part category, hub and lead time) in, the 12-week forecast with its interval, method and class out, by the active model or the class's best baseline; the call logged as in 15.8. The model screen gets a "Try a series" form on it. Owner's conditions: **its own permission** (`Forecasting.Prediction.Try`, granted by default to planners and administrators); **limits** on the series (at most 260 weeks, at least 1 non-zero week) and on the request size (64 KB); **rate limiting** like the import endpoints; **validation errors in plain language**; API_DOCUMENTATION.md, OpenAPI examples and an `EndpointSmokeTests` sample. | 8g2 | 0.5 |
+| 15.12 | Preprocessing justified by impact (rubric minimum 3) and a confusion matrix (maximum 8) | Each step stated with its measured effect on validation RMSSE: cleaning (exceptional demand, planned kits), the demand-key pooling, **scaling** (none for the trees, which are invariant to monotone scaling; the baselines and metrics work on the raw scale and RMSSE/MASE scale per series; stated and justified), **encoding** (category, brand, hub and class as one-hot against ML.NET's categorical handling, compared once), and **feature selection** (dropping the features PFI ranks last, measured). A **confusion matrix of demand occurrence** (week forecast ≥ 0.5 vs actual non-zero, on the test origins) for the intermittent classes, next to the regression metrics. | 8l1 | 0.5 |
+
+**The rubric, item by item** (`ML_Requrements.pdf`, the owner's copy):
+
+| Rubric | Where it is met |
+|---|---|
+| Min 1: a modern ML method in a framework | ML.NET FastTree (Tweedie), 3.2 |
+| Min 2: dataset ≥ 1,000 records, train/validation/test split, source justified | 190,488 demand rows at 2,000 SKUs (section 1); the split of 4.2; Car Parts as real data (15.10); ML_REPORT.md |
+| Min 3: cleaning, scaling, encoding, feature extraction or selection, with impact | 15.12, 15.9 |
+| Min 4: hyperparameters explained, metrics, validation results, learning curves | 15.1, 4.3, 15.6 |
+| Min 5: an interface that accepts new input | the web app and API; 15.11 |
+| Min 6: structured logging of model input/output, runtime errors handled | 15.8 |
+| Min 7: Git history, installation and launch instructions | the repository and README (existing); ML_REPORT.md usage guide |
+| Min 8: report with dataset, architecture, preprocessing, usage | 15.9 |
+| Max 1: deployed as a web service with predictions and metrics | the app (stage 10 on Azure); 15.5, 15.11 |
+| Max 2: hyperparameter optimisation, several models compared, final choice justified | 15.1; the baselines and the ML model per class and series (4.2) |
+| Max 3: MLflow or equivalent | 15.2 |
+| Max 4: CI/CD with model and code versions in sync | GitHub Actions (existing); 15.7 |
+| Max 5: inference optimisation measured before/after | 15.4 |
+| Max 6: feature importance, bias and ethics note | 15.3 |
+| Max 7: unit and integration tests, coverage ≥ 70 % with CI evidence | the coverage gate (74 %, figure in every PR), CI reports; ML_REPORT.md links them |
+| Max 8: visualisations (feature importance, learning curves, confusion matrix) and a demo app | 15.3, 15.6, 15.12; the demo (8k) |
+| Max 9: several approaches compared, differences analysed, future work | 15.9 |
+| Penalties: no training or valid predictions, no metrics, missing docs, outdated frameworks, no bias/explainability, hardcoded outputs, poor structure, coverage < 70 % | the exit criteria of 13.3 and the items above; T001's synthetic ML outputs leave (Q5), so nothing shown is hardcoded |
+
+The reproducibility record (15.7) and the trials (15.1) are written by the training job, so MLflow (15.2) only mirrors them: if MLflow is down, training still succeeds and logs the tracking failure.
+
+**Effort and margin.**
+- Added: **6.0 PR-days** (the twelve rows above), so the stage is about **22.5 PR-days**.
+- Merged or in CI: 8a, 8b, 8c1, 8c1b, 8c2a, 8c2b, 8d, about **4.0 PR-days** in the first day and a half (1 December afternoon to 2 December).
+- Remaining: about **18.5 PR-days**. At the pace so far (about 3 PR-days a working day, measured from the merge times) that is about 6 days: **done around 9 December, about 2 days of margin**.
+- If expert-review fixes take half of each day until 10 December, the pace halves and the stage ends around **13–14 December, 2–3 days late**. Then the cut order of 13.2 applies from the 8 December checkpoint: items 1–7 save about 2.5 PR-days and the new items 8–10 about 0.75 more, which brings it back to about 11–12 December; if that is still late, the owner decides on the next cut (proposal: the Car Parts backtest keeps the six baselines and the ML model but drops the hyperparameter search on it). 15.1, 15.3, 15.9 and 15.10 are not cut.
+
+**Issues.** 8f2, 8f3 and 8l2 get issues of their own in v0.8.0; 8f1 (#305), 8g2 (#336: 15.4, 15.8, 15.11), 8j (#337: 15.5) and 8l1 (#339: 15.3 note, 15.6, 15.9, 15.12) get the items above as comments.
+
+### 15.13 Documentation in every PR (product owner, 2 December 2026)
+
+Documentation is part of every PR of the stage, not only 8l1 and 8n, and exit criterion 13 checks it. Each PR updates what it changes:
+- **README:** a "Forecasting (ML)" section (what the model does, how to run training and the backtest locally, where the results and MLflow are, a link to ML_REPORT.md); the "For reviewers" and quality lines at stage 8; the install and launch instructions verified from a clean clone (rubric minimum 7).
+- **docs/ml/ML_REPORT.md** as in 15.9, with the Car Parts citation (15.10).
+- **API_DOCUMENTATION.md and OpenAPI** for every new endpoint in the same PR (standing rule).
+- **ARCHITECTURE_DECISIONS, MODULE_MAPPING** and the event-flow diagrams (MODULE_INTEGRATION.md) for the pipeline, the copies and the new events.
+- **DATA_DICTIONARY, ERD and DDL** regenerated for the new Forecasting tables.
+- **FRONTEND.md:** the new screens and user flows (model comparison, recommendations with the explain view, "try a series").
+- **REQUIREMENTS.md and TRACEABILITY.md:** US07–US10, NFR02, NFR08 and the ML rubric items traced to code and tests; the drift test stays green.
+- **docs/operations:** the forecasting jobs (schedule, how to rerun, what happens on failure) and the MLflow container.
+- **CHANGELOG** 0.8.0 with the breaking changes, and the exit evidence of 13.3 for v0.8.0.
+
+### 15.14 If the schedule slips (product owner, 2 December 2026)
+
+The order replaces the general rule of section 13.2 where they differ:
+1. **Stage 10 (Azure) is never cut:** deployment as a web service is rubric maximum 1 and the pre-defence demo.
+2. **The ML items that affect the grade come before stage 9.** If stage 8 cannot finish by 11 December, stage 9 gives first: the audit-ledger screen (#307) moves to stage 11; the forecast report is already in stage 8.
+3. Only then the three cut candidates of section 15 (MLflow reduced to the database record, the model screen without charts, the residual charts in ML_REPORT.md only), then the cut list of 13.2.
+4. The freeze on 15 December does not move. **Never cut:** 15.1, 15.3, 15.9, 15.10 and the documentation of 15.13.
+
+The checkpoint on 8 December stays; the report there gives the actual margin.
