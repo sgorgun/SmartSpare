@@ -175,7 +175,7 @@ The tables above map the V016 database. These objects were created later by the 
 | Procurement | `procurement.part_snapshot`, `procurement.brand_snapshot`, `procurement.warehouse_snapshot`, `procurement.employee_snapshot` | copies | 7 |
 | Forecasting | `forecast.primary_supplier_copy`, `forecast.lead_time_default_copy` | copies | 7 (ADR 0030): the stage 8 inputs, from `PrimarySupplierChanged` and `LeadTimeDefaultChanged` |
 | Forecasting | `forecast.demand_week_copy`, `forecast.demand_week_revision`, `forecast.apply_demand_week` | copy, function | 8 (PR 8c1, ADR 0034, X21): from `DemandWeekChanged`, newer revision per hub x week wins |
-| Forecasting | `forecast.demand_key_copy`, `forecast.demand_key_revision`, `forecast.apply_demand_keys`; `forecast.part_snapshot`, `forecast.apply_parts` | copies, functions | 8 (PR 8c2a, ADR 0034, X21 and X17): the non-trivial demand keys from `PartDemandKeysChanged` (whole set, newer revision wins); the parts with their brand id from `PartCatalogChanged` (newest event per part wins) |
+| Forecasting | `forecast.demand_key_copy`, `forecast.demand_key_revision`, `forecast.apply_demand_keys`; `forecast.part_snapshot`, `forecast.apply_parts` | copies, functions | 8 (PR 8c2a, ADR 0034, X21 and X17): the non-trivial demand keys from `PartDemandKeysChanged` (whole set, newer revision wins); the parts with their brand id from `PartCatalogChanged` (newest event per part wins), and their category (PR 8f2a, a feature of the model) |
 | Forecasting | `forecast.warehouse_copy`, `forecast.route_copy`, `forecast.apply_warehouses`, `forecast.apply_routes`; order terms on `forecast.primary_supplier_copy` | copies, functions | 8 (PR 8c2b, ADR 0034, X17): warehouses and their active routes from `WarehouseCatalogChanged` (routes only from an event that states them); MOQ, pack size and price in effect from `PrimarySupplierChanged` |
 | Inventory | `inventory.route_publication`, `inventory.claim_route_warehouses`, trigger `trg_warehouse_route_publication` on `inventory.warehouse_route` | table, function, trigger | 8 (PR 8c2b, ADR 0034): a route write marks its origin warehouse; `inventory.demand-publish` sends it with its routes |
 | Inventory | `inventory.demand_key_publication`, `inventory.claim_demand_keys`, `inventory.demand_keys`, trigger `trg_part_analogue_demand_keys` on `catalog.part_analogue` | table, functions, trigger | 8 (PR 8c2a, ADR 0034): the key set is marked dirty by every analogue write and published by `inventory.demand-publish` |
@@ -334,7 +334,7 @@ Reporting never writes another schema. With microservices, the marts are fed fro
 |---|---|---|---|
 | Identity | `EmployeeDirectoryChanged` | Inventory, Fleet, Procurement | `employee_snapshot` (colleague names for record history, masked per 14.7) |
 | Identity | `DiagnosticsProbeSent` | Inventory | nothing (round-trip probe of the transport) |
-| Inventory | `PartCatalogChanged` | Fleet, Procurement, Forecasting | `part_snapshot` (Forecasting's with the brand id, PR 8c2a) |
+| Inventory | `PartCatalogChanged` | Fleet, Procurement, Forecasting | `part_snapshot` (Forecasting's with the brand id, PR 8c2a, and the category, PR 8f2a) |
 | Inventory | `PartDemandKeysChanged` | Forecasting | `forecast.demand_key_copy`: the non-trivial demand keys of the catalogue (ADR 0027 decision 5), whole set, newer revision wins (PR 8c2a, ADR 0034, X21) |
 | Inventory | `BrandCatalogChanged` | Identity, Fleet, Procurement | `brand_snapshot` |
 | Inventory | `WarehouseCatalogChanged` | Identity, Fleet, Procurement | `warehouse_snapshot` (ADR 0029) |

@@ -1026,12 +1026,13 @@
 +\b(is_pinned|pinned_by|pinned_at)\b
 +\bfk_ml_model_artifact_version\b
 
-# PR 8f1b (STAGE_8_PLAN 4.2, 4.4, 12.1 F4; ADR 0034 amendment 3): forecast_method gains naive, snaive and tsb;
+# PR 8f1b (STAGE_8_PLAN 4.2, 4.4, 12.1 F4; ADR 0034 amendment 3): forecast_method gains naive, snaive and tsb (and
+# tsb_fasttree, PR 8f2a; the part copy's category and the new forecast.apply_parts match the 8c2a entry);
 # benchmark_result gains origin_set (validation or test, part of the key) and bias; forecast.backtest_series; promote_model
 # decides on the validation rows against the BA's five benchmarks (Forecasting migration TrainingResults,
 # db/sql/forecasting/0010).
 -CREATE TYPE forecast\.forecast_method AS ENUM
-+CREATE TYPE forecast\.forecast_method AS ENUM \(.*'tsb' ?\);
++CREATE TYPE forecast\.forecast_method AS ENUM \(.*'tsb'(, 'tsb_fasttree')? ?\);
 -CREATE TABLE forecast\.benchmark_result \(
 -ADD CONSTRAINT pk_benchmark_result PRIMARY KEY \(model_version_id, method, demand_class_code\)
 +\borigin_set\b

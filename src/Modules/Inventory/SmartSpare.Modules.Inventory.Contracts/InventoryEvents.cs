@@ -46,9 +46,12 @@ public sealed record TransferRejected(
 /// <summary>
 /// A catalogue part as other modules copy it (<c>fleet.part_snapshot</c>, <c>procurement.part_snapshot</c>,
 /// <c>forecast.part_snapshot</c>). <see cref="BrandId"/> is additive (PR 8c2a, ADR 0034): Forecasting's brand scope needs the
-/// id; an older message reads as null.
+/// id; an older message reads as null. <see cref="CategoryCode"/> is additive too (PR 8f2a, STAGE_8_PLAN 15.15): the part's
+/// category, a feature of the forecasting model; null in an older message.
 /// </summary>
-public sealed record PartSnapshot(long PartId, string BrandCode, string OemPartNumber, string Description, string UnitOfMeasure, bool IsActive, short? BrandId = null);
+public sealed record PartSnapshot(
+    long PartId, string BrandCode, string OemPartNumber, string Description, string UnitOfMeasure, bool IsActive, short? BrandId = null,
+    string? CategoryCode = null);
 
 /// <summary>
 /// Parts of the catalogue were added or changed (MODULE_MAPPING 2.3, 3.5, X22), in chunks of at most

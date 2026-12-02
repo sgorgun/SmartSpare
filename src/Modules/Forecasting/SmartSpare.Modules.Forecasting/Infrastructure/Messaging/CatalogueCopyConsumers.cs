@@ -36,7 +36,7 @@ internal sealed class PartDemandKeysConsumer(ForecastingDbContext db) : IIntegra
 /// <summary>
 /// Keeps <c>forecast.part_snapshot</c> in step with Inventory's catalogue (PR 8c2a, MODULE_MAPPING X17): the brand id scopes
 /// decisions, the codes and description explain them. <c>forecast.apply_parts</c>, the copy's only write path, keeps the
-/// newer event per part; an older message without a brand id keeps the id already copied.
+/// newer event per part; an older message without a brand id or category keeps the one already copied.
 /// </summary>
 [IntegrationEventConsumer(Name)]
 internal sealed class PartCatalogCopyConsumer(ForecastingDbContext db) : IIntegrationEventConsumer<PartCatalogChanged>
@@ -50,7 +50,7 @@ internal sealed class PartCatalogCopyConsumer(ForecastingDbContext db) : IIntegr
         return parts.Count == 0
             ? Task.CompletedTask
             : db.Database.ExecuteSqlRawAsync(
-                "SELECT forecast.apply_parts(@occurred_at, @ids, @brand_ids, @brands, @oems, @descriptions, @units, @active)",
+                "SELECT forecast.apply_parts(@occurred_at, @ids, @brand_ids, @brands, @oems, @descriptions, @units, @active, @categories)",
                 [
                     new NpgsqlParameter<DateTimeOffset>("occurred_at", integrationEvent.OccurredAt),
                     new NpgsqlParameter<long[]>("ids", [.. parts.Select(p => p.PartId)]),
@@ -60,6 +60,7 @@ internal sealed class PartCatalogCopyConsumer(ForecastingDbContext db) : IIntegr
                     new NpgsqlParameter<string[]>("descriptions", [.. parts.Select(p => p.Description)]),
                     new NpgsqlParameter<string[]>("units", [.. parts.Select(p => p.UnitOfMeasure)]),
                     new NpgsqlParameter<bool[]>("active", [.. parts.Select(p => p.IsActive)]),
+                    new NpgsqlParameter<string?[]>("categories", [.. parts.Select(p => p.CategoryCode)]),
                 ],
                 cancellationToken);
     }

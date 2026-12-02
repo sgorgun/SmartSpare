@@ -15,6 +15,7 @@ internal enum ForecastMethod
     Naive,
     Snaive,
     Tsb,
+    TsbFasttree,
 }
 
 /// <summary>PostgreSQL enum <c>forecast.model_status</c>.</summary>

@@ -13,10 +13,11 @@ internal static class PartCatalogSnapshots
     private const string Select =
         """
         SELECT p.id AS part_id, b.code AS brand_code, p.oem_part_number, p.description, u.code AS unit_of_measure, NOT p.is_archived AS is_active,
-               p.brand_id
+               p.brand_id, c.code AS category_code
         FROM catalog.part p
         JOIN catalog.brand b ON b.id = p.brand_id
         JOIN ref.unit_of_measure u ON u.id = p.uom_id
+        LEFT JOIN ref.part_category c ON c.id = p.category_id
 
         """;
 
