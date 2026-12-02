@@ -9,7 +9,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 1. Task | written (8e) |
 | 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
 | 3. Evaluation design: training, validation and test | written (8e) |
-| 4. Methods | the eight baselines written (8e); the ML model follows in 8f1, its hyperparameter search in 8f2 |
+| 4. Methods | the eight baselines (8e) and the ML model (8f1a) written; its training and results follow in 8f1b, its hyperparameter search in 8f2 |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
@@ -78,8 +78,34 @@ database's `forecast.fn_classify_demand` (same rounding and inclusive lower boun
 | TSB | smoothed demand probability × smoothed size (α = β = 0.1) | intermittent demand that may become obsolete (Teunter, Syntetos & Babai 2011) |
 
 Croston and SBA follow the formulation of the owner's earlier Car Parts analysis, so the real-data cross-check compares like
-with like. **The ML model** (one global FastTree model with the Tweedie loss, direct multi-horizon): *follows in 8f1*;
-its hyperparameter search *in 8f2*.
+with like.
+
+**The ML model** (`FeatureBuilder`, `FastTreeModel`; ML.NET 6): **one global gradient-boosted regression** over all series,
+FastTree with the **Tweedie loss**, because demand is non-negative and zero-inflated and Tweedie fits that better than squared
+error. It forecasts **direct multi-horizon**: a row is (series, time t, horizon h) with the target of period t + h − 1, so a
+forecast never feeds back as a lag (which compounds errors on zero-heavy series); training gives each series and time one
+horizon drawn with a seeded generator, which keeps the training set at the size of series × periods.
+
+| Features, all from periods before t | Why |
+|---|---|
+| lags 1, 2, 4, 13 and one season | recent level and the same period last year |
+| rolling means over 4, 13 and one season | level at three speeds |
+| non-zero rates over 13 and one season; periods since the last demand; mean demand size | the two parts of intermittent demand: how often and how much |
+| season position of the target period (sine, cosine) | seasonality without 52 dummies; weekly or monthly |
+| hub, part category, brand, demand class (one-hot); the horizon | pooling across series: what the global model learns from |
+
+No numeric scaling: trees split on thresholds and are invariant to monotone transformations of a feature; the categories are
+one-hot encoded (the comparison with ML.NET's categorical splits is in section 6, *8l1*). A test changes the periods from t on
+and shows the features do not move (no leakage).
+
+**Reproducibility** (ADR 0034 amendment 4): training is single-threaded and seeded, and the rows enter in a fixed order, so the
+same data and seed give the same model; the model's hash covers the entries of its zip, not the container's timestamps. A test
+trains twice and requires the same hash and the same forecasts. **Storage**: the model zip is kept in the database
+(`forecast.ml_model_artifact`), written with its version and never loaded if its hash does not match; pinned models (the ones
+behind this report's figures, listed in section 7) are never removed by retention.
+
+Its training on the demand copy, the backtest results and the promotion per class *follow in 8f1b*; the hyperparameter search
+*in 8f2*.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
