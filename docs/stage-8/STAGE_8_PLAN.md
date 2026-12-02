@@ -796,3 +796,17 @@ They are shown in the CI backtest summary and returned by the models API (`MlSha
 model-comparison screen of 15.5 (8j, #337). Then 8f2b; installed base follows in 8g1b. The thesis framing is decided after both;
 the rules of 15.15 do not change. Effort: 0.25 (8f2a2): **about 24.75 PR-days** in all.
 
+### 15.17 The final test, pre-registered (product owner, 2 December 2026)
+
+8f2a2 accepted. Before any test figure is looked at again, the final test is pre-registered in ML_REPORT.md section 3.1
+(PR 8f2a3, docs only):
+1. **Selection benefit** on test origins 7–8: the per-series chosen method against the best single method per class (both
+   chosen on validation), overall (primary, H1), per class and on the ML-served series; paired bootstrap over series.
+2. **Bias stability**: the test bias of the TSB + model mean against TSB and SES (H2), and its validation sign and size (H2a).
+3. The hypotheses, how each is judged, the classes judged (intermittent, lumpy; erratic and smooth reported, not judged) and
+   the final configuration (after 8f2b and 8g1b, pinned) are fixed before the run; the test origins are evaluated once.
+
+The run belongs to **8l1** (its "selected vs single" item becomes H1; +0.25 for H1b, H2 and the bootstrap). Optional, if time
+allows in 8l1: an inventory simulation on the test weeks (reorder point and safety stock per method; stock-outs, fill rate,
+average stock), reported descriptively; if 8l1 has no time it becomes a stage 11 issue at that point (cut candidate 11, after
+the ten of 13.2). Then 8f2b and 8g1b. Effort: **about 25.0 PR-days** in all.
