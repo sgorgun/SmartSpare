@@ -980,7 +980,8 @@
 # lines) and Forecasting's demand copy with its write function.
 +\binventory\.(demand_week_publication|service_line_plan|demand_week_of|mark_demand_weeks_dirty|trg_stock_movement_demand_week|trg_demand_exception_demand_week|trg_service_line_plan_demand_week|record_planned_kit|claim_demand_weeks|demand_week_lines)\b
 +\bforecast\.(demand_week_copy|demand_week_revision|apply_demand_week)\b
-+^v_weeks date\[\];$
++^v_weeks\s+date\[\];$
++^v_rows integer;$
 +^BEGIN v_row := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;$
 +^BEGIN IF cardinality\(p_line_ids\) IS DISTINCT FROM cardinality\(p_planned_qty\) THEN RAISE EXCEPTION 'Planned-kit arrays differ in length'
 +^BEGIN IF cardinality\(p_parts\) IS DISTINCT FROM cardinality\(p_sale\) OR .*'Demand week arrays differ in length'
