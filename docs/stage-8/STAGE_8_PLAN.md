@@ -61,7 +61,7 @@ Inputs, as on `main` (v0.7.0):
 | F1 | **Inputs reach Forecasting only as event-fed copies** (ADR 0029 amendment 2), each written by a SECURITY DEFINER apply function under full state with a revision (14.14). Weekly demand per hub and week, the non-trivial demand keys, parts, warehouses with routes, and primary suppliers with their order terms. Stock positions and maintenance demand come in a **planning snapshot** that each run requests: Inventory and Fleet answer by event. No synchronous call, and nothing in `forecast` reads another schema. X15–X17 are done; **X21 changes** from a Contracts query to the demand copy. | 2 |
 | F2 | **Maintenance demand is an additive, deterministic component** (BA UC01 step 3 (a)+(b), NFR08 (b)): Fleet projects kit demand per hub, part and week over the horizon. The stochastic base is trained on **non-service demand** (`ISSUE_SALE`, `HISTORICAL_DEMAND`), so service demand is never counted twice. | 2.3 |
 | F3 | **Baselines first:** zero, naive, seasonal naive (52 weeks), MA(3), SES, Croston, SBA and TSB, in pure C#. The BA's five (zero, MA(3), SES, Croston, SBA) stay the KPI-02 reference. SSA is dropped: it adds the Intel MKL dependency for a method that is weak on intermittent series. | 3.1 |
-| F4 | **One global ML.NET model:** FastTree with the Tweedie loss, direct multi-horizon (the horizon is a feature), over lag, rolling, calendar, category, hub and demand-class features. **Promoted per demand class** through `forecast.promote_model` (KPI-02, US07 card A.2). | 3.2 |
+| F4 | **One global ML.NET model:** FastTree with the Tweedie loss, direct multi-horizon (the horizon is a feature), over lag, rolling, calendar, category, hub and demand-class features. **Promoted per demand class** through `forecast.promote_model` (KPI-02, US07 card A.2), decided on the validation origins 1–6 (section 15, 12.1 F4). | 3.2 |
 | F5 | **Method per series by backtest, not by assumption.** Rolling origin: 8 origins, 4 weeks apart, horizon 12 weeks. Each series picks the method with the lowest RMSSE on origins 1–6. **The choice is scored on origins 7–8**, which it never saw. A series with too little history takes its class's best method. Groups are pooled only where pooling won its backtest. | 4 |
 | F6 | **Metrics that work with zeros:** RMSSE (primary, BA), MASE and scaled bias; never MAPE. Stored per model version × method × class (`benchmark_result`) and per series × method (`backtest_series`). | 4.3–4.4 |
 | F7 | **Forecast output:** weekly quantity per hub × part for 12 weeks, with an 80 % interval (empirical backtest error quantiles per class and horizon band), the method, the class and the pooling group. **ROP = d̄·L + z·σ·√L** and **SS = z·σ·√L**, with a weekly review period (section 5.1). | 5 |
@@ -550,7 +550,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 
 ### 12.1 Found during the stage
 
-Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN 12.1).
+Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN 12.1). Findings are cited as "12.1 Fn"; the F-labels of section 0 are decisions, not findings.
 
 | # | Found | Finding | Fix |
 |---|---|---|---|
