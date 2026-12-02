@@ -26,6 +26,7 @@ public sealed partial class EndpointSmokeTests(DemoDatabaseFixture database) : I
     private static readonly Dictionary<string, string> Samples = new(StringComparer.Ordinal)
     {
         ["customers"] = "SELECT min(id)::text FROM fleet.customer",
+        ["models"] = "SELECT min(id)::text FROM forecast.ml_model_version",
         ["machine-models"] = "SELECT min(id)::text FROM fleet.machine_model",
         ["machines"] = "SELECT min(id)::text FROM fleet.machine",
         ["service-orders"] = "SELECT min(id)::text FROM fleet.service_order",

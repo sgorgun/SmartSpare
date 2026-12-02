@@ -1041,3 +1041,9 @@
 -AND method <> v_cand\.algorithm GROUP BY method\) b;$
 -^COMMENT ON FUNCTION forecast\.promote_model\(.*\) IS 'Promotes a candidate only if its weighted RMSSE is >= 10 % lower than the best of the 5 benchmarks
 +^COMMENT ON FUNCTION forecast\.promote_model\(.*\) IS 'Promotes a candidate only if its weighted RMSSE on the validation origins
+
+# PR 8f1c (ADR 0034 amendment 4): pinning a model version through forecast.set_model_pinned (Forecasting.Model.Manage,
+# audited); the API reads the model versions and their benchmark rows (Forecasting migration ModelPinning,
+# db/sql/forecasting/0011).
++\bforecast\.set_model_pinned\b
++^GRANT SELECT ON TABLE forecast\.(ml_model_version|benchmark_result) TO app_write;$

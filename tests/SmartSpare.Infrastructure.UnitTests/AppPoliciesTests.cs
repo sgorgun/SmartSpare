@@ -85,6 +85,8 @@ public sealed class AppPoliciesTests
             [Permissions.Fleet.ServiceWork.Create, Permissions.Fleet.ServiceWork.Edit, Permissions.Fleet.ServiceWork.Archive]),
         ("7o1a: read purchase orders and thresholds", [.. AppRoles.All], [Permissions.Procurement.PurchaseOrder.View]),
         ("7o1a: set approval thresholds (plan 14.12)", [AppRoles.Administrator], [Permissions.Procurement.ApprovalThreshold.Edit]),
+        ("8f1c: see forecasting models", [AppRoles.Administrator, AppRoles.BrandManager, AppRoles.InventoryPlanner, AppRoles.Sponsor], [Permissions.Forecasting.Model.View]),
+        ("8f1c: pin models and train on demand (ADR 0034 amendment 4)", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Forecasting.Model.Manage]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

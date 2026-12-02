@@ -884,6 +884,13 @@ SELECT pg_temp.expect_denied($$UPDATE forecast.ml_model_version SET is_pinned = 
 SELECT pg_temp.expect_denied($$INSERT INTO forecast.backtest_series (model_version_id, warehouse_id, group_id, demand_class_code, selected_method, by_class_fallback) VALUES (-1, 1, 1, 'LUMPY', 'zero', false)$$,
                              'STAGE_8_PLAN 4.4: only the training job (app_ml) stores backtest results');
 
+-- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Forecasting.Model.Manage') AND EXISTS (SELECT 1 FROM forecast.ml_model_version),
+    $$SELECT forecast.set_model_pinned((SELECT min(id) FROM forecast.ml_model_version), true, 'Not mine to pin')$$,
+    'SS301', 'ADR 0034 amendment 4: pinning a model needs Forecasting.Model.Manage, in the database too');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

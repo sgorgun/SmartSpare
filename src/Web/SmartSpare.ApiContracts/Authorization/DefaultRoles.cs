@@ -66,6 +66,7 @@ public static class DefaultRoles
             Permissions.Procurement.Supplier.Create, Permissions.Procurement.Supplier.Archive,   // PR 7k2, ADR 0030 decision 6
             Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c, plan 14.7
             Permissions.Procurement.ApprovalThreshold.Edit,   // PR 7o1a, plan 14.12
+            Permissions.Forecasting.Model.View, Permissions.Forecasting.Model.Manage,   // PR 8f1c, ADR 0034 amendment 4
             .. MaintainFleetData, Permissions.Fleet.Customer.Anonymise,   // PR 7l1b, plan 14.5
         ]),
         [AppRoles.BrandManager] = Set(
@@ -78,6 +79,7 @@ public static class DefaultRoles
             Permissions.Procurement.PurchaseOrder.Approve, Permissions.Procurement.PurchaseOrder.Cancel,
             Permissions.Forecasting.Recommendation.Decide,
             Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c: buyers contact suppliers (plan 14.7)
+            Permissions.Forecasting.Model.View,   // PR 8f1c
         ]),
         [AppRoles.InventoryPlanner] = Set(
         [
@@ -95,6 +97,7 @@ public static class DefaultRoles
             Permissions.Inventory.Part.Create, Permissions.Inventory.Part.Edit, Permissions.Inventory.Part.Archive,
             Permissions.Inventory.Warehouse.Create, Permissions.Inventory.Warehouse.Edit, Permissions.Inventory.Warehouse.Archive,
             Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c: buyers contact suppliers (plan 14.7)
+            Permissions.Forecasting.Model.View, Permissions.Forecasting.Model.Manage,   // PR 8f1c: planners run forecasting
         ]),
         [AppRoles.WarehouseKeeper] = Set(
         [
@@ -114,6 +117,7 @@ public static class DefaultRoles
             Permissions.Procurement.PurchaseOrder.ApproveAnyBrand, Permissions.Procurement.PurchaseOrder.CancelAnyBrand,
             Permissions.Procurement.PurchaseOrder.Approve, Permissions.Procurement.PurchaseOrder.Cancel,
             Permissions.Audit.Log.View,
+            Permissions.Forecasting.Model.View,   // PR 8f1c
         ]),
     };
 

@@ -222,6 +222,12 @@ public static class Permissions
 
     public static class Forecasting
     {
+        public static class Model
+        {
+            public const string View = "Forecasting.Model.View";
+            public const string Manage = "Forecasting.Model.Manage";
+        }
+
         public static class Recommendation
         {
             public const string Decide = "Forecasting.Recommendation.Decide";
@@ -332,6 +338,8 @@ public static class Permissions
         P(Fleet.ServiceWork.Archive, 90, "Archive or restore service works."),
         P(Procurement.PurchaseOrder.View, 91, "See purchase orders and the approval thresholds."),
         P(Procurement.ApprovalThreshold.Edit, 92, "Set the approval threshold of a currency (audited)."),
+        P(Forecasting.Model.View, 93, "See the forecasting models with their backtest results."),
+        P(Forecasting.Model.Manage, 94, "Pin and unpin forecasting models, and train them on demand (audited)."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>
