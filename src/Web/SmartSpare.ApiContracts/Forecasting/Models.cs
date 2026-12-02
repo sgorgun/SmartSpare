@@ -15,11 +15,22 @@ public sealed record ModelVersionSummary(
     [property: Description("When it was trained.")] DateTimeOffset? TrainedAt,
     [property: Description("When it became active, if it did.")] DateTimeOffset? PromotedAt,
     [property: Description("Pinned: its file is never removed by retention (ADR 0034 amendment 4).")] bool IsPinned,
-    [property: Description("SHA-256 of the model over the zip's entries; the same data and seed give the same hash.")] string? ModelSha256);
+    [property: Description("SHA-256 of the model over the zip's entries; the same data and seed give the same hash.")] string? ModelSha256,
+    [property: Description("Series of the version's class in its backtest.")] int? SeriesCount = null,
+    [property: Description("Share of those series whose method chosen on validation uses the model: the model alone or the TSB + model mean (STAGE_8_PLAN 15.16).")] decimal? MlShare = null,
+    [property: Description("Fewer than 30 series: a small sample, cited only with that caveat.")] bool SmallSample = false);
+
+/// <summary>How many series of the version's class chose a method on validation (STAGE_8_PLAN 15.16).</summary>
+public sealed record ModelMethodChoice(
+    [property: Description("Method: zero, naive, snaive, ma3, ses, croston, sba, tsb, fasttree or tsb_fasttree.")] string Method,
+    [property: Description("Series that chose it.")] int Series,
+    [property: Description("Of those, series too short to choose that took their class's best.")] int ByClassFallback,
+    [property: Description("Share of the class's series.")] decimal Share,
+    [property: Description("Whether the method uses the ML model (fasttree, tsb_fasttree).")] bool UsesModel);
 
 /// <summary>One method's backtest figures in the version's class, on the validation or the test origins.</summary>
 public sealed record ModelBenchmark(
-    [property: Description("Method: zero, naive, snaive, ma3, ses, croston, sba, tsb or fasttree.")] string Method,
+    [property: Description("Method: zero, naive, snaive, ma3, ses, croston, sba, tsb, fasttree or tsb_fasttree.")] string Method,
     [property: Description("validation (origins 1-6, where choices are made) or test (origins 7-8, reported only).")] string OriginSet,
     [property: Description("Series scored.")] int SeriesCount,
     [property: Description("Series-weighted mean RMSSE.")] decimal Rmsse,
@@ -36,7 +47,8 @@ public sealed record ModelVersionDetails(
     [property: Description("Last day of the test origins.")] DateOnly TestTo,
     [property: Description("Who pinned it, if pinned.")] Guid? PinnedBy,
     [property: Description("When it was pinned.")] DateTimeOffset? PinnedAt,
-    [property: Description("Backtest figures of every method in the version's class.")] IReadOnlyList<ModelBenchmark> Benchmarks);
+    [property: Description("Backtest figures of every method in the version's class.")] IReadOnlyList<ModelBenchmark> Benchmarks,
+    [property: Description("The methods the class's series chose on validation, most chosen first (STAGE_8_PLAN 15.16).")] IReadOnlyList<ModelMethodChoice>? MethodChoices = null);
 
 /// <summary>Pins or unpins a model version, with the user's reason (it goes into the audit trail).</summary>
 public sealed record ModelPinChange([property: Description("The user's reason, 5 to 300 characters.")] string Reason);

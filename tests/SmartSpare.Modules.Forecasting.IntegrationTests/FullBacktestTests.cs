@@ -12,9 +12,11 @@ namespace SmartSpare.Modules.Forecasting;
 /// <summary>
 /// The full backtest on the demo data (STAGE_8_PLAN 4.2, ADR 0034 amendment 4): run only by <c>tools/ml_backtest.sh</c> in its
 /// own CI job, against a database it prepared (T001 at 2,000 SKUs, Forecasting's copies filled from the ledger). Trains with
-/// the default settings, then runs the ablation of the feature groups (STAGE_8_PLAN 15.15), and writes the per-class results of
-/// the validation origins only to <c>backtest.md</c>, <c>backtest.csv</c> and <c>ablation.csv</c>: the test results stay
-/// stored and are reported once, for the final configuration.
+/// the default settings, then runs the ablation of the feature groups (STAGE_8_PLAN 15.15). Writes, for the validation origins
+/// only: the share of series whose chosen method uses the model, RMSSE and bias per class and method, every method's figures,
+/// and the ablation (STAGE_8_PLAN 15.16), to <c>backtest.md</c>, <c>backtest.csv</c>, <c>choices.csv</c> and
+/// <c>ablation.csv</c>. A class with fewer than 30 series is marked as a small sample wherever it appears. The test results
+/// stay stored and are reported once, for the final configuration.
 /// </summary>
 [Trait("Category", "FullBacktest")]
 public sealed class FullBacktestTests
@@ -24,6 +26,9 @@ public sealed class FullBacktestTests
 
     /// <summary>The time budget for the ablation's five feature sets on the six validation origins.</summary>
     private static readonly TimeSpan AblationBudget = TimeSpan.FromMinutes(15);
+
+    private static readonly Dictionary<ForecastMethod, ForecastMethodKind> Kinds =
+        Enum.GetValues<ForecastMethodKind>().ToDictionary(ModelTrainer.ToStored);
 
     [Fact]
     public async Task The_demo_data_backtests_every_method_within_the_time_budget()
@@ -44,39 +49,76 @@ public sealed class FullBacktestTests
         var ids = outcome.Classes.Select(c => c.ModelVersionId).ToList();
         var rows = await context.Set<BenchmarkResult>().AsNoTracking().Where(b => ids.Contains(b.ModelVersionId) && b.OriginSet == "validation")
             .OrderBy(b => b.DemandClassCode).ThenBy(b => b.OriginSet).ThenBy(b => b.Rmsse).ToListAsync(ct);
-        await WriteAsync(output, outcome, rows, ablation, ablationTime, ct);
+        var series = await context.Set<BacktestSeries>().AsNoTracking().Where(s => ids.Contains(s.ModelVersionId))
+            .OrderBy(s => s.WarehouseId).ThenBy(s => s.GroupId).ToListAsync(ct);
+        var choices = series.Select(s => new MethodChoice(DemandClassifier.Parse(s.DemandClassCode), Kinds[s.SelectedMethod], s.ByClassFallback)).ToList();
+        await WriteAsync(output, outcome, rows, choices, ablation, ablationTime, ct);
 
         outcome.Duration.ShouldBeLessThan(Budget, "the full backtest stays within its time budget");
         ablationTime.ShouldBeLessThan(AblationBudget, "the ablation stays within its time budget");
         outcome.SeriesCount.ShouldBeGreaterThan(1000);
         rows.Select(r => r.Method).Distinct().Count().ShouldBe(10);
+        choices.Count.ShouldBe(series.Count);
         ablation.Select(a => a.Features).Distinct().Count().ShouldBe(ModelTrainer.AblationSets.Count);
     }
 
     private static async Task WriteAsync(
-        string output, TrainingOutcome outcome, IReadOnlyList<BenchmarkResult> rows, IReadOnlyList<AblationScore> ablation, TimeSpan ablationTime,
-        CancellationToken ct)
+        string output, TrainingOutcome outcome, IReadOnlyList<BenchmarkResult> rows, IReadOnlyList<MethodChoice> choices,
+        IReadOnlyList<AblationScore> ablation, TimeSpan ablationTime, CancellationToken ct)
     {
         Directory.CreateDirectory(output);
-        var csv = new StringBuilder("demand_class,origin_set,method,series,rmsse,mase,bias\n");
-        foreach (var r in rows)
-        {
-            csv.Append(CultureInfo.InvariantCulture, $"{r.DemandClassCode},{r.OriginSet},{r.Method},{r.SeriesCount},{r.Rmsse},{r.Mase},{r.Bias}\n");
-        }
+        var seriesPerClass = choices.GroupBy(c => DemandClassifier.Code(c.Class)).ToDictionary(g => g.Key, g => g.Count());
+        string Label(string code) => seriesPerClass.TryGetValue(code, out var n) && n < MethodChoices.SmallSampleSeries
+            ? string.Create(CultureInfo.InvariantCulture, $"{code} (small sample, n = {n})")
+            : code;
 
         var md = new StringBuilder();
         md.Append(CultureInfo.InvariantCulture, $"## Forecast backtest\n\n{outcome.SeriesCount} series, model `{outcome.ModelSha256}`, {outcome.Duration.TotalMinutes:0.0} min.\n\n");
-        md.Append("Validation origins 1-6 only; the test origins are reported once, for the final configuration (STAGE_8_PLAN 15.15).\n\n");
+        md.Append("Validation origins 1-6 only; the test origins are reported once, for the final configuration (STAGE_8_PLAN 15.15). ");
+        md.Append(CultureInfo.InvariantCulture, $"A class with fewer than {MethodChoices.SmallSampleSeries} series is a small sample: its figures are indicative only.\n\n");
         md.Append("| Class | Model version | Series | Model validation RMSSE | Promoted |\n|---|---:|---:|---:|---|\n");
         foreach (var c in outcome.Classes)
         {
-            md.Append(CultureInfo.InvariantCulture, $"| {c.Class} | {c.ModelVersionId} | {c.SeriesCount} | {c.ValidationRmsse:0.000} | {(c.Promoted ? "yes" : "no")} |\n");
+            md.Append(CultureInfo.InvariantCulture, $"| {Label(DemandClassifier.Code(c.Class))} | {c.ModelVersionId} | {c.SeriesCount} | {c.ValidationRmsse:0.000} | {(c.Promoted ? "yes" : "no")} |\n");
         }
 
+        // 1. How much of the forecast the model serves: series whose method chosen on validation uses it (STAGE_8_PLAN 15.16).
+        md.Append("\n### Series whose chosen method uses the model (validation)\n\n");
+        md.Append("Each series takes the method that won its own validation origins (a short series its class's best), so this is the share the model serves whether or not it is promoted.\n\n");
+        md.Append("| Class | Series | Model alone | TSB + model mean | ML share |\n|---|---:|---:|---:|---:|\n");
+        foreach (var s in MethodChoices.Shares(choices))
+        {
+            var label = s.Class is { } c ? Label(DemandClassifier.Code(c)) : "**All classes**";
+            md.Append(CultureInfo.InvariantCulture, $"| {label} | {s.Series} | {s.ModelAlone} | {s.Combination} | {s.Share:0.0%} |\n");
+        }
+
+        var choicesCsv = new StringBuilder("demand_class,method,series,by_class_fallback,share,uses_model\n");
+        foreach (var c in MethodChoices.Counts(choices))
+        {
+            var code = c.Class is { } cls ? DemandClassifier.Code(cls) : "ALL";
+            choicesCsv.Append(CultureInfo.InvariantCulture,
+                $"{code},{Name(ModelTrainer.ToStored(c.Method))},{c.Series},{c.ByClassFallback},{c.Share:0.0000},{MethodChoices.UsesModel(c.Method)}\n");
+        }
+
+        // 2. RMSSE and bias side by side: a systematic bias is a permanent over- or understock (ML_REPORT.md section 5).
+        var classes = rows.Select(r => r.DemandClassCode).Distinct().Order(StringComparer.Ordinal).ToList();
+        md.Append("\n### RMSSE and bias per class and method (validation)\n\n");
+        md.Append("Each cell: RMSSE / scaled bias. Positive bias over-forecasts (overstock), negative under-forecasts (stock-outs).\n\n");
+        md.Append("| Method | " + string.Join(" | ", classes.Select(Label)) + " |\n|---|" + string.Concat(classes.Select(_ => "---:|")) + "\n");
+        foreach (var method in rows.GroupBy(r => r.Method).OrderBy(g => g.Average(r => r.Rmsse)).Select(g => g.Key))
+        {
+            var cells = classes.Select(code => rows.FirstOrDefault(r => r.Method == method && r.DemandClassCode == code) is { } r
+                ? string.Create(CultureInfo.InvariantCulture, $"{r.Rmsse:0.000} / {r.Bias:+0.000;-0.000;0.000}")
+                : "-");
+            md.Append("| " + Name(method) + " | " + string.Join(" | ", cells) + " |\n");
+        }
+
+        var csv = new StringBuilder("demand_class,origin_set,method,series,rmsse,mase,bias\n");
         md.Append("\n| Class | Set | Method | Series | RMSSE | MASE | Bias |\n|---|---|---|---:|---:|---:|---:|\n");
         foreach (var r in rows)
         {
-            md.Append(CultureInfo.InvariantCulture, $"| {r.DemandClassCode} | {r.OriginSet} | {r.Method} | {r.SeriesCount} | {r.Rmsse:0.000} | {r.Mase:0.000} | {r.Bias:0.000} |\n");
+            csv.Append(CultureInfo.InvariantCulture, $"{r.DemandClassCode},{r.OriginSet},{Name(r.Method)},{r.SeriesCount},{r.Rmsse},{r.Mase},{r.Bias}\n");
+            md.Append(CultureInfo.InvariantCulture, $"| {Label(r.DemandClassCode)} | {r.OriginSet} | {Name(r.Method)} | {r.SeriesCount} | {r.Rmsse:0.000} | {r.Mase:0.000} | {r.Bias:0.000} |\n");
         }
 
         var all = ablation.Where(a => a.Features == FeatureGroups.All).ToDictionary(a => a.Class);
@@ -89,11 +131,14 @@ public sealed class FullBacktestTests
             var change = all.TryGetValue(a.Class, out var reference) ? a.Rmsse - reference.Rmsse : (double?)null;
             var features = a.Features.ToString().Replace(", ", "+", StringComparison.Ordinal);
             ablationCsv.Append(CultureInfo.InvariantCulture, $"{features},{a.Class},{a.SeriesCount},{a.Rmsse:0.0000},{a.Mase:0.0000},{change:0.0000}\n");
-            md.Append(CultureInfo.InvariantCulture, $"| {features} | {a.Class} | {a.SeriesCount} | {a.Rmsse:0.000} | {a.Mase:0.000} | {change:+0.000;-0.000;0.000} |\n");
+            md.Append(CultureInfo.InvariantCulture, $"| {features} | {Label(DemandClassifier.Code(a.Class))} | {a.SeriesCount} | {a.Rmsse:0.000} | {a.Mase:0.000} | {change:+0.000;-0.000;0.000} |\n");
         }
 
         await File.WriteAllTextAsync(Path.Combine(output, "ablation.csv"), ablationCsv.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "choices.csv"), choicesCsv.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.csv"), csv.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }
+
+    private static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();
 }

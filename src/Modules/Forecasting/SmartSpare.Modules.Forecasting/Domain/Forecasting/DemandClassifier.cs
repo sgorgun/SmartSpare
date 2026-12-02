@@ -62,4 +62,7 @@ internal static class DemandClassifier
 
     /// <summary>The code of <c>ref.demand_class</c>.</summary>
     public static string Code(DemandClass demandClass) => demandClass.ToString().ToUpperInvariant();
+
+    /// <summary>The class of a stored code (<see cref="Code"/> reversed).</summary>
+    public static DemandClass Parse(string code) => Enum.Parse<DemandClass>(code, ignoreCase: true);
 }
