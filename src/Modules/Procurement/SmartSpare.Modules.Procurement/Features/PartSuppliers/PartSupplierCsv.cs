@@ -17,7 +17,7 @@ namespace SmartSpare.Modules.Procurement.Features.PartSuppliers;
 /// true makes it the part's primary supplier (the previous one is demoted) and false demotes it. An import never archives
 /// or restores (that is done on the screen), and an archived part supplier in the file is an error.
 /// </summary>
-internal sealed class PartSupplierCsv(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork) : IProcurementCsv
+internal sealed class PartSupplierCsv(ProcurementDbContext db, IUnitOfWork<ProcurementDbContext> unitOfWork, TimeProvider clock) : IProcurementCsv
 {
     public const string SupplierPartNumber = "supplier_part_number";
     public const string Moq = "moq";
@@ -56,6 +56,8 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db, IUnitOfWork<Procu
         var suppliers = await ProcurementCsv.SuppliersAsync(db, cancellationToken).ConfigureAwait(false);
         var parts = await ProcurementCsv.PartsAsync(db, cancellationToken).ConfigureAwait(false);
         var existing = await db.Set<SupplierPart>().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var prices = await db.Set<SupplierPrice>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var check = Check(file, suppliers, parts, existing);
         db.AddRange(check.Created);
 
@@ -68,7 +70,7 @@ internal sealed class PartSupplierCsv(ProcurementDbContext db, IUnitOfWork<Procu
             }
 
             // Forecasting learns the primary supplier and lead time of every part the import touched (ADR 0030 decision 4).
-            LeadTimePublication.QueuePrimaries(unitOfWork, LeadTimePublication.Snapshots(check.TouchedParts, existing.Concat(check.Created)));
+            LeadTimePublication.QueuePrimaries(unitOfWork, LeadTimePublication.Snapshots(check.TouchedParts, existing.Concat(check.Created), prices, today));
         }, cancellationToken).ConfigureAwait(false);
     }
 

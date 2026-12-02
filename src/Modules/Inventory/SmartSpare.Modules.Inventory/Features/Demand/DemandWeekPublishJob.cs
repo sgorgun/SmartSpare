@@ -2,6 +2,7 @@ using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
+using SmartSpare.Modules.Inventory.Infrastructure.Queries;
 
 namespace SmartSpare.Modules.Inventory.Features.Demand;
 
@@ -11,10 +12,12 @@ namespace SmartSpare.Modules.Inventory.Features.Demand;
 /// outbox, in the claim's transaction, so a failed batch stays dirty. The migration marks every week that already has
 /// demand, so the first run is the initial fill of Forecasting's copy. After the weeks, the catalogue's demand keys are
 /// published as one <see cref="PartDemandKeysChanged"/> if an analogue link changed since the last run (PR 8c2a; the
-/// migration marks them, so the first run fills <c>forecast.demand_key_copy</c> too). Every 15 minutes from Quartz in the single host;
+/// migration marks them, so the first run fills <c>forecast.demand_key_copy</c> too). Last, every warehouse whose routes
+/// changed is published with its routes as <see cref="WarehouseCatalogChanged"/> (PR 8c2b; the first fill is
+/// <c>inventory.warehouse-catalog-publish</c>). Every 15 minutes from Quartz in the single host;
 /// <c>--job inventory.demand-publish</c> in the services topology (a Container Apps cron job from stage 10, #85).
 /// </summary>
-internal sealed class DemandWeekPublishJob(DemandWeekStore store, EfUnitOfWork<InventoryDbContext> unitOfWork) : IJob
+internal sealed class DemandWeekPublishJob(DemandWeekStore store, InventoryDbContext db, EfUnitOfWork<InventoryDbContext> unitOfWork) : IJob
 {
     public const string JobName = "inventory.demand-publish";
 
@@ -33,6 +36,20 @@ internal sealed class DemandWeekPublishJob(DemandWeekStore store, EfUnitOfWork<I
         while (published == BatchSize);
 
         await unitOfWork.ExecuteInTransactionAsync(PublishDemandKeysAsync, _ => true, cancellationToken).ConfigureAwait(false);
+        await unitOfWork.ExecuteInTransactionAsync(PublishRoutesAsync, _ => true, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> PublishRoutesAsync(CancellationToken cancellationToken)
+    {
+        var warehouses = await store.ClaimRouteWarehousesAsync(cancellationToken).ConfigureAwait(false);
+        if (warehouses.Count == 0)
+        {
+            return false;
+        }
+
+        var snapshots = await WarehouseSnapshots.WithRoutesAsync(db, warehouses, cancellationToken).ConfigureAwait(false);
+        Warehouses.WarehouseCatalogPublication.Queue(unitOfWork, snapshots);
+        return true;
     }
 
     private async Task<bool> PublishDemandKeysAsync(CancellationToken cancellationToken)

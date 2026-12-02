@@ -54,9 +54,19 @@ internal sealed class SupplierPriceCsv(ProcurementDbContext db, IUnitOfWork<Proc
         var parts = await ProcurementCsv.PartsAsync(db, cancellationToken).ConfigureAwait(false);
         var offers = await db.Set<SupplierPart>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
         var prices = await db.Set<SupplierPrice>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var check = Check(file, suppliers, parts, offers, prices, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), user.UserId);
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var check = Check(file, suppliers, parts, offers, prices, today, user.UserId);
         db.AddRange(check.Created);
-        return await ProcurementCsv.FinishAsync(unitOfWork, file, check.Errors, (check.Created.Count, 0, check.Unchanged), null, cancellationToken).ConfigureAwait(false);
+
+        // Prices that take effect today change the terms of primary offers Forecasting copies (PR 8c2b).
+        var touched = check.Created.Where(p => p.ValidFrom <= today).Select(p => p.SupplierPartId).ToHashSet();
+        var primaries = offers.Where(o => o.IsPrimary && !o.IsArchived && touched.Contains(o.Id)).ToList();
+        return await ProcurementCsv.FinishAsync(unitOfWork, file, check.Errors, (check.Created.Count, 0, check.Unchanged),
+            primaries.Count == 0
+                ? null
+                : () => LeadTimes.LeadTimePublication.QueuePrimaries(
+                    unitOfWork, LeadTimes.LeadTimePublication.Snapshots(primaries.Select(o => o.PartId), primaries, prices.Concat(check.Created), today)),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Checks every row against the loaded suppliers, parts, part suppliers and prices, without the database; returns the new prices.</summary>

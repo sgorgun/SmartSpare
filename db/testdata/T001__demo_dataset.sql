@@ -1140,6 +1140,27 @@ SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.wareh
 -- Procurement's copy too (PR 7o1a): purchase orders and receipts name their hub from it (found by the 7s layout check).
 INSERT INTO procurement.warehouse_snapshot (warehouse_id, code, name, is_archived, source_occurred_at)
 SELECT id, code, name, is_archived, 'epoch' FROM inventory.warehouse ORDER BY 1, 2, 3, 4 ON CONFLICT (warehouse_id) DO NOTHING;
+-- Forecasting's copies (ADR 0034, PRs 8c2a and 8c2b), as if inventory.part-catalog-publish,
+-- inventory.warehouse-catalog-publish and procurement.lead-time-publish had run; dated at the epoch, so any real event is
+-- newer. The demand weeks and the demand keys need no fill: their triggers marked them, and inventory.demand-publish sends them.
+INSERT INTO forecast.part_snapshot (part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at)
+SELECT p.id, p.brand_id, b.code, p.oem_part_number, p.description, u.code, NOT p.is_archived, 'epoch'
+FROM catalog.part p JOIN catalog.brand b ON b.id = p.brand_id JOIN ref.unit_of_measure u ON u.id = p.uom_id
+ORDER BY 1, 2, 3, 4, 5, 6, 7 ON CONFLICT (part_id) DO NOTHING;
+INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at, routes_occurred_at)
+SELECT id, code, name, is_central_hub, is_archived, 'epoch', 'epoch' FROM inventory.warehouse ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (warehouse_id) DO NOTHING;
+INSERT INTO forecast.route_copy (from_warehouse_id, to_warehouse_id, distance_km, transit_hours, transport_cost_eur)
+SELECT from_warehouse_id, to_warehouse_id, distance_km, transit_hours, transport_cost_eur FROM inventory.warehouse_route
+WHERE NOT is_archived ORDER BY 1, 2, 3, 4, 5 ON CONFLICT (from_warehouse_id, to_warehouse_id) DO NOTHING;
+INSERT INTO forecast.primary_supplier_copy (part_id, supplier_id, lead_time_days, moq, pack_size, unit_price, currency_code, source_occurred_at)
+SELECT sp.part_id, sp.supplier_id, sp.lead_time_days, sp.moq, sp.pack_size, pr.unit_price, pr.currency_code, 'epoch'
+FROM procurement.supplier_part sp
+LEFT JOIN LATERAL (SELECT x.unit_price, x.currency_code FROM procurement.supplier_price x
+                   WHERE x.supplier_part_id = sp.id AND x.valid_from <= current_date ORDER BY x.valid_from DESC LIMIT 1) pr ON true
+WHERE sp.is_preferred AND NOT sp.is_archived
+ORDER BY 1, 2, 3, 4, 5, 6, 7 ON CONFLICT (part_id) DO NOTHING;
+INSERT INTO forecast.lead_time_default_copy (id, default_lead_time_days, source_occurred_at)
+SELECT 1, default_lead_time_days, 'epoch' FROM procurement.lead_time_policy ORDER BY 1, 2 ON CONFLICT (id) DO NOTHING;
 INSERT INTO inventory.fleet_hub_reference (record_kind, record_id, warehouse_id, is_open, source_occurred_at)
 SELECT 'machine', id, home_warehouse_id, status = 'active', 'epoch'::timestamptz FROM fleet.machine
 UNION ALL

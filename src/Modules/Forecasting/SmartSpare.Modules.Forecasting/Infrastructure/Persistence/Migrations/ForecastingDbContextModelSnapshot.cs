@@ -777,11 +777,29 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(0)
                         .HasComment("Inventory part id; no cross-module FK.");
 
+                    b.Property<string>("CurrencyCode")
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency_code")
+                        .HasColumnOrder(8)
+                        .HasComment("Currency of unit_price (ISO 4217).");
+
                     b.Property<short?>("LeadTimeDays")
                         .HasColumnType("smallint")
                         .HasColumnName("lead_time_days")
                         .HasColumnOrder(2)
                         .HasComment("Lead time of the primary supplier in days; NULL = none (the default applies).");
+
+                    b.Property<decimal?>("Moq")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("moq")
+                        .HasColumnOrder(5)
+                        .HasComment("Minimum order quantity of the primary supplier (PR 8c2b); NULL = none or not yet stated.");
+
+                    b.Property<decimal?>("PackSize")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("pack_size")
+                        .HasColumnOrder(6)
+                        .HasComment("Pack size of the primary supplier (PR 8c2b); NULL = none or not yet stated.");
 
                     b.Property<DateTimeOffset>("SourceOccurredAt")
                         .HasColumnType("timestamp with time zone")
@@ -794,6 +812,12 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("supplier_id")
                         .HasColumnOrder(1)
                         .HasComment("Procurement supplier id of the primary supplier; NULL = none.");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_price")
+                        .HasColumnOrder(7)
+                        .HasComment("Price of the primary supplier in effect when the event was written, an estimate for the recommendation (PR 8c2b, ADR 0030); NULL = no price in effect.");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -1038,6 +1062,110 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                     b.ToTable("demand_class", "ref", t =>
                         {
                             t.ExcludeFromMigrations();
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.RouteCopy", b =>
+                {
+                    b.Property<short>("FromWarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("from_warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Origin warehouse.");
+
+                    b.Property<short>("ToWarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("to_warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Destination warehouse.");
+
+                    b.Property<decimal>("DistanceKm")
+                        .HasColumnType("numeric(6,1)")
+                        .HasColumnName("distance_km")
+                        .HasColumnOrder(2)
+                        .HasComment("Road distance in km.");
+
+                    b.Property<decimal>("TransitHours")
+                        .HasColumnType("numeric(5,1)")
+                        .HasColumnName("transit_hours")
+                        .HasColumnOrder(3)
+                        .HasComment("Transit time in hours.");
+
+                    b.Property<decimal>("TransportCostEur")
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("transport_cost_eur")
+                        .HasColumnOrder(4)
+                        .HasComment("Transport cost per shipment in EUR.");
+
+                    b.HasKey("FromWarehouseId", "ToWarehouseId")
+                        .HasName("pk_route_copy");
+
+                    b.ToTable("route_copy", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of Inventory's active routes (ADR 0034), replaced per origin warehouse by an event that states them. Written only by forecast.apply_warehouses.");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.WarehouseCopy", b =>
+                {
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory warehouse id; no cross-module FK.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(1)
+                        .HasComment("Warehouse code.");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived")
+                        .HasColumnOrder(4)
+                        .HasComment("TRUE = archived; not planned.");
+
+                    b.Property<bool>("IsCentralHub")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_central_hub")
+                        .HasColumnOrder(3)
+                        .HasComment("TRUE for the central hub.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name")
+                        .HasColumnOrder(2)
+                        .HasComment("Warehouse name.");
+
+                    b.Property<DateTimeOffset?>("RoutesOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("routes_occurred_at")
+                        .HasColumnOrder(6)
+                        .HasComment("OccurredAt of the event that wrote the routes; NULL = none stated yet.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(5)
+                        .HasComment("OccurredAt of the event that wrote the warehouse fields; older events are ignored.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(7)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change.");
+
+                    b.HasKey("WarehouseId")
+                        .HasName("pk_warehouse_copy");
+
+                    b.ToTable("warehouse_copy", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of Inventory's warehouses (ADR 0034, X17), fed by WarehouseCatalogChanged, newest event per warehouse wins; routes_occurred_at gates the routes, which only some events state. Written only by forecast.apply_warehouses.");
                         });
                 });
 

@@ -15,6 +15,14 @@ internal sealed class PrimarySupplierCopy
     public DateTimeOffset SourceOccurredAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    public decimal? Moq { get; set; }
+
+    public decimal? PackSize { get; set; }
+
+    public decimal? UnitPrice { get; set; }
+
+    public string? CurrencyCode { get; set; }
 }
 
 /// <summary>The default lead time as Forecasting copies it (one row); written only through <c>forecast.apply_lead_time_default</c>.</summary>
@@ -48,6 +56,10 @@ internal sealed class PrimarySupplierCopyConfiguration : IEntityTypeConfiguratio
         builder.Property(x => x.LeadTimeDays).HasColumnName("lead_time_days").HasColumnOrder(2).HasColumnType("smallint").HasComment("Lead time of the primary supplier in days; NULL = none (the default applies).");
         builder.Property(x => x.SourceOccurredAt).HasColumnName("source_occurred_at").HasColumnOrder(3).HasColumnType("timestamp with time zone").HasComment("OccurredAt of the event that wrote the row; older events are ignored.");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(4).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change.");
+        builder.Property(x => x.Moq).HasColumnName("moq").HasColumnOrder(5).HasColumnType("numeric(12,3)").HasComment("Minimum order quantity of the primary supplier (PR 8c2b); NULL = none or not yet stated.");
+        builder.Property(x => x.PackSize).HasColumnName("pack_size").HasColumnOrder(6).HasColumnType("numeric(12,3)").HasComment("Pack size of the primary supplier (PR 8c2b); NULL = none or not yet stated.");
+        builder.Property(x => x.UnitPrice).HasColumnName("unit_price").HasColumnOrder(7).HasColumnType("numeric(12,2)").HasComment("Price of the primary supplier in effect when the event was written, an estimate for the recommendation (PR 8c2b, ADR 0030); NULL = no price in effect.");
+        builder.Property(x => x.CurrencyCode).HasColumnName("currency_code").HasColumnOrder(8).HasColumnType("character(3)").HasComment("Currency of unit_price (ISO 4217).");
     }
 }
 

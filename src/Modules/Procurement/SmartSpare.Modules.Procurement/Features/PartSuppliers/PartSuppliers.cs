@@ -136,7 +136,7 @@ internal sealed class PartSupplierHandler(
         {
             created.Value.MakePrimary();
             await functions.DemotePrimaryAsync(request.PartId, 0, cancellationToken).ConfigureAwait(false);
-            LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimePublication.After(created.Value)]);
+            LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimePublication.After(created.Value, [], DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))]);
         }
 
         db.Add(created.Value);
@@ -207,7 +207,9 @@ internal sealed class PartSupplierHandler(
 
         if (changed.Value && LeadTimePublication.Matters(wasPrimary, supplierPart))
         {
-            LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimePublication.After(supplierPart)]);
+            var prices = await db.Set<SupplierPrice>().AsNoTracking().Where(p => p.SupplierPartId == supplierPart.Id)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            LeadTimePublication.QueuePrimaries(unitOfWork, [LeadTimePublication.After(supplierPart, prices, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))]);
         }
 
         db.Entry(supplierPart).Property(sp => sp.UpdatedAt).IsModified = true;   // checks If-Match and gives a new version even if nothing changed

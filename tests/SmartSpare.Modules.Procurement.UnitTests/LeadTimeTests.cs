@@ -48,9 +48,27 @@ public sealed class LeadTimeTests
         var other = Offer(2, 11, 14);
         var lonely = Offer(3, 22, 7);
 
-        var snapshots = LeadTimePublication.Snapshots([22, 11, 11], [primary, other, lonely]);
+        var snapshots = LeadTimePublication.Snapshots([22, 11, 11], [primary, other, lonely], [], Today);
 
-        snapshots.ShouldBe([new PrimarySupplierSnapshot(11, 1, 28), new PrimarySupplierSnapshot(22, null, null)]);
+        snapshots.ShouldBe([new PrimarySupplierSnapshot(11, 1, 28, 1, 1), new PrimarySupplierSnapshot(22, null, null)]);
+    }
+
+    [Fact]
+    public void A_snapshot_carries_the_primary_s_order_terms_and_the_price_in_effect_today()
+    {
+        var primary = WithId(Offer(1, 11, 28), 501);
+        primary.MakePrimary();
+        var other = WithId(Offer(2, 11, 14), 502);
+        SupplierPrice[] prices =
+        [
+            Price(501, Today.AddDays(-30), 18.50m), Price(501, Today, 19.10m), Price(501, Today.AddDays(1), 25.00m), Price(502, Today, 1.00m),
+        ];
+
+        LeadTimePublication.Snapshots([11], [primary, other], prices, Today)
+            .ShouldBe([new PrimarySupplierSnapshot(11, 1, 28, 1, 1, 19.10m, "EUR")], "the newest price that has started; tomorrow's waits for the daily job");
+        LeadTimePublication.Snapshots([11], [primary], [Price(501, Today.AddDays(1), 25.00m)], Today)
+            .ShouldBe([new PrimarySupplierSnapshot(11, 1, 28, 1, 1)], "no price in effect yet");
+        LeadTimePublication.InEffect(501, prices, Today.AddDays(1))!.UnitPrice.ShouldBe(25.00m);
     }
 
     [Fact]
@@ -61,7 +79,9 @@ public sealed class LeadTimeTests
         LeadTimePublication.Matters(wasPrimary: true, offer).ShouldBeTrue();
         offer.MakePrimary();
         LeadTimePublication.Matters(wasPrimary: false, offer).ShouldBeTrue();
-        LeadTimePublication.After(offer).ShouldBe(new PrimarySupplierSnapshot(11, 1, 28));
+        LeadTimePublication.After(offer, [], Today).ShouldBe(new PrimarySupplierSnapshot(11, 1, 28, 1, 1));
+        offer.Archive(DateTimeOffset.UnixEpoch, null);
+        LeadTimePublication.After(offer, [], Today).ShouldBe(new PrimarySupplierSnapshot(11, null, null), "an archived primary leaves the part without terms");
     }
 
     [Fact]
@@ -92,6 +112,17 @@ public sealed class LeadTimeTests
 
         result.Error.ShouldBe(CatalogErrors.VersionRequired);
     }
+
+    private static readonly DateOnly Today = new(2026, 12, 2);
+
+    private static SupplierPart WithId(SupplierPart offer, long id)
+    {
+        typeof(SupplierPart).GetProperty(nameof(SupplierPart.Id))!.SetValue(offer, id);
+        return offer;
+    }
+
+    private static SupplierPrice Price(long supplierPartId, DateOnly validFrom, decimal unitPrice) =>
+        new() { SupplierPartId = supplierPartId, ValidFrom = validFrom, UnitPrice = unitPrice, CurrencyCode = "EUR" };
 
     private static SupplierPart Offer(int supplierId, long partId, short leadTime) =>
         SupplierPart.Create(supplierId, partId, new SupplyTerms(null, 1, 1, leadTime)).Value;

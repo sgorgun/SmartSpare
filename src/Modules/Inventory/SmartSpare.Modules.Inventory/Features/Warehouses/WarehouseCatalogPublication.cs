@@ -3,6 +3,7 @@ using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
+using SmartSpare.Modules.Inventory.Infrastructure.Queries;
 using SmartSpare.Modules.Inventory.Domain.Catalog;
 
 namespace SmartSpare.Modules.Inventory.Features.Warehouses;
@@ -29,8 +30,9 @@ internal static class WarehouseCatalogPublication
 }
 
 /// <summary>
-/// Publishes every warehouse (ADR 0029): the initial fill of Fleet's and Identity's copies, and a repair tool.
-/// <c>--job inventory.warehouse-catalog-publish</c> in the services topology.
+/// Publishes every warehouse with its active routes (ADR 0029; routes from PR 8c2b): the initial fill of Fleet's,
+/// Identity's, Procurement's and Forecasting's copies, and a repair tool. <c>--job inventory.warehouse-catalog-publish</c>
+/// in the services topology.
 /// </summary>
 internal sealed class WarehouseCatalogPublishJob(InventoryDbContext db, IUnitOfWork<InventoryDbContext> unitOfWork) : IJob
 {
@@ -40,9 +42,7 @@ internal sealed class WarehouseCatalogPublishJob(InventoryDbContext db, IUnitOfW
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        var warehouses = await db.Set<Warehouse>().AsNoTracking().OrderBy(w => w.Id)
-            .Select(w => new WarehouseSnapshot(w.Id, w.Code, w.Name, w.IsCentralHub, w.IsArchived))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var warehouses = await WarehouseSnapshots.WithRoutesAsync(db, null, cancellationToken).ConfigureAwait(false);
         WarehouseCatalogPublication.Queue(unitOfWork, warehouses);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }

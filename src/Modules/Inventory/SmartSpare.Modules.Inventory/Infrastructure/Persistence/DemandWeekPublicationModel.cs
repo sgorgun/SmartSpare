@@ -70,6 +70,34 @@ internal sealed class DemandKeyPublicationConfiguration : IEntityTypeConfigurati
     }
 }
 
+/// <summary>
+/// A warehouse whose routes changed and are not yet published (PR 8c2b, ADR 0034): marked by the trigger on
+/// <c>inventory.warehouse_route</c>; <c>inventory.demand-publish</c> claims it and publishes the warehouse with its routes as
+/// <c>WarehouseCatalogChanged</c>. Written only by that trigger and <c>inventory.claim_route_warehouses</c>.
+/// </summary>
+internal sealed class RoutePublication
+{
+    public short WarehouseId { get; set; }
+
+    public DateTimeOffset? DirtySince { get; set; }
+
+    public DateTimeOffset? PublishedAt { get; set; }
+}
+
+/// <summary><c>inventory.route_publication</c>; trigger, function and grants in <c>db/sql/inventory/0041_route_publication.sql</c>.</summary>
+internal sealed class RoutePublicationConfiguration : IEntityTypeConfiguration<RoutePublication>
+{
+    public void Configure(EntityTypeBuilder<RoutePublication> builder)
+    {
+        builder.ToTable("route_publication", "inventory", t =>
+            t.HasComment("Warehouses whose routes changed (ADR 0034): dirty since a route of the warehouse was written; published with the warehouse as WarehouseCatalogChanged by inventory.demand-publish."));
+        builder.HasKey(x => x.WarehouseId).HasName("pk_route_publication");
+        builder.Property(x => x.WarehouseId).HasColumnName("warehouse_id").HasColumnOrder(0).HasColumnType("smallint").ValueGeneratedNever().HasComment("Origin warehouse of the changed routes.");
+        builder.Property(x => x.DirtySince).HasColumnName("dirty_since").HasColumnOrder(1).HasColumnType("timestamp with time zone").HasComment("Since when the routes have changes not yet published; NULL = published.");
+        builder.Property(x => x.PublishedAt).HasColumnName("published_at").HasColumnOrder(2).HasColumnType("timestamp with time zone").HasComment("Time of the last publication.");
+    }
+}
+
 /// <summary><c>inventory.demand_week_publication</c>; triggers, functions and grants in <c>db/sql/inventory/0039_demand_week_publication.sql</c>.</summary>
 internal sealed class DemandWeekPublicationConfiguration : IEntityTypeConfiguration<DemandWeekPublication>
 {
