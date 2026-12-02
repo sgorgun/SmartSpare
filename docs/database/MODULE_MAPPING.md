@@ -175,6 +175,8 @@ The tables above map the V016 database. These objects were created later by the 
 | Procurement | `procurement.part_snapshot`, `procurement.brand_snapshot`, `procurement.warehouse_snapshot`, `procurement.employee_snapshot` | copies | 7 |
 | Forecasting | `forecast.primary_supplier_copy`, `forecast.lead_time_default_copy` | copies | 7 (ADR 0030): the stage 8 inputs, from `PrimarySupplierChanged` and `LeadTimeDefaultChanged` |
 | Forecasting | `forecast.demand_week_copy`, `forecast.demand_week_revision`, `forecast.apply_demand_week` | copy, function | 8 (PR 8c1, ADR 0034, X21): from `DemandWeekChanged`, newer revision per hub x week wins |
+| Forecasting | `forecast.demand_key_copy`, `forecast.demand_key_revision`, `forecast.apply_demand_keys`; `forecast.part_snapshot`, `forecast.apply_parts` | copies, functions | 8 (PR 8c2a, ADR 0034, X21 and X17): the non-trivial demand keys from `PartDemandKeysChanged` (whole set, newer revision wins); the parts with their brand id from `PartCatalogChanged` (newest event per part wins) |
+| Inventory | `inventory.demand_key_publication`, `inventory.claim_demand_keys`, `inventory.demand_keys`, trigger `trg_part_analogue_demand_keys` on `catalog.part_analogue` | table, functions, trigger | 8 (PR 8c2a, ADR 0034): the key set is marked dirty by every analogue write and published by `inventory.demand-publish` |
 | Every module with events | `<schema>.outbox_message`, `<schema>.inbox_message`, `<schema>.purge_processed_messages` | tables, function | 2–6 (ADR 0003): the retention job of each module |
 
 ### 1.8 Retired
@@ -330,7 +332,8 @@ Reporting never writes another schema. With microservices, the marts are fed fro
 |---|---|---|---|
 | Identity | `EmployeeDirectoryChanged` | Inventory, Fleet, Procurement | `employee_snapshot` (colleague names for record history, masked per 14.7) |
 | Identity | `DiagnosticsProbeSent` | Inventory | nothing (round-trip probe of the transport) |
-| Inventory | `PartCatalogChanged` | Fleet, Procurement | `part_snapshot` |
+| Inventory | `PartCatalogChanged` | Fleet, Procurement, Forecasting | `part_snapshot` (Forecasting's with the brand id, PR 8c2a) |
+| Inventory | `PartDemandKeysChanged` | Forecasting | `forecast.demand_key_copy`: the non-trivial demand keys of the catalogue (ADR 0027 decision 5), whole set, newer revision wins (PR 8c2a, ADR 0034, X21) |
 | Inventory | `BrandCatalogChanged` | Identity, Fleet, Procurement | `brand_snapshot` |
 | Inventory | `WarehouseCatalogChanged` | Identity, Fleet, Procurement | `warehouse_snapshot` (ADR 0029) |
 | Inventory | `ResponsibilitiesChanged` | Identity | `iam.employee_responsibility`: brand scope and hub access (ADR 0026) |
@@ -344,11 +347,11 @@ Reporting never writes another schema. With microservices, the marts are fed fro
 | Procurement | `GoodsReceiptPosted` | Inventory | one `RECEIPT_PO` per line, keyed by `inventory.goods_receipt_posting` |
 | Procurement | `PrimarySupplierChanged`, `LeadTimeDefaultChanged` | Forecasting | `forecast.primary_supplier_copy`, `forecast.lead_time_default_copy` (ADR 0030) |
 
-Every copy is written only by a `SECURITY DEFINER` apply function of the consumer (`<schema>.apply_*`) and keeps the newest event per record. The directory and catalogue copies are filled first, and repaired, by manual publish jobs (`identity.employee-publish`, `inventory.part-catalog-publish`, `inventory.brand-catalog-publish`, `inventory.warehouse-catalog-publish`, `inventory.responsibility-publish`, `fleet.hub-reference-publish`, `fleet.planned-kit-publish`, `procurement.lead-time-publish`). The demand copy is published by the scheduled `inventory.demand-publish` from the weeks its triggers mark; the migration marks every week that already has demand, so the first run fills the copy.
+Every copy is written only by a `SECURITY DEFINER` apply function of the consumer (`<schema>.apply_*`) and keeps the newest event per record. The directory and catalogue copies are filled first, and repaired, by manual publish jobs (`identity.employee-publish`, `inventory.part-catalog-publish`, `inventory.brand-catalog-publish`, `inventory.warehouse-catalog-publish`, `inventory.responsibility-publish`, `fleet.hub-reference-publish`, `fleet.planned-kit-publish`, `procurement.lead-time-publish`). The demand copy is published by the scheduled `inventory.demand-publish` from the weeks its triggers mark; the migration marks every week that already has demand, so the first run fills the copy. The same job publishes the demand keys when an analogue write has marked them (PR 8c2a).
 
 **Contracts query interfaces.** Cross-module reads use the event-fed copies above (ADR 0029 amendment 2), so the stage 2 plans for `IStockQueries`, `IPartQueries`, `IFleetQueries`, `ISupplierQueries` and `IUserDirectory` were not built. The only synchronous Contracts calls are Identity's `ICredentialVerifier` (sign-in and the session check of the BFF) and `IRolePermissions` (the permissions of every role, which the BFF adds to a request from the session's role codes, ADR 0028).
 
-**Planned (stage 8, ADR 0034):** `TransferRequested`, `PurchaseRequested`, `PurchaseRequestAnswered` (section 3.4); `PartDemandKeysChanged` (X21; `DemandWeekChanged` is built, PR 8c1); `PlanningSnapshotRequested`, `StockPositionsCaptured` and `MaintenanceDemandCaptured` (X15); additive fields on `PartCatalogChanged` (brand id), `WarehouseCatalogChanged` (routes) and `PrimarySupplierChanged` (MOQ, pack size, price, currency); `forecast.part_snapshot` and `forecast.warehouse_copy` replace the reads of `forecast.v_recommendation_explained` (X17). `DemandMartRefreshed` and `ITrainingDataQueries` are not introduced.
+**Planned (stage 8, ADR 0034):** `TransferRequested`, `PurchaseRequested`, `PurchaseRequestAnswered` (section 3.4); X21 is built (`DemandWeekChanged`, PR 8c1; `PartDemandKeysChanged`, PR 8c2a); `PlanningSnapshotRequested`, `StockPositionsCaptured` and `MaintenanceDemandCaptured` (X15); additive fields on `WarehouseCatalogChanged` (routes) and `PrimarySupplierChanged` (MOQ, pack size, price, currency); `forecast.part_snapshot` (built, PR 8c2a, with the brand id on `PartCatalogChanged`) and `forecast.warehouse_copy` replace the reads of `forecast.v_recommendation_explained` (X17). `DemandMartRefreshed` and `ITrainingDataQueries` are not introduced.
 
 ### 3.6 Trust model of the session context (`app.user_id`, `app.user_roles`, `app.home_warehouse_id`)
 
