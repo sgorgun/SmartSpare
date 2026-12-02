@@ -9,7 +9,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 1. Task | written (8e) |
 | 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
 | 3. Evaluation design: training, validation and test | written (8e) |
-| 4. Methods | the eight baselines (8e), the ML model (8f1a) and its training (8f1b) written; the hyperparameter search follows in 8f2 |
+| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a) written; the hyperparameter search follows in 8f2b |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
@@ -58,7 +58,9 @@ before any search or feature work) printed validation and test figures in its CI
 every later decision (the hyperparameter search, the features, the combination, promotion) uses the validation origins only,
 the CI summary shows validation only, the promotion gate (10 % better than the best of the BA's five benchmarks) was fixed
 before any result and does not change, and the test figures of section 7 are reported once, for the final configuration
-(STAGE_8_PLAN 15.15). A series with fewer than 4 non-zero periods
+(STAGE_8_PLAN 15.15).
+
+A series with fewer than 4 non-zero periods
 before the first origin cannot choose by itself and takes its demand class's best method. The production model is retrained on
 the whole history with the chosen settings.
 
@@ -100,6 +102,19 @@ horizon drawn with a seeded generator, which keeps the training set at the size 
 | non-zero rates over 13 and one season; periods since the last demand; mean demand size | the two parts of intermittent demand: how often and how much |
 | season position of the target period (sine, cosine) | seasonality without 52 dummies; weekly or monthly |
 | hub, part category, brand, demand class (one-hot); the horizon | pooling across series: what the global model learns from |
+| *Calendar group (8f2a):* season phase (one-hot), seasonal weight and weeks to the harvest of the target week, from `ref.agro_calendar_week` | the agricultural season in Lithuania, more specific than the sine and cosine |
+| *Peer group (8f2a):* the 13-period mean demand of the other series of the same hub and category | pooled analogue demand: what similar parts at the hub sell, for sparse series with little history of their own |
+
+The category, calendar and peer groups were added after the first backtest (STAGE_8_PLAN 15.15); the part category reaches
+Forecasting with `PartCatalogChanged` (additive `CategoryCode`), so 8f1b's model saw a constant category. Each group is
+measured by an **ablation on the validation origins**: the model is backtested with all groups, with each group left out, and
+with none of them (8f1b's set), and its validation RMSSE per class is compared (CI job, `ablation.csv`; the table is in
+section 7). A group that is off enters as a constant, which no tree splits on.
+
+**The combination** TSB + model (the mean of the two forecasts per period) is one more candidate method: it competes per series
+on validation like every other method and has its own row in the per-class tables. Combining a statistical and a learned
+forecast is a standard way to reduce the variance of either. It does not change promotion: `promote_model` decides on the model
+alone against the BA's five benchmarks, with the gate fixed before any result.
 
 No numeric scaling: trees split on thresholds and are invariant to monotone transformations of a feature; the categories are
 one-hot encoded (the comparison with ML.NET's categorical splits is in section 6, *8l1*). A test changes the periods from t on
@@ -117,7 +132,8 @@ before it and lets it compete with the eight baselines on the same origins; each
 short series its class's best. One model is then trained on all 104 weeks and registered once per demand class with the
 class's validation and test figures, and `promote_model` makes it active in a class only if its validation RMSSE beats the
 best of the BA's five benchmarks by at least 10 %. The full run on the 2,000-SKU demo data is its own CI job
-(`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7. The hyperparameter search follows *in 8f2*.
+(`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7 and the ablation. The hyperparameter search
+follows *in 8f2b*.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
