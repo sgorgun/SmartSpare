@@ -868,6 +868,14 @@ SELECT forecast.apply_primary_suppliers(now() + interval '1 hour', ARRAY[-7302]:
 SELECT pg_temp.ok((SELECT moq = 5 AND pack_size = 2 AND unit_price = 19.10 AND currency_code = 'EUR' FROM forecast.primary_supplier_copy WHERE part_id = -7302),
                   'STAGE_8_PLAN 2.1: the primary supplier copy keeps the order terms and the price in effect');
 
+-- PR 8d (#104, US08): unflagging exceptional demand needs Inventory.Demand.Flag in the database too.
+SELECT pg_temp.act_as('jonas.balciunas');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Demand.Flag') AND EXISTS (SELECT 1 FROM inventory.demand_exception),
+    $$SELECT inventory.unflag_exceptional_demand(e.movement_id, e.movement_occurred_at, 'Not mine to change')
+      FROM inventory.demand_exception e ORDER BY e.movement_id LIMIT 1$$,
+    'SS301', 'US08: removing an exceptional-demand flag needs Inventory.Demand.Flag, in the database too');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

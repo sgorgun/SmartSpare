@@ -15,7 +15,7 @@ public sealed partial class PolicySqlPermissionParityTests
     private static readonly Dictionary<string, string[]> Fronts = new(StringComparer.Ordinal)
     {
         [Permissions.Organisation.Employee.Anonymise] = ["iam.anonymise_user", "iam.anonymise_employee"],
-        [Permissions.Inventory.Demand.Flag] = ["inventory.flag_exceptional_demand"],
+        [Permissions.Inventory.Demand.Flag] = ["inventory.flag_exceptional_demand", "inventory.unflag_exceptional_demand"],
         [Permissions.Procurement.PurchaseOrder.Create] = ["procurement.submit_purchase_order", "procurement.export_purchase_order"],
         [Permissions.Inventory.Transfer.Approve] = ["inventory.approve_transfer"],
         [Permissions.Inventory.Transfer.Cancel] = ["inventory.cancel_transfer"],

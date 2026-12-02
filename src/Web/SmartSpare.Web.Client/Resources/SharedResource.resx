@@ -2901,4 +2901,67 @@
   <data name="NewReceipt.Posted" xml:space="preserve">
     <value>Goods receipt {0} was posted.</value>
   </data>
+  <data name="Inventory.Tab.ExceptionalDemand" xml:space="preserve">
+    <value>Exceptional demand</value>
+  </data>
+  <data name="Exceptional.Title" xml:space="preserve">
+    <value>Exceptional demand</value>
+  </data>
+  <data name="Exceptional.Intro" xml:space="preserve">
+    <value>Demand lines far above a part's usual demand (more than 3 standard deviations). Flag one-off orders so the forecast does not learn from them; a flag can be removed again. Both need your reason.</value>
+  </data>
+  <data name="Exceptional.Reason" xml:space="preserve">
+    <value>Reason for flagging or unflagging (required)</value>
+  </data>
+  <data name="Exceptional.ReasonRequired" xml:space="preserve">
+    <value>Enter a reason of at least 5 characters first.</value>
+  </data>
+  <data name="Exceptional.Candidates" xml:space="preserve">
+    <value>Candidates</value>
+  </data>
+  <data name="Exceptional.Flagged" xml:space="preserve">
+    <value>Flagged</value>
+  </data>
+  <data name="Exceptional.Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Exceptional.Hub" xml:space="preserve">
+    <value>Hub</value>
+  </data>
+  <data name="Exceptional.Part" xml:space="preserve">
+    <value>Part</value>
+  </data>
+  <data name="Exceptional.Usual" xml:space="preserve">
+    <value>Usual (mean ± sd)</value>
+  </data>
+  <data name="Exceptional.ZScore" xml:space="preserve">
+    <value>z-score</value>
+  </data>
+  <data name="Exceptional.ReasonColumn" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Exceptional.Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="Exceptional.Unflag" xml:space="preserve">
+    <value>Unflag</value>
+  </data>
+  <data name="Exceptional.FlagLine" xml:space="preserve">
+    <value>Flag the line of {0} as exceptional</value>
+  </data>
+  <data name="Exceptional.UnflagLine" xml:space="preserve">
+    <value>Remove the flag of the line of {0}</value>
+  </data>
+  <data name="Exceptional.NoCandidates" xml:space="preserve">
+    <value>No demand line looks exceptional.</value>
+  </data>
+  <data name="Exceptional.NoFlags" xml:space="preserve">
+    <value>No demand line is flagged.</value>
+  </data>
+  <data name="Exceptional.Flagged.Done" xml:space="preserve">
+    <value>The line is flagged; the forecast leaves it out from its next data refresh.</value>
+  </data>
+  <data name="Exceptional.Unflagged.Done" xml:space="preserve">
+    <value>The flag is removed; the line counts again from the next data refresh.</value>
+  </data>
 </root>

@@ -55,6 +55,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         services.AddJob<ReservationExpiryJob>();
         services.AddJob<Features.Responsibilities.ResponsibilityPublishJob>();
         services.AddJob<Features.Demand.DemandWeekPublishJob>();
+        services.AddScoped<ExceptionalDemandStore>();
         InventoryDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), InventoryDbContext.HistorySchema);
     }
 
@@ -86,6 +87,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         Features.PartAnalogues.PartAnalogueEndpoints.Map(v1);
         Features.PartAnalogues.PartAnalogueCsvEndpoints.Map(v1);
         Features.PartAnalogues.DirectAnalogueEndpoints.Map(v1);
+        Features.Demand.ExceptionalDemandEndpoints.Map(v1);
     }
 
 }

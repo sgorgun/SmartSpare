@@ -1,0 +1,152 @@
+@page "/inventory/exceptional-demand"
+@attribute [Authorize(Policy = Permissions.Inventory.Demand.Flag)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Inventory
+@inject IStringLocalizer<SharedResource> Text
+@inject InventoryClient Inventory
+@inject ProblemMessages Messages
+
+@* US08 (#104): planners review demand lines above mean + 3σ and flag one-off orders, so the forecast does not learn from them;
+   a flag can be removed again. Both need the planner's reason, which goes into the audit trail. *@
+<PageTitle>@Text["Exceptional.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Inventory"]</MudText>
+<InventoryTabs />
+
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">@Text["Exceptional.Title"]</MudText>
+<MudText Typo="Typo.body2" Class="mb-3">@Text["Exceptional.Intro"]</MudText>
+
+<MudTextField T="string" @bind-Value="_reason" Label="@Text["Exceptional.Reason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+              MaxLength="@ExceptionalDemandLimits.MaxReasonLength" Class="mb-3" data-testid="exceptional-reason" />
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="exceptional-error">@_error</MudAlert>
+}
+@if (_notice is not null)
+{
+    <MudAlert Severity="Severity.Success" Class="mb-3" data-testid="exceptional-notice">@_notice</MudAlert>
+}
+
+<MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["Exceptional.Candidates"]</MudText>
+<MudTable T="ExceptionalDemandCandidate" Items="_candidates" Dense="true" Hover="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+          Loading="_loading" Class="mb-4" data-testid="exceptional-candidates">
+    <HeaderContent>
+        <MudTh>@Text["Exceptional.Date"]</MudTh>
+        <MudTh>@Text["Exceptional.Hub"]</MudTh>
+        <MudTh>@Text["Exceptional.Part"]</MudTh>
+        <MudTh>@Text["Position.Quantity"]</MudTh>
+        <MudTh>@Text["Exceptional.Usual"]</MudTh>
+        <MudTh>@Text["Exceptional.ZScore"]</MudTh>
+        <MudTh />
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="@Text["Exceptional.Date"]">@context.OccurredAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Hub"]">@context.WarehouseCode</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Part"]">@context.OemPartNumber · @context.Description</MudTd>
+        <MudTd DataLabel="@Text["Position.Quantity"]">@context.Quantity.ToString("0.###", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Usual"]">@context.MeanQuantity.ToString("0.#", CultureInfo.CurrentCulture) ± @context.StdDevQuantity.ToString("0.#", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.ZScore"]">@context.ZScore.ToString("0.0", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Disabled="_busy" OnClick="() => FlagAsync(context)"
+                       aria-label="@Text["Exceptional.FlagLine", context.OemPartNumber].Value" data-testid="@($"flag-{context.MovementId}")">@Text["Exceptional.Flag"]</MudButton>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>@Text["Exceptional.NoCandidates"]</MudText></NoRecordsContent>
+</MudTable>
+
+<MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["Exceptional.Flagged"]</MudText>
+<MudTable T="ExceptionalDemandFlag" Items="_flags" Dense="true" Hover="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm"
+          Loading="_loading" data-testid="exceptional-flags">
+    <HeaderContent>
+        <MudTh>@Text["Exceptional.Date"]</MudTh>
+        <MudTh>@Text["Exceptional.Hub"]</MudTh>
+        <MudTh>@Text["Exceptional.Part"]</MudTh>
+        <MudTh>@Text["Position.Quantity"]</MudTh>
+        <MudTh>@Text["Exceptional.ReasonColumn"]</MudTh>
+        <MudTh />
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="@Text["Exceptional.Date"]">@context.OccurredAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Hub"]">@context.WarehouseCode</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Part"]">@context.OemPartNumber · @context.Description</MudTd>
+        <MudTd DataLabel="@Text["Position.Quantity"]">@context.Quantity.ToString("0.###", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.ReasonColumn"]">@context.Reason</MudTd>
+        <MudTd>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Disabled="_busy" OnClick="() => UnflagAsync(context)"
+                       aria-label="@Text["Exceptional.UnflagLine", context.OemPartNumber].Value" data-testid="@($"unflag-{context.MovementId}")">@Text["Exceptional.Unflag"]</MudButton>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>@Text["Exceptional.NoFlags"]</MudText></NoRecordsContent>
+</MudTable>
+
+@code {
+    private IReadOnlyList<ExceptionalDemandCandidate> _candidates = [];
+    private IReadOnlyList<ExceptionalDemandFlag> _flags = [];
+    private string? _reason;
+    private string? _error;
+    private string? _notice;
+    private bool _loading = true;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Prerendering has no session cookie to call the API with; the lists load once WebAssembly runs.
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var candidates = await Inventory.ListExceptionalDemandCandidatesAsync();
+        var flags = await Inventory.ListExceptionalDemandFlagsAsync();
+        _candidates = candidates.IsSuccess ? candidates.Value! : [];
+        _flags = flags.IsSuccess ? flags.Value! : [];
+        _error = null;
+        if (!candidates.IsSuccess)
+        {
+            _error = Messages.Describe(candidates.Problem!);
+        }
+        else if (!flags.IsSuccess)
+        {
+            _error = Messages.Describe(flags.Problem!);
+        }
+        _loading = false;
+    }
+
+    private Task FlagAsync(ExceptionalDemandCandidate line) =>
+        ChangeAsync(line.MovementId, line.OccurredAt, Inventory.FlagExceptionalDemandAsync, "Exceptional.Flagged.Done");
+
+    private Task UnflagAsync(ExceptionalDemandFlag line) =>
+        ChangeAsync(line.MovementId, line.OccurredAt, Inventory.UnflagExceptionalDemandAsync, "Exceptional.Unflagged.Done");
+
+    private async Task ChangeAsync(long movementId, DateTimeOffset occurredAt,
+        Func<ExceptionalDemandChange, CancellationToken, Task<ApiResult<NoContent>>> send, string doneKey)
+    {
+        _notice = null;
+        // The reason is the planner's own: the API and the database refuse a short one too (400 Inventory.ReasonRequired).
+        var reason = _reason?.Trim();
+        if (reason is null || reason.Length < ExceptionalDemandLimits.MinReasonLength)
+        {
+            _error = Text["Exceptional.ReasonRequired"];
+            return;
+        }
+
+        _busy = true;
+        var result = await send(new ExceptionalDemandChange(movementId, occurredAt, reason), CancellationToken.None);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _error = null;
+        _reason = null;
+        _notice = Text[doneKey];
+        await LoadAsync();
+    }
+}
