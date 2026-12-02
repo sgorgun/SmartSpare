@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using MudBlazor;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
@@ -19,9 +20,12 @@ public sealed class StockPagesTests : ClientTestContext
 {
     private readonly FakeStockClient _inventory = new();
 
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero));
+
     public StockPagesTests()
     {
         Services.AddScoped<InventoryClient>(_ => _inventory);
+        Services.AddSingleton<TimeProvider>(_time);   // MudBlazor debounces the search on the registered TimeProvider
         Services.AddLogging();
         Services.AddPermissionAuthorization();
         Services.AddTransient<IAuthorizationService, DefaultAuthorizationService>();
@@ -74,8 +78,9 @@ public sealed class StockPagesTests : ClientTestContext
         page.WaitForAssertion(() => _inventory.StockCalls.Count.ShouldBe(1));
 
         page.Find("input[inputmode=search]").Input("re9");
+        _time.Advance(TimeSpan.FromSeconds(1));   // past the debounce, without waiting on the wall clock (flaky under CI load, plan 12.1 F3)
 
-        page.WaitForAssertion(() => _inventory.StockCalls[^1].Search.ShouldBe("re9"), TimeSpan.FromSeconds(3));
+        page.WaitForAssertion(() => _inventory.StockCalls[^1].Search.ShouldBe("re9"));
         _inventory.StockCalls[^1].Page.ShouldBe(1);
     }
 
