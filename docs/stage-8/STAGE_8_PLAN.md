@@ -125,7 +125,7 @@ Each copy:
 | Copy in `forecast` | Event (publisher) | Unit of full state and revision | Notes |
 |---|---|---|---|
 | `demand_week_copy` (hub, part, week, `sale_qty`, `repair_qty`, `planned_kit_qty`; 14.2) | **`DemandWeekChanged`** (Inventory, new) | one hub × ISO week: every part's demand in it | Triggers on demand movements, on `inventory.demand_exception` and on the planned-kit shares mark the hub × week dirty (`inventory.demand_week_publication`, which also holds the week's revision). The job `inventory.demand-publish` publishes dirty weeks every 15 minutes and everything on demand (initial fill). That is 7 hubs × 104 weeks = 728 events for the backfill, then a few per day. US08 flags therefore reach the training data. |
-| `demand_key_copy` (part, current part, group, factor), non-trivial rows only | **`PartDemandKeysChanged`** (Inventory, new) | the whole non-trivial set (371 rows in the measurement) | Computed by Q1b in the analogue write's transaction (section 1); job `inventory.demand-key-publish`. A part with no row maps to itself. |
+| `demand_key_copy` (part, current part, group, factor), non-trivial rows only | **`PartDemandKeysChanged`** (Inventory, new) | the whole non-trivial set (371 rows in the measurement) | A statement trigger on `catalog.part_analogue` marks the set dirty in the analogue write's transaction; `inventory.demand-publish` claims it with the next revision and publishes Q1b (section 1) within 15 minutes, so no separate job is needed (14.4). A part with no row maps to itself. |
 | `part_snapshot` (part, brand id and code, OEM number, description, unit, active) | `PartCatalogChanged` (exists; `PartSnapshot` gains `BrandId`, an additive field) | per part | X17: the explain view and the brand scope read it. Brand names stay in the client. |
 | `warehouse_copy` + `route_copy` (from, to, transit hours, cost) | `WarehouseCatalogChanged` (exists; gains the routes from each warehouse, an additive field) | per warehouse | Archived hubs are not planned. Routes travel with their origin warehouse, which saves a subscription. |
 | `primary_supplier_copy` (+ MOQ, pack size, price in effect, currency) | `PrimarySupplierChanged` (exists; `PrimarySupplierSnapshot` gains four additive fields) | per part | The price is an **estimate** shown on the card; Procurement fixes the real price on the order line (ADR 0030). `procurement.lead-time-publish` runs daily as well, so a future price that takes effect reaches the copy. |
@@ -518,7 +518,8 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8b** | ADR 0034, the ADR 0008 amendment, MODULE_MAPPING X15–X17 and X21 as planned | M | 8a | ADRs accepted by the owner before any SQL |
 | **8c1** | Demand copy: dirty-week queue (trigger on demand movements and exceptions), `DemandWeekChanged`, `inventory.demand-publish`, `forecast.demand_week_copy` with its apply function and consumer; the double-counting rule (14.2: `PlannedQuantity` from Fleet, sale/repair/planned split) | L+ (1.25) | 8b | backfill equals the ledger per hub × part × week (a test sums both); out-of-order and redelivery tests; T03 copy not writable |
 | **8c1b** | Planned-kit backfill (12.1 F1, 14.3): `fleet.service_order_line.qty_planned` set at completion by a trigger with `fleet.planned_kit_share` (the rule of `PlannedKitShare`) and backfilled by the migration; `PlannedKitSharesStated` from the manual job `fleet.planned-kit-publish`, recorded by Inventory; `PlannedQuantity` nullable; T001 records the demo shares; ADR 0034 amendment 2 (the `HISTORICAL_DEMAND` limitation) | M (0.5) | 8c1 | SQL rule cases, live trigger and backfill (T02), owner-only backfill and no app write (T03); end-to-end: a kit without its share counts as repair, the job restores it in Forecasting's copy |
-| **8c2** | `PartDemandKeysChanged` from the analogue write + job; `forecast.demand_key_copy`; `part_snapshot` (+ `BrandId`); `warehouse_copy` + `route_copy`; `PrimarySupplierSnapshot` + order terms and price | M–L (0.75) | 8c1 | the mixed case pooled from the copy sums to the ledger total; newest revision wins; subscriptions ≤ 45 |
+| **8c2a** | `PartDemandKeysChanged` (dirty mark by a trigger on the analogue links, published by `inventory.demand-publish`); `forecast.demand_key_copy`; `forecast.part_snapshot` (+ `BrandId`) | M (0.5) | 8c1 | the mixed case pooled from the copy sums to the ledger total; newest revision wins; subscriptions ≤ 45 |
+| **8c2b** | `warehouse_copy` + `route_copy` (routes on `WarehouseCatalogChanged`); `PrimarySupplierSnapshot` + order terms and price | M (0.5) | 8c2a | newest event wins; routes and terms in the copies; subscriptions ≤ 45 |
 | **8d** | #104: exceptional-demand API (candidates, flag, unflag with reason) and screen; a flag republishes its week | M | 8c1 | flagged row excluded from the copy; T03 permission assertion; bUnit |
 | **8e** | Pure forecasting domain: series and pooling/split, classification (parity with `fn_classify_demand`), the 8 baselines, RMSSE/MASE/bias, rolling-origin backtester, selector, interval, SS/ROP and decomposition calculator | L | 8b | hand-computed tests for every method and metric; coverage figure up |
 | **8f** | ML.NET: packages, features, FastTree-Tweedie direct model, `IModelStore` (Blob/Azurite, temp dir in tests), `forecasting.train`, backtest persistence (`benchmark_result` + bias, `backtest_series`, `backtest_point`), per-class promotion through `promote_model`, the models endpoints | L+ (1.25) | 8c2, 8e | training on T001 at 300 SKUs in CI is reproducible (fixed seed); promotion follows the gate; FORECASTING.md first version |
@@ -533,7 +534,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8m** | Observability: run metrics, model and promotion gauges, Grafana panels, alert on a failed or missing weekly run (Terraform rule count in `infra/grafana/tests`) | S | 8g2 | alert test green |
 | **8n** | Docs, traceability, CHANGELOG, release v0.8.0 | M+ (0.75) | all | exit criteria 13 with evidence; tag and release published |
 
-**Total:** about 16.25 PR-days (14.75 in 8a, plus 0.5 for the two decisions of 14.2, 0.5 for the backfill 8c1b and 0.5 for the attach rate of 14.3).
+**Total:** about 16.5 PR-days (14.75 in 8a, plus 0.5 for the two decisions of 14.2, 0.5 for the backfill 8c1b, 0.5 for the attach rate of 14.3, and 0.25 for splitting 8c2 into 8c2a and 8c2b, 14.4).
 
 ### 12.1 Found during the stage
 
@@ -552,7 +553,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | Day | PRs | State of `main` at the end of the day |
 |---|---|---|
 | Tue 1 Dec | 8a | plan proposed; #218 measured |
-| Wed 2 – Sun 6 Dec | 8b, 8c1, 8c1b, 8c2, 8d, 8e, (8k inputs) | **expert-review fixes first**; inputs copied, US08, pure methods and metrics |
+| Wed 2 – Sun 6 Dec | 8b, 8c1, 8c1b, 8c2a, 8c2b, 8d, 8e, (8k inputs) | **expert-review fixes first**; inputs copied, US08, pure methods and metrics |
 | Mon 7 Dec | 8f | the model trains and is evaluated against the baselines |
 | Tue 8 Dec | 8g1a, 8g1b, 8g2 | real forecast runs with intervals and ROP; NFR02 at 2,000 |
 | Wed 9 Dec | 8h, 8i | recommendations with explanation; decisions as events |
@@ -644,3 +645,10 @@ Q1–Q7 are **approved as proposed**; 8a (#330) is merged and 8b starts. Recorde
    - It fits: it is in the projection PR, now **8g1b** (#347; 8g1 is split into 8g1a, the stock side, still #335, and 8g1b, the maintenance projection; +0.5 PR-day), so it needs no issue of its own beyond the PR issue.
    - The projection is backtested with and without the rate, and both figures are stored (`forecast.maintenance_backtest`) and reported in 8l for the thesis.
    - The demo needs a service history with kits for it to measure anything (section 8, item 8; built in 8k).
+
+### 14.4 Broker budget (product owner, 2 December 2026)
+
+1. **Where 45 comes from.** It is our own rule, enforced by `TopologyBoundaryTests.Subscriptions_stay_within_the_broker_queue_budget`, not a broker number. The broker's hard limit is the CloudAMQP Little Lemur plan's "Max 100 queues" (ADR 0017 §5). The rule was derived as 45 subscription queues + 45 retry queues held for the classic-queue fallback + 6 dead-letter queues = 96 ≤ 100. On 25 November the fallback proved unnecessary (docs/operations/BROKER.md), so the hard ceiling is about 94 subscriptions today, and 45 is kept as headroom. Connections (20) do not depend on subscriptions.
+2. **One queue per consuming service** (queues ≈ services, not subscriptions) is assessed in #349: an ADR 0017 amendment, a subscriber that binds one module queue to every routing key it needs and dispatches by event type, inbox dedupe unchanged (message id, consumer name), and migrating existing queues, which is trivial before the first deployment (#85). It belongs to stage 11 unless the budget runs out first.
+3. **A 46th subscription stops the work.** If a stage 8 PR would need one, the owner decides; events are not merged just to fit.
+4. **8c2 is split** into 8c2a (demand keys and the part copy) and 8c2b (warehouse and route copies, supplier order terms). In 8c2a the key set is marked dirty by a trigger on `catalog.part_analogue` and published by the existing `inventory.demand-publish` (within 15 minutes), instead of evaluating Q1b in each write's handler: one path covers the API, the CSV import, T001 and any direct write, and no new job or cron entry is needed. Subscriptions after 8c2a: 32 of 45 (Forecasting `PartDemandKeysChanged` and `PartCatalogChanged`).
