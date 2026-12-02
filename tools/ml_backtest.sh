@@ -5,7 +5,7 @@
 # Builds a database with the MigrationRunner, loads T001 at the given size, fills Forecasting's demand and key copies from
 # the ledger with the same functions the consumers call (inventory.demand_week_lines -> forecast.apply_demand_week,
 # inventory.demand_keys -> forecast.apply_demand_keys), then runs the FullBacktest test: the real training job with the
-# default settings (8 origins, every baseline and the model), which writes its results to $OUTPUT (default
+# chosen settings (8 origins, every baseline and the model), which writes its results to $OUTPUT (default
 # TestResults/ml-backtest) as backtest.md, backtest.csv and the feature ablation in ablation.csv.
 # =============================================================================
 set -euo pipefail

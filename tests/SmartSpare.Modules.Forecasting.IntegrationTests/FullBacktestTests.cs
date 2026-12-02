@@ -12,7 +12,7 @@ namespace SmartSpare.Modules.Forecasting;
 /// <summary>
 /// The full backtest on the demo data (STAGE_8_PLAN 4.2, ADR 0034 amendment 4): run only by <c>tools/ml_backtest.sh</c> in its
 /// own CI job, against a database it prepared (T001 at 2,000 SKUs, Forecasting's copies filled from the ledger). Trains with
-/// the default settings, then runs the ablation of the feature groups (STAGE_8_PLAN 15.15). Writes, for the validation origins
+/// the chosen settings (FastTreeSettings.Chosen, PR 8f2b1), then runs the ablation of the feature groups (STAGE_8_PLAN 15.15). Writes, for the validation origins
 /// only: the share of series whose chosen method uses the model, RMSSE and bias per class and method, every method's figures,
 /// and the ablation (STAGE_8_PLAN 15.16), to <c>backtest.md</c>, <c>backtest.csv</c>, <c>choices.csv</c> and
 /// <c>ablation.csv</c>. A class with fewer than 30 series is marked as a small sample wherever it appears. The test results
@@ -41,9 +41,9 @@ public sealed class FullBacktestTests
         await using var context = ForecastingDatabase.Instance.CreateContext(connection);
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
             TimeProvider.System, NullLogger<ModelTrainer>.Instance);
-        var outcome = await trainer.TrainAsync(FastTreeSettings.Default, ct);
+        var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct);
         var ablationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
-        var ablation = await trainer.AblateAsync(FastTreeSettings.Default, ModelTrainer.AblationSets, ct);
+        var ablation = await trainer.AblateAsync(FastTreeSettings.Chosen, ModelTrainer.AblationSets, ct);
         var ablationTime = System.Diagnostics.Stopwatch.GetElapsedTime(ablationStarted);
 
         var ids = outcome.Classes.Select(c => c.ModelVersionId).ToList();
