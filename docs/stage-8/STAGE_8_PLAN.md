@@ -634,13 +634,13 @@ Q1–Q7 are **approved as proposed**; 8a (#330) is merged and 8b starts. Recorde
 
 ### 14.3 Before 8c2 (product owner, 2 December 2026)
 
-1. **Backfill the planned-kit share** (8c1b; finding F1 in 12.1; ADR 0034 amendment 2). "Older messages without the field read as 0" put every past planned kit into the statistical series, the T001 demo history included.
+1. **Backfill the planned-kit share** (8c1b, #346; finding F1 in 12.1; ADR 0034 amendment 2). "Older messages without the field read as 0" put every past planned kit into the statistical series, the T001 demo history included.
    - A migration sets the share for already completed orders from the maintenance plan each was drafted from, with the same rule as the live path (`fleet.planned_kit_share` = `PlannedKitShare`); Fleet now keeps it on the line, and a trigger sets it at every completion. The manual job `fleet.planned-kit-publish` sends it to Inventory (`PlannedKitSharesStated`, one more subscription: 43 of 45 planned), which records it and republishes the affected weeks. It runs once after the first deployment (#85).
    - SQL tests: the rule's cases, the live trigger and the backfill (T02), the owner-only backfill and no app write to the share (T03).
    - T001 records the share of each demo completion before its kit is issued.
    - `HISTORICAL_DEMAND` (the legacy ERP) cannot be split and stays in the statistical series: the limitation is recorded in ADR 0034 amendment 2.
    - Lands before any training code (8e/8f).
 2. **Calibrate the maintenance projection with an attach rate** = completed planned orders / due events, per brand and machine type, falling back to the overall rate when data is thin; projection = due services × kit × attach rate (section 2.3).
-   - It fits: it is in the projection PR, now **8g1b** (8g1 is split into 8g1a, the stock side, and 8g1b, the maintenance projection; +0.5 PR-day), so no separate issue.
+   - It fits: it is in the projection PR, now **8g1b** (#347; 8g1 is split into 8g1a, the stock side, still #335, and 8g1b, the maintenance projection; +0.5 PR-day), so it needs no issue of its own beyond the PR issue.
    - The projection is backtested with and without the rate, and both figures are stored (`forecast.maintenance_backtest`) and reported in 8l for the thesis.
    - The demo needs a service history with kits for it to measure anything (section 8, item 8; built in 8k).
