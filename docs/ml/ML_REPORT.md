@@ -50,6 +50,11 @@ A **rolling-origin** backtest (Tashman 2000): at each origin every method is ref
 | **Validation** | the 12 weeks after origins 1–6 (weeks 64, 68, …, 84) | the 12 months after origins 1–6 (months 25, 27, …, 35) | hyperparameter search, method choice per series, ML promotion per class, ablations |
 | **Test (held out)** | the 12 weeks after origins 7–8 (weeks 88 and 92) | the 12 months after origins 7–8 (months 37 and 39) | the reported scores only; nothing is chosen on it |
 
+**Validation figures are optimistic by construction.** The validation origins are used three times: by the hyperparameter
+search, by each series' choice of method, and by promotion, so every validation figure in this report is the best of several
+candidates measured on the same weeks and overstates what to expect on new weeks; the held-out test origins 7–8, evaluated once
+for the final configuration in 8l1 (section 3.1), are the honest estimate.
+
 Choosing on validation and reporting on test keeps the test result honest: an earlier draft promoted the ML model by its score
 on the test origins, which leaks them into the result (STAGE_8_PLAN 12.1 F4).
 
@@ -214,9 +219,10 @@ origin 6's training and forecast rows):
 | 400 | 0.6424 | 4.365 | 4.595 |
 | 600 | 0.6400 | 4.286 | 4.634 |
 
-The training error keeps falling with more trees while the validation RMSE in units rises from about 100 trees: the model starts
-to fit the training weeks more closely than they repeat. The scaled validation RMSSE still improves slowly, because it weights
-the many small series more than the large ones in units. The chosen trial is kept as the rule fixed before the search says; the
+The training error keeps falling with more trees while the validation RMSE in units rises from about 100 trees, yet the scaled
+validation RMSSE keeps falling. The two disagree because they weight series differently: RMSE in units is dominated by the few
+large series, while RMSSE scales each series by its own naive error and so weights the many small series equally; with more trees
+the model starts overfitting the large series while it is still improving on the small ones. The chosen trial is kept as the rule fixed before the search says; the
 curve is not used to pick a tree count afterwards, which would be a second, unplanned choice on the same validation origins.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
