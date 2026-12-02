@@ -160,11 +160,25 @@ internal static class FastTreeModel
 
     private static ModelRow ToModelRow(FeatureVector v) => new()
     {
-        Lag1 = v.Lag1, Lag2 = v.Lag2, Lag4 = v.Lag4, Lag13 = v.Lag13, LagSeason = v.LagSeason,
-        Mean4 = v.Mean4, Mean13 = v.Mean13, MeanSeason = v.MeanSeason,
-        NonZeroRate13 = v.NonZeroRate13, NonZeroRateSeason = v.NonZeroRateSeason,
-        PeriodsSinceDemand = v.PeriodsSinceDemand, MeanDemandSize = v.MeanDemandSize,
-        SeasonSin = v.SeasonSin, SeasonCos = v.SeasonCos, Horizon = v.Horizon,
-        Hub = v.Hub, Category = v.Category, Brand = v.Brand, DemandClass = v.DemandClass, Label = v.Label,
+        Lag1 = v.Lag1,
+        Lag2 = v.Lag2,
+        Lag4 = v.Lag4,
+        Lag13 = v.Lag13,
+        LagSeason = v.LagSeason,
+        Mean4 = v.Mean4,
+        Mean13 = v.Mean13,
+        MeanSeason = v.MeanSeason,
+        NonZeroRate13 = v.NonZeroRate13,
+        NonZeroRateSeason = v.NonZeroRateSeason,
+        PeriodsSinceDemand = v.PeriodsSinceDemand,
+        MeanDemandSize = v.MeanDemandSize,
+        SeasonSin = v.SeasonSin,
+        SeasonCos = v.SeasonCos,
+        Horizon = v.Horizon,
+        Hub = v.Hub,
+        Category = v.Category,
+        Brand = v.Brand,
+        DemandClass = v.DemandClass,
+        Label = v.Label,
     };
 }
