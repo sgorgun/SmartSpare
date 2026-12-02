@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -67,7 +67,7 @@ The product owner asked for baselines before the ML model, the method per part c
      - the ISO week of t + h (sine and cosine) and its `ref.agro_calendar_week` weight;
      - part category, brand, hub, demand class and h.
    - Starting hyperparameters, stored in `ml_model_version.hyperparameters`: 300 trees, 31 leaves, at least 20 examples per leaf, learning rate 0.05, Tweedie index 1.5, seed 2026. They are changed only by an amendment of this ADR and are never tuned on the scoring origins.
-   - The model file goes to Blob Storage through `IModelStore` (Azurite locally, a temporary directory in tests), with its SHA-256.
+   - The model file goes to Blob Storage through `IModelStore` (Azurite locally, a temporary directory in tests), with its SHA-256. *Superseded by amendment 4: the model is stored in the database.*
    - The training job registers **one candidate per demand class**. Each candidate points to the same file and carries its class's benchmark rows, and `forecast.promote_model` is called per class. The model serves only the classes where it passed the gate; elsewhere the baselines serve.
 5. **The method per series is chosen by a rolling-origin backtest.**
    - **Series.** A series is a hub × demand key (ADR 0027 decision 5):
@@ -190,3 +190,25 @@ STAGE_8_PLAN section 15 maps the criteria to PRs. It changes these decisions:
 3. **Every model is reproducible and explained:** git commit, data-snapshot hash and seed on `ml_model_version`; Permutation Feature Importance and a learning curve per trained model.
 4. **Experiment tracking** mirrors each training run to MLflow through its REST API where a tracking URL is configured (the AppHost, the evaluation CI job); the database record stays the source of truth, so production needs no MLflow service.
 5. **Real data.** The same pipeline runs, frequency-aware (monthly, period 12), on the public Car Parts dataset (Zenodo, doi:10.5281/zenodo.4656022), fetched by a script and not stored in the repository unless its licence allows; its results are reported next to the synthetic data's.
+
+## Amendment 4 (product owner, 2 December 2026, before 8f1): reproducibility, CI cost, model storage
+
+1. **Reproducible training.** FastTree can build different trees from the same data and seed when it trains on several
+   threads. Every model that is stored or reported trains **single-threaded** (`NumberOfThreads = 1`) with the seed of
+   `MLContext` and of the trainer, and the rows enter training in a fixed order (series key, then week). The model's hash
+   is the SHA-256 over the names and contents of the entries of the saved model, in name order, not over the zip container,
+   whose timestamps change. A test trains twice on the same data and seed and requires the same model hash and the same
+   metrics.
+2. **CI cost.** Unit and integration tests train on a small slice (a few dozen synthetic series). The full backtest
+   (2,000 SKUs, 8 origins) runs as **its own CI job** with a time budget, after loading T001 at 2,000 SKUs as the date
+   check does, and uploads its results as an artefact. It never runs on a developer's machine.
+3. **Model storage: the database.** Container Apps have no persistent disk and scale to zero, so the model cannot live
+   on a local file. The trained model (the ML.NET zip, a few MB) is stored in `forecast.ml_model_artifact`
+   (`model_version_id`, `content bytea`, `sha256`, `size_bytes`, `created_at`), one row per trained model, next to its
+   `ml_model_version` rows and the reproducibility record of amendment 3 (git commit, data-snapshot hash, seed). It is
+   written in the training job's transaction with the version rows, so a model can never be registered without its file,
+   and it is backed up and restored with the database (point-in-time restore). `IModelStore` stays the seam, with a
+   database implementation; a file that fails its hash check is never loaded (15.8). Retention: the active model and the
+   last five candidates per class keep their artefact; older ones are deleted by the training job. This replaces Blob
+   Storage for model files (decision 3, the plan's 3.2): one durable store fewer to secure, configure and back up in
+   stage 10, and the same behaviour in the single host, the services topology and CI.
