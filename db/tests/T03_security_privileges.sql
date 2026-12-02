@@ -881,6 +881,8 @@ SELECT pg_temp.expect_denied($$INSERT INTO forecast.ml_model_artifact (model_ver
                              'ADR 0034 amendment 4: only the training job (app_ml) stores a model file');
 SELECT pg_temp.expect_denied($$UPDATE forecast.ml_model_version SET is_pinned = true WHERE id = -1$$,
                              'ADR 0034 amendment 4: a model is pinned only through the audited pin function, never by a direct update');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.backtest_series (model_version_id, warehouse_id, group_id, demand_class_code, selected_method, by_class_fallback) VALUES (-1, 1, 1, 'LUMPY', 'zero', false)$$,
+                             'STAGE_8_PLAN 4.4: only the training job (app_ml) stores backtest results');
 
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');

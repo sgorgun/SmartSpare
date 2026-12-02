@@ -101,21 +101,33 @@ internal static class RollingOrigin
         }
 
         var backtest = new SeriesBacktest(results, null, false, null, null, null, null);
-        var nonZeroBeforeFirst = series.Take(design.Origins[0]).Count(x => x > 0);
-        var (selected, byFallback) = nonZeroBeforeFirst < MinNonZeroForSelection && classFallback is not null
-            ? (classFallback, true)
-            : (Select(backtest, methods), false);
-        if (selected is null)
+        if (!HasEnoughHistory(series, design) && classFallback is not null)
         {
-            return backtest;
+            return Choose(backtest, classFallback.Value, byClassFallback: true);
         }
 
-        var test = results.Where(r => r.Method == selected && r.Set == OriginSet.Test).ToList();
+        var selected = Select(backtest, methods);
+        return selected is null ? backtest : Choose(backtest, selected.Value, byClassFallback: false);
+    }
+
+    /// <summary>Whether a series can choose its own method: at least <see cref="MinNonZeroForSelection"/> demands before the first origin.</summary>
+    public static bool HasEnoughHistory(IReadOnlyList<double> series, BacktestDesign design)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(design);
+        return series.Take(design.Origins[0]).Count(x => x > 0) >= MinNonZeroForSelection;
+    }
+
+    /// <summary>The backtest with <paramref name="method"/> chosen, its validation RMSSE and its test scores.</summary>
+    public static SeriesBacktest Choose(SeriesBacktest backtest, ForecastMethodKind method, bool byClassFallback)
+    {
+        ArgumentNullException.ThrowIfNull(backtest);
+        var test = backtest.Results.Where(r => r.Method == method && r.Set == OriginSet.Test).ToList();
         return backtest with
         {
-            Selected = selected,
-            SelectedByClassFallback = byFallback,
-            ValidationRmsse = backtest.ValidationRmsseOf(selected.Value),
+            Selected = method,
+            SelectedByClassFallback = byClassFallback,
+            ValidationRmsse = backtest.ValidationRmsseOf(method),
             TestRmsse = Mean(test.Select(r => r.Score.Rmsse)),
             TestMase = Mean(test.Select(r => r.Score.Mase)),
             TestBias = Mean(test.Select(r => r.Score.Bias)),

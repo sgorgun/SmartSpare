@@ -13,9 +13,10 @@ internal sealed class BenchmarkResultConfiguration : IEntityTypeConfiguration<Be
             t.HasComment("Holdout accuracy of a candidate model and of the 5 benchmarks per demand class (KPI-02: ML must have >= 10% lower RMSSE).");
             t.HasCheckConstraint("ck_benchmark_result_metrics", "((rmsse >= (0)::numeric) AND (mase >= (0)::numeric))");
             t.HasCheckConstraint("ck_benchmark_result_series", "(series_count > 0)");
+            t.HasCheckConstraint("ck_benchmark_result_origin_set", "((origin_set)::text = ANY (ARRAY['validation'::text, 'test'::text]))");
         });
 
-        builder.HasKey(x => new { x.ModelVersionId, x.Method, x.DemandClassCode }).HasName("pk_benchmark_result");
+        builder.HasKey(x => new { x.ModelVersionId, x.Method, x.DemandClassCode, x.OriginSet }).HasName("pk_benchmark_result");
 
         builder.Property(x => x.ModelVersionId).HasColumnName("model_version_id").HasColumnOrder(0).HasColumnType("integer").HasComment("Reference to forecast.ml_model_version.");
         builder.Property(x => x.Method).HasColumnName("method").HasColumnOrder(1);
@@ -23,6 +24,8 @@ internal sealed class BenchmarkResultConfiguration : IEntityTypeConfiguration<Be
         builder.Property(x => x.SeriesCount).HasColumnName("series_count").HasColumnOrder(3).HasColumnType("integer");
         builder.Property(x => x.Rmsse).HasColumnName("rmsse").HasColumnOrder(4).HasColumnType("numeric(8,4)");
         builder.Property(x => x.Mase).HasColumnName("mase").HasColumnOrder(5).HasColumnType("numeric(8,4)");
+        builder.Property(x => x.OriginSet).HasColumnName("origin_set").HasColumnOrder(6).HasColumnType("character varying(10)").HasDefaultValue("validation").HasComment("Backtest set of the figures (STAGE_8_PLAN 4.2): validation = origins 1-6, where choices are made; test = origins 7-8, reported only.");
+        builder.Property(x => x.Bias).HasColumnName("bias").HasColumnOrder(7).HasColumnType("numeric(8,4)").HasComment("Series-weighted scaled bias (forecast - actual over the naive scale); positive over-forecasts.");
 
         builder.HasOne<RefDemandClass>().WithMany()
             .HasForeignKey(x => x.DemandClassCode)

@@ -12,6 +12,9 @@ internal enum ForecastMethod
     Croston,
     Sba,
     Fasttree,
+    Naive,
+    Snaive,
+    Tsb,
 }
 
 /// <summary>PostgreSQL enum <c>forecast.model_status</c>.</summary>
@@ -63,6 +66,12 @@ internal sealed class BenchmarkResult
     public decimal Rmsse { get; set; }
 
     public decimal Mase { get; set; }
+
+    /// <summary>The backtest set the figures come from (STAGE_8_PLAN 4.2, section 15): validation (choices) or test (reported).</summary>
+    public string OriginSet { get; set; } = "validation";
+
+    /// <summary>Series-weighted scaled bias; positive over-forecasts.</summary>
+    public decimal? Bias { get; set; }
 }
 
 /// <summary>Row of <c>forecast.demand_forecast</c>.</summary>
