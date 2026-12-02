@@ -233,6 +233,79 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.DemandKeyCopy", b =>
+                {
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory part id; no cross-module FK.");
+
+                    b.Property<long>("CurrentPartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("current_part_id")
+                        .HasColumnOrder(1)
+                        .HasComment("End of the part's supersession chain.");
+
+                    b.Property<decimal>("Factor")
+                        .HasColumnType("numeric")
+                        .HasColumnName("factor")
+                        .HasColumnOrder(3)
+                        .HasComment("Units of the current part per unit of the part's demand (product of the chain's scaling factors).");
+
+                    b.Property<long>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Interchangeability group of the current part (its smallest part id): the series the demand belongs to.");
+
+                    b.HasKey("PartId")
+                        .HasName("pk_demand_key_copy");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_demand_key_copy_group");
+
+                    b.ToTable("demand_key_copy", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of the non-trivial rows of Inventory's catalog.v_part_demand_key (ADR 0027 decision 5, ADR 0034), fed by PartDemandKeysChanged; a part without a row maps to itself. Written only by forecast.apply_demand_keys.");
+
+                            t.HasCheckConstraint("ck_demand_key_copy_factor", "(factor > (0)::numeric)");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.DemandKeyRevision", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Always 1.");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasColumnOrder(2)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the revision was applied.");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision")
+                        .HasColumnOrder(1)
+                        .HasComment("Revision of the applied set.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_demand_key_revision");
+
+                    b.ToTable("demand_key_revision", "forecast", t =>
+                        {
+                            t.HasComment("Newest PartDemandKeysChanged revision applied (one row); an older or repeated event is ignored. Written only by forecast.apply_demand_keys.");
+
+                            t.HasCheckConstraint("ck_demand_key_revision_single", "(id = 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.DemandWeekCopy", b =>
                 {
                     b.Property<short>("WarehouseId")
@@ -619,6 +692,80 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_ml_model_version_sha", "((artifact_sha256 IS NULL) OR (artifact_sha256 ~ '^[0-9a-f]{64}$'::text))");
 
                             t.HasCheckConstraint("ck_ml_model_version_training", "(training_to > training_from)");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PartSnapshotCopy", b =>
+                {
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Inventory part id; no cross-module FK.");
+
+                    b.Property<string>("BrandCode")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("brand_code")
+                        .HasColumnOrder(2)
+                        .HasComment("Brand code.");
+
+                    b.Property<short?>("BrandId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("brand_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Inventory brand id; NULL until an event that carries it arrives.");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description")
+                        .HasColumnOrder(4)
+                        .HasComment("Part description.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active")
+                        .HasColumnOrder(6)
+                        .HasComment("False for an archived part.");
+
+                    b.Property<string>("OemPartNumber")
+                        .IsRequired()
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("oem_part_number")
+                        .HasColumnOrder(3)
+                        .HasComment("OEM part number.");
+
+                    b.Property<DateTimeOffset>("SourceOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("source_occurred_at")
+                        .HasColumnOrder(7)
+                        .HasComment("OccurredAt of the event the row came from; an older event is ignored.");
+
+                    b.Property<string>("UnitOfMeasure")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("unit_of_measure")
+                        .HasColumnOrder(5)
+                        .HasComment("Unit of measure code.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the row was last applied.");
+
+                    b.HasKey("PartId")
+                        .HasName("pk_part_snapshot");
+
+                    b.HasIndex("BrandId")
+                        .HasDatabaseName("ix_part_snapshot_brand");
+
+                    b.ToTable("part_snapshot", "forecast", t =>
+                        {
+                            t.HasComment("Read-only copy of Inventory's catalogue parts (MODULE_MAPPING X17, ADR 0034), fed by PartCatalogChanged, newest event per part wins; the brand id scopes decisions. Written only by forecast.apply_parts.");
                         });
                 });
 

@@ -833,6 +833,22 @@ SELECT pg_temp.expect_denied($$UPDATE fleet.service_order_line SET qty_planned =
 SELECT pg_temp.expect_denied($$SELECT fleet.backfill_planned_kit()$$,
                              'ADR 0034 amendment: the planned-kit backfill runs only as the owner (the migration, an operator''s repair)');
 
+-- PR 8c2a (ADR 0034 decision 1): Forecasting's demand-key and part copies and Inventory's key publication state.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.demand_key_copy (part_id, current_part_id, group_id, factor) VALUES (-1, -2, -2, 1)$$,
+                             'ADR 0034: the demand-key copy is written only by forecast.apply_demand_keys');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.part_snapshot (part_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at) VALUES (-1, 'JD', 'X', 'X', 'PCS', true, now())$$,
+                             'MODULE_MAPPING X17: the part copy is written only by forecast.apply_parts');
+SELECT pg_temp.expect_denied($$UPDATE inventory.demand_key_publication SET dirty_since = now()$$,
+                             'ADR 0034: the publication state of the demand keys is written only by its trigger and the claim');
+SELECT forecast.apply_demand_keys(7, ARRAY[-7302]::bigint[], ARRAY[-7303]::bigint[], ARRAY[-7303]::bigint[], ARRAY[2]::numeric[]);
+SELECT forecast.apply_demand_keys(6, ARRAY[-7302]::bigint[], ARRAY[-7304]::bigint[], ARRAY[-7304]::bigint[], ARRAY[1]::numeric[]);
+SELECT pg_temp.ok((SELECT current_part_id = -7303 AND factor = 2 FROM forecast.demand_key_copy WHERE part_id = -7302),
+                  'ADR 0034: an older PartDemandKeysChanged never overwrites a newer set in the copy');
+SELECT forecast.apply_parts(now(), ARRAY[-7302]::bigint[], ARRAY[3]::smallint[], ARRAY['JD'], ARRAY['N-1'], ARRAY['New'], ARRAY['PCS'], ARRAY[true]);
+SELECT forecast.apply_parts(now() - interval '1 hour', ARRAY[-7302]::bigint[], ARRAY[NULL]::smallint[], ARRAY['JD'], ARRAY['O-1'], ARRAY['Old'], ARRAY['PCS'], ARRAY[false]);
+SELECT pg_temp.ok((SELECT oem_part_number = 'N-1' AND brand_id = 3 AND is_active FROM forecast.part_snapshot WHERE part_id = -7302),
+                  'MODULE_MAPPING X17: an older PartCatalogChanged never overwrites a newer part in the copy');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

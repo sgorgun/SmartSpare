@@ -992,3 +992,13 @@
 # Inventory by the manual job fleet.planned-kit-publish (Fleet migration PlannedKitBackfill, db/sql/fleet/0025).
 +\bfleet\.(planned_kit_share|trg_service_order_planned_kit|backfill_planned_kit)\b
 +\bqty_planned\b
+
+# PR 8c2a (ADR 0034 decision 1, STAGE_8_PLAN 2.1, MODULE_MAPPING X17 and X21): the publication state of the catalogue's
+# demand keys with its statement trigger on catalog.part_analogue, claim and state functions (Inventory migration
+# DemandKeyPublication, db/sql/inventory/0040), and Forecasting's demand-key and part copies with their write functions
+# (Forecasting migration CatalogueCopies, db/sql/forecasting/0007).
++\binventory\.(demand_key_publication|trg_part_analogue_demand_keys|claim_demand_keys|demand_keys)\b
++\bforecast\.(demand_key_copy|demand_key_revision|part_snapshot|apply_demand_keys|apply_parts)\b
++^v_revision bigint;$
++^RETURN v_revision;$
++^BEGIN IF cardinality\(p_parts\) IS DISTINCT FROM cardinality\(p_current\) OR .*'Demand key arrays differ in length'

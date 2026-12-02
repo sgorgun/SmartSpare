@@ -1972,6 +1972,47 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.DemandKeyPublication", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Always 1: the catalogue has one set of demand keys.");
+
+                    b.Property<DateTimeOffset?>("DirtySince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dirty_since")
+                        .HasColumnOrder(2)
+                        .HasComment("Since when the keys have changes not yet published; NULL = published.");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at")
+                        .HasColumnOrder(3)
+                        .HasComment("Time of the last publication.");
+
+                    b.Property<long>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("revision")
+                        .HasColumnOrder(1)
+                        .HasComment("Revision of the last published set; the copy applies only a newer one.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_demand_key_publication");
+
+                    b.ToTable("demand_key_publication", "inventory", t =>
+                        {
+                            t.HasComment("Publication state of the catalogue's demand keys (ADR 0034): one row, dirty since an analogue link changed; published as PartDemandKeysChanged with the next revision by inventory.demand-publish.");
+
+                            t.HasCheckConstraint("ck_demand_key_publication_revision", "(revision >= 0)");
+
+                            t.HasCheckConstraint("ck_demand_key_publication_single", "(id = 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Inventory.Infrastructure.Persistence.DemandWeekPublication", b =>
                 {
                     b.Property<short>("WarehouseId")
