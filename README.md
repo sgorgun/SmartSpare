@@ -87,6 +87,25 @@ Details in [API_DOCUMENTATION.md](docs/architecture/API_DOCUMENTATION.md).
 | Internal endpoints hidden | `/internal/*` excluded from documents and never routed by the gateway (`GatewayTests`) | done |
 | Business endpoints described | Inventory: `GET /api/v1/inventory/parts` (search, paging), `/parts/{id}` (404 ProblemDetails), `/warehouses`, each with summary, parameters, typed responses, field descriptions and examples; `InventoryApiTests`, `ApiDocumentationTests` | done for Inventory reads; the rest with stages 5–9 |
 
+### Forecasting (ML)
+
+What the model does, how it is evaluated and the results: [docs/ml/ML_REPORT.md](docs/ml/ML_REPORT.md); the plan and the
+university's ML rubric mapped item by item: [STAGE_8_PLAN section 15](docs/stage-8/STAGE_8_PLAN.md).
+
+SmartSpare forecasts the weekly demand of every hub × spare part 12 weeks ahead with an 80 % interval, derives safety stock and
+reorder points from it, and recommends transfers and purchases. Eight statistical baselines (including Croston, SBA and TSB
+for intermittent demand) compete with one global ML.NET FastTree model per series in a rolling-origin backtest: methods are
+chosen on the validation origins and reported on held-out test origins, with RMSSE, MASE and bias.
+
+| Part | State |
+|---|---|
+| Baselines, metrics, rolling-origin backtest, intervals, safety stock and pooling (pure C#, unit-tested) | done (8e) |
+| ML model, training job and backtest results; how to run training and the backtest locally | stage 8 (8f1) |
+| Hyperparameter search, feature importance, learning curve, reproducibility record | stage 8 (8f2) |
+| Experiment tracking in MLflow (local container) | stage 8 (8f3) |
+| Forecast runs, recommendations with their explanation, prediction for a new series | stage 8 (8g2–8i) |
+| Model comparison screen, real-data backtest (Car Parts), the full report | stage 8 (8j, 8l1, 8l2) |
+
 ## Quick start (application)
 
 Prerequisites: .NET 10 SDK (version pinned in `global.json`), Docker Desktop (running) and the Aspire 17 CLI bundle
