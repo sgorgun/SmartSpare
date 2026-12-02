@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Modules;
 using SmartSpare.Infrastructure.Persistence;
@@ -25,6 +26,8 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddHandlersFromAssembly(assembly);
         services.AddScoped<Domain.LeadTimes.ILeadTimes, Infrastructure.Queries.LeadTimes>();
         services.AddScoped<Infrastructure.Persistence.IModelStore, Infrastructure.Persistence.DatabaseModelStore>();
+        services.AddScoped<Infrastructure.Ml.ModelTrainer>();
+        services.AddJob<Features.Models.TrainModelsJob>();
         ForecastingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), ForecastingDbContext.HistorySchema);
     }
 

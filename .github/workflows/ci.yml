@@ -144,6 +144,39 @@ jobs:
           DATES: "+0d @2027-01-02 @2027-01-03 @2027-02-16"
         run: tools/demo_dates.sh 2000
 
+  ml-backtest:
+    name: Forecast backtest at 2,000 SKUs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    # The full rolling-origin backtest of the eight baselines and the FastTree model on the demonstrated size (STAGE_8_PLAN
+    # 4.2, ADR 0034 amendment 4): its own job with a time budget, never on a developer's machine; unit and integration tests
+    # train on a small slice. It runs in parallel with the integration job, so it adds no wait to a PR. The per-class results
+    # of validation and test are the job summary and the artefact "ml-backtest".
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Backtest at 2,000 SKUs
+        run: tools/ml_backtest.sh 2000
+
+      - name: Results in the job summary
+        if: always()
+        run: cat TestResults/ml-backtest/backtest.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No backtest results." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the backtest results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ml-backtest
+          path: TestResults/ml-backtest
+          if-no-files-found: ignore
+
   coverage:
     name: Coverage report
     needs: [build, integration]

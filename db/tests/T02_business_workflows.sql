@@ -542,6 +542,30 @@ SELECT pg_temp.expect_error(
     'P0002', 'US08: a line that is not flagged cannot be unflagged');
 SELECT pg_temp.act_as('admin.smartspare');
 
+-- PR 8f1b (STAGE_8_PLAN 4.2, 12.1 F4): promote_model decides on the validation origins and against the BA's five benchmarks.
+CREATE TEMP TABLE t_pm AS
+WITH v AS (
+    INSERT INTO forecast.ml_model_version (algorithm, version_label, demand_class_code, training_from, training_to, holdout_from, holdout_to)
+    VALUES ('fasttree', 'v8.1', 'LUMPY', DATE '2024-01-01', DATE '2025-06-30', DATE '2025-07-01', DATE '2025-09-30'),
+           ('fasttree', 'v8.2', 'LUMPY', DATE '2024-01-01', DATE '2025-06-30', DATE '2025-07-01', DATE '2025-09-30')
+    RETURNING id, version_label)
+SELECT id, version_label FROM v;
+UPDATE forecast.ml_model_version SET status = 'candidate', rmsse = 1, trained_at = now(), artifact_uri = 'db:test'
+ WHERE id IN (SELECT id FROM t_pm);
+INSERT INTO forecast.benchmark_result (model_version_id, method, demand_class_code, series_count, rmsse, mase, origin_set)
+SELECT t.id, x.method::forecast.forecast_method, 'LUMPY', 10, x.rmsse, 1, x.origin_set
+FROM t_pm t
+JOIN (VALUES ('v8.1', 'fasttree', 1.00, 'validation'), ('v8.1', 'zero', 0.90, 'validation'),
+             ('v8.1', 'fasttree', 0.10, 'test'), ('v8.1', 'zero', 0.90, 'test'),
+             ('v8.2', 'fasttree', 0.50, 'validation'), ('v8.2', 'zero', 1.00, 'validation'), ('v8.2', 'naive', 0.01, 'validation'))
+     AS x (label, method, rmsse, origin_set) ON x.label = t.version_label
+ORDER BY 1, 2, 7;
+SELECT pg_temp.ok(pg_temp.has_rows('t_pm')
+                  AND NOT forecast.promote_model((SELECT id FROM t_pm WHERE version_label = 'v8.1')),
+                  'STAGE_8_PLAN 12.1 F4: a model better only on the held-out test origins is not promoted; validation decides');
+SELECT pg_temp.ok(forecast.promote_model((SELECT id FROM t_pm WHERE version_label = 'v8.2')),
+                  'KPI-02: promotion compares with the BA''s five benchmarks; a better naive forecast does not block it');
+
 -- PR 8c1b (ADR 0034 amendment, STAGE_8_PLAN 12.1 and 14.3): the planned-kit share kept on Fleet's lines and its backfill.
 SELECT pg_temp.ok(fleet.planned_kit_share(true, 3, 0, 2) = 2 AND fleet.planned_kit_share(true, 1, 0, 2) = 1
                   AND fleet.planned_kit_share(false, 2, 0, 2) = 0 AND fleet.planned_kit_share(true, 2, 0, NULL) = 0

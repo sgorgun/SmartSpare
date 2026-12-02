@@ -20,7 +20,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "forecast_method", new[] { "zero", "ma3", "ses", "croston", "sba", "fasttree" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "forecast_method", new[] { "zero", "ma3", "ses", "croston", "sba", "fasttree", "naive", "snaive", "tsb" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "model_status", new[] { "training", "candidate", "active", "retired", "rejected" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "recommendation_kind", new[] { "transfer", "purchase" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "recommendation_status", new[] { "open", "accepted", "overridden", "rejected", "expired" });
@@ -136,6 +136,78 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.BacktestSeries", b =>
+                {
+                    b.Property<int>("ModelVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("model_version_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Model version of the series' demand class.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Inventory hub id; no cross-module FK.");
+
+                    b.Property<long>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Demand key: the series' group (a part id).");
+
+                    b.Property<bool>("ByClassFallback")
+                        .HasColumnType("boolean")
+                        .HasColumnName("by_class_fallback")
+                        .HasColumnOrder(5)
+                        .HasComment("TRUE when the series had too little history and took its class's best method.");
+
+                    b.Property<string>("DemandClassCode")
+                        .IsRequired()
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("demand_class_code")
+                        .HasColumnOrder(3)
+                        .HasComment("Demand class of the series.");
+
+                    b.Property<ForecastMethod>("SelectedMethod")
+                        .HasColumnType("forecast.forecast_method")
+                        .HasColumnName("selected_method")
+                        .HasColumnOrder(4)
+                        .HasComment("Method with the lowest mean validation RMSSE, or the class's best.");
+
+                    b.Property<decimal?>("TestBias")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("test_bias")
+                        .HasColumnOrder(9)
+                        .HasComment("Mean scaled bias on the test origins.");
+
+                    b.Property<decimal?>("TestMase")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("test_mase")
+                        .HasColumnOrder(8)
+                        .HasComment("Mean MASE on the test origins.");
+
+                    b.Property<decimal?>("TestRmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("test_rmsse")
+                        .HasColumnOrder(7)
+                        .HasComment("Mean RMSSE of the selected method on the test origins.");
+
+                    b.Property<decimal?>("ValidationRmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("validation_rmsse")
+                        .HasColumnOrder(6)
+                        .HasComment("Mean RMSSE of the selected method on the validation origins.");
+
+                    b.HasKey("ModelVersionId", "WarehouseId", "GroupId")
+                        .HasName("pk_backtest_series");
+
+                    b.ToTable("backtest_series", "forecast", t =>
+                        {
+                            t.HasComment("Per series (hub x demand key) of a training: the method chosen on the validation origins and its scores on the held-out test origins (STAGE_8_PLAN 4.2).");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.BenchmarkResult", b =>
                 {
                     b.Property<int>("ModelVersionId")
@@ -155,6 +227,20 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(2)
                         .HasComment("Reference to ref.demand_class.");
 
+                    b.Property<string>("OriginSet")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("validation")
+                        .HasColumnName("origin_set")
+                        .HasColumnOrder(6)
+                        .HasComment("Backtest set of the figures (STAGE_8_PLAN 4.2): validation = origins 1-6, where choices are made; test = origins 7-8, reported only.");
+
+                    b.Property<decimal?>("Bias")
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("bias")
+                        .HasColumnOrder(7)
+                        .HasComment("Series-weighted scaled bias (forecast - actual over the naive scale); positive over-forecasts.");
+
                     b.Property<decimal>("Mase")
                         .HasColumnType("numeric(8,4)")
                         .HasColumnName("mase")
@@ -170,7 +256,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("series_count")
                         .HasColumnOrder(3);
 
-                    b.HasKey("ModelVersionId", "Method", "DemandClassCode")
+                    b.HasKey("ModelVersionId", "Method", "DemandClassCode", "OriginSet")
                         .HasName("pk_benchmark_result");
 
                     b.HasIndex("DemandClassCode")
@@ -181,6 +267,8 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                             t.HasComment("Holdout accuracy of a candidate model and of the 5 benchmarks per demand class (KPI-02: ML must have >= 10% lower RMSSE).");
 
                             t.HasCheckConstraint("ck_benchmark_result_metrics", "((rmsse >= (0)::numeric) AND (mase >= (0)::numeric))");
+
+                            t.HasCheckConstraint("ck_benchmark_result_origin_set", "((origin_set)::text = ANY (ARRAY['validation'::text, 'test'::text]))");
 
                             t.HasCheckConstraint("ck_benchmark_result_series", "(series_count > 0)");
                         });
@@ -1236,6 +1324,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         {
                             t.HasComment("Read-only copy of Inventory's warehouses (ADR 0034, X17), fed by WarehouseCatalogChanged, newest event per warehouse wins; routes_occurred_at gates the routes, which only some events state. Written only by forecast.apply_warehouses.");
                         });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.BacktestSeries", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_backtest_series_model");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.BenchmarkResult", b =>

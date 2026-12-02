@@ -1,0 +1,112 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using SmartSpare.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
+using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
+
+namespace SmartSpare.Modules.Forecasting;
+
+/// <summary>
+/// The training job end to end on a small slice (STAGE_8_PLAN 3.2, 4; ADR 0034 amendment 4): series from Forecasting's demand
+/// copy, the backtest of the baselines and the model, one version per class with its model file, the benchmark rows of
+/// validation and test, the series' choices, promotion on validation and reproducibility. The 2,000-SKU backtest runs only in
+/// its own CI job.
+/// </summary>
+[Trait("Category", "Integration")]
+[Collection(ForecastingDatabaseGroup.Name)]
+public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAsyncLifetime
+{
+    /// <summary>Monday 7 December 2026: the training window is the 104 weeks before it.</summary>
+    private static readonly DateTimeOffset Now = new(2026, 12, 7, 6, 0, 0, TimeSpan.Zero);
+
+    private static readonly FastTreeSettings Small = FastTreeSettings.Default with { Trees = 20, MinExamplesPerLeaf = 5 };
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        var window = TrainingWindow.EndingBefore(Now);
+        await database.ExecuteAsync(
+            """
+            DELETE FROM forecast.ml_model_version;
+            DELETE FROM forecast.demand_week_copy; DELETE FROM forecast.demand_week_revision;
+            INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
+            VALUES (91, 'TA', 'Test hub A', false, false, now()), (92, 'TB', 'Test hub B', false, false, now())
+            ON CONFLICT (warehouse_id) DO NOTHING;
+            """);
+
+        // 2 hubs x 8 parts x 104 weeks: four intermittent parts (about one week in three) and four steadier ones, seeded.
+        var random = new Random(11);
+        for (var week = 0; week < window.Weeks; week++)
+        {
+            var parts = new List<long>();
+            var sale = new List<decimal>();
+            foreach (var part in Enumerable.Range(1, 8))
+            {
+                var p = part <= 4 ? 0.3 : 0.8;
+                if (random.NextDouble() < p)
+                {
+                    parts.Add(-9000 - part);
+                    sale.Add(random.Next(1, part <= 4 ? 4 : 9));
+                }
+            }
+
+            foreach (var hub in new short[] { 91, 92 })
+            {
+                await database.ExecuteAsync(
+                    "SELECT forecast.apply_demand_week(@hub, @week, 1, @parts, @sale, @zero, @zero)",
+                    ("hub", hub), ("week", window.WeekStart(week)), ("parts", parts.ToArray()), ("sale", sale.ToArray()),
+                    ("zero", parts.Select(_ => 0m).ToArray()));
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync() =>
+        await database.ExecuteAsync(
+            """
+            DELETE FROM forecast.ml_model_version;
+            DELETE FROM forecast.demand_week_copy; DELETE FROM forecast.demand_week_revision;
+            DELETE FROM forecast.warehouse_copy WHERE warehouse_id IN (91, 92);
+            """);
+
+    [Fact]
+    public async Task A_training_backtests_every_method_stores_a_version_per_class_and_promotes_on_validation()
+    {
+        var first = await TrainAsync();
+
+        first.SeriesCount.ShouldBe(16);
+        first.Classes.ShouldNotBeEmpty();
+        await using var context = database.CreateContext();
+        var versions = await context.Set<MlModelVersion>().AsNoTracking().OrderBy(v => v.Id).ToListAsync(Ct);
+        versions.ShouldAllBe(v => v.Algorithm == ForecastMethod.Fasttree && v.ArtifactSha256 == first.ModelSha256 && v.HoldoutFrom > v.TrainingTo);
+        versions.Where(v => v.Status != ModelStatus.Rejected).ShouldAllBe(v => v.Rmsse != null);
+        versions.Select(v => v.Status).ShouldAllBe(s => s == ModelStatus.Active || s == ModelStatus.Rejected, "every candidate went through promote_model");
+        (await context.Set<MlModelArtifact>().AsNoTracking().CountAsync(Ct)).ShouldBe(versions.Count);
+
+        var benchmarks = await context.Set<BenchmarkResult>().AsNoTracking().ToListAsync(Ct);
+        benchmarks.Select(b => b.OriginSet).Distinct().Order().ShouldBe(["test", "validation"]);
+        benchmarks.Select(b => b.Method).Distinct().Count().ShouldBe(9, "the eight baselines and the model");
+        (await context.Set<BacktestSeries>().AsNoTracking().CountAsync(Ct)).ShouldBe(16);
+
+        var second = await TrainAsync();
+        second.ModelSha256.ShouldBe(first.ModelSha256, "the same copy and seed train the same model (ADR 0034 amendment 4)");
+    }
+
+    [Fact]
+    public async Task Without_demand_in_the_window_training_refuses_to_run()
+    {
+        await database.ExecuteAsync("DELETE FROM forecast.demand_week_copy");
+
+        (await Should.ThrowAsync<InvalidOperationException>(() => TrainAsync())).Message.ShouldContain("nothing to train on");
+    }
+
+    private async Task<TrainingOutcome> TrainAsync()
+    {
+        await using var context = database.CreateContext();
+        var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
+            new FakeTimeProvider(Now), NullLogger<ModelTrainer>.Instance);
+        return await trainer.TrainAsync(Small, Ct);
+    }
+}

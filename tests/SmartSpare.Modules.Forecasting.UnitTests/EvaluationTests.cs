@@ -111,4 +111,45 @@ public sealed class EvaluationTests
             .ShouldBe(ForecastMethodKind.FastTree);
         Should.Throw<ArgumentException>(() => RollingOrigin.Run(series, new BacktestDesign([19], 2, 3, 1), [ForecastMethodKind.Zero]));
     }
+
+    [Fact]
+    public void The_summary_averages_each_series_mean_per_class_method_and_set()
+    {
+        var series = Enumerable.Range(0, 20).Select(t => t % 2 == 0 ? 1.0 : 3.0).ToArray();
+        var design = new BacktestDesign([8, 10, 12, 14], 2, 2, 3);
+        var backtest = RollingOrigin.Run(series, design, [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive]);
+        SeriesResult[] results = [new(1, 10, DemandClass.Smooth, backtest), new(2, 10, DemandClass.Smooth, backtest), new(1, 11, DemandClass.Lumpy, backtest)];
+
+        var scores = BacktestSummary.ByClass(results, [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive]);
+
+        scores.Count.ShouldBe(8, "2 classes x 2 methods x validation and test");
+        var smoothNaive = scores.Single(s => s.Class == DemandClass.Smooth && s.Method == ForecastMethodKind.Naive && s.Set == OriginSet.Validation);
+        smoothNaive.SeriesCount.ShouldBe(2);
+        smoothNaive.Rmsse.ShouldBe(backtest.ValidationRmsseOf(ForecastMethodKind.Naive)!.Value, 1e-12);
+        scores.Single(s => s.Class == DemandClass.Lumpy && s.Method == ForecastMethodKind.SeasonalNaive && s.Set == OriginSet.Test).Rmsse.ShouldBe(0);
+        BacktestSummary.BestOnValidation(scores, DemandClass.Smooth, [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive])
+            .ShouldBe(ForecastMethodKind.SeasonalNaive);
+        BacktestSummary.BestOnValidation(scores, DemandClass.Erratic, [ForecastMethodKind.Naive]).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_short_series_takes_the_best_method_of_its_class_on_validation()
+    {
+        var design = new BacktestDesign([8, 10, 12, 14], 2, 2, 3);
+        var rich = Enumerable.Range(0, 20).Select(t => t % 2 == 0 ? 1.0 : 3.0).ToArray();
+        double[] sparse = [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3, 0, 0];
+        ForecastMethodKind[] methods = [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive];
+        SeriesResult[] results =
+        [
+            new(1, 1, DemandClass.Lumpy, RollingOrigin.Run(rich, design, methods)),
+            new(1, 2, DemandClass.Lumpy, RollingOrigin.Run(sparse, design, methods)),
+        ];
+
+        var adjusted = BacktestSummary.WithClassFallback(results, [rich, sparse], design, methods);
+
+        adjusted[0].ShouldBe(results[0], "a series with enough history keeps its own choice");
+        adjusted[1].Backtest.Selected.ShouldBe(ForecastMethodKind.SeasonalNaive);
+        adjusted[1].Backtest.SelectedByClassFallback.ShouldBeTrue();
+        RollingOrigin.HasEnoughHistory(sparse, design).ShouldBeFalse();
+    }
 }

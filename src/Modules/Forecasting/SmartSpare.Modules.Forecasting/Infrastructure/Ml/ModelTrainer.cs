@@ -1,0 +1,214 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using SmartSpare.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
+using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
+
+namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
+
+/// <summary>The model version a training registered for one demand class, and whether <c>promote_model</c> made it active.</summary>
+internal sealed record ClassTraining(DemandClass Class, int ModelVersionId, int SeriesCount, double? ValidationRmsse, bool Promoted);
+
+/// <summary>What a training did: one version per demand class, the model's hash, the series and the time it took.</summary>
+internal sealed record TrainingOutcome(IReadOnlyList<ClassTraining> Classes, string ModelSha256, int SeriesCount, TimeSpan Duration);
+
+/// <summary>
+/// Trains and evaluates the forecasting model (STAGE_8_PLAN 3.2, 4; ADR 0034 decisions 3–4 and amendments 3–4):
+/// <list type="number">
+/// <item>reads the series from Forecasting's copies (<see cref="TrainingData"/>) and classifies them;</item>
+/// <item>backtests the eight baselines and the model on the rolling origins: the model is retrained at every origin on the
+/// periods before it, single-threaded and seeded, and forecasts every series in one batch;</item>
+/// <item>chooses per series on the validation origins (a short series takes its class's best) and summarises per class;</item>
+/// <item>trains the final model on every week;</item>
+/// <item>in one transaction stores, per demand class, a model version with the model file, the benchmark rows of validation
+/// and test, and the series' choices; then promotes per class on validation (<c>promote_model</c>) and applies the
+/// retention rule (the active model, pinned ones and the last five per class keep their file).</item>
+/// </list>
+/// </summary>
+internal sealed partial class ModelTrainer(
+    ForecastingDbContext db, EfUnitOfWork<ForecastingDbContext> unitOfWork, IModelStore store, TimeProvider clock, ILogger<ModelTrainer> logger)
+{
+    /// <summary>How many recent candidates per class keep their model file besides the active and pinned ones.</summary>
+    public const int RetainedPerClass = 5;
+
+    public static readonly IReadOnlyList<ForecastMethodKind> Methods = [.. ForecastMethods.Baselines, ForecastMethodKind.FastTree];
+
+    public async Task<TrainingOutcome> TrainAsync(FastTreeSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var started = Stopwatch.GetTimestamp();
+        var window = TrainingWindow.EndingBefore(clock.GetUtcNow());
+        var design = BacktestDesign.Weekly;
+        var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
+        var nonZeroWeeks = data.Sum(s => s.Weekly.Count(x => x > 0));
+        LogInputs(window.FirstWeek, window.Weeks, data.Count, nonZeroWeeks);
+        if (data.Count == 0)
+        {
+            throw new InvalidOperationException("No demand in Forecasting's copy for the training window: nothing to train on.");
+        }
+
+        IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
+        var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
+        var contexts = data.Select((s, i) => new SeriesContext(s.Hub, "ALL", s.Brand, classes[i], window.FirstSeasonPosition)).ToList();
+
+        var predictions = BacktestPredictions(values, contexts, design, settings);
+        var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
+            RollingOrigin.Run(v, design, Methods, extra: new Dictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>>
+            {
+                [ForecastMethodKind.FastTree] = (history, _) => predictions[(i, history.Count)],
+            }))).ToList();
+        results = BacktestSummary.WithClassFallback(results, values, design, Methods);
+        var scores = BacktestSummary.ByClass(results, Methods);
+
+        var final = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, window.Weeks, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
+        var versions = await unitOfWork.ExecuteInTransactionAsync(
+            ct => StoreAsync(results, scores, final, window, design, ct), _ => true, cancellationToken).ConfigureAwait(false);
+
+        var outcome = new List<ClassTraining>();
+        foreach (var (demandClass, versionId) in versions)
+        {
+            var promoted = await PromoteAsync(versionId, cancellationToken).ConfigureAwait(false);
+            outcome.Add(new ClassTraining(demandClass, versionId, results.Count(r => r.Class == demandClass),
+                scores.FirstOrDefault(s => s.Class == demandClass && s.Method == ForecastMethodKind.FastTree && s.Set == OriginSet.Validation)?.Rmsse, promoted));
+        }
+
+        var removed = await ApplyRetentionAsync(cancellationToken).ConfigureAwait(false);
+        var duration = Stopwatch.GetElapsedTime(started);
+        var promotedCount = outcome.Count(c => c.Promoted);
+        LogOutputs(final.Sha256, outcome.Count, promotedCount, removed, duration.TotalSeconds);
+        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration);
+    }
+
+    /// <summary>The model's forecasts of every series at every origin, keyed by (series, origin), from one model per origin.</summary>
+    private static Dictionary<(int Series, int Origin), double[]> BacktestPredictions(
+        IReadOnlyList<IReadOnlyList<double>> values, List<SeriesContext> contexts, BacktestDesign design, FastTreeSettings settings)
+    {
+        var predictions = new Dictionary<(int, int), double[]>();
+        foreach (var origin in design.Origins)
+        {
+            var model = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, origin, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
+            var rows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], origin, design.Horizon, design.SeasonalPeriod)).ToList();
+            var forecast = FastTreeModel.Predict(model.Content, rows);
+            for (var i = 0; i < values.Count; i++)
+            {
+                predictions[(i, origin)] = [.. forecast.Skip(i * design.Horizon).Take(design.Horizon).Select(f => (double)f)];
+            }
+        }
+
+        return predictions;
+    }
+
+    private async Task<List<(DemandClass Class, int VersionId)>> StoreAsync(
+        IReadOnlyList<SeriesResult> results, IReadOnlyList<MethodScore> scores, TrainedModel final, TrainingWindow window, BacktestDesign design,
+        CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var label = string.Create(CultureInfo.InvariantCulture, $"v{now:yyyyMMdd}.{now:HHmm}");
+        var testFrom = window.WeekStart(design.Origins[design.ValidationOrigins]);
+        var versions = new List<(DemandClass, MlModelVersion)>();
+        foreach (var demandClass in results.Select(r => r.Class).Distinct().Order())
+        {
+            var version = new MlModelVersion
+            {
+                Algorithm = ForecastMethod.Fasttree,
+                VersionLabel = label,
+                DemandClassCode = DemandClassifier.Code(demandClass),
+                TrainingFrom = window.FirstWeek,
+                TrainingTo = testFrom.AddDays(-1),
+                HoldoutFrom = testFrom,
+                HoldoutTo = window.WeekStart(window.Weeks - 1).AddDays(6),
+                Hyperparameters = JsonSerializer.Serialize(final.Settings),
+            };
+            db.Add(version);
+            versions.Add((demandClass, version));
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var (demandClass, version) in versions)
+        {
+            var validation = scores.FirstOrDefault(s => s.Class == demandClass && s.Method == ForecastMethodKind.FastTree && s.Set == OriginSet.Validation);
+            store.Add(version.Id, final);
+            version.ArtifactUri = string.Create(CultureInfo.InvariantCulture, $"db:forecast.ml_model_artifact/{version.Id}");
+            version.ArtifactSha256 = final.Sha256;
+            version.TrainedAt = now;
+            version.Rmsse = validation is null ? null : Round(validation.Rmsse);
+            version.Mase = validation is null ? null : Round(validation.Mase);
+            version.Status = validation is null ? ModelStatus.Rejected : ModelStatus.Candidate;
+            db.AddRange(scores.Where(s => s.Class == demandClass).Select(s => new BenchmarkResult
+            {
+                ModelVersionId = version.Id,
+                Method = ToStored(s.Method),
+                DemandClassCode = DemandClassifier.Code(demandClass),
+                SeriesCount = s.SeriesCount,
+                Rmsse = Round(s.Rmsse),
+                Mase = Round(s.Mase),
+                Bias = s.Bias is { } bias ? Round(bias) : null,
+                OriginSet = s.Set == OriginSet.Validation ? "validation" : "test",
+            }));
+            db.AddRange(results.Where(r => r.Class == demandClass && r.Backtest.Selected is not null).Select(r => new BacktestSeries
+            {
+                ModelVersionId = version.Id,
+                WarehouseId = r.WarehouseId,
+                GroupId = r.GroupId,
+                DemandClassCode = DemandClassifier.Code(demandClass),
+                SelectedMethod = ToStored(r.Backtest.Selected!.Value),
+                ByClassFallback = r.Backtest.SelectedByClassFallback,
+                ValidationRmsse = Round(r.Backtest.ValidationRmsse),
+                TestRmsse = Round(r.Backtest.TestRmsse),
+                TestMase = Round(r.Backtest.TestMase),
+                TestBias = Round(r.Backtest.TestBias),
+            }));
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return [.. versions.Where(v => v.Item2.Status == ModelStatus.Candidate).Select(v => (v.Item1, v.Item2.Id))];
+    }
+
+    private async Task<bool> PromoteAsync(int versionId, CancellationToken cancellationToken) =>
+        (await db.Database.SqlQueryRaw<bool>("SELECT forecast.promote_model(@id) AS \"Value\"", new NpgsqlParameter<int>("id", versionId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).Single();
+
+    /// <summary>Deletes the model files the retention rule no longer keeps (ADR 0034 amendment 4); returns how many.</summary>
+    private Task<int> ApplyRetentionAsync(CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync(
+            """
+            DELETE FROM forecast.ml_model_artifact a
+            USING forecast.ml_model_version v
+            WHERE a.model_version_id = v.id AND v.status <> 'active' AND NOT v.is_pinned
+              AND v.id NOT IN (SELECT r.id FROM (SELECT id, row_number() OVER (PARTITION BY demand_class_code ORDER BY created_at DESC, id DESC) AS n
+                                                 FROM forecast.ml_model_version WHERE algorithm = 'fasttree') r
+                               WHERE r.n <= @keep)
+            """,
+            [new NpgsqlParameter<int>("keep", RetainedPerClass)],
+            cancellationToken);
+
+    /// <summary>The stored method of a domain method (<c>forecast.forecast_method</c>).</summary>
+    public static ForecastMethod ToStored(ForecastMethodKind method) => method switch
+    {
+        ForecastMethodKind.Zero => ForecastMethod.Zero,
+        ForecastMethodKind.Naive => ForecastMethod.Naive,
+        ForecastMethodKind.SeasonalNaive => ForecastMethod.Snaive,
+        ForecastMethodKind.Ma3 => ForecastMethod.Ma3,
+        ForecastMethodKind.Ses => ForecastMethod.Ses,
+        ForecastMethodKind.Croston => ForecastMethod.Croston,
+        ForecastMethodKind.Sba => ForecastMethod.Sba,
+        ForecastMethodKind.Tsb => ForecastMethod.Tsb,
+        ForecastMethodKind.FastTree => ForecastMethod.Fasttree,
+        _ => throw new ArgumentOutOfRangeException(nameof(method), method, null),
+    };
+
+    private static decimal Round(double value) => Math.Round((decimal)Math.Clamp(value, -9999, 9999), 4);
+
+    private static decimal? Round(double? value) => value is { } v ? Round(v) : null;
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Training inputs: {Weeks} weeks from {FirstWeek}, {Series} series, {NonZeroWeeks} weeks with demand.")]
+    private partial void LogInputs(DateOnly firstWeek, int weeks, int series, int nonZeroWeeks);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Training done: model {Sha256}, {Classes} class versions, {Promoted} promoted, {Removed} old model files removed, {Seconds:0.0} s.")]
+    private partial void LogOutputs(string sha256, int classes, int promoted, int removed, double seconds);
+}
