@@ -9,7 +9,7 @@ The diploma topic requires machine-learning demand forecasting for spare parts, 
 
 ## Decision
 
-Use ML.NET 5.x inside the Forecasting module. The primary model is one global gradient-boosted regression (FastTree with the Tweedie loss) over lag, rolling-mean, calendar, category, hub and demand-class features. Baselines: zero, naive, seasonal naive, MA(3), SES, Croston, SBA and TSB. The ML model is promoted per demand class by `promote_model`; each series then uses the method that won its own rolling-origin backtest (see the amendment). Models are stored in Blob Storage, versioned in `ml_model_version` and promoted with `promote_model`; training is a scheduled job under the `app_ml` role, inference uses `PredictionEnginePool`.
+Use ML.NET inside the Forecasting module (5.x when decided; 6.0, the current stable release, from PR 8f1a, so the framework is not outdated). The primary model is one global gradient-boosted regression (FastTree with the Tweedie loss) over lag, rolling-mean, calendar, category, hub and demand-class features. Baselines: zero, naive, seasonal naive, MA(3), SES, Croston, SBA and TSB. The ML model is promoted per demand class by `promote_model`; each series then uses the method that won its own rolling-origin backtest (see the amendment). Models are stored in Blob Storage, versioned in `ml_model_version` and promoted with `promote_model`; training is a scheduled job under the `app_ml` role, inference uses `PredictionEnginePool`.
 
 ## Consequences
 
