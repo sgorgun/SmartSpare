@@ -36,13 +36,16 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 1. Update `main` and branch off: `git switch main && git pull && git switch -c feature/<name>`.
 2. Commit, push and open a pull request into `main` (`gh pr create --fill`); open it as a draft while work is in progress.
-3. Fill in the pull request template. The PR title follows the commit convention, because a squash merge uses it as the commit message on `main`.
-4. CI (**Build and test**) must pass. Review the diff yourself before merging.
-5. Merge with the strategy that fits the branch history (the branch is deleted automatically):
-   - **Rebase and merge** when every commit is a clean, self-contained Conventional Commit that builds on its own — the usual case for feature branches. Each commit lands on `main` as is.
-   - **Squash and merge** for single-purpose changes, Dependabot updates, or branches with work-in-progress or fix-up commits. The PR title becomes the commit message.
+3. Fill in the pull request template. The PR title follows the commit convention.
+4. Every CI check must pass (the required checks below). Review the diff yourself before merging.
+5. **Rebase and merge** (the only method; the branch is deleted automatically). Every commit lands on `main` as is, so each one is a clean, self-contained Conventional Commit that builds on its own; tidy fix-ups before merging. A branch behind `main` is updated first (`gh pr update-branch <n> --rebase`), and CI runs again.
 
-   Merge commits are disabled: `main` keeps a linear history either way. Before using rebase, tidy the branch if needed (`git rebase -i main` to squash fix-ups) so that every commit on `main` is meaningful.
+**The `main` ruleset** (STAGE_8_PLAN 15.19 item 5) enforces this in the repository settings, for everyone including administrators:
+- changes only through pull requests, merged by rebase only (squash and merge commits are off), review threads resolved;
+- linear history, no force-push, no deletion of `main`;
+- the branch up to date with `main`, and these checks green: **Build and test**, **Integration tests**, **End-to-end smoke test**, **Topology test**, **Coverage report**, **Forecasting changes**, **Hyperparameter search at 2,000 SKUs**, **Forecast backtest at 2,000 SKUs**, **Demo dataset at full size on key dates** and **Container images**.
+
+The hyperparameter search (about 50 minutes) runs only when the "Forecasting changes" job finds a change to the Forecasting module or its SQL, T001, `tools/ml_backtest.sh`, the search's tests, the CI workflow or the package versions; otherwise it is skipped, which counts as passed. It also runs weekly and on demand (`workflow_dispatch`). A new CI job keeps its name stable and is added to the ruleset's required checks in the same change.
 
 Before pushing, run the same checks as CI. CI calls `tools/check.sh` step by step, so a green local run means a green CI run (Release configuration, coverage collected exactly as in CI):
 
@@ -82,7 +85,7 @@ gh release create v0.2.0 --generate-notes
 
 ## Dependencies
 
-Dependabot opens grouped weekly pull requests for NuGet packages and GitHub Actions. They follow the same rules: green CI, then squash and merge. Packages versioned with the runtime (`Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, EF Core, Npgsql) only get updates within the .NET 10 line (ADR 0007).
+Dependabot opens grouped weekly pull requests for NuGet packages and GitHub Actions. They follow the same rules: every required check green, then rebase and merge. Packages versioned with the runtime (`Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, EF Core, Npgsql) only get updates within the .NET 10 line (ADR 0007).
 
 Dependabot updates the lock file of the project that references a package, but not the lock files of projects that depend on it, so CI fails at `dotnet restore --locked-mode` with NU1004. The refresh stays **manual, by decision of the product owner (#17)**: no GitHub App and no personal access token gets write access to the repository for it. The maintainer fixes it on the Dependabot branch, from their own account:
 
