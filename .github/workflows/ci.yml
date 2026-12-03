@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The hyperparameter search runs on forecasting changes only (STAGE_8_PLAN 15.19); weekly and on demand it always runs.
+  schedule:
+    - cron: '30 2 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,6 +25,38 @@ env:
 # Every step runs through tools/check.sh, the script developers run locally (CONTRIBUTING.md),
 # so the local check set and CI cannot drift apart.
 jobs:
+  changes:
+    name: Forecasting changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Whether the forecasting code or data changed (STAGE_8_PLAN 15.19): the Forecasting module and its SQL, the demo data,
+    # the backtest script, the search's own tests, this workflow and the package versions (ML.NET). A schedule or a manual run
+    # always counts as changed. The hyperparameter search runs only then; otherwise it is skipped, which counts as passed.
+    outputs:
+      forecasting: ${{ steps.diff.outputs.forecasting }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Changed paths
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "push" ]; then
+            echo "forecasting=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "forecasting=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$BASE" HEAD | grep -qE '^(src/Modules/Forecasting/|db/sql/forecasting/|db/testdata/T001__demo_dataset\.sql$|tools/ml_backtest\.sh$|tests/SmartSpare\.Modules\.Forecasting\.IntegrationTests/|\.github/workflows/ci\.yml$|Directory\.Packages\.props$)'; then
+            echo "forecasting=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "forecasting=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build and test
     runs-on: ubuntu-latest
@@ -179,6 +215,8 @@ jobs:
 
   ml-search:
     name: Hyperparameter search at 2,000 SKUs
+    needs: changes
+    if: needs.changes.outputs.forecasting == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
