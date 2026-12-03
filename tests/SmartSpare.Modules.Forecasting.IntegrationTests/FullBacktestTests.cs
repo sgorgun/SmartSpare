@@ -40,7 +40,7 @@ public sealed class FullBacktestTests
 
         await using var context = ForecastingDatabase.Instance.CreateContext(connection);
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
-            TimeProvider.System, NullLogger<ModelTrainer>.Instance);
+            EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance);
         var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct);
         var ablationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         var ablation = await trainer.AblateAsync(FastTreeSettings.Chosen, ModelTrainer.AblationSets, ct);
@@ -53,6 +53,17 @@ public sealed class FullBacktestTests
             .OrderBy(s => s.WarehouseId).ThenBy(s => s.GroupId).ToListAsync(ct);
         var choices = series.Select(s => new MethodChoice(DemandClassifier.Parse(s.DemandClassCode), Kinds[s.SelectedMethod], s.ByClassFallback)).ToList();
         await WriteAsync(output, outcome, rows, choices, ablation, ablationTime, ct);
+
+        // The hashes the reproduction check compares (ADR 0034 amendment 5): the data exactly, the model file for information.
+        await File.WriteAllTextAsync(Path.Combine(output, "data.sha256"), outcome.DataSha256 + "\n", ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "model.sha256"), outcome.ModelSha256 + "\n", ct);
+        if (EvaluationRun.IsSmoke)
+        {
+            // The demo data change every day: they only have to train and score within a sane band, never give a figure.
+            rows.Where(r => Kinds[r.Method] == ForecastMethodKind.FastTree).ShouldAllBe(
+                r => r.Rmsse >= (decimal)EvaluationRun.SmokeMin && r.Rmsse <= (decimal)EvaluationRun.SmokeMax,
+                "every class's model scores within the smoke band on the demo data");
+        }
 
         outcome.Duration.ShouldBeLessThan(Budget, "the full backtest stays within its time budget");
         ablationTime.ShouldBeLessThan(AblationBudget, "the ablation stays within its time budget");
