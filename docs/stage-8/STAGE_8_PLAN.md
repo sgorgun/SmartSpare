@@ -881,3 +881,17 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
    a copy, the template never connected to, the leak guard on each copy; stable over three CI runs before merging), then (B)
    the database steps in their own job (the ruleset change shown first). Coverage inside the test jobs, build once and the two
    uncached .NET setups are #375 (stage 11).
+### 15.21 The thesis framing and a frozen evaluation dataset (product owner, 4 December 2026)
+
+1. **Framing:** "a hybrid forecasting system: per-series automatic choice among statistical methods, the ML model and their
+   combination; the model serves 59 % of series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias;
+   the standalone model meets the 10 % gate in no class, and the system detects that." Recorded in ML_REPORT.md section 1.1.
+   H1 and H2 run once in 8l1 as pre-registered.
+2. **Every reported figure reproduces exactly** (ADR 0034 amendment 5). The evaluation dataset **E1** (what the training
+   reads, exported once as of 2026-12-04, at 2,000 SKUs) is committed as versioned gzip CSVs with a SHA-256 manifest and a
+   dataset card under `db/evaluation/E1/`; the loader refuses a changed file; every figure of ML_REPORT.md and the thesis
+   (the validation table, the search, the ablations, the importance tables, the final test) comes from it, and the CI
+   backtest and search fail when a recorded result does not reproduce. The demo data stay relative to the load day for the
+   application only; training on them is a weekly smoke check within a sane band. If the search's pick differs on E1, 15.20
+   records it and the frozen configuration stays (15.15). Order: #376, this, then the CI speed items A and B. Effort 0.75
+   PR-day: **about 25.75 PR-days** in all.
