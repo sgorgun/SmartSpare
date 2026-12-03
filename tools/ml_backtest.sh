@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# The full forecasting backtest (STAGE_8_PLAN 4.2, ADR 0034 amendment 4): its own CI job, never a developer's machine.
-#   tools/ml_backtest.sh [parts]          parts = SKUs of the demo dataset, default 2000
-# Builds a database with the MigrationRunner, loads T001 at the given size, fills Forecasting's demand and key copies from
-# the ledger with the same functions the consumers call (inventory.demand_week_lines -> forecast.apply_demand_week,
-# inventory.demand_keys -> forecast.apply_demand_keys), then runs the FullBacktest test: the real training job with the
-# chosen settings (8 origins, every baseline and the model), which writes its results to $OUTPUT (default
-# TestResults/ml-backtest) as backtest.md, backtest.csv and the feature ablation in ablation.csv.
+# The full forecasting backtest (STAGE_8_PLAN 4.2, ADR 0034 amendments 4 and 5): its own CI job, never a developer's machine.
+#   tools/ml_backtest.sh [parts]          parts = SKUs of the demo dataset (DATASET=demo), default 2000
+#   DATASET=E1 (default)                  the frozen evaluation dataset db/evaluation/E1: verified against its manifest,
+#                                         loaded into a freshly migrated database, the training clock at its as-of date;
+#                                         the results must equal db/evaluation/E1/results/<category> exactly
+#   DATASET=demo                          T001 loaded today and the copies filled from the ledger: a smoke check only
+# Runs the $CATEGORY test (FullBacktest: training, backtest, ablation, importance; HyperparameterSearch: the search), which
+# writes its results to $OUTPUT (default TestResults/ml-backtest). A missing E1 is generated and a missing recorded result
+# written to the artefact, and the run fails asking for them to be committed: that is how they are produced once, in CI.
 # =============================================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,7 +17,22 @@ NAME="ss-ml-backtest-$$"
 PORT="${PORT:-55437}"
 CATEGORY="${CATEGORY:-FullBacktest}"   # FullBacktest (training, backtest, ablation) or HyperparameterSearch (8f2b1)
 OUTPUT="${OUTPUT:-$ROOT/TestResults/ml-backtest}"
+DATASET="${DATASET:-E1}"
 PY="$(command -v python3 || command -v python)"
+
+if [[ "$DATASET" != demo ]]; then
+  EVAL_DIR="$ROOT/db/evaluation/$DATASET"
+  if [[ ! -f "$EVAL_DIR/MANIFEST.sha256" ]]; then
+    echo "== no evaluation dataset $DATASET yet: generating it once into the artefact"
+    "$ROOT/tools/eval_dataset.sh" "$OUTPUT/$DATASET" 2026-12-04 "$PARTS"
+    echo "== FAILED: commit the artefact's $DATASET to db/evaluation/$DATASET, then run again"
+    exit 3
+  fi
+  echo "== verifying $DATASET against its manifest"
+  (cd "$EVAL_DIR" && sha256sum --check --strict MANIFEST.sha256) || { echo "== FAILED: $DATASET changed; it is never regenerated (ADR 0034 amendment 5)"; exit 1; }
+  AS_OF="$(sed -n 's/^| As-of date | \([0-9-]*\).*/\1/p' "$EVAL_DIR/README.md")"
+  [[ -n "$AS_OF" ]] || { echo "== FAILED: no as-of date in $EVAL_DIR/README.md"; exit 1; }
+fi
 
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -48,34 +65,69 @@ Migrations__Passwords__Migrator="$MIGRATOR" Migrations__Passwords__Api="$(secret
 Migrations__Passwords__Jobs="$(secret)" Migrations__Passwords__Reporting="$(secret)" \
   dotnet run --project "$RUNNER" > /tmp/ss-ml-backtest-runner.log 2>&1 || { tail -20 /tmp/ss-ml-backtest-runner.log; exit 1; }
 
-echo "== loading T001 at $PARTS SKUs"
-psql_as smartspare_migrator -v parts="$PARTS" -f /db/testdata/T001__demo_dataset.sql >/tmp/ss-ml-backtest-t001.log 2>&1 \
-  || { tail -20 /tmp/ss-ml-backtest-t001.log; exit 1; }
-
-echo "== filling Forecasting's copies from the ledger"
-psql_as smartspare_migrator -c "
-DO \$\$
-DECLARE
-    r record;
-BEGIN
-    FOR r IN SELECT DISTINCT m.warehouse_id, inventory.demand_week_of(m.occurred_at) AS week_start
-             FROM inventory.stock_movement m JOIN ref.movement_type t ON t.code = m.movement_type_code AND t.is_demand
-             ORDER BY 1, 2 LOOP
-        PERFORM forecast.apply_demand_week(r.warehouse_id, r.week_start, 1,
-            coalesce(array_agg(l.part_id ORDER BY l.part_id), '{}'), coalesce(array_agg(l.sale_qty ORDER BY l.part_id), '{}'),
-            coalesce(array_agg(l.repair_qty ORDER BY l.part_id), '{}'), coalesce(array_agg(l.planned_kit_qty ORDER BY l.part_id), '{}'))
-        FROM inventory.demand_week_lines(r.warehouse_id, r.week_start) l;
-    END LOOP;
-END \$\$;
-SELECT forecast.apply_demand_keys(1, coalesce(array_agg(part_id ORDER BY part_id), '{}'), coalesce(array_agg(current_part_id ORDER BY part_id), '{}'),
-                                  coalesce(array_agg(group_id ORDER BY part_id), '{}'), coalesce(array_agg(factor ORDER BY part_id), '{}'))
-FROM inventory.demand_keys();"
+if [[ "$DATASET" == demo ]]; then
+  echo "== loading T001 at $PARTS SKUs (demo data, relative to today: a smoke check, never a reported figure)"
+  psql_as smartspare_migrator -v parts="$PARTS" -f /db/testdata/T001__demo_dataset.sql >/tmp/ss-ml-backtest-t001.log 2>&1 \
+    || { tail -20 /tmp/ss-ml-backtest-t001.log; exit 1; }
+  echo "== filling Forecasting's copies from the ledger"
+  psql_as smartspare_migrator -f /db/testdata/fill_forecasting_copies.sql
+else
+  echo "== loading the evaluation dataset $DATASET (as of $AS_OF)"
+  e="/db/evaluation/$DATASET"
+  load() { psql_as smartspare_migrator -c "\\copy $1 FROM PROGRAM 'gzip -dc $e/$2.csv.gz' WITH (FORMAT csv, HEADER)"; }
+  load "forecast.demand_week_copy (warehouse_id, week_start, part_id, sale_qty, repair_qty, planned_kit_qty)" demand_week_copy
+  psql_as smartspare_migrator \
+    -c "CREATE TABLE public.e_keys (part_id bigint, current_part_id bigint, group_id bigint, factor numeric)" \
+    -c "CREATE TABLE public.e_revision (revision bigint)" \
+    -c "CREATE TABLE public.e_warehouses (warehouse_id smallint, code text, name text, is_central_hub boolean, is_archived boolean)" \
+    -c "CREATE TABLE public.e_parts (part_id bigint, brand_id smallint, brand_code text, oem_part_number text, description text, unit_of_measure text, is_active boolean, category_code text)"
+  load "public.e_keys" demand_key_copy
+  load "public.e_revision" demand_key_revision
+  load "public.e_warehouses" warehouse_copy
+  load "public.e_parts" part_snapshot
+  psql_as smartspare_migrator \
+    -c "SELECT forecast.apply_demand_keys((SELECT max(revision) FROM public.e_revision), coalesce(array_agg(part_id ORDER BY part_id), '{}'),
+          coalesce(array_agg(current_part_id ORDER BY part_id), '{}'), coalesce(array_agg(group_id ORDER BY part_id), '{}'),
+          coalesce(array_agg(factor ORDER BY part_id), '{}')) FROM public.e_keys" \
+    -c "DELETE FROM forecast.warehouse_copy" \
+    -c "INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
+        SELECT warehouse_id, code, name, is_central_hub, is_archived, 'epoch' FROM public.e_warehouses ORDER BY warehouse_id" \
+    -c "DELETE FROM forecast.part_snapshot" \
+    -c "INSERT INTO forecast.part_snapshot (part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, category_code, source_occurred_at)
+        SELECT part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, category_code, 'epoch' FROM public.e_parts ORDER BY part_id" \
+    -c "DROP TABLE public.e_keys, public.e_revision, public.e_warehouses, public.e_parts" >/dev/null
+fi
 psql_as smartspare_migrator -tA -c "SELECT 'demand copy: ' || count(*) || ' rows, ' || count(DISTINCT (warehouse_id, part_id)) || ' hub x part' FROM forecast.demand_week_copy"
 
 echo "== the $CATEGORY test"
 mkdir -p "$OUTPUT"
 FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
-FULL_BACKTEST_OUTPUT="$OUTPUT" \
+FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" \
   dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "Category=$CATEGORY" \
     --logger "console;verbosity=normal"
 echo "== results in $OUTPUT"
+
+[[ "$DATASET" == demo ]] && exit 0
+
+# Every figure the report quotes reproduces exactly (ADR 0034 amendment 5): compare with the recorded results.
+case "$CATEGORY" in
+  FullBacktest) files="backtest.csv choices.csv ablation.csv importance.csv importance-groups.csv data.sha256" ;;
+  HyperparameterSearch) files="trials.csv curve.csv" ;;
+  *) echo "== no recorded results for $CATEGORY"; exit 0 ;;
+esac
+recorded="$EVAL_DIR/results/$CATEGORY"
+if [[ ! -d "$recorded" ]]; then
+  mkdir -p "$OUTPUT/results-to-commit/$CATEGORY"
+  for f in $files; do cp "$OUTPUT/$f" "$OUTPUT/results-to-commit/$CATEGORY/"; done
+  echo "== FAILED: no recorded results for $DATASET/$CATEGORY yet; commit the artefact's results-to-commit/$CATEGORY to db/evaluation/$DATASET/results/$CATEGORY"
+  exit 3
+fi
+different=0
+for f in $files; do
+  if ! diff -u "$recorded/$f" "$OUTPUT/$f"; then different=1; echo "== DIFFERS: $f"; fi
+done
+if [[ -f "$OUTPUT/model.sha256" && -f "$recorded/model.sha256" ]] && ! diff -q "$recorded/model.sha256" "$OUTPUT/model.sha256" >/dev/null; then
+  echo "== note: the model file hash differs from the recorded one; every reported figure is compared above"
+fi
+[[ "$different" == 0 ]] || { echo "== FAILED: a reported figure does not reproduce on $DATASET"; exit 1; }
+echo "== every recorded figure of $DATASET/$CATEGORY reproduced exactly"
