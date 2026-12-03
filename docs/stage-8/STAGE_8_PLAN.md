@@ -861,7 +861,6 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
      A check that does not block a merge eventually fails and gets ignored, so every CI check is required.
    - If the end-to-end runner times out again, it is investigated, not re-run.
 
-
 ### 15.20 After 8g1b3 (product owner, 3 December 2026)
 
 1. **The search trigger is narrowed** now that the configuration is frozen. The search runs only when what it searches over
