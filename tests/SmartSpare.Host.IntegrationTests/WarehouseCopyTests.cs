@@ -64,6 +64,7 @@ public sealed class WarehouseCopyTests(IdentityDatabaseFixture database) : IAsyn
             """,
             ("id", _warehouseId));
         await _host.DisposeAsync();
+        await CopyLeakGuard.RemoveCopiesAsync(database.MigratorConnectionString, "warehouse_id", [_warehouseId], Ct);
     }
 
     [Fact]

@@ -61,6 +61,8 @@ public sealed class PartSupplierTests(IdentityDatabaseFixture database) : IAsync
             """,
             ("part", _partId), ("tag", _tag));
         await _host.DisposeAsync();
+        // The made-up part exists in no catalogue: every copy of it goes, Forecasting's supplier copy too (12.1 F6).
+        await CopyLeakGuard.RemoveCopiesAsync(database.MigratorConnectionString, "part_id", [_partId], Ct);
     }
 
     [Fact]
