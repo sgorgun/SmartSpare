@@ -847,6 +847,7 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
 3. **The hyperparameter search does not gate every PR.** The CI job runs when the forecasting code or data change (the
    Forecasting module and its SQL, T001, the backtest script, the search's own tests, the CI workflow, the package versions),
    weekly (Monday 02:30 UTC) and on demand; otherwise it is skipped, which counts as passed. A small PR before 8g1b3.
+   Narrowed after 8g1b3 (15.20 item 1).
 4. **No background CI watchers** (standing rule): CI status is read with one foreground call when needed.
 5. **The `main` ruleset** (applied 3 December after #372; the ruleset existed since stage 4 with two required checks). The
    process rests on settings, not discipline:
@@ -859,3 +860,25 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
      at full size on key dates (it protects the 3 January and 16 February demos) and Container images (it protects stage 10).
      A check that does not block a merge eventually fails and gets ignored, so every CI check is required.
    - If the end-to-end runner times out again, it is investigated, not re-run.
+
+
+### 15.20 After 8g1b3 (product owner, 3 December 2026)
+
+1. **The search trigger is narrowed** now that the configuration is frozen. The search runs only when what it searches over
+   changes: the search code and its tests (`HyperparameterSearch`, `ModelTuner`, `HyperparameterSearchTests`,
+   `FullSearchTests`), the model settings (`FastTreeModel.cs`, `FastTreeSettings`), the feature construction (`FeatureBuilder`,
+   `SeasonFeatures` with the feature groups), the CI workflow, `tools/ml_backtest.sh` and `Directory.Packages.props` (an ML.NET
+   bump can change training), plus weekly and on demand. T001 stays out: the backtest on every PR and the weekly search cover
+   data effects. On every other PR the search is skipped and the skip passes (15.19 item 3). The Forecast backtest at 2,000
+   SKUs runs on every PR as the guard against a broken training. The weekly run reports whether a better set appears; per
+   15.15 the frozen configuration does not change before the final test.
+2. **A near tie moves with the demo data.** The 8g1b3 run chose trial 21 (validation RMSSE 0.6508) over the frozen trial 1
+   (0.6525, 0.26 % apart; trial 1 won in 8f2b1 with 0.6495). T001 is generated relative to the day it is loaded, so "the same
+   data" holds within a day, not across days, and near-tied trials can swap. The frozen set stays (15.15); the weekly run's
+   "differs" line is read with that in mind.
+3. **CI speed** (measured 3 December): a normal PR took 17-20 minutes, Integration tests (15-18 min, of which the host tests'
+   single shared collection 8.4 min) then the Coverage report. Next: (A) a template database and the host tests split into
+   parallel collections, each on its own copy (grants re-applied by the bootstrap script, the privilege self-check asserted on
+   a copy, the template never connected to, the leak guard on each copy; stable over three CI runs before merging), then (B)
+   the database steps in their own job (the ruleset change shown first). Coverage inside the test jobs, build once and the two
+   uncached .NET setups are #375 (stage 11).
