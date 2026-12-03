@@ -43,10 +43,44 @@ internal static class FeatureImportance
     ];
 
     /// <summary>
+    /// The feature groups shuffled at once (15.18): correlated features hide each other when shuffled one at a time, so a group
+    /// takes every feature of it from the same other row. Calendar, category and peer demand are the groups 8f2a added; the two
+    /// history groups show how much the model rests on the series' own past.
+    /// </summary>
+    public static IReadOnlyList<(string Name, IReadOnlyList<string> Features)> Groups { get; } =
+    [
+        ("Calendar", ["SeasonWeight", "WeeksToHarvest", "SeasonPhase"]),
+        ("Category", ["Category"]),
+        ("PeerDemand", ["PeerMean13"]),
+        ("SeasonalHistory", ["LagSeason", "MeanSeason", "NonZeroRateSeason", "SeasonPosition"]),
+        ("RecentHistory", ["Lag1", "Lag2", "Lag4", "Lag13", "Mean4", "Mean13", "NonZeroRate13", "PeriodsSinceDemand", "MeanDemandSize"]),
+    ];
+
+    /// <summary>
     /// The importance of every feature in each group of rows, most important first. <paramref name="actual"/> is each row's
     /// observed demand; <paramref name="groupOf"/> names a row's group (a demand class).
     /// </summary>
     public static Dictionary<TGroup, List<FeatureScore>> Compute<TGroup>(
+        byte[] model, IReadOnlyList<FeatureVector> rows, IReadOnlyList<double> actual, Func<int, TGroup> groupOf, int seed)
+        where TGroup : notnull =>
+        Shuffle(Features, model, rows, actual, groupOf, seed);
+
+    /// <summary>
+    /// The grouped importance (15.18): each of <see cref="Groups"/> shuffled as a whole, one permutation for all its features,
+    /// with the same seed, repeats and measure as <see cref="Compute{TGroup}"/>.
+    /// </summary>
+    public static Dictionary<TGroup, List<FeatureScore>> ComputeGroups<TGroup>(
+        byte[] model, IReadOnlyList<FeatureVector> rows, IReadOnlyList<double> actual, Func<int, TGroup> groupOf, int seed)
+        where TGroup : notnull
+    {
+        var takes = Features.ToDictionary(f => f.Name, f => f.Take, StringComparer.Ordinal);
+        var shuffles = Groups.Select(g => (g.Name, Take: (Func<FeatureVector, FeatureVector, FeatureVector>)((r, d) =>
+            g.Features.Aggregate(r, (current, feature) => takes[feature](current, d))))).ToList();
+        return Shuffle(shuffles, model, rows, actual, groupOf, seed);
+    }
+
+    private static Dictionary<TGroup, List<FeatureScore>> Shuffle<TGroup>(
+        IReadOnlyList<(string Name, Func<FeatureVector, FeatureVector, FeatureVector> Take)> shuffles,
         byte[] model, IReadOnlyList<FeatureVector> rows, IReadOnlyList<double> actual, Func<int, TGroup> groupOf, int seed)
         where TGroup : notnull
     {
@@ -61,7 +95,7 @@ internal static class FeatureImportance
 #pragma warning disable S2245 // A seeded generator is the point: the same seed must draw the same permutations (reproducibility), not secrecy.
         var random = new Random(seed);
 #pragma warning restore S2245
-        foreach (var (name, take) in Features)
+        foreach (var (name, take) in shuffles)
         {
             var perGroup = groups.Keys.ToDictionary(g => g, _ => new double[Repeats]);
             for (var repeat = 0; repeat < Repeats; repeat++)

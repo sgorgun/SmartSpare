@@ -20,7 +20,8 @@ internal sealed record ClassTraining(DemandClass Class, int ModelVersionId, int 
 /// </summary>
 internal sealed record TrainingOutcome(
     IReadOnlyList<ClassTraining> Classes, string ModelSha256, int SeriesCount, TimeSpan Duration, string DataSha256,
-    IReadOnlyDictionary<DemandClass, List<FeatureScore>> Importance);
+    IReadOnlyDictionary<DemandClass, List<FeatureScore>> Importance,
+    IReadOnlyDictionary<DemandClass, List<FeatureScore>> GroupImportance);
 
 /// <summary>The reproducibility record stored with each version of a training (STAGE_8_PLAN 15.7).</summary>
 internal sealed record TrainingRecord(string? GitCommit, string DataSha256, int Seed);
@@ -89,6 +90,8 @@ internal sealed partial class ModelTrainer(
         var importanceRows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], lastValidation, design.Horizon, design.SeasonalPeriod)).ToList();
         var importance = FeatureImportance.Compute(validationModel!, importanceRows,
             [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => classes[importanceRows[k].SeriesIndex], settings.Seed);
+        var groupImportance = FeatureImportance.ComputeGroups(validationModel!, importanceRows,
+            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => classes[importanceRows[k].SeriesIndex], settings.Seed);
 
         var final = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, window.Weeks, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
         var record = new TrainingRecord(Reproducibility.GitCommit, dataSha256, settings.Seed);
@@ -107,7 +110,7 @@ internal sealed partial class ModelTrainer(
         var duration = Stopwatch.GetElapsedTime(started);
         var promotedCount = outcome.Count(c => c.Promoted);
         LogOutputs(final.Sha256, outcome.Count, promotedCount, removed, duration.TotalSeconds);
-        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance);
+        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance);
     }
 
     /// <summary>

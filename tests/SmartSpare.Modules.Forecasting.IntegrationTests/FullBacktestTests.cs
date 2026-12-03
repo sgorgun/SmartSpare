@@ -140,6 +140,22 @@ public sealed class FullBacktestTests
 
         await File.WriteAllTextAsync(Path.Combine(output, "importance.csv"), importanceCsv.ToString(), ct);
 
+        // 3a. Grouped importance (15.18): each group shuffled as a whole, so correlated features cannot hide each other.
+        var groupsCsv = new StringBuilder("demand_class,rank,feature_group,rmse_increase,rmse_increase_std\n");
+        md.Append("\n### Grouped permutation importance (validation rows of origin 6)\n\nRise of the RMSE in units when a whole feature group is shuffled with one permutation; next to the per-feature table above and the ablation below.\n\n");
+        md.Append("| Class | Rank | Group | RMSE rise | Spread |\n|---|---:|---|---:|---:|\n");
+        foreach (var (demandClass, scores) in outcome.GroupImportance.OrderBy(kv => kv.Key))
+        {
+            for (var k = 0; k < scores.Count; k++)
+            {
+                var f = scores[k];
+                groupsCsv.Append(CultureInfo.InvariantCulture, $"{DemandClassifier.Code(demandClass)},{k + 1},{f.Feature},{f.RmseIncrease:0.0000},{f.RmseIncreaseStd:0.0000}\n");
+                md.Append(CultureInfo.InvariantCulture, $"| {Label(DemandClassifier.Code(demandClass))} | {k + 1} | {f.Feature} | {f.RmseIncrease:0.000} | {f.RmseIncreaseStd:0.000} |\n");
+            }
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, "importance-groups.csv"), groupsCsv.ToString(), ct);
+
         var all = ablation.Where(a => a.Features == FeatureGroups.All).ToDictionary(a => a.Class);
         var ablationCsv = new StringBuilder("features,demand_class,series,rmsse,mase,rmsse_change_vs_all\n");
         md.Append(CultureInfo.InvariantCulture, $"\n### Ablation (validation origins 1-6, {ablationTime.TotalMinutes:0.0} min)\n\n");

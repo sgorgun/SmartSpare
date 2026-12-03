@@ -69,4 +69,35 @@ public sealed class ReproducibilityTests
         FeatureImportance.Compute(model.Content, rows, actual, k => k % 2 == 0 ? "even" : "odd", seed: 9)["odd"]
             .ShouldBe(scores["odd"], "the same model, rows and seed give the same importance");
     }
+
+    [Fact]
+    public void A_group_is_shuffled_as_a_whole_and_the_group_holding_the_target_feature_ranks_first()
+    {
+        var random = new Random(4);
+        var context = new SeriesContext("VLN", "OIL_FILTER", "JD", DemandClass.Smooth, 0);
+        var rows = Enumerable.Range(0, 400).Select(k =>
+        {
+            var lag1 = (float)random.Next(0, 10);
+            return FeatureBuilder.Row(k, [.. Enumerable.Repeat(1.0, 20)], context, 14, 1, 52, 0) with { Lag1 = lag1, Mean4 = lag1, Label = lag1 * 2 };
+        }).ToList();
+        var model = FastTreeModel.Train(rows, FastTreeSettings.Default with { Trees = 100, MinExamplesPerLeaf = 5, LearningRate = 0.2 });
+        var actual = rows.Select(r => (double)r.Label).ToList();
+
+        var groups = FeatureImportance.ComputeGroups(model.Content, rows, actual, _ => "all", seed: 9)["all"];
+
+        groups.Select(g => g.Feature).Order(StringComparer.Ordinal)
+            .ShouldBe(FeatureImportance.Groups.Select(g => g.Name).Order(StringComparer.Ordinal));
+        groups[0].Feature.ShouldBe("RecentHistory", "Lag1 and its copy Mean4 are shuffled together, so neither hides the other");
+        groups.Single(g => g.Feature == "Category").RmseIncrease.ShouldBe(0, 1e-9, "a constant feature cannot matter");
+        FeatureImportance.ComputeGroups(model.Content, rows, actual, _ => "all", seed: 9)["all"].ShouldBe(groups, "the same seed, the same scores");
+    }
+
+    [Fact]
+    public void Every_group_names_features_the_model_reads()
+    {
+        var features = FeatureImportance.Features.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+
+        FeatureImportance.Groups.SelectMany(g => g.Features).ShouldAllBe(f => features.Contains(f));
+        FeatureImportance.Groups.SelectMany(g => g.Features).ShouldBeUnique("a feature belongs to one group at most");
+    }
 }
