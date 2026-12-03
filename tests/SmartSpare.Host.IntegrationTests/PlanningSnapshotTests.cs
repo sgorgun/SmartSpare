@@ -50,10 +50,18 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
             """,
             ("planner", Guid.NewGuid()), ("oil", oil));
 
-        // Inventory answers within seconds; never wait the snapshot's full 10 minutes in a test.
+        // Inventory answers within seconds; never wait the snapshot's full 10 minutes in a test. The host's clock is fake, so
+        // the job's 2-second poll moves only when the test moves the clock.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         limit.CancelAfter(TimeSpan.FromMinutes(2));
-        var exit = await JobRunner.RunAsync(_host.Services, "forecasting.planning-snapshot", limit.Token);
+        var run = JobRunner.RunAsync(_host.Services, "forecasting.planning-snapshot", limit.Token);
+        while (!run.IsCompleted && !limit.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), Ct);
+            _host.Time.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        var exit = await run;
         exit.ShouldBe(JobRunner.Succeeded, await StateAsync());
 
         var snapshot = await database.ScalarAsync<long>("SELECT max(id) FROM forecast.planning_snapshot WHERE NOT is_backtest");
