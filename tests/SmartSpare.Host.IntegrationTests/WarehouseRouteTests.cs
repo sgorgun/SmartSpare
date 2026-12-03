@@ -41,10 +41,21 @@ public sealed class WarehouseRouteTests(IdentityDatabaseFixture database) : IAsy
 
     public async ValueTask DisposeAsync()
     {
+        // The route publication sends the origin hub with its routes (8c2b), so every module's copy holds it: remove it from all
+        // of them, and its events still in the outbox, or the next test sees an extra active hub (STAGE_8_PLAN 12.1 F6).
         await database.ExecuteAsync(
-            "DELETE FROM forecast.route_copy WHERE from_warehouse_id IN (@a, @b); DELETE FROM forecast.warehouse_copy WHERE warehouse_id IN (@a, @b); "
-            + "DELETE FROM inventory.route_publication WHERE warehouse_id IN (@a, @b); DELETE FROM inventory.warehouse WHERE id IN (@a, @b);",
-            ("a", _from), ("b", _to));
+            """
+            DELETE FROM inventory.outbox_message WHERE processed_at IS NULL AND type LIKE '%WarehouseCatalogChanged,%'
+                AND (payload::text LIKE '%"' || @ca || '"%' OR payload::text LIKE '%"' || @cb || '"%');
+            DELETE FROM forecast.route_copy WHERE from_warehouse_id IN (@a, @b) OR to_warehouse_id IN (@a, @b);
+            DELETE FROM forecast.warehouse_copy WHERE warehouse_id IN (@a, @b);
+            DELETE FROM fleet.warehouse_snapshot WHERE warehouse_id IN (@a, @b);
+            DELETE FROM iam.warehouse_snapshot WHERE warehouse_id IN (@a, @b);
+            DELETE FROM procurement.warehouse_snapshot WHERE warehouse_id IN (@a, @b);
+            DELETE FROM inventory.route_publication WHERE warehouse_id IN (@a, @b);
+            DELETE FROM inventory.warehouse WHERE id IN (@a, @b);
+            """,
+            ("a", _from), ("b", _to), ("ca", _a), ("cb", _b));
         await _host.DisposeAsync();
     }
 

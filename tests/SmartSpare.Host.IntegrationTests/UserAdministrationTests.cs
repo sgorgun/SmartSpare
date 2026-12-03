@@ -232,7 +232,10 @@ public sealed class UserAdministrationTests(IdentityDatabaseFixture database) : 
 
         AppRoles.All.ShouldAllBe(r => options.Roles.Contains(r), "roles are data (ADR 0028): the seeded ones and any created since");
         options.Brands.ShouldContain("JD");
-        options.Hubs.Count.ShouldBe(7);
+        // The active hubs as Inventory has them; a hub another test leaked into Identity's copy fails this (12.1 F6).
+        var active = await database.ScalarAsync<string[]>("SELECT array_agg(code::text ORDER BY code) FROM inventory.warehouse WHERE NOT is_archived");
+        options.Hubs.Select(h => h.Code).Order(StringComparer.Ordinal).ShouldBe(active.Order(StringComparer.Ordinal));
+        options.Hubs.Count.ShouldBeGreaterThanOrEqualTo(7, "the seven seeded hubs");
     }
 
     /// <summary>A position with the given template, an employee in it, and the employee's account.</summary>
