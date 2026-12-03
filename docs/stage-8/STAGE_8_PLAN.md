@@ -875,6 +875,8 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
    (0.6525, 0.26 % apart; trial 1 won in 8f2b1 with 0.6495). T001 is generated relative to the day it is loaded, so "the same
    data" holds within a day, not across days, and near-tied trials can swap. The frozen set stays (15.15); the weekly run's
    "differs" line is read with that in mind.
+   On the frozen evaluation dataset E1 (15.21) the search picks **trial 1**, the frozen set (validation RMSSE 0.6504 against
+   0.6526 for trial 21): the 8g1b3 swap came from the demo data's drift, not from the configuration.
 3. **CI speed** (measured 3 December): a normal PR took 17-20 minutes, Integration tests (15-18 min, of which the host tests'
    single shared collection 8.4 min) then the Coverage report. Next: (A) a template database and the host tests split into
    parallel collections, each on its own copy (grants re-applied by the bootstrap script, the privilege self-check asserted on
@@ -896,3 +898,8 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
    application only; training on them is a weekly smoke check within a sane band. If the search's pick differs on E1, 15.20
    records it and the frozen configuration stays (15.15). Order: #376, this, then the CI speed items A and B. Effort 0.75
    PR-day: **about 25.75 PR-days** in all.
+3. **Operating on real data** (ML_REPORT.md 9.1, FORECASTING_JOBS.md): the weekly training reads the live demand copy, the
+   HISTORICAL_DEMAND import feeds the same copy, and a short series takes its class's best method. Two gaps: adopting a
+   search result without a code change (an approved hyperparameter set in the database, `Forecasting.Model.Manage`, audited,
+   the code default as fallback) is **#379, stage 11**: it completes "retrain on real data without code changes"; the
+   degradation alert against the previous model version is **#380, in 8m if time allows**, otherwise stage 11.

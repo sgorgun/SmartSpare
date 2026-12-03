@@ -34,6 +34,23 @@ Every job runs through `JobRunner` as the system user, so its writes are attribu
 | A stored model fails its hash check | it is never loaded (`ModelArtifactException`); the run falls back to the class's best baseline (8g2) | retrain; investigate how the file changed |
 | A publisher fails | the changes stay marked (dirty) and the next run publishes them | nothing, unless it keeps failing |
 
+## Operating on real data
+
+The jobs above need no change when real data replace the demo data (ML_REPORT.md section 9.1):
+
+1. **Load the history.** Import the legacy demand as `HISTORICAL_DEMAND` (Inventory import); `inventory.demand-publish` sends
+   the affected weeks to Forecasting within 15 minutes. Check `forecast.demand_week_copy` for the weeks and hubs expected.
+2. **Train.** Wait for Sunday's `forecasting.train`, or run `--job forecasting.train` at once. It trains on the 104 complete
+   weeks before the run, chooses the method per series, promotes per class only past the 10 % gate and versions every model
+   (commit, data hash, seed); `GET /api/v1/forecasting/models` lists them.
+3. **Optional: search.** `--job forecasting.tune` searches the hyperparameters on the live data (about 20-40 minutes at
+   2,000 SKUs). Its result is evidence only: the training keeps `FastTreeSettings.Chosen` until the code changes (#379).
+4. **Watch.** A failed or missing weekly run alerts (8m, #340); a degradation against the previous version does not yet
+   (#380): compare the versions' validation RMSSE in the models API after each run.
+
+Parts or hubs without demand get no statistical forecast until they have history; a superseding part inherits its
+predecessors' history through the demand keys.
+
 ## Models
 
 - `GET /api/v1/forecasting/models` and `GET /api/v1/forecasting/models/{id}` list the versions with their status, validation
