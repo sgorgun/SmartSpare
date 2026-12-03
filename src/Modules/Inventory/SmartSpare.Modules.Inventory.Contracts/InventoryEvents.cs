@@ -181,3 +181,27 @@ public sealed record PartDemandKey(long PartId, long CurrentPartId, long GroupId
 /// <c>inventory.demand-publish</c> after an analogue link changed.
 /// </summary>
 public sealed record PartDemandKeysChanged(long Revision, IReadOnlyList<PartDemandKey> Keys) : IntegrationEvent;
+
+/// <summary>
+/// One stocked part of a hub in a planning snapshot (STAGE_8_PLAN 2.2, 14.2): <see cref="Available"/> on hand minus reserved,
+/// <see cref="InTransit"/> transfers dispatched to the hub plus the open quantity of expected purchase receipts, the levels,
+/// and whether a planner set them (who, as the colleague is named in record history, and when). Without the mark the
+/// planner's safety stock does not apply and Forecasting computes its own.
+/// </summary>
+public sealed record StockPositionLine(
+    long PartId,
+    decimal Available,
+    decimal InTransit,
+    decimal SafetyStock,
+    decimal? MaxStock,
+    bool LevelsSetByPlanner,
+    string? LevelsSetBy,
+    DateTimeOffset? LevelsSetAt);
+
+/// <summary>
+/// Inventory's answer to <c>PlanningSnapshotRequested</c> for one hub (PR 8g1a2): every stocked part with its position and
+/// levels as of <see cref="CapturedAt"/>, full state for the hub; no lines = nothing stocked. One event per active hub, so a
+/// snapshot is complete when every hub has answered.
+/// </summary>
+public sealed record StockPositionsCaptured(long SnapshotId, short WarehouseId, DateTimeOffset CapturedAt, IReadOnlyList<StockPositionLine> Lines)
+    : IntegrationEvent;

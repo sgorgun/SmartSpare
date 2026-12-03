@@ -935,6 +935,17 @@ SELECT pg_temp.ok((SELECT wp.levels_set_by IS NULL AND wp.levels_set_at IS NULL 
                    FROM inventory.warehouse_part wp JOIN t03_level_row r USING (warehouse_id, part_id) CROSS JOIN t03_level_before b),
                   'STAGE_8_PLAN 14.2: "Revert to computed" clears the mark and keeps the stored levels');
 
+-- PR 8g1a2 (STAGE_8_PLAN 2.2): a snapshot's answers are written only by forecast.apply_stock_positions, and its hubs are fixed.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.snapshot_stock_input (snapshot_id, warehouse_id, part_id, available_qty, in_transit_qty, safety_stock_qty, levels_set_by_planner) VALUES (-1, 1, 1, 0, 0, 0, false)$$,
+                             'STAGE_8_PLAN 2.2: the snapshot''s stock input is written only by forecast.apply_stock_positions');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.snapshot_answer (snapshot_id, warehouse_id, source, captured_at, line_count) VALUES (-1, 1, 'stock', now(), 0)$$,
+                             'STAGE_8_PLAN 2.2: a hub''s answer is recorded only by its apply function');
+SELECT pg_temp.expect_denied($$UPDATE forecast.planning_snapshot SET expected_hubs = '{}' WHERE false$$,
+                             'STAGE_8_PLAN 2.2: the hubs a snapshot waits for are fixed at the request');
+SELECT pg_temp.ok(NOT forecast.apply_stock_positions(-1, 1::smallint, now(), ARRAY[]::bigint[], ARRAY[]::numeric[], ARRAY[]::numeric[],
+                                                     ARRAY[]::numeric[], ARRAY[]::numeric[], ARRAY[]::boolean[], ARRAY[]::text[], ARRAY[]::timestamptz[]),
+                  'STAGE_8_PLAN 2.2: an answer for an unknown (or finished) snapshot changes nothing');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

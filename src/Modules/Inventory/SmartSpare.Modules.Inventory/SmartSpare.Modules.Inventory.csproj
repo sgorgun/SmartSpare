@@ -14,6 +14,8 @@
     <ProjectReference Include="..\..\Fleet\SmartSpare.Modules.Fleet.Contracts\SmartSpare.Modules.Fleet.Contracts.csproj" />
     <!-- Keeps the expected receipts of released purchase orders (STAGE_7_PLAN 5.3, X13). -->
     <ProjectReference Include="..\..\Procurement\SmartSpare.Modules.Procurement.Contracts\SmartSpare.Modules.Procurement.Contracts.csproj" />
+    <!-- Answers Forecasting's planning snapshot with the stock positions (STAGE_8_PLAN 2.2). -->
+    <ProjectReference Include="..\..\Forecasting\SmartSpare.Modules.Forecasting.Contracts\SmartSpare.Modules.Forecasting.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

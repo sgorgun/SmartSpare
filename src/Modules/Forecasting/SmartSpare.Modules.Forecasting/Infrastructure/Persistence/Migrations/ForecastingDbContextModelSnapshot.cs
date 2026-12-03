@@ -1161,6 +1161,88 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PlanningSnapshot", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Snapshot id, carried by the request and every answer.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("AsOf")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("as_of")
+                        .HasColumnOrder(1)
+                        .HasComment("The moment the inputs describe (a past rolling origin for a backtest snapshot).");
+
+                    b.PrimitiveCollection<short[]>("ExpectedHubs")
+                        .IsRequired()
+                        .HasColumnType("smallint[]")
+                        .HasColumnName("expected_hubs")
+                        .HasColumnOrder(4)
+                        .HasComment("Hubs active in the warehouse copy at the request; each must answer.");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at")
+                        .HasColumnOrder(7)
+                        .HasComment("When it was found complete or timed out.");
+
+                    b.Property<short>("HorizonWeeks")
+                        .HasColumnType("smallint")
+                        .HasColumnName("horizon_weeks")
+                        .HasColumnOrder(2)
+                        .HasComment("Weeks the maintenance projection covers.");
+
+                    b.Property<bool>("IsBacktest")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_backtest")
+                        .HasColumnOrder(3)
+                        .HasComment("TRUE for a backtest snapshot: maintenance only, no stock answer.");
+
+                    b.Property<string>("Missing")
+                        .HasColumnType("text")
+                        .HasColumnName("missing")
+                        .HasColumnOrder(8)
+                        .HasComment("The answers still missing at the timeout, e.g. 'KLP (stock)'.");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at")
+                        .HasColumnOrder(6)
+                        .HasComment("When the snapshot was asked for; the timeout counts from here.");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status")
+                        .HasColumnOrder(5)
+                        .HasComment("awaiting, complete or timed_out.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_planning_snapshot");
+
+                    b.HasIndex("RequestedAt")
+                        .HasDatabaseName("ix_planning_snapshot_awaiting")
+                        .HasFilter("(status = 'awaiting')");
+
+                    b.ToTable("planning_snapshot", "forecast", t =>
+                        {
+                            t.HasComment("A planning snapshot asked of Inventory (stock) and Fleet (maintenance) by PlanningSnapshotRequested (STAGE_8_PLAN 2.2); complete when every hub active at the request has answered, timed out after 10 minutes with the missing answers named.");
+
+                            t.HasCheckConstraint("ck_planning_snapshot_finished", "(status = 'awaiting') = (finished_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_planning_snapshot_horizon", "horizon_weeks BETWEEN 1 AND 52");
+
+                            t.HasCheckConstraint("ck_planning_snapshot_missing", "(status = 'timed_out') = (missing IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_planning_snapshot_status", "status IN ('awaiting', 'complete', 'timed_out')");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PrimarySupplierCopy", b =>
                 {
                     b.Property<long>("PartId")
@@ -1498,6 +1580,130 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotAnswer", b =>
+                {
+                    b.Property<long>("SnapshotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("snapshot_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to forecast.planning_snapshot.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Inventory warehouse id; no cross-module FK.");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("source")
+                        .HasColumnOrder(2)
+                        .HasComment("stock or maintenance.");
+
+                    b.Property<DateTimeOffset>("AnsweredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at")
+                        .HasColumnOrder(5)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("When the answer was applied.");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at")
+                        .HasColumnOrder(3)
+                        .HasComment("When the answering module read its data.");
+
+                    b.Property<int>("LineCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_count")
+                        .HasColumnOrder(4)
+                        .HasComment("Lines in the answer.");
+
+                    b.HasKey("SnapshotId", "WarehouseId", "Source")
+                        .HasName("pk_snapshot_answer");
+
+                    b.ToTable("snapshot_answer", "forecast", t =>
+                        {
+                            t.HasComment("Each hub's answer to a planning snapshot per source (stock, maintenance). Written only by forecast.apply_stock_positions (and the maintenance twin of 8g1b).");
+
+                            t.HasCheckConstraint("ck_snapshot_answer_lines", "line_count >= 0");
+
+                            t.HasCheckConstraint("ck_snapshot_answer_source", "source IN ('stock', 'maintenance')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotStockInput", b =>
+                {
+                    b.Property<long>("SnapshotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("snapshot_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to forecast.planning_snapshot.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Inventory warehouse id; no cross-module FK.");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Inventory part id; no cross-module FK.");
+
+                    b.Property<decimal>("AvailableQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("available_qty")
+                        .HasColumnOrder(3)
+                        .HasComment("On hand minus reserved.");
+
+                    b.Property<decimal>("InTransitQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("in_transit_qty")
+                        .HasColumnOrder(4)
+                        .HasComment("Transfers dispatched to the hub plus open purchase receipts expected there.");
+
+                    b.Property<DateTimeOffset?>("LevelsSetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("levels_set_at")
+                        .HasColumnOrder(9)
+                        .HasComment("When the planner set the levels.");
+
+                    b.Property<string>("LevelsSetBy")
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("levels_set_by")
+                        .HasColumnOrder(8)
+                        .HasComment("The planner as named in record history (e.g. Rasa K.).");
+
+                    b.Property<bool>("LevelsSetByPlanner")
+                        .HasColumnType("boolean")
+                        .HasColumnName("levels_set_by_planner")
+                        .HasColumnOrder(7)
+                        .HasComment("TRUE = a planner set the levels: the manual safety stock wins over the computed one.");
+
+                    b.Property<decimal?>("MaxStockQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("max_stock_qty")
+                        .HasColumnOrder(6)
+                        .HasComment("Maximum stock; caps the order-up-to level whenever set.");
+
+                    b.Property<decimal>("SafetyStockQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("safety_stock_qty")
+                        .HasColumnOrder(5)
+                        .HasComment("Inventory's safety stock; used only when levels_set_by_planner (14.2).");
+
+                    b.HasKey("SnapshotId", "WarehouseId", "PartId")
+                        .HasName("pk_snapshot_stock_input");
+
+                    b.ToTable("snapshot_stock_input", "forecast", t =>
+                        {
+                            t.HasComment("Stock positions and levels per hub and part as Inventory reported them for a planning snapshot (StockPositionsCaptured, STAGE_8_PLAN 2.2); a run and its explanation use them as of the snapshot (NFR08). Written only by forecast.apply_stock_positions.");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.WarehouseCopy", b =>
                 {
                     b.Property<short>("WarehouseId")
@@ -1665,6 +1871,26 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_recommendation_run");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotAnswer", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PlanningSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_snapshot_answer_snapshot");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotStockInput", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PlanningSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_snapshot_stock_input_snapshot");
                 });
 #pragma warning restore 612, 618
         }
