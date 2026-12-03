@@ -27,7 +27,7 @@ public sealed class FullSearchTests
         var ct = TestContext.Current.CancellationToken;
 
         await using var context = ForecastingDatabase.Instance.CreateContext(connection);
-        var tuner = new ModelTuner(context, TimeProvider.System, NullLogger<ModelTuner>.Instance);
+        var tuner = new ModelTuner(context, EvaluationRun.Clock(), NullLogger<ModelTuner>.Instance);
         var outcome = await tuner.SearchAsync(HyperparameterSearch.DefaultTrials, FastTreeSettings.Default.Seed, ct);
         await WriteAsync(output, outcome, ct);
 
