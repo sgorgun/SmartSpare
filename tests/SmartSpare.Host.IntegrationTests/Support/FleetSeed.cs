@@ -17,8 +17,15 @@ internal sealed class FleetSeed(IdentityDatabaseFixture database, string tag)
         var partId = KitPartId;
         await database.ExecuteAsync(
             """
+            -- The kit part exists in the catalogue too, so Fleet's copy has its source, as in production (12.1 F6).
+            INSERT INTO catalog.part (id, brand_id, oem_part_number, description, category_id, uom_id, unit_cost)
+            OVERRIDING SYSTEM VALUE
+            SELECT @part, b.id, @oem, 'Kit oil filter', c.id, u.id, 1
+            FROM catalog.brand b, ref.part_category c, ref.unit_of_measure u
+            WHERE b.code = 'JD' AND c.code = 'OIL_FILTER' AND u.code = 'PCS'
+            ON CONFLICT DO NOTHING;
             INSERT INTO fleet.part_snapshot (part_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at)
-            VALUES (@part, 'JD', @oem, 'Kit oil filter', 'PCS', true, now()) ON CONFLICT (part_id) DO NOTHING
+            VALUES (@part, 'JD', @oem, 'Kit oil filter', 'PCS', true, now()) ON CONFLICT (part_id) DO NOTHING;
             """, ("part", (long)partId), ("oem", $"{tag}-OIL"));
         var model = await database.ScalarAsync<int>(
             """
