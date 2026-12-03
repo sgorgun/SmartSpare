@@ -369,6 +369,18 @@
   <data name="Position.LevelsSaved" xml:space="preserve">
     <value>The stock levels were saved.</value>
   </data>
+  <data name="Position.SetByPlanner" xml:space="preserve">
+    <value>Set by planner: {0}, {1}. Forecasting uses this safety stock.</value>
+  </data>
+  <data name="Position.Computed" xml:space="preserve">
+    <value>Forecasting computes the safety stock for this part.</value>
+  </data>
+  <data name="Position.RevertLevels" xml:space="preserve">
+    <value>Revert to computed</value>
+  </data>
+  <data name="Position.LevelsReverted" xml:space="preserve">
+    <value>Forecasting computes the safety stock again.</value>
+  </data>
   <data name="Position.Adjust" xml:space="preserve">
     <value>Stock count correction</value>
   </data>

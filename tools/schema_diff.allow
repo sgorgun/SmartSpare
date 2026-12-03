@@ -1060,3 +1060,12 @@
 # ml_model_version (Forecasting migration FeatureImportance, db/sql/forecasting/0014).
 +\bforecast\.feature_importance\b
 +\bml_model_version\.(git_commit|data_sha256|seed)\b
+
+# PR 8g1a1 (STAGE_8_PLAN 14.2): the stock levels "set by planner" mark on inventory.warehouse_part, which therefore
+# differs from the V016 table, and its trigger, the database twin of Inventory.Stock.EditLevels (Inventory migration
+# PlannerStockLevels, db/sql/inventory/0043).
+-CREATE TABLE inventory\.warehouse_part \(
++\blevels_set_(by|at)\b
++\binventory\.trg_warehouse_part_levels\b
++\bv_levels_changed\b
++^v_user := util\.require_permission\('Inventory\.Stock\.EditLevels'\);$

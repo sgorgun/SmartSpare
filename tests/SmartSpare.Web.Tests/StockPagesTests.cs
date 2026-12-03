@@ -110,6 +110,26 @@ public sealed class StockPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void Levels_set_by_a_planner_say_who_set_them_and_revert_to_computed_against_the_version_read()
+    {
+        _inventory.NextPosition = ApiResult.Success(FakeStockClient.Position with
+        {
+            LevelsSetByPlanner = true,
+            LevelsSetBy = "Rasa K.",
+            LevelsSetAt = new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero),
+        });
+        var page = Position(AppRoles.InventoryPlanner);
+        page.WaitForAssertion(() => page.Find("[data-testid=levels-set-by]").TextContent.ShouldContain("Rasa K."));
+
+        _inventory.NextPosition = null;
+        page.Find("[data-testid=revert-levels]").Click();
+
+        page.WaitForAssertion(() => _inventory.Reverts.ShouldHaveSingleItem().ShouldBe("7731"));
+        page.WaitForAssertion(() => page.Find("[data-testid=levels-computed]"));
+        page.FindAll("[data-testid=revert-levels]").ShouldBeEmpty("computed levels have nothing to revert");
+    }
+
+    [Fact]
     public void A_stale_version_shows_the_conflict_and_reloads_the_position()
     {
         _inventory.NextLevels = ApiResult.Failure<StockRow>(new ProblemInfo(409, "Database.ConcurrencyConflict", "Conflict",
@@ -182,6 +202,8 @@ public sealed class FakeStockClient() : InventoryClient(new HttpClient())
 
     public List<StockAdjustmentRequest> Adjustments { get; } = [];
 
+    public List<string> Reverts { get; } = [];
+
     public int PositionCalls { get; private set; }
 
     public Task<ApiResult<PagedResponse<StockRow>>>? NextStock { get; set; }
@@ -228,6 +250,13 @@ public sealed class FakeStockClient() : InventoryClient(new HttpClient())
     {
         LevelChanges.Add((request, version));
         return Task.FromResult(NextLevels ?? ApiResult.Success(Position.Stock));
+    }
+
+    public override Task<ApiResult<StockRow>> RevertStockLevelsAsync(
+        short warehouseId, long partId, string version, CancellationToken cancellationToken = default)
+    {
+        Reverts.Add(version);
+        return Task.FromResult(ApiResult.Success(Position.Stock));
     }
 
     public override Task<ApiResult<List<CatalogLookupItem>>> LookupAdjustmentReasonsAsync(CancellationToken cancellationToken = default) =>

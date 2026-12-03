@@ -1515,6 +1515,18 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .HasDefaultValueSql("true")
                         .HasComment("Flag: stocked.");
 
+                    b.Property<DateTimeOffset?>("LevelsSetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("levels_set_at")
+                        .HasColumnOrder(8)
+                        .HasComment("When the levels were set by the planner (stamped by trg_warehouse_part_levels).");
+
+                    b.Property<Guid?>("LevelsSetBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("levels_set_by")
+                        .HasColumnOrder(7)
+                        .HasComment("Account (iam.app_user) that saved the levels: marked \"set by planner\", so the planner's safety stock wins over the computed one (STAGE_8_PLAN 14.2); NULL after \"Revert to computed\". Stamped by trg_warehouse_part_levels.");
+
                     b.Property<decimal?>("MaxStockQty")
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("max_stock_qty")
@@ -1553,6 +1565,8 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                             t.HasComment("Stocking policy of a part in a warehouse: shelf location, safety stock, maximum.");
 
                             t.HasCheckConstraint("ck_warehouse_part_bin", "((bin_location IS NULL) OR ((bin_location)::text ~ '^[A-Z0-9-]{2,20}$'::text))");
+
+                            t.HasCheckConstraint("ck_warehouse_part_levels_set", "((levels_set_by IS NULL) = (levels_set_at IS NULL))");
 
                             t.HasCheckConstraint("ck_warehouse_part_max", "((max_stock_qty IS NULL) OR (max_stock_qty >= safety_stock_qty))");
 

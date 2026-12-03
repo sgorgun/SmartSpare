@@ -70,6 +70,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         StockOverviewEndpoint.Map(v1);
         GetStockPositionEndpoint.Map(v1);
         ChangeStockLevelsEndpoint.Map(v1);
+        RevertStockLevelsEndpoint.Map(v1);
         ListMovementsEndpoint.Map(v1);
         AdjustStockEndpoint.Map(v1);
         TransferQueryEndpoints.Map(v1);

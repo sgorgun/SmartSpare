@@ -16,6 +16,7 @@ internal sealed class WarehousePartConfiguration : IEntityTypeConfiguration<Ware
             t.HasCheckConstraint("ck_warehouse_part_bin", "((bin_location IS NULL) OR ((bin_location)::text ~ '^[A-Z0-9-]{2,20}$'::text))");
             t.HasCheckConstraint("ck_warehouse_part_max", "((max_stock_qty IS NULL) OR (max_stock_qty >= safety_stock_qty))");
             t.HasCheckConstraint("ck_warehouse_part_safety", "(safety_stock_qty >= (0)::numeric)");
+            t.HasCheckConstraint("ck_warehouse_part_levels_set", "((levels_set_by IS NULL) = (levels_set_at IS NULL))");
         });
 
         builder.HasKey(x => new { x.WarehouseId, x.PartId }).HasName("pk_warehouse_part");
@@ -27,6 +28,9 @@ internal sealed class WarehousePartConfiguration : IEntityTypeConfiguration<Ware
         builder.Property(x => x.MaxStockQty).HasColumnName("max_stock_qty").HasColumnOrder(4).HasColumnType("numeric(12,3)");
         builder.Property(x => x.IsStocked).HasColumnName("is_stocked").HasColumnOrder(5).HasColumnType("boolean").HasDefaultValueSql("true").HasComment("Flag: stocked.").HasSentinel(true);
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnOrder(6).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time of the last change (maintained by trigger).");
+        builder.Property(x => x.LevelsSetBy).HasColumnName("levels_set_by").HasColumnOrder(7).HasColumnType("uuid").HasComment("Account (iam.app_user) that saved the levels: marked \"set by planner\", so the planner's safety stock wins over the computed one (STAGE_8_PLAN 14.2); NULL after \"Revert to computed\". Stamped by trg_warehouse_part_levels.");
+        builder.Property(x => x.LevelsSetAt).HasColumnName("levels_set_at").HasColumnOrder(8).HasColumnType("timestamp with time zone").HasComment("When the levels were set by the planner (stamped by trg_warehouse_part_levels).");
+        builder.Ignore(x => x.IsSetByPlanner);
 
         // PostgreSQL's xmin system column as the concurrency token (no DDL; STAGE_3_PLAN section 7).
         builder.Property<uint>("xmin").IsRowVersion();
