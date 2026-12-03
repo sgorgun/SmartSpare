@@ -84,6 +84,38 @@ internal static class CopyLeakGuard
         return leaks;
     }
 
+    /// <summary>
+    /// A test's cleanup: removes every copy of the given source ids (warehouse_id, part_id, brand_id or employee_id) whose source
+    /// record is gone, from every copy in the catalogue, so no cleanup has to list the copies (and miss one, as in F6).
+    /// </summary>
+    public static async Task RemoveCopiesAsync(string connectionString, string column, IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var source = Sources.Single(s => s.Column == column && s.Cast != "uuid");
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        var copies = new List<string>();
+        await using (var command = new NpgsqlCommand(CopiesSql, connection))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                if (reader.GetString(1) == column)
+                {
+                    copies.Add(reader.GetString(0));
+                }
+            }
+        }
+
+        foreach (var copy in copies)
+        {
+            await using var delete = new NpgsqlCommand(
+                $"DELETE FROM {copy} x WHERE x.{column} = ANY (@ids) AND NOT EXISTS (SELECT 1 FROM {source.Source} s WHERE s.id = x.{column})", connection);
+            delete.Parameters.AddWithValue("ids", ids.ToArray());
+            await delete.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
     private static async Task<IReadOnlyList<string>> OutboxSchemasAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
     {
         var schemas = new List<string>();
