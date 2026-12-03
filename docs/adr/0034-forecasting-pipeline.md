@@ -217,3 +217,31 @@ STAGE_8_PLAN section 15 maps the criteria to PRs. It changes these decisions:
    model-management permission, introduced with the models endpoints in 8f1; also the permission to train on demand), in
    the API and in the database, and are audited. The models behind the figures of `docs/ml/ML_REPORT.md` are pinned, and
    the report lists their ids and model hashes, so every figure stays reproducible after later retraining.
+
+## Amendment 5 (product owner, 3 December 2026, after 8g1b3): a frozen evaluation dataset
+
+The demo dataset T001 dates everything from the day it is loaded (STAGE_7_PLAN 14.18), so the backtest's data, and with
+them every figure, change from day to day: the 8g1b3 search chose a different set than 8f2b1 on a near tie (STAGE_8_PLAN
+15.20). A figure in the thesis must reproduce exactly on any later run, so the figures and the demo get separate datasets.
+
+1. **Evaluation dataset E1**, the source of every figure in `docs/ml/ML_REPORT.md` and the thesis: the validation table,
+   the hyperparameter search, the ablations, the importance tables and the final test (8l1). It is what the training reads,
+   exported once: Forecasting's `demand_week_copy`, `demand_key_copy` (with its revision), `warehouse_copy` and
+   `part_snapshot` after T001 at 2,000 SKUs was loaded with the database clock at **2026-12-04** (`tools/eval_dataset.sh`,
+   the date check's faketime image) and the copies filled as the consumers fill them. The files are sorted, gzipped without
+   timestamps and committed under `db/evaluation/E1/` with a SHA-256 manifest and a dataset card (what it is, the as-of
+   date, the generating commit, row and series counts, columns and formats; synthetic, no personal data, no licence
+   question). **It is never regenerated**: a different dataset is E2, with its own card and figures.
+2. **Loading**: `tools/ml_backtest.sh` verifies every file against the manifest and refuses a changed one, loads E1 into a
+   freshly migrated database (the demand-key revision restored, so the data hash of amendment 3 is the recorded one), and
+   the training and search run with their clock fixed at the as-of date, so the window is the same on every run.
+3. **Reproduction check**: the tables the report quotes are recorded next to E1 (`db/evaluation/E1/results/`). The CI job
+   "Forecast backtest at 2,000 SKUs" trains on E1 on every pull request, which is also the guard against a broken
+   training, and fails on any difference in a reported figure or in the data hash; "Hyperparameter search at 2,000 SKUs"
+   does the same for the trial table when it runs. The model file's hash is recorded and printed as well. When E1 or its
+   recorded results are missing, the job writes them as an artefact and fails, asking for them to be committed: that is
+   how they are produced once, in CI. A deliberate change of a recorded figure (a fixed defect) updates the recorded files
+   in the same pull request, and the report says so (amendment 3's rule for the final test).
+4. **The demo dataset** stays relative to the load day, for the application only (the refresh, the date checks). Training
+   on it is a **smoke and robustness check**: it must train and score every class within a sane band (validation RMSSE
+   between 0.3 and 1.5), and it runs weekly and on demand. No figure in the report or the thesis comes from it.
