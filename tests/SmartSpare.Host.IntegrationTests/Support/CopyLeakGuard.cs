@@ -57,7 +57,20 @@ internal static class CopyLeakGuard
                 $"SELECT count(*) FROM {copy} x WHERE NOT EXISTS (SELECT 1 FROM {source.Source} s WHERE s.id = x.{column})", cancellationToken);
             if (orphans > 0)
             {
-                leaks.Add(string.Create(CultureInfo.InvariantCulture, $"{copy}: {orphans} row(s) whose {source.Source} record is gone"));
+                // A few of the rows, so the message names the test that left them (its tag is in the codes and numbers).
+                await using var sample = new NpgsqlCommand(
+                    $"SELECT left(row_to_json(x)::text, 220) FROM {copy} x WHERE NOT EXISTS (SELECT 1 FROM {source.Source} s WHERE s.id = x.{column}) ORDER BY 1 LIMIT 3",
+                    connection);
+                var rows = new List<string>();
+                await using (var reader = await sample.ExecuteReaderAsync(cancellationToken))
+                {
+                    while (await reader.ReadAsync(cancellationToken))
+                    {
+                        rows.Add("    " + reader.GetString(0));
+                    }
+                }
+
+                leaks.Add(string.Create(CultureInfo.InvariantCulture, $"{copy}: {orphans} row(s) whose {source.Source} record is gone, e.g.{Environment.NewLine}{string.Join(Environment.NewLine, rows)}"));
             }
         }
 
