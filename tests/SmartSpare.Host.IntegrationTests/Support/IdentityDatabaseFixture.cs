@@ -138,7 +138,27 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         return [.. ids];
     }
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    /// <summary>
+    /// After every test of the shared database: the copy-leak guard (STAGE_8_PLAN 12.1 F6, 15.19). A copy row or an undelivered
+    /// catalogue event whose source is gone fails the run here, naming the table, instead of a later test failing by chance.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            var leaks = await CopyLeakGuard.FindAsync(MigratorConnectionString, CancellationToken.None);
+            if (leaks.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "Tests left copies of deleted records behind; remove them in the test's cleanup (STAGE_8_PLAN 12.1 F6):"
+                    + Environment.NewLine + string.Join(Environment.NewLine, leaks));
+            }
+        }
+        finally
+        {
+            await _container.DisposeAsync();
+        }
+    }
 
     private static string NewPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 }
