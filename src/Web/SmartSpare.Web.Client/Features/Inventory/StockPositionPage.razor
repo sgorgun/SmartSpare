@@ -61,7 +61,23 @@ else
                     {
                         <MudText Color="Color.Error" Typo="Typo.body2" Class="mb-2" data-testid="levels-error">@_levelsError</MudText>
                     }
-                    <MudButton OnClick="SaveLevelsAsync" Disabled="_busy" data-testid="save-levels" Variant="Variant.Filled" Color="Color.Primary">@Text["Position.SaveLevels"]</MudButton>
+                    @if (_position.LevelsSetByPlanner)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2" data-testid="levels-set-by">
+                            @string.Format(CultureInfo.CurrentCulture, Text["Position.SetByPlanner"], _position.LevelsSetBy, _position.LevelsSetAt?.LocalDateTime.ToString("d", CultureInfo.CurrentCulture))
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2" data-testid="levels-computed">@Text["Position.Computed"]</MudText>
+                    }
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                        <MudButton OnClick="SaveLevelsAsync" Disabled="_busy" data-testid="save-levels" Variant="Variant.Filled" Color="Color.Primary">@Text["Position.SaveLevels"]</MudButton>
+                        @if (_position.LevelsSetByPlanner)
+                        {
+                            <MudButton OnClick="RevertLevelsAsync" Disabled="_busy" data-testid="revert-levels" Variant="Variant.Outlined">@Text["Position.RevertLevels"]</MudButton>
+                        }
+                    </MudStack>
                 </MudPaper>
             </MudItem>
         }
@@ -241,6 +257,32 @@ else
         }
 
         Snackbar.Add(Text["Position.LevelsSaved"], Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task RevertLevelsAsync()
+    {
+        if (_position is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        var result = await Inventory.RevertStockLevelsAsync(Warehouse, PartId, _position.Version);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _levelsError = Messages.Describe(result.Problem!);
+            if (result.Problem!.Status == 409)
+            {
+                await LoadAsync();
+            }
+
+            return;
+        }
+
+        _levelsError = null;
+        Snackbar.Add(Text["Position.LevelsReverted"], Severity.Success);
         await LoadAsync();
     }
 

@@ -163,6 +163,53 @@ public sealed class StockApiTests(IdentityDatabaseFixture database) : IAsyncLife
     }
 
     [Fact]
+    public async Task A_planners_save_marks_the_levels_and_revert_to_computed_clears_the_mark_in_api_and_database()
+    {
+        // STAGE_8_PLAN 14.2: the mark travels to Forecasting; the database stamps it from the session (inventory/0043).
+        var part = await AddPartAsync("045");
+        await StockAsync(part, "KLP", onHand: 12, safety: 2);
+        var klp = await WarehouseIdAsync("KLP");
+        var path = $"/api/v1/inventory/stock/{klp}/{part}";
+        var before = await GetAsync<StockPositionDetails>(path);
+        before.LevelsSetByPlanner.ShouldBeFalse("a position starts with the computed safety stock");
+        var audited = await AuditedUpdatesAsync(part, klp);
+
+        using (var saved = await PutLevelsAsync(path + "/levels", new ChangeStockLevelsRequest(2, null), $"\"{before.Version}\""))
+        {
+            saved.StatusCode.ShouldBe(HttpStatusCode.OK, "a save with the same values still marks the levels");
+        }
+
+        var marked = await GetAsync<StockPositionDetails>(path);
+        marked.LevelsSetByPlanner.ShouldBeTrue();
+        marked.LevelsSetAt.ShouldNotBeNull();
+        marked.LevelsSetBy.ShouldNotBeNull();
+        (await database.ScalarAsync<Guid>(
+                "SELECT levels_set_by FROM inventory.warehouse_part WHERE warehouse_id = @w AND part_id = @p", ("w", klp), ("p", part)))
+            .ShouldBe(Planner.Id, "the database stamps the account of the session");
+
+        using (var stale = await RevertAsync(path, before.Version))
+        {
+            stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        }
+
+        using (var missing = await RevertAsync(path, ifMatchVersion: null))
+        {
+            (await Problem.ReadAsync(missing)).Code.ShouldBe("Inventory.VersionRequired");
+        }
+
+        using (var reverted = await RevertAsync(path, marked.Version))
+        {
+            reverted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var computed = await GetAsync<StockPositionDetails>(path);
+        computed.LevelsSetByPlanner.ShouldBeFalse();
+        (computed.LevelsSetBy, computed.LevelsSetAt).ShouldBe((null, null));
+        computed.Stock.SafetyStock.ShouldBe(2, "the stored level stays until the next save");
+        (await AuditedUpdatesAsync(part, klp)).ShouldBe(audited + 2, "the save and the revert are both audited");
+    }
+
+    [Fact]
     public async Task Keepers_adjust_their_own_hub_and_the_ledger_refuses_negative_stock()
     {
         var part = await AddPartAsync("050");
@@ -243,6 +290,24 @@ public sealed class StockApiTests(IdentityDatabaseFixture database) : IAsyncLife
         if (ifMatch is not null)
         {
             request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return await browser.Client.SendAsync(request, Ct);
+    }
+
+    private Task<long> AuditedUpdatesAsync(long part, short warehouse) =>
+        database.ScalarAsync<long>(
+            "SELECT count(*) FROM audit.audit_log WHERE table_name = 'inventory.warehouse_part' AND record_id = @id AND action = 'UPDATE'",
+            ("id", $"{part}|{warehouse}"));
+
+    private async Task<HttpResponseMessage> RevertAsync(string path, string? ifMatchVersion)
+    {
+        using var browser = _host.NewBrowser();
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path + "/levels/revert", UriKind.Relative));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(Planner));
+        if (ifMatchVersion is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", $"\"{ifMatchVersion}\"");
         }
 
         return await browser.Client.SendAsync(request, Ct);

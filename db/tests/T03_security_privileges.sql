@@ -896,6 +896,45 @@ SELECT pg_temp.expect_error(
     $$SELECT forecast.set_model_pinned((SELECT min(id) FROM forecast.ml_model_version), true, 'Not mine to pin')$$,
     'SS301', 'ADR 0034 amendment 4: pinning a model needs Forecasting.Model.Manage, in the database too');
 
+-- PR 8g1a1 (STAGE_8_PLAN 14.2): the stock levels and their "set by planner" mark need Inventory.Stock.EditLevels in the
+-- database too, and the mark is stamped from the session, never taken from the statement.
+CREATE TEMP TABLE t03_level_row ON COMMIT DROP AS
+    SELECT warehouse_id, part_id FROM inventory.warehouse_part WHERE is_stocked ORDER BY warehouse_id, part_id LIMIT 1;
+SELECT pg_temp.act_as('jonas.balciunas');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Stock.EditLevels') AND pg_temp.has_rows('t03_level_row'),
+    $$UPDATE inventory.warehouse_part wp SET safety_stock_qty = wp.safety_stock_qty + 1 FROM t03_level_row r
+      WHERE (wp.warehouse_id, wp.part_id) = (r.warehouse_id, r.part_id)$$,
+    'SS301', 'STAGE_8_PLAN 14.2: changing the stock levels needs Inventory.Stock.EditLevels, in the database too');
+SELECT pg_temp.act_as('rasa.kazlauskiene');
+UPDATE inventory.warehouse_part wp SET safety_stock_qty = wp.safety_stock_qty + 1 FROM t03_level_row r
+ WHERE (wp.warehouse_id, wp.part_id) = (r.warehouse_id, r.part_id);
+SELECT pg_temp.ok(pg_temp.holds('Inventory.Stock.EditLevels')
+                  AND (SELECT wp.levels_set_by = util.current_app_user() AND wp.levels_set_at = now()
+                       FROM inventory.warehouse_part wp JOIN t03_level_row r USING (warehouse_id, part_id)),
+                  'STAGE_8_PLAN 14.2: a planner''s level change marks the levels with the session''s account and time');
+UPDATE inventory.warehouse_part wp SET levels_set_by = '00000000-0000-4000-8000-000000000013' FROM t03_level_row r
+ WHERE (wp.warehouse_id, wp.part_id) = (r.warehouse_id, r.part_id);
+SELECT pg_temp.ok((SELECT wp.levels_set_by = util.current_app_user()
+                   FROM inventory.warehouse_part wp JOIN t03_level_row r USING (warehouse_id, part_id)),
+                  'STAGE_8_PLAN 14.2: the mark cannot name another account (the database stamps the session''s)');
+SELECT pg_temp.act_as('jonas.balciunas');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Stock.EditLevels')
+    AND (SELECT wp.levels_set_by IS NOT NULL FROM inventory.warehouse_part wp JOIN t03_level_row r USING (warehouse_id, part_id)),
+    $$UPDATE inventory.warehouse_part wp SET levels_set_by = NULL, levels_set_at = NULL FROM t03_level_row r
+      WHERE (wp.warehouse_id, wp.part_id) = (r.warehouse_id, r.part_id)$$,
+    'SS301', 'STAGE_8_PLAN 14.2: "Revert to computed" needs Inventory.Stock.EditLevels, in the database too');
+SELECT pg_temp.act_as('rasa.kazlauskiene');
+CREATE TEMP TABLE t03_level_before ON COMMIT DROP AS
+    SELECT wp.safety_stock_qty, wp.max_stock_qty FROM inventory.warehouse_part wp JOIN t03_level_row r USING (warehouse_id, part_id);
+UPDATE inventory.warehouse_part wp SET levels_set_by = NULL, levels_set_at = NULL FROM t03_level_row r
+ WHERE (wp.warehouse_id, wp.part_id) = (r.warehouse_id, r.part_id);
+SELECT pg_temp.ok((SELECT wp.levels_set_by IS NULL AND wp.levels_set_at IS NULL AND wp.safety_stock_qty = b.safety_stock_qty
+                          AND wp.max_stock_qty IS NOT DISTINCT FROM b.max_stock_qty
+                   FROM inventory.warehouse_part wp JOIN t03_level_row r USING (warehouse_id, part_id) CROSS JOIN t03_level_before b),
+                  'STAGE_8_PLAN 14.2: "Revert to computed" clears the mark and keeps the stored levels');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

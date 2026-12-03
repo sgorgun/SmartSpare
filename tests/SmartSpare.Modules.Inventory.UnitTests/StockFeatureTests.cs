@@ -116,9 +116,21 @@ public sealed class StockFeatureTests
     public async Task Changing_levels_without_the_version_read_is_refused_before_the_database()
     {
         await using var db = OfflineContext();
-        var handler = new ChangeStockLevelsCommandHandler(db, new EfUnitOfWork<InventoryDbContext>(db));
+        var handler = new ChangeStockLevelsCommandHandler(
+            db, new EfUnitOfWork<InventoryDbContext>(db), new FixedUser(Guid.NewGuid(), []), TimeProvider.System);
 
         var result = await handler.Handle(new ChangeStockLevelsCommand(3, 1042, 5, null, Version: null), TestContext.Current.CancellationToken);
+
+        result.Error.ShouldBe(StockErrors.VersionRequired);
+    }
+
+    [Fact]
+    public async Task Reverting_levels_without_the_version_read_is_refused_before_the_database()
+    {
+        await using var db = OfflineContext();
+        var handler = new RevertStockLevelsCommandHandler(db, new EfUnitOfWork<InventoryDbContext>(db));
+
+        var result = await handler.Handle(new RevertStockLevelsCommand(3, 1042, Version: null), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(StockErrors.VersionRequired);
     }

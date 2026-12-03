@@ -171,6 +171,16 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
         return SendAsync<StockRow>(message, cancellationToken);
     }
 
+    /// <summary>"Revert to computed": clears the planner's mark against <paramref name="version"/>, the version the user saw (If-Match).</summary>
+    public virtual Task<ApiResult<StockRow>> RevertStockLevelsAsync(
+        short warehouseId, long partId, string version, CancellationToken cancellationToken = default)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Post, string.Create(CultureInfo.InvariantCulture, $"api/v1/inventory/stock/{warehouseId}/{partId}/levels/revert"));
+        message.Headers.TryAddWithoutValidation("If-Match", $"\"{version}\"");
+        return SendAsync<StockRow>(message, cancellationToken);
+    }
+
     /// <summary>Active adjustment reasons for the adjustment form; the detail of each entry is its direction (IN, OUT, BOTH).</summary>
     public virtual Task<ApiResult<List<CatalogLookupItem>>> LookupAdjustmentReasonsAsync(CancellationToken cancellationToken = default) =>
         SendAsync<List<CatalogLookupItem>>(

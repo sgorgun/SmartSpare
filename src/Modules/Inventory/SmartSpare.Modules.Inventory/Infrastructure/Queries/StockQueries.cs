@@ -5,6 +5,7 @@ using NpgsqlTypes;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.Infrastructure.Http;
+using SmartSpare.Infrastructure.MasterData;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Modules.Inventory.Domain;
@@ -196,7 +197,7 @@ internal sealed class StockOverviewQueryHandler(InventoryDbContext db) : IQueryH
     }
 }
 
-internal sealed class GetStockPositionQueryHandler(InventoryDbContext db) : IQueryHandler<GetStockPositionQuery, StockPositionDetails>
+internal sealed class GetStockPositionQueryHandler(InventoryDbContext db, EmployeeCopy employees) : IQueryHandler<GetStockPositionQuery, StockPositionDetails>
 {
     public const int RecentMovements = 20;
 
@@ -211,7 +212,7 @@ internal sealed class GetStockPositionQueryHandler(InventoryDbContext db) : IQue
 
         var policy = await db.Set<WarehousePart>().AsNoTracking()
             .Where(p => p.WarehouseId == query.WarehouseId && p.PartId == query.PartId)
-            .Select(p => new { p.BinLocation, Version = EF.Property<uint>(p, "xmin") })
+            .Select(p => new { p.BinLocation, Version = EF.Property<uint>(p, "xmin"), p.LevelsSetBy, p.LevelsSetAt })
             .SingleAsync(cancellationToken).ConfigureAwait(false);
 
         var reservations = await db.Database.SqlQueryRaw<ReservationSummary>(
@@ -238,8 +239,16 @@ internal sealed class GetStockPositionQueryHandler(InventoryDbContext db) : IQue
             .Select(p => new ChosenReference("part", p.Code, p.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false);
         var adjustable = ActiveReferences.Require([warehouse, part]);
 
+        // STAGE_8_PLAN 14.2: who set the levels, as the colleague is named in record history ("Rasa K.").
+        string? setBy = null;
+        if (policy.LevelsSetBy is { } account)
+        {
+            setBy = (await employees.FullNamesAsync([account], cancellationToken).ConfigureAwait(false))
+                .TryGetValue(account, out var name) ? RecordHistory.ShortName(name) : "Unknown employee";
+        }
+
         return new StockPositionDetails(stock, policy.BinLocation, Versions.Format(policy.Version), reservations, movements,
-            adjustable.IsFailure ? adjustable.Error.Description : null);
+            adjustable.IsFailure ? adjustable.Error.Description : null, policy.LevelsSetAt is not null, setBy, policy.LevelsSetAt);
     }
 }
 

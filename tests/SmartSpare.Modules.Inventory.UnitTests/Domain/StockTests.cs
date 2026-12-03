@@ -78,6 +78,31 @@ public sealed class StockTests
     }
 
     [Fact]
+    public void A_planners_save_marks_the_levels_and_revert_to_computed_clears_the_mark_but_keeps_them()
+    {
+        var planner = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
+        var policy = WarehousePart.Create(1, 101, 5, 20).Value;
+        policy.IsSetByPlanner.ShouldBeFalse("a new position uses the computed safety stock");
+
+        policy.ChangeStockLevels(10, 9, planner, at).Error.ShouldBe(InventoryErrors.InvalidStockLevels);
+        policy.IsSetByPlanner.ShouldBeFalse("a refused save marks nothing");
+
+        policy.ChangeStockLevels(5, 20, planner, at).IsSuccess.ShouldBeTrue();
+        policy.IsSetByPlanner.ShouldBeTrue("a save marks the levels even when the values stay the same");
+        policy.LevelsSetBy.ShouldBe(planner);
+        policy.LevelsSetAt.ShouldBe(at);
+
+        policy.RevertToComputed();
+        policy.IsSetByPlanner.ShouldBeFalse();
+        policy.LevelsSetAt.ShouldBeNull();
+        policy.SafetyStockQty.ShouldBe(5, "the stored levels stay until the next save");
+        policy.MaxStockQty.ShouldBe(20);
+        policy.RevertToComputed();
+        policy.IsSetByPlanner.ShouldBeFalse("reverting computed levels changes nothing");
+    }
+
+    [Fact]
     public void Zero_safety_stock_is_allowed() =>
         WarehousePart.Create(1, 101, 0, 0).IsSuccess.ShouldBeTrue();
 

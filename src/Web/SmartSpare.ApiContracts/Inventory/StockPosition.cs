@@ -11,7 +11,10 @@ public sealed record StockPositionDetails(
     [property: Description("Concurrency version of the stocking policy; send it as If-Match when changing the levels.")] string Version,
     [property: Description("Open (soft or firm) reservations, oldest first.")] IReadOnlyList<ReservationSummary> Reservations,
     [property: Description("The latest 20 ledger movements, newest first.")] IReadOnlyList<MovementRow> RecentMovements,
-    [property: Description("Why the position cannot be adjusted, or null: the hub or the part is archived (PR 7n2a; a stock adjustment would be refused with 422 SS500).")] string? AdjustBlockedBy = null);
+    [property: Description("Why the position cannot be adjusted, or null: the hub or the part is archived (PR 7n2a; a stock adjustment would be refused with 422 SS500).")] string? AdjustBlockedBy = null,
+    [property: Description("Whether a planner set the levels: forecasting then uses this safety stock instead of its computed one, until \"Revert to computed\" (PR 8g1a1).")] bool LevelsSetByPlanner = false,
+    [property: Description("The colleague who set the levels, e.g. Rasa K.; null when the computed safety stock applies.")] string? LevelsSetBy = null,
+    [property: Description("When the planner set the levels; null when the computed safety stock applies.")] DateTimeOffset? LevelsSetAt = null);
 
 /// <summary>An open stock hold.</summary>
 [Description("An open stock hold.")]
