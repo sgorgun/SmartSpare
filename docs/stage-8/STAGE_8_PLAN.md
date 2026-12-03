@@ -881,6 +881,7 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
    a copy, the template never connected to, the leak guard on each copy; stable over three CI runs before merging), then (B)
    the database steps in their own job (the ruleset change shown first). Coverage inside the test jobs, build once and the two
    uncached .NET setups are #375 (stage 11).
+
 ### 15.21 The thesis framing and a frozen evaluation dataset (product owner, 4 December 2026)
 
 1. **Framing:** "a hybrid forecasting system: per-series automatic choice among statistical methods, the ML model and their
