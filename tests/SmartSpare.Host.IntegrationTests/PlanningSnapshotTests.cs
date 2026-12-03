@@ -39,7 +39,9 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
             """
             INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
             SELECT id, code, name, is_central_hub, is_archived, now() FROM inventory.warehouse
-            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived
+            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
+            UPDATE forecast.warehouse_copy c SET is_archived = true
+            WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
             """);
         await database.ExecuteAsync(
             """
@@ -48,7 +50,11 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
             """,
             ("planner", Guid.NewGuid()), ("oil", oil));
 
-        (await JobRunner.RunAsync(_host.Services, "forecasting.planning-snapshot", Ct)).ShouldBe(JobRunner.Succeeded);
+        // Inventory answers within seconds; never wait the snapshot's full 10 minutes in a test.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromMinutes(2));
+        var exit = await JobRunner.RunAsync(_host.Services, "forecasting.planning-snapshot", limit.Token);
+        exit.ShouldBe(JobRunner.Succeeded, await StateAsync());
 
         var snapshot = await database.ScalarAsync<long>("SELECT max(id) FROM forecast.planning_snapshot WHERE NOT is_backtest");
         (await database.ScalarAsync<string>("SELECT status FROM forecast.planning_snapshot WHERE id = @s", ("s", snapshot))).ShouldBe("complete");
@@ -71,4 +77,18 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
                 ("s", snapshot), ("oil", oil)))
             .ShouldBeTrue("the snapshot keeps the position and the planner's mark as of the request");
     }
+
+    /// <summary>Where the last snapshot and its messages stand, for the message of a failed run.</summary>
+    private Task<string> StateAsync() =>
+        database.ScalarAsync<string>(
+            """
+            SELECT format('snapshot %s %s, expected %s, answered %s; request outbox: %s; answers outbox: %s',
+                   s.id, s.status, s.expected_hubs,
+                   (SELECT array_agg(a.warehouse_id ORDER BY a.warehouse_id) FROM forecast.snapshot_answer a WHERE a.snapshot_id = s.id),
+                   (SELECT string_agg(format('processed %s, attempts %s, error %s', o.processed_at, o.attempts, o.error), '; ')
+                    FROM forecast.outbox_message o WHERE o.type LIKE '%PlanningSnapshotRequested%'),
+                   (SELECT string_agg(format('processed %s, attempts %s, error %s', o.processed_at, o.attempts, o.error), '; ')
+                    FROM inventory.outbox_message o WHERE o.type LIKE '%StockPositionsCaptured%'))
+            FROM forecast.planning_snapshot s ORDER BY s.id DESC LIMIT 1
+            """);
 }
