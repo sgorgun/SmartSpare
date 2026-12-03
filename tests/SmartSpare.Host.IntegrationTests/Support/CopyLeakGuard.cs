@@ -98,8 +98,9 @@ internal static class CopyLeakGuard
     }
 
     /// <summary>
-    /// A test's cleanup: removes every copy of the given source ids (warehouse_id, part_id, brand_id or employee_id) whose source
-    /// record is gone, from every copy in the catalogue, so no cleanup has to list the copies (and miss one, as in F6).
+    /// A test's cleanup, after its host has stopped: removes every undelivered event of any module that names one of the given
+    /// ids (a later test's host would deliver it and recreate a copy), then every copy of those ids whose source record is gone,
+    /// from every copy in the catalogue, so no cleanup has to list the copies (and miss one, as in F6).
     /// </summary>
     public static async Task RemoveCopiesAsync(string connectionString, string column, IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
     {
@@ -117,6 +118,19 @@ internal static class CopyLeakGuard
                 {
                     copies.Add(reader.GetString(0));
                 }
+            }
+        }
+
+        var key = source.Id;
+        foreach (var schema in await OutboxSchemasAsync(connection, cancellationToken))
+        {
+            foreach (var id in ids)
+            {
+                await using var events = new NpgsqlCommand(
+                    $"DELETE FROM {schema}.outbox_message WHERE processed_at IS NULL AND payload::text ~ @pattern", connection);
+                // "partId": 902940057 followed by , } or ] (jsonb prints a space after the colon).
+                events.Parameters.AddWithValue("pattern", string.Create(CultureInfo.InvariantCulture, $@"""{key}"":\s*{id}[,}}\]]"));
+                await events.ExecuteNonQueryAsync(cancellationToken);
             }
         }
 
