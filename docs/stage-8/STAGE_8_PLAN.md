@@ -542,7 +542,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8g1a2** | Planning snapshot, stock side: `PlanningSnapshotRequested`, Inventory `StockPositionsCaptured` with the levels and the marker; run input tables | M (0.5) | 8g1a1 | all-hubs-answered and timeout tests |
 | **8g1b1** | Maintenance projection: Fleet `MaintenanceDemandCaptured` with `ProjectOccurrences` and the attach rate per brand × machine type with its fallback (14.3), as of the snapshot's moment; Forecasting's maintenance input and a run's snapshot waiting for both sources | M (0.5) | 8g1a2 | occurrence tests on the worked example, several crossings, first occurrence equal to the due calculation; `AttachRate` tests (thin group, fallback, cap) |
 | **8g1b2** | Backtest snapshots at the rolling origins; `forecast.maintenance_backtest` with and without the rate | M (0.5) | 8g1b1, 8e | both backtest figures stored |
-| **8g1b3** | Installed base as a feature group from the snapshots (15.15 item 3), grouped permutation importance (15.18), the final validation table; the final configuration's models pinned | S (0.25) | 8g1b2 | ablation and grouped importance in the CI summary |
+| **8g1b3** | Grouped permutation importance (15.18), the final validation table, the final configuration fixed and its models pinned; the copy-leak guard (12.1 F6, 15.19); the installed base recorded, not built (15.19) | S (0.25) | 8g1b2 | grouped importance in the CI summary next to the per-feature table and the ablation; the guard fails on a leaked copy row |
 | **8g2** | Forecast run: job, `POST /runs` (DB twin), `demand_forecast` with base, maintenance and interval, `series_plan`, `planning_policy`, phase timings and metric; NFR02 at 2,000 in CI | L | 8f1, 8g1b1 | timing ≤ 15 s asserted in CI and the figure reported |
 | **8h** | Recommendation engine and explanation: transfers (≤ 24 h, cheapest, donor surplus), purchases (MOQ/pack, no-supplier flag), local `v_recommendation_explained`, `GET …/explanation`; `fn_stock_position` removed | L | 8g2 | UC01 and edge cases unit-tested; every proposal satisfies the NFR08 CHECK |
 | **8i** | Decisions as events (#14): decide endpoints with brand scope and DB twin; `TransferRequested` and the three transfer events written by Inventory; `PurchaseRequested` → `PurchaseRequestAnswered` in Procurement; consumers in Forecasting; `decide_recommendation` removed; topology round trip | L+ (1.25) | 8h | #14's acceptance list ticked; brand-scope T03 set; compensation test |
@@ -831,3 +831,20 @@ features hide each other when shuffled one at a time. It is built in 8g1b with t
 `FeatureImportance` routine (a group is a list of features shuffled with one permutation). Then 8g1b; after it the final
 validation table is reported and the model versions of the final configuration are pinned, and the owner decides the thesis
 framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g1a2's request.
+
+
+### 15.19 After 8g1b2 (product owner, 3 December 2026)
+
+1. **The installed base is recorded, not built.** The demo fleet's plan kits use about 30 of the 2,000 SKUs (about 1.5 % of
+   the series), planned kits are already outside the base series (Q3) and enter additively through the projection, which is
+   backtested on its own (8g1b2), and measuring the feature would need Fleet's snapshots inside the CI backtest job. ML_REPORT.md
+   says so, and a `future` issue holds it. 8g1b3 keeps grouped importance (calendar, category, peer demand), the final
+   validation table and the pinned models.
+2. **Copy-leak guard** (12.1 F6): order-dependent leaks are a class. After every test of the shared host database, a check
+   fails, naming the table, when any module's copy holds a warehouse, part, brand or employee whose source record is gone, or an
+   outbox still holds an undelivered catalogue event for one. The copies are found in the catalogue, so a new copy is guarded
+   too. Built in 8g1b3.
+3. **The hyperparameter search does not gate every PR.** The CI job runs when the forecasting code or data change (the
+   Forecasting module and its SQL, T001, the backtest script, the search's own tests, the CI workflow, the package versions),
+   weekly (Monday 02:30 UTC) and on demand; otherwise it is skipped, which counts as passed. A small PR before 8g1b3.
+4. **No background CI watchers** (standing rule): CI status is read with one foreground call when needed.
