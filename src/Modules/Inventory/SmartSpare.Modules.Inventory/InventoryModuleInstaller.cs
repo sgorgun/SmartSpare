@@ -44,6 +44,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         services.AddScoped<Features.PartAnalogues.PartAnalogueCsv>();
         services.AddScoped<Features.WarehouseRoutes.WarehouseRouteCsv>();
         services.AddScoped<Infrastructure.Queries.EmployeeCopy>();
+        services.AddScoped<Infrastructure.Queries.StockSnapshotReader>();
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames>(sp => sp.GetRequiredService<Infrastructure.Queries.EmployeeCopy>());
         services.AddImportRateLimit();
         services.AddCatalogCsvRateLimit();

@@ -31,6 +31,8 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Infrastructure.Persistence.ModelVersionStore>();
         services.AddJob<Features.Models.TrainModelsJob>();
         services.AddJob<Features.Models.TuneModelsJob>();
+        services.AddScoped<Infrastructure.Persistence.PlanningSnapshotStore>();
+        services.AddJob<Features.Planning.PlanningSnapshotJob>();
         ForecastingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), ForecastingDbContext.HistorySchema);
     }
 

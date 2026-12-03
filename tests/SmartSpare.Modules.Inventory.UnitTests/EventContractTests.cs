@@ -1,7 +1,9 @@
 using System.Text.Json;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Modules.Inventory.Contracts;
+using SmartSpare.Modules.Forecasting.Contracts;
 using SmartSpare.Modules.Inventory.Features.Demand;
+using SmartSpare.Modules.Inventory.Features.Planning;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
 
 namespace SmartSpare.Modules.Inventory;
@@ -17,7 +19,7 @@ public sealed class EventContractTests
     private static readonly Guid Planner = Guid.Parse("6f1c2a9e-3b7d-4c11-9a52-0d8e4b7f3a21");
 
     public static TheoryData<string> EventTypes =>
-        [nameof(TransferApproved), nameof(TransferCancelled), nameof(TransferRejected), nameof(PartCatalogChanged), nameof(ServiceKitReserved), nameof(ServiceKitReservationExpired), nameof(DemandWeekChanged), nameof(PartDemandKeysChanged)];
+        [nameof(TransferApproved), nameof(TransferCancelled), nameof(TransferRejected), nameof(PartCatalogChanged), nameof(ServiceKitReserved), nameof(ServiceKitReservationExpired), nameof(DemandWeekChanged), nameof(PartDemandKeysChanged), nameof(StockPositionsCaptured)];
 
     [Fact]
     public void TransferApproved_round_trips_through_the_outbox_with_a_stable_shape()
@@ -178,6 +180,46 @@ public sealed class EventContractTests
 
         IntegrationEventSerializer.Deserialize(message.Type, message.Payload).ShouldBeOfType<PartCatalogChanged>().Parts[0].CategoryCode.ShouldBe("OIL_FILTER");
         IntegrationEventSerializer.Deserialize(message.Type, older).ShouldBeOfType<PartCatalogChanged>().Parts[0].CategoryCode.ShouldBeNull();
+    }
+
+    [Fact]
+    public void StockPositionsCaptured_round_trips_with_the_levels_and_the_planners_mark()
+    {
+        var sent = new StockPositionsCaptured(41, 3, At,
+            [new StockPositionLine(1042, 11, 4, 6, 30, true, "Rasa K.", At), new StockPositionLine(1043, 0, 0, 2, null, false, null, null)])
+        { OccurredAt = At };
+
+        var (received, json) = RoundTrip(sent);
+
+        var captured = received.ShouldBeOfType<StockPositionsCaptured>();
+        (captured with { Lines = sent.Lines }).ShouldBe(sent);
+        captured.Lines.ShouldBe(sent.Lines);
+        PropertyNames(json).ShouldBe(["id", "occurredAt", "snapshotId", "warehouseId", "capturedAt", "lines"], ignoreOrder: true);
+        PropertyNames(json.GetProperty("lines")[0]).ShouldBe(
+            ["partId", "available", "inTransit", "safetyStock", "maxStock", "levelsSetByPlanner", "levelsSetBy", "levelsSetAt"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void A_snapshot_is_answered_once_per_active_hub_with_the_planner_named_and_a_backtest_is_not_answered()
+    {
+        var request = new PlanningSnapshotRequested(41, At, 12, IsBacktest: false);
+        var rows = new[]
+        {
+            new StockSnapshotRow(3, 1043, 0, 0, 2, null, null, null, null),
+            new StockSnapshotRow(3, 1042, 11, 4, 6, 30, Planner, At, "Rasa Kazlauskienė"),
+            new StockSnapshotRow(5, 1042, 2, 0, 1, null, Planner, At, null),
+        };
+
+        var answers = StockSnapshotAnswer.Events(request, [5, 3, 7], rows, At);
+
+        answers.Select(a => a.WarehouseId).ShouldBe([(short)3, (short)5, (short)7], "every active hub answers, in hub order");
+        answers.ShouldAllBe(a => a.SnapshotId == 41 && a.CapturedAt == At);
+        answers[0].Lines.Select(l => l.PartId).ShouldBe([1042L, 1043L]);
+        answers[0].Lines[0].ShouldBe(new StockPositionLine(1042, 11, 4, 6, 30, true, "Rasa K.", At));
+        answers[0].Lines[1].ShouldBe(new StockPositionLine(1043, 0, 0, 2, null, false, null, null), "computed levels carry no planner");
+        answers[1].Lines.ShouldHaveSingleItem().LevelsSetBy.ShouldBe(StockSnapshotAnswer.UnknownEmployee);
+        answers[2].Lines.ShouldBeEmpty("a hub without stocked parts still answers, so the snapshot can complete");
+        StockSnapshotAnswer.Events(request with { IsBacktest = true }, [3], rows, At).ShouldBeEmpty("a backtest asks Fleet only");
     }
 
     [Theory]

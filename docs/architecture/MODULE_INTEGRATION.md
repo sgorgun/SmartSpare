@@ -28,6 +28,8 @@ flowchart LR
     FL -- "ServiceOrderDrafted · LinesChanged · Completed · Cancelled<br/>ServiceKitReleaseRequested · HubReferencesChanged" --> INV
     PR -- "PurchaseOrderReleased · ReturnedToDraft · Cancelled<br/>GoodsReceiptPosted" --> INV
     PR -- "PrimarySupplierChanged · LeadTimeDefaultChanged" --> FC
+    INV -- "DemandWeekChanged · PartDemandKeysChanged<br/>Part/WarehouseCatalogChanged · StockPositionsCaptured" --> FC
+    FC -- "PlanningSnapshotRequested" --> INV
     INV -. "TransferApproved · Rejected · Cancelled (stage 8)" .-> FC
     FC -. "TransferRequested · PurchaseRequested (stage 8)" .-> INV
     FC -. "PurchaseRequested (stage 8)" .-> PR
