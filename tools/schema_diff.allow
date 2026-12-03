@@ -1074,3 +1074,9 @@
 +\bforecast\.(planning_snapshot(_id_seq)?|snapshot_answer|snapshot_stock_input|apply_stock_positions)\b
 +'Stock position arrays differ in length'
 +^IF NOT FOUND THEN RETURN false;$
+
+# PR 8g1b1 (STAGE_8_PLAN 2.3): Fleet's maintenance answer per snapshot, hub, part and week, written only by
+# forecast.apply_maintenance_demand (Forecasting migration SnapshotMaintenance, db/sql/forecasting/0016).
++\bforecast\.(snapshot_maintenance_input|apply_maintenance_demand)\b
++'Maintenance demand arrays differ in length'
++^v_lines integer := coalesce\(cardinality\(p_parts\), 0\);$

@@ -17,6 +17,7 @@ on:
       - 'src/BuildingBlocks/SmartSpare.SharedKernel/**'
       - 'src/Modules/Fleet/SmartSpare.Modules.Fleet.Contracts/**'
       - 'src/Modules/Fleet/SmartSpare.Modules.Fleet/**'
+      - 'src/Modules/Forecasting/SmartSpare.Modules.Forecasting.Contracts/**'
       - 'src/Modules/Identity/SmartSpare.Modules.Identity.Contracts/**'
       - 'src/Modules/Inventory/SmartSpare.Modules.Inventory.Contracts/**'
       - 'src/Web/SmartSpare.ApiContracts/**'

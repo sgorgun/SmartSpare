@@ -108,3 +108,36 @@ public sealed record PlannedKitSharesStated(IReadOnlyList<PlannedKitShareLine> L
 {
     public const int MaxLines = 500;
 }
+
+/// <summary>The stored values of <see cref="MaintenanceDemandLine.Source"/>.</summary>
+public static class MaintenanceDemandSources
+{
+    /// <summary>Services the plans are projected to fall due, calibrated by the attach rate.</summary>
+    public const string Projected = "projected";
+
+    /// <summary>The unreserved kit of an open service order (rate 1).</summary>
+    public const string OpenOrder = "open_order";
+}
+
+/// <summary>
+/// One part's maintenance demand in a hub and ISO week (STAGE_8_PLAN 2.3, 14.3): <see cref="Quantity"/> calibrated by the attach
+/// rate, <see cref="UncalibratedQuantity"/> the plans' kits as projected, <see cref="AttachRate"/> their ratio. The machines
+/// behind it are counted and named by their model ids only, never by customer.
+/// </summary>
+public sealed record MaintenanceDemandLine(
+    long PartId,
+    DateOnly WeekStart,
+    decimal Quantity,
+    decimal UncalibratedQuantity,
+    decimal AttachRate,
+    string Source,
+    int MachineCount,
+    IReadOnlyList<int> MachineModelIds);
+
+/// <summary>
+/// Fleet's answer to <c>PlanningSnapshotRequested</c> for one hub (PR 8g1b1): the maintenance demand of the machines based there
+/// over the snapshot's horizon, as of <see cref="AsOf"/> (readings, orders and attach rates from before it only, so a backtest
+/// snapshot of a past origin sees what was known then). Full state for the hub; no lines = nothing due.
+/// </summary>
+public sealed record MaintenanceDemandCaptured(
+    long SnapshotId, short WarehouseId, DateTimeOffset AsOf, DateTimeOffset CapturedAt, IReadOnlyList<MaintenanceDemandLine> Lines) : IntegrationEvent;

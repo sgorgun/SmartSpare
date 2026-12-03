@@ -808,6 +808,7 @@
         "dependencies": {
           "SmartSpare.Infrastructure": "[1.0.0, )",
           "SmartSpare.Modules.Fleet.Contracts": "[1.0.0, )",
+          "SmartSpare.Modules.Forecasting.Contracts": "[1.0.0, )",
           "SmartSpare.Modules.Identity.Contracts": "[1.0.0, )",
           "SmartSpare.Modules.Inventory.Contracts": "[1.0.0, )"
         }
@@ -824,6 +825,7 @@
           "Microsoft.ML": "[6.0.0, )",
           "Microsoft.ML.FastTree": "[6.0.0, )",
           "SmartSpare.Infrastructure": "[1.0.0, )",
+          "SmartSpare.Modules.Fleet.Contracts": "[1.0.0, )",
           "SmartSpare.Modules.Forecasting.Contracts": "[1.0.0, )",
           "SmartSpare.Modules.Inventory.Contracts": "[1.0.0, )",
           "SmartSpare.Modules.Procurement.Contracts": "[1.0.0, )"

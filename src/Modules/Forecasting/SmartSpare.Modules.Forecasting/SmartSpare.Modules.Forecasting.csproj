@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\Procurement\SmartSpare.Modules.Procurement.Contracts\SmartSpare.Modules.Procurement.Contracts.csproj" />
     <!-- Inventory's events for Forecasting's demand copy (ADR 0034 decision 1). -->
     <ProjectReference Include="..\..\Inventory\SmartSpare.Modules.Inventory.Contracts\SmartSpare.Modules.Inventory.Contracts.csproj" />
+    <!-- Stores Fleet's maintenance answer to the planning snapshot (STAGE_8_PLAN 2.3). -->
+    <ProjectReference Include="..\..\Fleet\SmartSpare.Modules.Fleet.Contracts\SmartSpare.Modules.Fleet.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

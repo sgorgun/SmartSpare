@@ -153,3 +153,57 @@ internal sealed class SnapshotStockInputConfiguration : IEntityTypeConfiguration
         builder.HasOne<PlanningSnapshot>().WithMany().HasForeignKey(x => x.SnapshotId).HasConstraintName("fk_snapshot_stock_input_snapshot").OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+/// <summary>
+/// One part's maintenance demand in a hub and week as Fleet reported it for a snapshot (STAGE_8_PLAN 2.3, PR 8g1b1): calibrated
+/// and uncalibrated, the attach rate, projected or open-order, and the machines behind it by count and model.
+/// </summary>
+internal sealed class SnapshotMaintenanceInput
+{
+    public long SnapshotId { get; set; }
+
+    public short WarehouseId { get; set; }
+
+    public long PartId { get; set; }
+
+    public DateOnly WeekStart { get; set; }
+
+    public string Source { get; set; } = null!;
+
+    public decimal Quantity { get; set; }
+
+    public decimal UncalibratedQty { get; set; }
+
+    public decimal AttachRate { get; set; }
+
+    public int MachineCount { get; set; }
+
+    public int[] MachineModelIds { get; set; } = [];
+}
+
+/// <summary><c>forecast.snapshot_maintenance_input</c>, written only by <c>forecast.apply_maintenance_demand</c>.</summary>
+internal sealed class SnapshotMaintenanceInputConfiguration : IEntityTypeConfiguration<SnapshotMaintenanceInput>
+{
+    public void Configure(EntityTypeBuilder<SnapshotMaintenanceInput> builder)
+    {
+        builder.ToTable("snapshot_maintenance_input", "forecast", t =>
+        {
+            t.HasComment("Maintenance demand per hub, part and ISO week as Fleet projected it for a planning snapshot (MaintenanceDemandCaptured, STAGE_8_PLAN 2.3): the additive maintenance part of the forecast. Written only by forecast.apply_maintenance_demand.");
+            t.HasCheckConstraint("ck_snapshot_maintenance_input_source", "source IN ('projected', 'open_order')");
+            t.HasCheckConstraint("ck_snapshot_maintenance_input_rate", "attach_rate >= 0 AND attach_rate <= 1");
+            t.HasCheckConstraint("ck_snapshot_maintenance_input_week_monday", "EXTRACT(isodow FROM week_start) = 1");
+        });
+        builder.HasKey(x => new { x.SnapshotId, x.WarehouseId, x.PartId, x.WeekStart, x.Source }).HasName("pk_snapshot_maintenance_input");
+        builder.Property(x => x.SnapshotId).HasColumnName("snapshot_id").HasColumnOrder(0).HasColumnType("bigint").HasComment("Reference to forecast.planning_snapshot.");
+        builder.Property(x => x.WarehouseId).HasColumnName("warehouse_id").HasColumnOrder(1).HasColumnType("smallint").HasComment("Home hub of the machines; no cross-module FK.");
+        builder.Property(x => x.PartId).HasColumnName("part_id").HasColumnOrder(2).HasColumnType("bigint").HasComment("Kit part; no cross-module FK.");
+        builder.Property(x => x.WeekStart).HasColumnName("week_start").HasColumnOrder(3).HasColumnType("date").HasComment("Monday of the ISO week the services fall due in.");
+        builder.Property(x => x.Source).HasColumnName("source").HasColumnOrder(4).HasColumnType("character varying(12)").HasComment("projected (plans, calibrated) or open_order (unheld kit of an open order, rate 1).");
+        builder.Property(x => x.Quantity).HasColumnName("quantity").HasColumnOrder(5).HasColumnType("numeric(12,3)").HasComment("Calibrated quantity: kit x due services x attach rate.");
+        builder.Property(x => x.UncalibratedQty).HasColumnName("uncalibrated_qty").HasColumnOrder(6).HasColumnType("numeric(12,3)").HasComment("Kit x due services, before the attach rate.");
+        builder.Property(x => x.AttachRate).HasColumnName("attach_rate").HasColumnOrder(7).HasColumnType("numeric(5,4)").HasComment("Quantity / uncalibrated quantity (14.3).");
+        builder.Property(x => x.MachineCount).HasColumnName("machine_count").HasColumnOrder(8).HasColumnType("integer").HasComment("Machines behind the line (the installed base).");
+        builder.Property(x => x.MachineModelIds).HasColumnName("machine_model_ids").HasColumnOrder(9).HasColumnType("integer[]").HasComment("Fleet machine model ids behind the line; never customers.");
+        builder.HasOne<PlanningSnapshot>().WithMany().HasForeignKey(x => x.SnapshotId).HasConstraintName("fk_snapshot_maintenance_input_snapshot").OnDelete(DeleteBehavior.Cascade);
+    }
+}

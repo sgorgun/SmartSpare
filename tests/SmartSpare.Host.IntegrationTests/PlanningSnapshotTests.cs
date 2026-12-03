@@ -42,6 +42,11 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
             ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
             UPDATE forecast.warehouse_copy c SET is_archived = true
             WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
+            INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
+            SELECT id, code, name, is_central_hub, is_archived, now() FROM inventory.warehouse
+            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
+            UPDATE fleet.warehouse_snapshot c SET is_archived = true
+            WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
             """);
         await database.ExecuteAsync(
             """
@@ -70,11 +75,13 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
                 """
                 SELECT (SELECT count(*) FROM forecast.snapshot_answer WHERE snapshot_id = @s AND source = 'stock')
                        = (SELECT cardinality(expected_hubs) FROM forecast.planning_snapshot WHERE id = @s)
+                   AND (SELECT count(*) FROM forecast.snapshot_answer WHERE snapshot_id = @s AND source = 'maintenance')
+                       = (SELECT cardinality(expected_hubs) FROM forecast.planning_snapshot WHERE id = @s)
                    AND cardinality((SELECT expected_hubs FROM forecast.planning_snapshot WHERE id = @s))
                        = (SELECT count(*) FROM inventory.warehouse WHERE NOT is_archived)
                 """,
                 ("s", snapshot)))
-            .ShouldBeTrue("every active hub answered once");
+            .ShouldBeTrue("every active hub answered once, from Inventory and from Fleet");
         (await database.ScalarAsync<bool>(
                 """
                 SELECT i.available_qty = 50 AND i.safety_stock_qty = 7 AND i.levels_set_by_planner AND i.levels_set_by = 'Unknown employee'
@@ -90,13 +97,15 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
     private Task<string> StateAsync() =>
         database.ScalarAsync<string>(
             """
-            SELECT format('snapshot %s %s, expected %s, answered %s; request outbox: %s; answers outbox: %s',
+            SELECT format('snapshot %s %s, expected %s, answered %s; request outbox: %s; stock answers: %s; maintenance answers: %s',
                    s.id, s.status, s.expected_hubs,
-                   (SELECT array_agg(a.warehouse_id ORDER BY a.warehouse_id) FROM forecast.snapshot_answer a WHERE a.snapshot_id = s.id),
+                   (SELECT array_agg(a.source || ' ' || a.warehouse_id ORDER BY a.source, a.warehouse_id) FROM forecast.snapshot_answer a WHERE a.snapshot_id = s.id),
                    (SELECT string_agg(format('processed %s, attempts %s, error %s', o.processed_at, o.attempts, o.error), '; ')
                     FROM forecast.outbox_message o WHERE o.type LIKE '%PlanningSnapshotRequested%'),
                    (SELECT string_agg(format('processed %s, attempts %s, error %s', o.processed_at, o.attempts, o.error), '; ')
-                    FROM inventory.outbox_message o WHERE o.type LIKE '%StockPositionsCaptured%'))
+                    FROM inventory.outbox_message o WHERE o.type LIKE '%StockPositionsCaptured%'),
+                   (SELECT string_agg(format('processed %s, attempts %s, error %s', o.processed_at, o.attempts, o.error), '; ')
+                    FROM fleet.outbox_message o WHERE o.type LIKE '%MaintenanceDemandCaptured%'))
             FROM forecast.planning_snapshot s ORDER BY s.id DESC LIMIT 1
             """);
 }

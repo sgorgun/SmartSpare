@@ -13,8 +13,8 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 /// </summary>
 internal sealed class PlanningSnapshotStore(ForecastingDbContext db, IUnitOfWork<ForecastingDbContext> unitOfWork, TimeProvider time)
 {
-    /// <summary>The sources a snapshot waits for; Fleet's maintenance answer joins in 8g1b.</summary>
-    public static readonly IReadOnlyList<SnapshotSource> RequiredSources = [SnapshotSource.Stock];
+    /// <summary>The sources a forecast run's snapshot waits for: Inventory's stock and Fleet's maintenance projection (8g1b1).</summary>
+    public static readonly IReadOnlyList<SnapshotSource> RequiredSources = [SnapshotSource.Stock, SnapshotSource.Maintenance];
 
     /// <summary>How often <see cref="WaitAsync"/> looks for new answers.</summary>
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
