@@ -1072,6 +1072,5 @@
 # PR 8g1a2 (STAGE_8_PLAN 2.2): the planning snapshot with its expected hubs, the answers per hub and source, and the stock
 # input written only by forecast.apply_stock_positions (Forecasting migration PlanningSnapshot, db/sql/forecasting/0015).
 +\bforecast\.(planning_snapshot(_id_seq)?|snapshot_answer|snapshot_stock_input|apply_stock_positions)\b
-+^v_count integer := coalesce\(cardinality\(p_parts\), 0\);$
 +'Stock position arrays differ in length'
 +^IF NOT FOUND THEN RETURN false;$
