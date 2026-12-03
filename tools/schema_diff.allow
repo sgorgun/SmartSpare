@@ -1079,4 +1079,3 @@
 # forecast.apply_maintenance_demand (Forecasting migration SnapshotMaintenance, db/sql/forecasting/0016).
 +\bforecast\.(snapshot_maintenance_input|apply_maintenance_demand)\b
 +'Maintenance demand arrays differ in length'
-+^v_lines integer := coalesce\(cardinality\(p_parts\), 0\);$
