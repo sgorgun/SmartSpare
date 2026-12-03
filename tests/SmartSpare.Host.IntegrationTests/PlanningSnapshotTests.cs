@@ -34,20 +34,8 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
     public async Task Every_active_hub_answers_and_the_snapshot_keeps_the_positions_and_the_planners_levels()
     {
         var (_, oil, _) = await _seed.MachineWithStockedKitAsync("S", oilOnHand: 50, filterOnHand: 5);
-        // Forecasting's warehouse copy as WarehouseCatalogChanged keeps it; a planner set the oil's levels at KLP.
-        await database.ExecuteAsync(
-            """
-            INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-            SELECT id, code, name, is_central_hub, is_archived, now() FROM inventory.warehouse
-            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
-            UPDATE forecast.warehouse_copy c SET is_archived = true
-            WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
-            INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-            SELECT id, code, name, is_central_hub, is_archived, now() FROM inventory.warehouse
-            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
-            UPDATE fleet.warehouse_snapshot c SET is_archived = true
-            WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
-            """);
+        await AlignWarehouseCopiesAsync();
+        // A planner set the oil's levels at KLP.
         await database.ExecuteAsync(
             """
             UPDATE inventory.warehouse_part SET safety_stock_qty = 7, levels_set_by = @planner, levels_set_at = now()
@@ -59,14 +47,7 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
         // the job's 2-second poll moves only when the test moves the clock.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         limit.CancelAfter(TimeSpan.FromMinutes(2));
-        var run = JobRunner.RunAsync(_host.Services, "forecasting.planning-snapshot", limit.Token);
-        while (!run.IsCompleted && !limit.IsCancellationRequested)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(250), Ct);
-            _host.Time.Advance(TimeSpan.FromSeconds(2));
-        }
-
-        var exit = await run;
+        var exit = await RunWithClockAsync("forecasting.planning-snapshot", limit.Token);
         exit.ShouldBe(JobRunner.Succeeded, await StateAsync());
 
         var snapshot = await database.ScalarAsync<long>("SELECT max(id) FROM forecast.planning_snapshot WHERE NOT is_backtest");
@@ -92,6 +73,62 @@ public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IA
                 ("s", snapshot), ("oil", oil)))
             .ShouldBeTrue("the snapshot keeps the position and the planner's mark as of the request");
     }
+
+    [Fact]
+    public async Task The_maintenance_backtest_stores_both_variants_for_every_origin_and_hub()
+    {
+        await _seed.MachineWithStockedKitAsync("B", oilOnHand: 50, filterOnHand: 5);
+        await AlignWarehouseCopiesAsync();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromMinutes(3));
+
+        var exit = await RunWithClockAsync("forecasting.maintenance-backtest", limit.Token);
+
+        exit.ShouldBe(JobRunner.Succeeded, await StateAsync());
+        var run = await database.ScalarAsync<int>("SELECT max(id) FROM forecast.maintenance_backtest_run WHERE finished_at IS NOT NULL");
+        (await database.ScalarAsync<bool>(
+                """
+                SELECT count(*) = 8 * 2 * count(DISTINCT warehouse_id)
+                   AND count(DISTINCT warehouse_id) >= (SELECT count(*) FROM inventory.warehouse WHERE NOT is_archived)
+                   AND count(DISTINCT origin_number) = 8 AND count(*) FILTER (WHERE origin_set = 'test') = count(*) / 4
+                   AND count(*) FILTER (WHERE variant = 'attach_rate') = count(*) FILTER (WHERE variant = 'uncalibrated')
+                FROM forecast.maintenance_backtest WHERE run_id = @r
+                """,
+                ("r", run)))
+            .ShouldBeTrue("8 origins (6 validation, 2 test) x every hub x both variants are stored, whatever the scores");
+        (await database.ScalarAsync<long>(
+                "SELECT count(DISTINCT snapshot_id) FROM forecast.maintenance_backtest WHERE run_id = @r", ("r", run)))
+            .ShouldBe(8, "one backtest snapshot per origin");
+    }
+
+    /// <summary>Runs a job while moving the host's fake clock, so the job's 2-second polls wake up.</summary>
+    private async Task<int> RunWithClockAsync(string job, CancellationToken cancellationToken)
+    {
+        var run = JobRunner.RunAsync(_host.Services, job, cancellationToken);
+        while (!run.IsCompleted && !cancellationToken.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), Ct);
+            _host.Time.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        return await run;
+    }
+
+    /// <summary>Forecasting's and Fleet's warehouse copies as WarehouseCatalogChanged keeps them: Inventory's active hubs.</summary>
+    private Task AlignWarehouseCopiesAsync() =>
+        database.ExecuteAsync(
+            """
+            INSERT INTO forecast.warehouse_copy (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
+            SELECT id, code, name, is_central_hub, is_archived, now() FROM inventory.warehouse
+            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
+            UPDATE forecast.warehouse_copy c SET is_archived = true
+            WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
+            INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
+            SELECT id, code, name, is_central_hub, is_archived, now() FROM inventory.warehouse
+            ON CONFLICT (warehouse_id) DO UPDATE SET is_archived = EXCLUDED.is_archived;
+            UPDATE fleet.warehouse_snapshot c SET is_archived = true
+            WHERE NOT EXISTS (SELECT 1 FROM inventory.warehouse w WHERE w.id = c.warehouse_id AND NOT w.is_archived);
+            """);
 
     /// <summary>Where the last snapshot and its messages stand, for the message of a failed run.</summary>
     private Task<string> StateAsync() =>

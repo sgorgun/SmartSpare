@@ -838,6 +838,134 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MaintenanceBacktestResult", b =>
+                {
+                    b.Property<int>("RunId")
+                        .HasColumnType("integer")
+                        .HasColumnName("run_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to forecast.maintenance_backtest_run.");
+
+                    b.Property<short>("OriginNumber")
+                        .HasColumnType("smallint")
+                        .HasColumnName("origin_number")
+                        .HasColumnOrder(1)
+                        .HasComment("Origin 1-8 of the weekly design; 1-6 validation, 7-8 test.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(4)
+                        .HasComment("Hub; no cross-module FK.");
+
+                    b.Property<string>("Variant")
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("variant")
+                        .HasColumnOrder(5)
+                        .HasComment("uncalibrated or attach_rate.");
+
+                    b.Property<decimal?>("Bias")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("bias")
+                        .HasColumnOrder(8)
+                        .HasComment("Mean scaled bias (positive over-forecasts).");
+
+                    b.Property<decimal?>("Mase")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("mase")
+                        .HasColumnOrder(7)
+                        .HasComment("Mean MASE over the scored series.");
+
+                    b.Property<string>("OriginSet")
+                        .IsRequired()
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("origin_set")
+                        .HasColumnOrder(3)
+                        .HasComment("validation or test.");
+
+                    b.Property<DateOnly>("OriginWeek")
+                        .HasColumnType("date")
+                        .HasColumnName("origin_week")
+                        .HasColumnOrder(2)
+                        .HasComment("Monday of the origin week: the snapshot's as-of and the first forecast week.");
+
+                    b.Property<decimal?>("Rmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("rmsse")
+                        .HasColumnOrder(6)
+                        .HasComment("Mean RMSSE over the scored series; NULL when none had a scale.");
+
+                    b.Property<int>("SeriesScored")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_scored")
+                        .HasColumnOrder(9)
+                        .HasComment("Parts scored (a planned kit before the origin gives the scale).");
+
+                    b.Property<long>("SnapshotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("snapshot_id")
+                        .HasColumnOrder(11)
+                        .HasComment("The backtest snapshot the projection came from.");
+
+                    b.Property<int>("WeeksScored")
+                        .HasColumnType("integer")
+                        .HasColumnName("weeks_scored")
+                        .HasColumnOrder(10)
+                        .HasComment("Planned-kit weeks scored: series x horizon.");
+
+                    b.HasKey("RunId", "OriginNumber", "WarehouseId", "Variant")
+                        .HasName("pk_maintenance_backtest");
+
+                    b.ToTable("maintenance_backtest", "forecast", t =>
+                        {
+                            t.HasComment("The maintenance projection made as of each rolling origin against the planned kits that followed, with and without the attach rate (STAGE_8_PLAN 2.3, 14.3): RMSSE, MASE and scaled bias per origin, hub and variant, for the thesis (8l).");
+
+                            t.HasCheckConstraint("ck_maintenance_backtest_origin_set", "origin_set IN ('validation', 'test')");
+
+                            t.HasCheckConstraint("ck_maintenance_backtest_scored", "series_scored >= 0 AND weeks_scored >= 0 AND (series_scored = 0) = (rmsse IS NULL)");
+
+                            t.HasCheckConstraint("ck_maintenance_backtest_variant", "variant IN ('uncalibrated', 'attach_rate')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MaintenanceBacktestRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Run id.");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at")
+                        .HasColumnOrder(3)
+                        .HasComment("When its results were stored; NULL while running or after a failure.");
+
+                    b.Property<DateOnly>("FirstWeek")
+                        .HasColumnType("date")
+                        .HasColumnName("first_week")
+                        .HasColumnOrder(1)
+                        .HasComment("First week of the 104-week window the origins index.");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at")
+                        .HasColumnOrder(2)
+                        .HasComment("When the run asked for its snapshots.");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_backtest_run");
+
+                    b.ToTable("maintenance_backtest_run", "forecast", t =>
+                        {
+                            t.HasComment("A run of the maintenance projection's backtest at the base's rolling origins (STAGE_8_PLAN 2.3, 14.3).");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelArtifact", b =>
                 {
                     b.Property<int>("ModelVersionId")
@@ -1920,6 +2048,23 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_learning_curve_search");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MaintenanceBacktestResult", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MaintenanceBacktestRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_backtest_run");
+
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PlanningSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_backtest_snapshot");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelArtifact", b =>

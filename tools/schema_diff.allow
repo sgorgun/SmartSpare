@@ -1079,3 +1079,7 @@
 # forecast.apply_maintenance_demand (Forecasting migration SnapshotMaintenance, db/sql/forecasting/0016).
 +\bforecast\.(snapshot_maintenance_input|apply_maintenance_demand)\b
 +'Maintenance demand arrays differ in length'
+
+# PR 8g1b2 (STAGE_8_PLAN 2.3, 14.3): the maintenance backtest runs and their results per origin, hub and variant
+# (Forecasting migration MaintenanceBacktest, db/sql/forecasting/0017).
++\bforecast\.maintenance_backtest(_run)?(_id_seq)?\b
