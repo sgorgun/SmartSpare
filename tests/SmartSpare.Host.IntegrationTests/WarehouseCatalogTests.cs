@@ -39,6 +39,7 @@ public sealed class WarehouseCatalogTests(IdentityDatabaseFixture database) : IA
 
     public async ValueTask DisposeAsync()
     {
+        var hubs = await database.ScalarAsync<short[]>("SELECT coalesce(array_agg(id), '{}') FROM inventory.warehouse WHERE code = @c", ("c", _code));
         await database.ExecuteAsync(
             """
             DELETE FROM inventory.fleet_hub_reference WHERE warehouse_id IN (SELECT id FROM inventory.warehouse WHERE code = @code);
@@ -51,6 +52,7 @@ public sealed class WarehouseCatalogTests(IdentityDatabaseFixture database) : IA
             DELETE FROM inventory.warehouse WHERE code = @code;
             """,
             ("code", _code));
+        await CopyLeakGuard.RemoveCopiesAsync(database.MigratorConnectionString, "warehouse_id", [.. hubs.Select(h => (long)h)], Ct);
         await _host.DisposeAsync();
     }
 

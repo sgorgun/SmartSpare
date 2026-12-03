@@ -97,6 +97,7 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
         // Stop the host first: its outbox dispatcher could still deliver a PurchaseOrderReleased, and Inventory would add an
         // expected receipt for a test part between the deletes below (STAGE_7_PLAN 12.1, found on #322's CI).
         await _host.DisposeAsync();
+        var lagging = await database.ScalarAsync<short[]>("SELECT coalesce(array_agg(id), '{}') FROM inventory.warehouse WHERE code = @c", ("c", LaggingHub));
         await database.ExecuteAsync(
             """
             -- Lines of released orders never change (trg_po_line_validate); the test's own rows go with it off for this transaction.
@@ -126,6 +127,10 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             DELETE FROM inventory.warehouse WHERE code = @lag;
             """,
             ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered), ("lag", LaggingHub));
+
+        // Every module's copy of the deleted parts and hub (Fleet's and Forecasting's too), found in the catalogue (12.1 F6).
+        await CopyLeakGuard.RemoveCopiesAsync(database.MigratorConnectionString, "part_id", [_oil, _filter], Ct);
+        await CopyLeakGuard.RemoveCopiesAsync(database.MigratorConnectionString, "warehouse_id", [.. lagging.Select(h => (long)h)], Ct);
     }
 
     [Fact]
