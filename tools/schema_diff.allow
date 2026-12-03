@@ -1068,4 +1068,3 @@
 +\blevels_set_(by|at)\b
 +\binventory\.trg_warehouse_part_levels\b
 +\bv_levels_changed\b
-+^v_user := util\.require_permission\('Inventory\.Stock\.EditLevels'\);$

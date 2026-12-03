@@ -37,5 +37,8 @@ END $$;
 COMMENT ON FUNCTION inventory.trg_warehouse_part_levels() IS
     'BEFORE UPDATE on warehouse_part: changing the levels or the "set by planner" mark needs Inventory.Stock.EditLevels (SS301); a level change marks them with the session user and now(), clearing the mark alone reverts to computed (STAGE_8_PLAN 14.2). The table owner is exempt.';
 
+REVOKE EXECUTE ON FUNCTION inventory.trg_warehouse_part_levels() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION inventory.trg_warehouse_part_levels() TO app_write;
+
 CREATE TRIGGER trg_warehouse_part_levels BEFORE UPDATE ON inventory.warehouse_part
     FOR EACH ROW EXECUTE FUNCTION inventory.trg_warehouse_part_levels();
