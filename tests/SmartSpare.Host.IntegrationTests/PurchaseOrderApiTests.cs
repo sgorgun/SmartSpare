@@ -123,10 +123,10 @@ public sealed class PurchaseOrderApiTests(IdentityDatabaseFixture database) : IA
             -- A received part has ledger rows, which are append-only: it stays (a negative id no other test uses).
             DELETE FROM catalog.part p WHERE p.id IN (@oil, @filter) AND NOT EXISTS (SELECT 1 FROM inventory.stock_movement m WHERE m.part_id = p.id)
                 AND NOT EXISTS (SELECT 1 FROM inventory.stock_balance b WHERE b.part_id = p.id);
-            DELETE FROM procurement.warehouse_snapshot WHERE code = @lag;
+            DELETE FROM procurement.warehouse_snapshot WHERE code = @lag OR warehouse_id = @archived;
             DELETE FROM inventory.warehouse WHERE code = @lag;
             """,
-            ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered), ("lag", LaggingHub));
+            ("s", _supplier), ("z", _plnSupplier), ("oil", _oil), ("filter", _filter), ("inactive", _inactive), ("other", _notOffered), ("lag", LaggingHub), ("archived", ArchivedHub));
 
         // Every module's copy of the deleted parts and hub (Fleet's and Forecasting's too), found in the catalogue (12.1 F6).
         await CopyLeakGuard.RemoveCopiesAsync(database.MigratorConnectionString, "part_id", [_oil, _filter], Ct);

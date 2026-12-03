@@ -74,7 +74,14 @@ public sealed class ArchivedReferenceParityTests(IdentityDatabaseFixture databas
         _seed = new FleetSeed(database, _tag);
     }
 
-    public async ValueTask DisposeAsync() => await _host.DisposeAsync();
+    /// <summary>The inactive parts written straight into Fleet's copy: they exist nowhere else, so the copy rows go (12.1 F6).</summary>
+    private readonly List<long> _copiedParts = [];
+
+    public async ValueTask DisposeAsync()
+    {
+        await _host.DisposeAsync();
+        await database.ExecuteAsync("DELETE FROM fleet.part_snapshot WHERE part_id = ANY (@p)", ("p", _copiedParts.ToArray()));
+    }
 
     private static TestUser Planner => TestUser.Create("parity.planner", [AppRoles.InventoryPlanner]);
 
@@ -256,6 +263,7 @@ public sealed class ArchivedReferenceParityTests(IdentityDatabaseFixture databas
     {
         var machine = await _seed.MachineAsync(await _seed.ModelAsync(), suffix, (-10, 440));
         long part = 9_200_000 + RandomNumberGenerator.GetInt32(0, 90_000);
+        _copiedParts.Add(part);
         var number = $"{_tag}-{suffix}-OFF";
         await database.ExecuteAsync(
             """
