@@ -78,10 +78,20 @@ Written on 2 December 2026, before any test figure is looked at again (product o
 are evaluated **once**, for the final configuration, and every result below is reported whatever it is, including a null or
 negative one.
 
-**The final configuration** is the one in place when 8f2b (the hyperparameter search) and 8g1b (the installed-base feature)
-are merged: the chosen hyperparameters and feature set, trained by `forecasting.train` on the 2,000-SKU demo data at the
-commit that 8l1 names. Its model versions are pinned and listed in section 7 with their hashes. Nothing is tuned, added or
-removed after that run; a fault found by the run is fixed and the whole run repeated, and the report says so.
+**The final configuration** is the one in place when 8f2b (the hyperparameter search) and 8g1b (the maintenance side and
+grouped importance) are merged: the hyperparameters `FastTreeSettings.Chosen` (150 trees, 24 leaves, at least 47 examples per
+leaf, learning rate 0.197, Tweedie power 1.83, seed 2026) and every feature group of 8f2a (`FeatureGroups.All`: history,
+season position, hub, brand, demand class, category, the agricultural calendar and peer demand), trained by
+`forecasting.train` on the 2,000-SKU demo data at the commit that 8l1 names. Its model versions are pinned and listed in
+section 7 with their hashes. Nothing is tuned, added or removed after that run; a fault found by the run is fixed and the
+whole run repeated, and the report says so.
+
+**The installed base is not a feature** (owner, 3 December, plan 15.19). It was planned as one (the machines at the hub whose
+plans use the part, their hours and due services), but on this data it cannot be measured: the demo fleet's maintenance kits
+use about 30 of the 2,000 SKUs, so it would touch about 1.5 % of the series, and planned kits are already outside the base
+series and enter the forecast additively through the maintenance projection, which is backtested on its own with and
+without the attach rate (`forecast.maintenance_backtest`, 8g1b2). Measuring it would also need Fleet's snapshots inside the
+CI backtest. It is recorded as future work.
 
 **What is compared, all on test origins 7–8, for each series and each class:** every choice below is made on validation
 origins 1–6 only, as the training job already does.
@@ -234,6 +244,14 @@ much the RMSE in units rises, per demand class. It is stored with each version (
 models API and listed in the CI summary (`importance.csv`); the chart and its reading follow in section 8 (8l1). PFI measures
 what the model relies on, not causation, and correlated features (the lags, the means, the peer demand) share their importance,
 so a feature with a low score may still carry information another feature already gives.
+
+**Grouped importance** (15.18; `FeatureImportance.ComputeGroups`) answers that: each group is shuffled as a whole, every
+feature of it taken from the same other row, with the same seed, repeats and measure. The groups are the three 8f2a added
+(calendar, category, peer demand) and the series' own past in two parts (seasonal history: the season lag, mean, non-zero
+rate and position; recent history: the short lags and means, the non-zero rate, the weeks since demand and the mean demand
+size). It is computed by every training and listed in the CI summary next to the per-feature table and the ablation
+(`importance-groups.csv`); a group whose features score low one by one but high together carries information the model can
+take from either of them.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
