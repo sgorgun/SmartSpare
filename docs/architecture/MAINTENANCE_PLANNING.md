@@ -101,7 +101,29 @@ engineer logs 512 h (UC02), R = −12 h, `fleet.log_engine_hours` drafts the 500
 Calendar-due plans are not drafted automatically (a reading is not their trigger); the engineer creates the order from
 the due list, with D from the calculation, so a later automatic draft never duplicates it.
 
-## 5. Limits
+## 5. Projection over a horizon (stage 8)
+
+Forecasting needs every service due within its horizon, not only the next one (STAGE_8_PLAN 2.3).
+`MaintenanceProjection.ProjectOccurrences` extends the calculation above, on the same inputs, as of a snapshot's moment:
+
+- **By hours**, threshold D + k·E is reached on t_last + ⌈(D + k·E − h) / u⌉ days; **by calendar**, every M months from the
+  anchor. Whichever comes first is the next service, and its first one is exactly the due date of section 2.
+- **One visit serves both intervals.** The visit happens on the due day, or at the snapshot when it is already overdue; it
+  moves the calendar anchor to the visit, and it serves the engine-hour threshold when the machine is within 50 h of it then
+  (the horizon that drafts an order, US05). In the worked example as of 26 November 2026 the overdue June calendar service
+  is visited at about 480 h, so it also serves the 500 h threshold; the next service is the 1,000 h one on 13 August 2027
+  (6 November + ⌈560 / 2⌉ days). Without the calendar interval the services fall on 6 December 2026 and 13 August 2027.
+- **An open order** already serves the next threshold (it counts in L) and the next calendar date; its unheld kit is sent as
+  `open_order` demand instead, so nothing is counted twice.
+
+Each service contributes the plan's kit in its ISO week. The projection is **calibrated** by the attach rate (14.3): per
+brand × machine type, planned orders completed over the 52 weeks before the snapshot divided by the services that fell due
+in them (thresholds crossed by the readings, or calendar intervals ended, whichever are more), capped at 1; a group with fewer
+than 20 due services takes the overall rate, and a fleet with fewer than 20 stays uncalibrated (rate 1). Fleet sends both the
+calibrated and the uncalibrated quantity, per hub, part and week, with the machines behind it counted and named by model only
+(`MaintenanceDemandCaptured`).
+
+## 6. Limits
 
 - The projection assumes the average rate continues; it does not know the next campaign. A machine idle since its last
   reading keeps its old projected date until a new reading arrives.

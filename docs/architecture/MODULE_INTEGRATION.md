@@ -30,6 +30,8 @@ flowchart LR
     PR -- "PrimarySupplierChanged · LeadTimeDefaultChanged" --> FC
     INV -- "DemandWeekChanged · PartDemandKeysChanged<br/>Part/WarehouseCatalogChanged · StockPositionsCaptured" --> FC
     FC -- "PlanningSnapshotRequested" --> INV
+    FC -- "PlanningSnapshotRequested" --> FL
+    FL -- "MaintenanceDemandCaptured" --> FC
     INV -. "TransferApproved · Rejected · Cancelled (stage 8)" .-> FC
     FC -. "TransferRequested · PurchaseRequested (stage 8)" .-> INV
     FC -. "PurchaseRequested (stage 8)" .-> PR

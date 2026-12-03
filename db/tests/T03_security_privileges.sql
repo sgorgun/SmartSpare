@@ -946,6 +946,13 @@ SELECT pg_temp.ok(NOT forecast.apply_stock_positions(-1, 1::smallint, now(), ARR
                                                      ARRAY[]::numeric[], ARRAY[]::numeric[], ARRAY[]::boolean[], ARRAY[]::text[], ARRAY[]::timestamptz[]),
                   'STAGE_8_PLAN 2.2: an answer for an unknown (or finished) snapshot changes nothing');
 
+-- PR 8g1b1 (STAGE_8_PLAN 2.3): Fleet's maintenance answer is written only by forecast.apply_maintenance_demand.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.snapshot_maintenance_input (snapshot_id, warehouse_id, part_id, week_start, source, quantity, uncalibrated_qty, attach_rate, machine_count) VALUES (-1, 1, 1, '2026-11-30', 'projected', 0, 0, 1, 0)$$,
+                             'STAGE_8_PLAN 2.3: the snapshot''s maintenance input is written only by forecast.apply_maintenance_demand');
+SELECT pg_temp.ok(NOT forecast.apply_maintenance_demand(-1, 1::smallint, now(), ARRAY[]::bigint[], ARRAY[]::date[], ARRAY[]::numeric[],
+                                                        ARRAY[]::numeric[], ARRAY[]::numeric[], ARRAY[]::text[], ARRAY[]::integer[], ARRAY[]::text[]),
+                  'STAGE_8_PLAN 2.3: a maintenance answer for an unknown (or finished) snapshot changes nothing');
+
 -- PR 7k4a: responsible employees of suppliers need Procurement.Supplier.Edit and a supplier role.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

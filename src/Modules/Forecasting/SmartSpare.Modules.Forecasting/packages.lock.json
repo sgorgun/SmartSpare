@@ -309,6 +309,12 @@
           "SmartSpare.SharedKernel": "[1.0.0, )"
         }
       },
+      "smartspare.modules.fleet.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.SharedKernel": "[1.0.0, )"
+        }
+      },
       "smartspare.modules.forecasting.contracts": {
         "type": "Project",
         "dependencies": {

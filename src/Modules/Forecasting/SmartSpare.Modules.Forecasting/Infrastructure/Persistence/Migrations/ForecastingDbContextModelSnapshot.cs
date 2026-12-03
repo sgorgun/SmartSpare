@@ -1633,6 +1633,84 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotMaintenanceInput", b =>
+                {
+                    b.Property<long>("SnapshotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("snapshot_id")
+                        .HasColumnOrder(0)
+                        .HasComment("Reference to forecast.planning_snapshot.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Home hub of the machines; no cross-module FK.");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Kit part; no cross-module FK.");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start")
+                        .HasColumnOrder(3)
+                        .HasComment("Monday of the ISO week the services fall due in.");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("source")
+                        .HasColumnOrder(4)
+                        .HasComment("projected (plans, calibrated) or open_order (unheld kit of an open order, rate 1).");
+
+                    b.Property<decimal>("AttachRate")
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("attach_rate")
+                        .HasColumnOrder(7)
+                        .HasComment("Quantity / uncalibrated quantity (14.3).");
+
+                    b.Property<int>("MachineCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("machine_count")
+                        .HasColumnOrder(8)
+                        .HasComment("Machines behind the line (the installed base).");
+
+                    b.PrimitiveCollection<int[]>("MachineModelIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("machine_model_ids")
+                        .HasColumnOrder(9)
+                        .HasComment("Fleet machine model ids behind the line; never customers.");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity")
+                        .HasColumnOrder(5)
+                        .HasComment("Calibrated quantity: kit x due services x attach rate.");
+
+                    b.Property<decimal>("UncalibratedQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("uncalibrated_qty")
+                        .HasColumnOrder(6)
+                        .HasComment("Kit x due services, before the attach rate.");
+
+                    b.HasKey("SnapshotId", "WarehouseId", "PartId", "WeekStart", "Source")
+                        .HasName("pk_snapshot_maintenance_input");
+
+                    b.ToTable("snapshot_maintenance_input", "forecast", t =>
+                        {
+                            t.HasComment("Maintenance demand per hub, part and ISO week as Fleet projected it for a planning snapshot (MaintenanceDemandCaptured, STAGE_8_PLAN 2.3): the additive maintenance part of the forecast. Written only by forecast.apply_maintenance_demand.");
+
+                            t.HasCheckConstraint("ck_snapshot_maintenance_input_rate", "attach_rate >= 0 AND attach_rate <= 1");
+
+                            t.HasCheckConstraint("ck_snapshot_maintenance_input_source", "source IN ('projected', 'open_order')");
+
+                            t.HasCheckConstraint("ck_snapshot_maintenance_input_week_monday", "EXTRACT(isodow FROM week_start) = 1");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotStockInput", b =>
                 {
                     b.Property<long>("SnapshotId")
@@ -1881,6 +1959,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_snapshot_answer_snapshot");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotMaintenanceInput", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PlanningSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("SnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_snapshot_maintenance_input_snapshot");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotStockInput", b =>

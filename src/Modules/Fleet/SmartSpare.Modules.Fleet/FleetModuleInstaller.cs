@@ -35,6 +35,7 @@ public sealed class FleetModuleInstaller : IModuleInstaller
         services.AddScoped<ReadingStore>();
         services.AddScoped<ServiceOrderStore>();
         services.AddScoped<ServiceOrderReader>();
+        services.AddScoped<MaintenanceSnapshotReader>();
         services.AddScoped<ServiceOrderAccess>();
         services.TryAddScoped<SmartSpare.Infrastructure.MasterData.IActorNames, EmployeeNames>();
         services.AddScoped<CustomerFunctions>();

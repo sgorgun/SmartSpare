@@ -15,6 +15,7 @@ on:
       - 'src/BuildingBlocks/SmartSpare.Infrastructure/**'
       - 'src/BuildingBlocks/SmartSpare.ServiceDefaults/**'
       - 'src/BuildingBlocks/SmartSpare.SharedKernel/**'
+      - 'src/Modules/Fleet/SmartSpare.Modules.Fleet.Contracts/**'
       - 'src/Modules/Forecasting/SmartSpare.Modules.Forecasting.Contracts/**'
       - 'src/Modules/Forecasting/SmartSpare.Modules.Forecasting/**'
       - 'src/Modules/Inventory/SmartSpare.Modules.Inventory.Contracts/**'

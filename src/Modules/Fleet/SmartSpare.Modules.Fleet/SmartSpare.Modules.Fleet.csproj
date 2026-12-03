@@ -10,6 +10,8 @@
     <ProjectReference Include="..\SmartSpare.Modules.Fleet.Contracts\SmartSpare.Modules.Fleet.Contracts.csproj" />
     <ProjectReference Include="..\..\Inventory\SmartSpare.Modules.Inventory.Contracts\SmartSpare.Modules.Inventory.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\SmartSpare.Modules.Identity.Contracts\SmartSpare.Modules.Identity.Contracts.csproj" />
+    <!-- Answers Forecasting's planning snapshot with the maintenance projection (STAGE_8_PLAN 2.3). -->
+    <ProjectReference Include="..\..\Forecasting\SmartSpare.Modules.Forecasting.Contracts\SmartSpare.Modules.Forecasting.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
