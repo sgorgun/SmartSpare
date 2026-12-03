@@ -1,0 +1,106 @@
+using System.Globalization;
+using Npgsql;
+
+namespace SmartSpare.Host.IntegrationTests.Support;
+
+/// <summary>
+/// The leak guard of STAGE_8_PLAN 12.1 F6: after every test of the shared database has run, no module's copy may hold a row
+/// whose source record is gone, and no outbox may still hold an undelivered catalogue event for one. A test that deletes its
+/// warehouse, part, brand or employee must remove it from every copy (and its unsent events), or a later test sees it, which
+/// is how the form test counted 8 hubs. The copies are found in the catalogue (every <c>*_snapshot</c> or <c>*_copy</c> table
+/// keyed by one of the source ids), so a new copy is guarded without changing this class.
+/// </summary>
+internal static class CopyLeakGuard
+{
+    /// <summary>The source of each copied id: the table and the event that carries it (its list property and id property).</summary>
+    private static readonly (string Column, string Source, string Event, string List, string Id, string Cast)[] Sources =
+    [
+        ("warehouse_id", "inventory.warehouse", "WarehouseCatalogChanged", "warehouses", "warehouseId", "smallint"),
+        ("part_id", "catalog.part", "PartCatalogChanged", "parts", "partId", "bigint"),
+        ("brand_id", "catalog.brand", "BrandCatalogChanged", "brands", "brandId", "smallint"),
+        ("employee_id", "iam.employee", "EmployeeDirectoryChanged", "employees", "employeeId", "uuid"),
+    ];
+
+    private const string CopiesSql =
+        """
+        SELECT n.nspname || '.' || c.relname AS copy, a.attname AS column_name
+        FROM pg_constraint k
+        JOIN pg_class c ON c.oid = k.conrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.conkey[1]
+        WHERE k.contype = 'p' AND cardinality(k.conkey) = 1
+          AND (c.relname LIKE '%\_snapshot' OR c.relname LIKE '%\_copy')
+          AND a.attname IN ('warehouse_id', 'part_id', 'brand_id', 'employee_id')
+        ORDER BY 1
+        """;
+
+    /// <summary>Every leak as "table: n row(s) ...", empty when there is none.</summary>
+    public static async Task<IReadOnlyList<string>> FindAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        var copies = new List<(string Copy, string Column)>();
+        await using (var command = new NpgsqlCommand(CopiesSql, connection))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                copies.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+
+        var leaks = new List<string>();
+        foreach (var (copy, column) in copies)
+        {
+            var source = Sources.Single(s => s.Column == column);
+            var orphans = await CountAsync(connection,
+                $"SELECT count(*) FROM {copy} x WHERE NOT EXISTS (SELECT 1 FROM {source.Source} s WHERE s.id = x.{column})", cancellationToken);
+            if (orphans > 0)
+            {
+                leaks.Add(string.Create(CultureInfo.InvariantCulture, $"{copy}: {orphans} row(s) whose {source.Source} record is gone"));
+            }
+        }
+
+        foreach (var schema in await OutboxSchemasAsync(connection, cancellationToken))
+        {
+            foreach (var source in Sources)
+            {
+                var orphans = await CountAsync(connection,
+                    $"""
+                    SELECT count(*) FROM {schema}.outbox_message o
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        CASE WHEN jsonb_typeof(o.payload::jsonb -> '{source.List}') = 'array' THEN o.payload::jsonb -> '{source.List}' END) e
+                    WHERE o.processed_at IS NULL AND o.type LIKE '%.{source.Event},%'
+                      AND NOT EXISTS (SELECT 1 FROM {source.Source} s WHERE s.id = (e ->> '{source.Id}')::{source.Cast})
+                    """,
+                    cancellationToken);
+                if (orphans > 0)
+                {
+                    leaks.Add(string.Create(CultureInfo.InvariantCulture, $"{schema}.outbox_message: {orphans} undelivered {source.Event} entr(ies) for a {source.Source} record that is gone"));
+                }
+            }
+        }
+
+        return leaks;
+    }
+
+    private static async Task<IReadOnlyList<string>> OutboxSchemasAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    {
+        var schemas = new List<string>();
+        await using var command = new NpgsqlCommand(
+            "SELECT table_schema FROM information_schema.tables WHERE table_name = 'outbox_message' ORDER BY 1", connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            schemas.Add(reader.GetString(0));
+        }
+
+        return schemas;
+    }
+
+    private static async Task<long> CountAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+}
