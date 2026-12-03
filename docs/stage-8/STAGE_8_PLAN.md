@@ -832,7 +832,6 @@ features hide each other when shuffled one at a time. It is built in 8g1b with t
 validation table is reported and the model versions of the final configuration are pinned, and the owner decides the thesis
 framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g1a2's request.
 
-
 ### 15.19 After 8g1b2 (product owner, 3 December 2026)
 
 1. **The installed base is recorded, not built.** The demo fleet's plan kits use about 30 of the 2,000 SKUs (about 1.5 % of
