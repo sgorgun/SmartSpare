@@ -29,6 +29,15 @@ Demand that maintenance plans prescribe (the planned kits of service orders) is 
 deterministically from the fleet's maintenance plans and added (ADR 0034, decision 2 and its amendments), so it is never
 counted twice.
 
+### 1.1 The framing of the result (product owner, 4 December 2026)
+
+The system is **a hybrid forecasting system: an automatic choice, per series, among the statistical methods, the ML model and
+their combination.** On validation the model serves 59 % of the series (alone or in the TSB + model mean); the TSB + model
+mean is the best method in three of four demand classes and has markedly lower bias than TSB and SES; the standalone model
+meets the 10 % promotion gate (decision 4) in no class, and the system detects that and does not promote it. The figures are
+those of the frozen evaluation dataset E1 (section 2.1). The pre-registered final test of section 3.1 (H1, the per-series
+choice against the best single method per class; H2, bias stability) runs once in 8l1, as registered.
+
 ## 2. Datasets
 
 **Synthetic demo data** (`db/testdata/T001__demo_dataset.sql`, date-proof, loaded at 300 or 2,000 SKUs): 7 hubs, 2,032 parts,
