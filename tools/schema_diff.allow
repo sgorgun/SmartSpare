@@ -1083,3 +1083,8 @@
 # PR 8g1b2 (STAGE_8_PLAN 2.3, 14.3): the maintenance backtest runs and their results per origin, hub and variant
 # (Forecasting migration MaintenanceBacktest, db/sql/forecasting/0017).
 +\bforecast\.maintenance_backtest(_run)?(_id_seq)?\b
+
+# PR 8g2a (STAGE_8_PLAN 5.1): the planning policy, one audited row (service level, review period, horizon), changed only
+# with Forecasting.Policy.Edit (util.trg_require_write_permission, the DB twin of the API policy); no role adds or removes a row.
++\bforecast\.planning_policy\b
++\bpk_planning_policy\b

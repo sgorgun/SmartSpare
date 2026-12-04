@@ -68,5 +68,6 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         PingEndpoint.Map(group);
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Forecasting");
         Features.Models.ModelEndpoints.Map(v1);
+        Features.Policy.PlanningPolicyEndpoints.Map(v1);
     }
 }

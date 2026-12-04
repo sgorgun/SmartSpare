@@ -896,6 +896,26 @@ SELECT pg_temp.expect_error(
     $$SELECT forecast.set_model_pinned((SELECT min(id) FROM forecast.ml_model_version), true, 'Not mine to pin')$$,
     'SS301', 'ADR 0034 amendment 4: pinning a model needs Forecasting.Model.Manage, in the database too');
 
+-- PR 8g2a (STAGE_8_PLAN 5.1): the planning policy is one row; only a holder of Forecasting.Policy.Edit changes it, in the
+-- database too, and no application role adds or removes a row.
+SELECT pg_temp.act_as('ignas.zukauskas');                -- a planner runs forecasts but does not set the policy
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Forecasting.Policy.Edit') AND EXISTS (SELECT 1 FROM forecast.planning_policy WHERE id = 1),
+    $$UPDATE forecast.planning_policy SET service_level = 0.990 WHERE id = 1$$,
+    'SS301', 'STAGE_8_PLAN 5.1: changing the planning policy needs Forecasting.Policy.Edit, in the database too');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.planning_policy (id, service_level, review_weeks, horizon_weeks) VALUES (1, 0.9, 1, 12)$$,
+                             'STAGE_8_PLAN 5.1: no application role adds a planning policy (the seed row is the policy)');
+SELECT pg_temp.expect_denied($$DELETE FROM forecast.planning_policy$$,
+                             'STAGE_8_PLAN 5.1: no application role removes the planning policy');
+SELECT pg_temp.act_as('admin.smartspare');
+UPDATE forecast.planning_policy SET service_level = service_level WHERE id = 1;
+SELECT pg_temp.ok(pg_temp.holds('Forecasting.Policy.Edit') AND (SELECT count(*) FROM forecast.planning_policy) = 1,
+                  'STAGE_8_PLAN 5.1: an administrator changes the planning policy');
+RESET ROLE;                                               -- the audit trail is read by the owner, not by app_write
+SELECT pg_temp.ok(EXISTS (SELECT 1 FROM audit.audit_log WHERE table_name = 'forecast.planning_policy' AND action = 'UPDATE'),
+                  'STAGE_8_PLAN 5.1: a change of the planning policy is audited');
+SELECT pg_temp.act_as('egle.stankeviciute');             -- the actor the next block starts from
+
 -- PR 8g1a1 (STAGE_8_PLAN 14.2): the stock levels and their "set by planner" mark need Inventory.Stock.EditLevels in the
 -- database too, and the mark is stamped from the session, never taken from the statement.
 CREATE TEMP TABLE t03_level_row ON COMMIT DROP AS
