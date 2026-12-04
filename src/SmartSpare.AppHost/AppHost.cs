@@ -64,10 +64,13 @@ DemoDataCommand.Add(postgres, migratorPassword, demoUserPassword, superadminPass
 
 var endpoint = postgres.Resource.PrimaryEndpoint;
 
+// MLflow for the forecasting trainings (STAGE_8_PLAN 15.2), in both topologies.
+var mlflow = ExperimentTracking.Add(builder);
+
 if (ServicesTopology.IsRequested(builder.Configuration))
 {
     // `dotnet run --project src/SmartSpare.AppHost -- --topology services`: gateway, six services, broker, observability.
-    var (messaging, management) = ServicesTopology.Add(builder, endpoint, serviceLogins, migrations);
+    var (messaging, management) = ServicesTopology.Add(builder, endpoint, serviceLogins, migrations, mlflow);
 
     // "Refresh demo data" (ADR 0032): also purges the broker's queues, local RabbitMQ or CloudAMQP.
     DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, messaging.Resource, management);
@@ -82,6 +85,7 @@ else
 
     builder.AddDotnetProject("host", HostProject)
         .WithReference(database)
+        .WithEnvironment(ExperimentTracking.EnvironmentVariable, mlflow)
         .WaitForCompletion(migrations)
         .WithHttpHealthCheck("/health/ready");
 }

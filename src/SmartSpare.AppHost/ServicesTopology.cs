@@ -34,7 +34,8 @@ internal static class ServicesTopology
         IDistributedApplicationBuilder builder,
         EndpointReference database,
         IReadOnlyDictionary<string, (string Login, IResourceBuilder<ParameterResource> Password)> logins,
-        IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> migrations)
+        IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> migrations,
+        EndpointReference mlflow)
     {
         AddObservability(builder);
 
@@ -73,6 +74,12 @@ internal static class ServicesTopology
                 .WaitForCompletion(migrations)
                 .WaitFor(messaging)
                 .WithHttpHealthCheck("/health/ready");
+            if (module == "forecasting")
+            {
+                // The trainings run in the Forecasting service; it mirrors them to MLflow (STAGE_8_PLAN 15.2).
+                service.WithEnvironment(ExperimentTracking.EnvironmentVariable, mlflow);
+            }
+
             services.Add(service);
         }
 

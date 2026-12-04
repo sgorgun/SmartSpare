@@ -3,6 +3,9 @@ namespace SmartSpare.Modules.Forecasting.Domain.Forecasting;
 /// <summary>One method's scores in one demand class and backtest set: means over the series that could be scored.</summary>
 internal sealed record MethodScore(DemandClass Class, ForecastMethodKind Method, OriginSet Set, int SeriesCount, double Rmsse, double Mase, double? Bias);
 
+/// <summary>One method's mean RMSSE in one demand class at one origin, over the series that origin could score.</summary>
+internal sealed record OriginScore(DemandClass Class, ForecastMethodKind Method, int OriginNumber, OriginSet Set, int SeriesCount, double Rmsse);
+
 /// <summary>A series of a training: its key, class and backtest.</summary>
 internal sealed record SeriesResult(short WarehouseId, long GroupId, DemandClass Class, SeriesBacktest Backtest);
 
@@ -39,6 +42,26 @@ internal static class BacktestSummary
         }
 
         return scores;
+    }
+
+    /// <summary>
+    /// The scores per origin (STAGE_8_PLAN 15.2: the experiment tracker's metrics with one step per origin): for every class,
+    /// method and origin, the mean RMSSE of the series that origin could score, so a reader sees how stable a method is across
+    /// the origins, not only its mean. Ordered by class, method and origin.
+    /// </summary>
+    public static List<OriginScore> ByOrigin(IReadOnlyList<SeriesResult> series, IReadOnlyList<ForecastMethodKind> methods)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(methods);
+        var wanted = methods.ToHashSet();
+        return
+        [
+            .. series
+                .SelectMany(s => s.Backtest.Results.Where(r => wanted.Contains(r.Method) && r.Score.Rmsse is not null).Select(r => (s.Class, Result: r)))
+                .GroupBy(x => (x.Class, x.Result.Method, x.Result.OriginNumber, x.Result.Set))
+                .OrderBy(g => g.Key.Class).ThenBy(g => g.Key.Method).ThenBy(g => g.Key.OriginNumber)
+                .Select(g => new OriginScore(g.Key.Class, g.Key.Method, g.Key.OriginNumber, g.Key.Set, g.Count(), g.Average(x => x.Result.Score.Rmsse!.Value))),
+        ];
     }
 
     /// <summary>The method of <paramref name="among"/> with the lowest validation RMSSE in a class, or null if none was scored.</summary>

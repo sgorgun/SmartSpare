@@ -27,6 +27,7 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Domain.LeadTimes.ILeadTimes, Infrastructure.Queries.LeadTimes>();
         services.AddScoped<Infrastructure.Persistence.IModelStore, Infrastructure.Persistence.DatabaseModelStore>();
         services.AddScoped<Infrastructure.Ml.ModelTrainer>();
+        AddExperimentTracking(services, configuration);
         services.AddScoped<Infrastructure.Ml.ModelTuner>();
         services.AddScoped<Infrastructure.Persistence.ModelVersionStore>();
         services.AddJob<Features.Models.TrainModelsJob>();
@@ -36,6 +37,29 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Infrastructure.Persistence.MaintenanceBacktester>();
         services.AddJob<Features.Planning.MaintenanceBacktestJob>();
         ForecastingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), ForecastingDbContext.HistorySchema);
+    }
+
+    /// <summary>
+    /// MLflow where <c>Forecasting:Tracking:MlflowUrl</c> is set (the AppHost, the evaluation CI job), otherwise the no-op tracker
+    /// (STAGE_8_PLAN 15.2; production keeps the database record only).
+    /// </summary>
+    private static void AddExperimentTracking(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(Infrastructure.Tracking.ExperimentTrackingOptions.Section);
+        services.Configure<Infrastructure.Tracking.ExperimentTrackingOptions>(section);
+        var url = section.GetValue<Uri?>(nameof(Infrastructure.Tracking.ExperimentTrackingOptions.MlflowUrl));
+        if (url is null)
+        {
+            services.AddSingleton<Infrastructure.Tracking.IExperimentTracker, Infrastructure.Tracking.NullExperimentTracker>();
+            return;
+        }
+
+        services.AddHttpClient<Infrastructure.Tracking.IExperimentTracker, Infrastructure.Tracking.MlflowExperimentTracker>(client =>
+        {
+            // Relative API paths resolve under the configured path only with a trailing slash.
+            client.BaseAddress = url.AbsoluteUri.EndsWith('/') ? url : new Uri(url.AbsoluteUri + "/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

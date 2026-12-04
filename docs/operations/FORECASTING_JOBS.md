@@ -2,7 +2,7 @@
 
 How the forecasting pipeline runs in operation: its jobs, when they run, how to run them again, and what happens when they
 fail. The method and its results are in [ML_REPORT.md](../ml/ML_REPORT.md); the decisions in
-[ADR 0034](../adr/0034-forecasting-pipeline.md). Stage 8 adds the forecast run (8g2) and MLflow (8f3) to this page.
+[ADR 0034](../adr/0034-forecasting-pipeline.md). Stage 8 adds the forecast run (8g2) to this page.
 
 ## Jobs
 
@@ -23,6 +23,28 @@ Every job runs through `JobRunner` as the system user, so its writes are attribu
 - **Services topology:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
 - Each job is safe to run again: the publishers send full state with revisions, so a repeated event changes nothing; a new
   training adds new versions and never changes an old one.
+
+## Experiment tracking (MLflow)
+
+Every `forecasting.train` run is mirrored to **MLflow 2.22** (STAGE_8_PLAN 15.2, ADR 0034 amendment 3) where a tracking URL is
+configured. The database record stays the source of truth (versions, benchmark rows, choices, importance and the
+reproducibility record of 15.7), so production on Azure runs without MLflow and records nothing outside the database.
+
+- **Locally:** the AppHost starts the container `mlflow` (`ghcr.io/mlflow/mlflow:v2.22.4`) in both topologies, with runs and
+  artefacts in the volume `smartspare-mlflow-data`. Open its UI from the dashboard. The host (or the Forecasting service)
+  gets `Forecasting__Tracking__MlflowUrl`. To use another server, set `Forecasting:Tracking:MlflowUrl`, and optionally
+  `Forecasting:Tracking:Experiment` (default `smartspare-forecasting`).
+- **What a run holds:**
+
+  | Kind | Content |
+  |---|---|
+  | Parameters | the hyperparameters and feature groups, the training window and the backtest design |
+  | Tags | `git_commit`, `data_sha256`, `model_sha256`, and `model_version/<class>` (the version ids in `GET /api/v1/forecasting/models`) |
+  | Metrics | `<set>/<rmsse\|mase\|bias>/<class>/<method>` per backtest set; `origin/rmsse/<class>/<method>` with one step per origin (1–8, so the stability across origins shows as a chart); `ml_share/<class>`, `promoted/<class>`, `group_importance/<class>/<group>`, `training/series` and `training/seconds` |
+  | Files | `scores.json` (every score per set and per origin, the ML shares, the versions) and `importance.json` (per feature and per group) |
+- **When MLflow is down or refuses a value,** the training still succeeds. The job logs a warning, "Training not recorded in
+  MLflow", with MLflow's error code. Nothing needs to be done: the next training records again. To fill a gap, run
+  `--job forecasting.train` again; it adds a new version and never changes an old one.
 
 ## When a job fails
 

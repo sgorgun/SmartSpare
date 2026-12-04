@@ -133,6 +133,29 @@ public sealed class EvaluationTests
     }
 
     [Fact]
+    public void The_scores_per_origin_average_the_series_that_origin_could_score()
+    {
+        // Alternating 1, 3 with period 2: seasonal naive is exact at every origin. Naive repeats the last value (3) over the
+        // 2-period horizon (1, 3): errors 2 and 0, mean square 2; the in-sample naive differences are all 2 (mean square 4), so
+        // naive's RMSSE is sqrt(2 / 4) at each origin and seasonal naive's is 0.
+        var series = Enumerable.Range(0, 20).Select(t => t % 2 == 0 ? 1.0 : 3.0).ToArray();
+        var design = new BacktestDesign([8, 10, 12, 14], 2, 2, 3);
+        var backtest = RollingOrigin.Run(series, design, [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive]);
+        // A constant series has no scale: no RMSSE, so it never enters an origin's mean or count.
+        var flat = RollingOrigin.Run(Enumerable.Repeat(2.0, 20).ToArray(), design, [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive]);
+        SeriesResult[] results = [new(1, 10, DemandClass.Smooth, backtest), new(2, 10, DemandClass.Smooth, backtest), new(3, 12, DemandClass.Smooth, flat)];
+
+        var scores = BacktestSummary.ByOrigin(results, [ForecastMethodKind.Naive, ForecastMethodKind.SeasonalNaive]);
+
+        scores.Count.ShouldBe(8, "1 class x 2 methods x 4 origins");
+        scores.Select(s => s.OriginNumber).Take(4).ShouldBe([0, 1, 2, 3], "origin numbers count from 0, as the backtest numbers them");
+        scores.Where(s => s.Method == ForecastMethodKind.Naive).ShouldAllBe(s => Math.Abs(s.Rmsse - Math.Sqrt(0.5)) < 1e-12 && s.SeriesCount == 2);
+        scores.Where(s => s.Method == ForecastMethodKind.SeasonalNaive).ShouldAllBe(s => s.Rmsse == 0);
+        scores.Where(s => s.Set == OriginSet.Test).Select(s => s.OriginNumber).Distinct().ShouldBe([3], "the fourth origin is the only test origin");
+        BacktestSummary.ByOrigin(results, [ForecastMethodKind.Zero]).ShouldBeEmpty("a method the backtest did not run has no score");
+    }
+
+    [Fact]
     public void A_short_series_takes_the_best_method_of_its_class_on_validation()
     {
         var design = new BacktestDesign([8, 10, 12, 14], 2, 2, 3);
