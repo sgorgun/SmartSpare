@@ -16,7 +16,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// engineer and answers with <c>ServiceKitReserved</c>, which Fleet applies. A redelivered event never reserves twice.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class KitReservationFlowTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("kitflow.engineer", [AppRoles.ServiceEngineer]);

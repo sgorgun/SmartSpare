@@ -22,7 +22,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// with every draft and cancellation and filled by <c>fleet.hub-reference-publish</c>. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class WarehouseCopyTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("wh.admin", [AppRoles.Administrator]);

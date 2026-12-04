@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// single host and PostgreSQL 17 as <c>smartspare_api</c>, called with internal tokens as the gateway would call a service.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class StockApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Planner = TestUser.Create("stock.planner", [AppRoles.InventoryPlanner]);

@@ -22,7 +22,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the user form. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class BrandCopyTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("brand.admin", [AppRoles.Administrator]);

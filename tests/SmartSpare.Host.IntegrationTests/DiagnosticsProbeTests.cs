@@ -11,7 +11,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// name. The services topology runs the same path over RabbitMQ (4g).
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class DiagnosticsProbeTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private HostFactory _host = null!;

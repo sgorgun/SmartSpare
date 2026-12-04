@@ -16,7 +16,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// files without the column still import). Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class ManufacturerTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Manufacturers = "/api/v1/inventory/manufacturers";

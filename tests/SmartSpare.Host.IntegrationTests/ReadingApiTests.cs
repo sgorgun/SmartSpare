@@ -13,7 +13,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// single host and PostgreSQL 17 as <c>smartspare_api</c>.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class ReadingApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("reading.engineer", [AppRoles.ServiceEngineer]);

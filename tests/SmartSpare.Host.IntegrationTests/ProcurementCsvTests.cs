@@ -16,7 +16,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class ProcurementCsvTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("proccsv.admin", [AppRoles.Administrator]);

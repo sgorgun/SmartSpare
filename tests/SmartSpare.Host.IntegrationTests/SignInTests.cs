@@ -19,7 +19,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// process here; <see cref="SignInThroughIdentityServiceTests"/> runs the same matrix over HTTP (STAGE_4_PLAN 4d).
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class SignInTests(IdentityDatabaseFixture database) : SignInMatrix(database)
 {
     protected override string Suffix => string.Empty;

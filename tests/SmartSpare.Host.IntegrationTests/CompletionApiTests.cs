@@ -16,7 +16,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// follows the shortfall rule (the decision recorded in the plan).
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class CompletionApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("done.engineer", [AppRoles.ServiceEngineer]);

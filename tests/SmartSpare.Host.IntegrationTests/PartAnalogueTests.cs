@@ -17,7 +17,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// resolves the mixed case without doubling or losing demand.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class PartAnalogueTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Links = "/api/v1/inventory/part-analogues";

@@ -14,7 +14,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the permission, and every change is audited.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class ApprovalThresholdTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Currency = "CHF";

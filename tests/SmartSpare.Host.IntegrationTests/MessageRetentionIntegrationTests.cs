@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// cannot delete from the tables. The single host's scheduler plans the configured jobs, all of which exist.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class MessageRetentionIntegrationTests(IdentityDatabaseFixture database)
 {
     private static readonly string[] Schemas = ["iam", "inventory", "fleet", "procurement", "forecast"];

@@ -16,7 +16,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// side runs as the API login with a brand manager's session, past the endpoint, and is rolled back.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class BrandScopeParityTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Sentence = "Every part of the transfer must belong to one of your brands.";

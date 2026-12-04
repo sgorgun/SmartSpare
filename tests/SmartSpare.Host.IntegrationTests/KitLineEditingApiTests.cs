@@ -14,7 +14,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// kit again publishes nothing; once the work started the kit is fixed (409 SS300); a repair keeps a line.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class KitLineEditingApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("kit.engineer", [AppRoles.ServiceEngineer]);

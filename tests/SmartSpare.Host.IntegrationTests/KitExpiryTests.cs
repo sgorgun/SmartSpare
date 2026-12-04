@@ -17,7 +17,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// hold, never both, and never fails.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class KitExpiryTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string ExpiryJob = "inventory.reservation-expiry";

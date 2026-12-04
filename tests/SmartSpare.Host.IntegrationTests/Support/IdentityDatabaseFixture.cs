@@ -2,64 +2,40 @@ extern alias runner;
 
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using SmartSpare.Modules.Identity;
-using Testcontainers.PostgreSql;
 using runner::SmartSpare.MigrationRunner;
 
 namespace SmartSpare.Host.IntegrationTests.Support;
 
 /// <summary>
-/// PostgreSQL 17, bootstrapped and migrated exactly as the migration runner does it. The host connects as the
-/// application login <c>smartspare_api</c> (only its real privileges); test data is written as the migrator.
+/// A copy of the migrated template database (<see cref="HostDatabaseServer"/>: PostgreSQL 17, bootstrapped and migrated exactly
+/// as the migration runner does it), one per test collection. The host connects as the application login
+/// <c>smartspare_api</c> (only its real privileges); test data is written as the migrator.
 /// </summary>
 public sealed class IdentityDatabaseFixture : IAsyncLifetime
 {
     public const string Password = "a long enough demo password";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
-
     public string ApiConnectionString { get; private set; } = null!;
 
     public string MigratorConnectionString { get; private set; } = null!;
 
+    /// <summary>This collection's own copy of the migrated template (<see cref="HostDatabaseServer"/>).</summary>
+    public string DatabaseName { get; private set; } = null!;
+
     public async ValueTask InitializeAsync()
     {
-        await _container.StartAsync(TestContext.Current.CancellationToken);
-        var options = new MigrationRunnerOptions
+        var server = await HostDatabaseServer.GetAsync();
+        DatabaseName = await HostDatabaseServer.CopyAsync(TestContext.Current.CancellationToken);
+        MigratorConnectionString = new NpgsqlConnectionStringBuilder(server.Options.BuildMigratorConnectionString()) { Database = DatabaseName }.ConnectionString;
+        ApiConnectionString = new NpgsqlConnectionStringBuilder(server.Container.GetConnectionString())
         {
-            AdminConnectionString = _container.GetConnectionString(),
-            Passwords = new BootstrapPasswords { Migrator = NewPassword(), Api = NewPassword(), Jobs = NewPassword(), Reporting = NewPassword() },
-        };
-        await new DatabaseMigrator(options, SmartSpare.ModuleCatalog.ModuleCatalog.Databases(), NullLogger<DatabaseMigrator>.Instance)
-            .RunAsync(TestContext.Current.CancellationToken);
-
-        MigratorConnectionString = options.BuildMigratorConnectionString();
-        ApiConnectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
-        {
-            Database = "smartspare",
+            Database = DatabaseName,
             Username = "smartspare_api",
-            Password = options.Passwords.Api,
+            Password = server.Options.Passwords.Api,
         }.ConnectionString;
-
-        // Fleet's and Identity's brand and warehouse copies as the publish jobs would fill them (STAGE_7_PLAN 3.2, ADR 0029);
-        // dated at the epoch, so the events of a test are newer.
-        await ExecuteAsync(
-            """
-            INSERT INTO fleet.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
-            SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
-            INSERT INTO iam.brand_snapshot (brand_id, code, name, is_archived, source_occurred_at)
-            SELECT id, code, name, is_archived, 'epoch' FROM catalog.brand ON CONFLICT (brand_id) DO NOTHING;
-            INSERT INTO fleet.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-            SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
-            INSERT INTO iam.warehouse_snapshot (warehouse_id, code, name, is_central_hub, is_archived, source_occurred_at)
-            SELECT id, code, name, is_central_hub, is_archived, 'epoch' FROM inventory.warehouse ON CONFLICT (warehouse_id) DO NOTHING;
-            INSERT INTO inventory.employee_snapshot (employee_id, code, display_name, is_active, account_id, source_occurred_at)
-            SELECT e.id, e.code, e.full_name, NOT e.is_archived AND e.anonymised_at IS NULL, u.id, 'epoch'
-            FROM iam.employee e LEFT JOIN iam.app_user u ON u.employee_id = e.id ON CONFLICT (employee_id) DO NOTHING;
-            """);
     }
 
     /// <summary>
@@ -156,15 +132,35 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         }
         finally
         {
-            await _container.DisposeAsync();
+            // The copy goes with the container when the test run ends (Testcontainers' reaper); dropping it here would wait for
+            // the hosts' pooled connections to close.
+            NpgsqlConnection.ClearPool(new NpgsqlConnection(MigratorConnectionString));
         }
     }
-
-    private static string NewPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 }
 
+// The host tests run in four collections, in parallel, each on its own copy of the template (STAGE_8_PLAN 15.20 item 3,
+// #386); the classes are balanced by their measured duration. A new class joins the shortest collection.
 [CollectionDefinition(Name)]
 public sealed class IdentityDatabaseGroup : ICollectionFixture<IdentityDatabaseFixture>
 {
-    public const string Name = "Host with Identity database";
+    public const string Name = "Host database 1";
+}
+
+[CollectionDefinition(Name)]
+public sealed class IdentityDatabaseGroup2 : ICollectionFixture<IdentityDatabaseFixture>
+{
+    public const string Name = "Host database 2";
+}
+
+[CollectionDefinition(Name)]
+public sealed class IdentityDatabaseGroup3 : ICollectionFixture<IdentityDatabaseFixture>
+{
+    public const string Name = "Host database 3";
+}
+
+[CollectionDefinition(Name)]
+public sealed class IdentityDatabaseGroup4 : ICollectionFixture<IdentityDatabaseFixture>
+{
+    public const string Name = "Host database 4";
 }

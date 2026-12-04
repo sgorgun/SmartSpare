@@ -21,7 +21,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// <c>/internal</c> and service health never forwarded.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class GatewayTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private IdentityServiceFactory _identity = null!;

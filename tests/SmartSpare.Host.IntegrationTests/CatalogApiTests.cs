@@ -16,7 +16,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// in plain words, and the policies. Single host and PostgreSQL 17 as <c>smartspare_api</c>.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class CatalogApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Reasons = "/api/v1/inventory/adjustment-reasons";

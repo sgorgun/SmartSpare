@@ -13,7 +13,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// unknown employee or a role of another record kind is refused, and only a supplier maintainer changes them.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class SupplierResponsibleTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("suprsp.admin", [AppRoles.Administrator]);

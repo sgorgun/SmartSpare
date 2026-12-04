@@ -13,7 +13,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the role × action matrix with brand scope and home hubs, and the SQL errors mapped to ProblemDetails.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class TransferApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private readonly string _tag = "TQ" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3));

@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// duplicate files, header errors, the policy and the upload rate limit, on the real single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class ImportApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string CatalogHeader = "brand_code,oem_part_number,description,category_code,uom_code,weight_kg,unit_cost,condition_based";

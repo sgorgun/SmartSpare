@@ -10,7 +10,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the planner's levels as of the request (14.2). The job <c>forecasting.planning-snapshot</c> drives it end to end.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class PlanningSnapshotTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private readonly string _tag = "PS" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3));
