@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 

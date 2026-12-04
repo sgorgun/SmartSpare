@@ -11,11 +11,26 @@ fail. The method and its results are in [ML_REPORT.md](../ml/ML_REPORT.md); the 
 | `inventory.demand-publish` | every 15 minutes (`0 5/15 * * * ?`) | publishes the demand weeks, demand keys and routes that changed to Forecasting's copies (8c1, 8c2a, 8c2b) | `--job` from the Inventory image (Container Apps cron, #85) |
 | `procurement.lead-time-publish` | daily 02:45 | publishes every part's primary supplier, lead time and order terms, so a future price reaches Forecasting when it takes effect (8c2b) | `--job` from the Procurement image |
 | `forecasting.train` | weekly, Sunday 03:00 (`0 0 3 ? * SUN`) | trains and backtests the model with the chosen hyperparameters, registers a version per demand class, lets the gate decide per class on the served per-series policy (chosen on validation origins 1-4, judged on 5-6; ADR 0034 amendment 6), applies the retention of model files (8f1b) | `--job` from the Forecasting image; replica timeout ≥ 45 minutes |
+| `forecasting.forecast-run` | weekly, Monday 05:00 (`0 0 5 ? * MON`) | stores a scheduler run unless one is pending or running, then claims and executes runs until none is left (ADR 0035): the planning snapshot, then the forecast of every hub and part (`demand_forecast`, `series_plan`, 8g2b1) | `--job` from the Forecasting image (Container Apps cron, #85); it also resumes a run whose worker stopped |
+| `forecasting.run-pending` | not scheduled: run by the Forecasting module's trigger after `POST /api/v1/forecasting/runs` and once when the host starts | claims and executes the waiting runs (pending, or running with an expired lease); never creates a run | in the Forecasting service while it is awake |
 | `forecasting.planning-snapshot` | not scheduled: on demand | asks for a planning snapshot (`PlanningSnapshotRequested`) and waits until every active hub has answered with its stock positions (`StockPositionsCaptured`, 8g1a2) and its maintenance projection (`MaintenanceDemandCaptured`, 8g1b1); fails after 10 minutes naming the missing hubs (`forecast.planning_snapshot.missing`). The forecast run (8g2) takes its own snapshot; this job checks the path across the services | `--job` from the Forecasting image once after a deployment (#85); seconds when every service is up |
 | `forecasting.maintenance-backtest` | not scheduled: on demand | backtests the maintenance projection with and without the attach rate (8g1b2): a backtest snapshot at each of the 8 rolling origins (Fleet projects as of the origin), scored against the planned kits that followed (`forecast.maintenance_backtest`, per origin, hub and variant); fails like `forecasting.planning-snapshot` when Fleet does not answer | `--job` from the Forecasting image after the demand history and the fleet's service history are loaded; the figures feed ML_REPORT.md (8l) |
 | `forecasting.tune` | not scheduled: on demand | the hyperparameter search: 24 seeded trials scored on the validation origins, the chosen set and its learning curve, stored in `forecast.hyperparameter_*` and `forecast.learning_curve` (8f2b1); uses every core; the chosen set reaches the training job through the code (`FastTreeSettings.Chosen`) after review | `--job` from the Forecasting image when the data changed much; about 20–40 minutes at 2,000 SKUs |
 
 Every job runs through `JobRunner` as the system user, so its writes are attributed to `job:<name>` (ADR 0024).
+
+## Forecast runs
+
+A run is requested by the weekly job or by "Run now" (`POST /api/v1/forecasting/runs`, `Forecasting.Run.Start`), and follows
+the asynchronous request-reply of ADR 0035:
+
+- **States:** Pending, then Running once a worker claims it, then Succeeded or Failed. `GET /api/v1/forecasting/runs/{id}` shows
+  them, with the attempts and, on failure, the reason in plain language.
+- **One at a time:** at most one run is pending or running (a partial unique index); a request while one is active returns it.
+- **Lease:** a worker holds a running run for 2 minutes and renews the lease every 30 seconds. When its container stops, the
+  lease expires and the next trigger or the Monday job resumes the run from scratch; a run interrupted 3 times fails.
+- **Typical failures:** no training yet ("run the training first"); Inventory or Fleet not answering the snapshot within 10
+  minutes; anything unexpected ("see the service's log"). Start the run again once the cause is fixed.
 
 ## Running a job again
 
