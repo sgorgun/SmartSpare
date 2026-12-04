@@ -1,6 +1,9 @@
 extern alias runner;
 
+using System.Globalization;
 using System.Net;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Images;
 using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,7 +34,19 @@ public sealed class DemoRefreshTests : IAsyncLifetime
         "lukas.vaitkus", "ruta.jankauskaite", "ignas.zukauskas", "vida.mockute", "admin.smartspare", "superadmin.smartspare",
     ];
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
+    /// <summary>
+    /// PostgreSQL 17 with a movable clock (tools/docker/postgres-faketime, the date check's image): T001 dates everything from
+    /// the day it loads, so the psql load and the refresh must see the same day. The clock starts at noon of the run's day
+    /// and runs on, so a test of a few minutes never crosses midnight (STAGE_8_PLAN 12.1 F7: a run that started at 23:59 UTC
+    /// compared a load of one day with a refresh of the next).
+    /// </summary>
+    private static readonly IFutureDockerImage FaketimeImage = new ImageFromDockerfileBuilder()
+        .WithDockerfileDirectory(Path.Combine(DemoDatabaseFixture.RepositoryRoot(), "tools", "docker", "postgres-faketime"))
+        .WithName("smartspare/postgres-faketime:17-tests")
+        .WithCleanUp(false)
+        .Build();
+
+    private PostgreSqlContainer _container = null!;
     private MigrationRunnerOptions _options = null!;
     private string _migrator = null!;
     private string _api = null!;
@@ -40,7 +55,12 @@ public sealed class DemoRefreshTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        await FaketimeImage.CreateAsync(Ct);
+        _container = new PostgreSqlBuilder(FaketimeImage).Build();
         await _container.StartAsync(Ct);
+        var noon = string.Create(CultureInfo.InvariantCulture, $"@{DateTime.UtcNow:yyyy-MM-dd} 12:00:00");
+        (await _container.ExecAsync(["bash", "-c", $"echo '{noon}' > /tmp/faketime"], Ct)).ExitCode.ShouldBe(0);
+        await Task.Delay(TimeSpan.FromSeconds(2), Ct);   // libfaketime caches the offset for a second
         _options = new MigrationRunnerOptions
         {
             AdminConnectionString = _container.GetConnectionString(),
