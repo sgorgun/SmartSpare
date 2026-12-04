@@ -891,6 +891,11 @@ the rules of 15.15 do not change. Effort: 0.25 (8f2a2): **about 24.75 PR-days** 
 2. **Bias stability**: the test bias of the TSB + model mean against TSB and SES (H2), and its validation sign and size (H2a).
 3. The hypotheses, how each is judged, the classes judged (intermittent, lumpy; erratic and smooth reported, not judged) and
    the final configuration (after 8f2b and 8g1b, pinned) are fixed before the run; the test origins are evaluated once.
+4. **Added before the test set is opened (4 December, ADR 0034 amendment 7, 15.25, 15.26):** test tables and H1/H2 group
+   series by their class as of origin 7; weeks 102–103 are not scored (origin 8 on its first 10 weeks), with H1/H2 also
+   reported without the exclusion as a sensitivity (the exclusion primary); H1 is also scored on the clean weeks 96–101, and a
+   result for the per-series choice counts as supported only if it also holds there; H2a is judged against the mean's E1
+   validation bias as re-recorded by 8g2q1.
 
 The run belongs to **8l1** (its "selected vs single" item becomes H1; +0.25 for H1b, H2 and the bootstrap). Optional, if time
 allows in 8l1: an inventory simulation on the test weeks (reorder point and safety stock per method; stock-outs, fill rate,
@@ -1063,3 +1068,18 @@ which explains the gate result.
    section order; F11 recorded as open in 12.1 and ML_REPORT 3.3.
 3. **Order:** this docs PR → 8g2q1 → 8g2q2 → 8g2c. The remaining-work table is updated after each merge; the owner is told
    the moment the 8 December checkpoint is at risk.
+
+### 15.26 The class rule, H2a and the validation–test overlap (product owner, 4 December 2026, before 8g2q1 runs)
+
+1. **R1–R3 confirmed** as proposed after #407 and recorded in ADR 0034 amendment 7 before 8g2q1 runs anything. R2 is read
+   as: everything that scores methods on origins groups by the class at the set's first scored origin; everything that
+   describes serving (the registered class, `backtest_series`, σ, the interval calibration, the ML share) keeps the
+   whole-window class (R3).
+2. **H2a** is judged against the mean's E1 validation bias as re-recorded by 8g2q1 after the F11 fix, frozen in ML_REPORT 3.1
+   and amendment 7 in that pull request; the demo-era (−0.022, −0.171) and pre-F11 E1 (−0.095, −0.187) values stay visible.
+3. **The 88–95 overlap is more than a disclosure** (amendment 7 point 4): the gate keeps the disclosure with the reasoning
+   that the overlap can only flatter the policy, which still fails; H1 gains a pre-registered clean-weeks check on test weeks
+   96–101, built in 8g2q2 with the same scoring mask as the 102–103 exclusion (tell the owner first if it costs more than about
+   0.1 PR-day). A result for the per-series choice counts only if it also holds on the clean weeks.
+4. **Order unchanged:** 8g2q1 → 8g2q2 → 8g2c → 8g2d. The new per-class gate result is reported to the owner after 8g2q1,
+   before 8g2q2 starts. Long CI watches stay in the foreground, polling under the shell's limit.

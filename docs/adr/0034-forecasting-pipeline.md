@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -271,3 +271,47 @@ its own. From now on the gate judges the served policy.
    hypotheses H1 and H2 are unchanged; this is a change of what the gate judges, made before the test set is opened (8l1).
    The thesis framing follows the result: where the policy passes, the system serves the model through the per-series choice
    in those classes; where it fails, the gate correctly withholds the model, and the report states the share it would serve.
+
+## Amendment 7 (product owner, 4 December 2026, before the test origins 7–8 are scored): test-period data in the choices
+
+Finding F11 (STAGE_8_PLAN 12.1, 15.25, 15.26; ML_REPORT 3.3): the demand class was computed once over all 104 weeks, test
+weeks included; weeks 102–103 of E1 are censored live sales from a different generator; and the validation targets reach week
+95, so test weeks 88–95 were already validation targets. Decided and dated here before any code of the fix runs and before
+the test origins are scored. E1, its hashes, the frozen configuration, the 10 % threshold, the BA's five benchmarks and the
+hypotheses H1 and H2 do not change.
+
+1. **The demand class at each origin** (PR 8g2q1). A class is computed only from the weeks before the moment it is used at:
+   - **R1, the model feature.** At each origin every training and forecast row uses the class computed from the weeks before
+     that origin; a series without demand yet has the class "NONE".
+   - **R2, grouping of what is scored.** Every evaluation groups series by their class as of its first scored origin: the
+     validation tables (per class and method, per origin, the ablation, the search's scores and feature importance), the
+     method choice on origins 1–6 and its class-best fallback as of origin 1 (week 64); the nested gate (its choice on 1–4,
+     the class-best fallback inside it and its score on 5–6) as of origin 5 (week 80); the test tables and H1/H2 as of
+     origin 7 (week 88). Series without demand before that origin form a "no history" group: counted and reported, in no
+     class's figure, and when they need a fallback they take the best method across all classes.
+   - **R3, serving.** The forecast run and the final model keep the class from the whole window, which at run time is the
+     past. So does everything that describes serving: the class a series is registered and served under
+     (`backtest_series`, the version per class), its stored choice and σ, the interval calibration and the ML share. The gate
+     result of class X (R2 grouping) decides the serving version of class X.
+
+   Validation figures move. 8g2q1 re-records E1's results (`db/evaluation/E1/results/`) and ML_REPORT reports the old and new
+   values side by side; E1 itself does not change.
+2. **H2a's reference** is the mean's E1 validation bias per class **as re-recorded by 8g2q1**, frozen in ML_REPORT 3.1 in the
+   8g2q1 pull request, before 8l1. The values written on 2 December (−0.022 intermittent, −0.171 lumpy, demo data) and on
+   4 December (−0.095, −0.187, E1 before F11) stay visible with their labels.
+3. **Weeks 102–103 are not scored** (PR 8g2q2). They are stock-capped sales after go-live, drawn without the seasonal weight:
+   censored demand from a different generator, and the evaluation is of demand. They are left out of scoring at every origin
+   and for every method (the model, the TSB + model mean, every baseline and the BA benchmarks): origin 7 is scored in full,
+   origin 8 on its first 10 weeks. They lie in no validation horizon and in no training history of an origin. **Sensitivity,
+   pre-registered:** 8l1 reports H1 and H2 with and without the exclusion side by side; the exclusion is primary.
+4. **The overlap of validation and test weeks.** Each series chose its method on errors that include weeks 84–95 (origins 5
+   and 6), and the test scores weeks 88–103, so weeks 88–95 favour exactly what H1 tests; inside the nested gate, the choice on
+   origins 1–4 uses weeks up to 87 and the score on origins 5–6 covers weeks 80–95, so weeks 80–87 overlap the same way.
+   - **The gate:** disclosed. The overlap can only make the per-series policy look better than it is; the benchmark it is
+     compared with is the best of five on the same origins (KPI-02's rule, a small optimism in the benchmark's favour, far
+     below the 10 % margin). Since the policy still fails the gate, the conclusion holds.
+   - **H1, a clean-weeks check** (built in 8g2q2 with the same scoring mask as point 3): H1 is also scored on the test weeks
+     that were never a validation target, weeks 96–101 (origin 7's steps 9–12, origin 8's steps 5–10). A result in favour of
+     the per-series choice counts as **supported only if it also holds on the clean weeks**; otherwise it is reported as not
+     robust to the overlap. A result against the per-series choice stands as it is. The clean-weeks series counts are
+     reported per class.
