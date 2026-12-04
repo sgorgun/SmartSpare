@@ -136,6 +136,63 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Domain.Planning.PlanningPolicy", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id")
+                        .HasColumnOrder(0)
+                        .HasComment("Always 1: the table holds the one policy (the audit trail names the record by it).");
+
+                    b.Property<short>("HorizonWeeks")
+                        .HasColumnType("smallint")
+                        .HasColumnName("horizon_weeks")
+                        .HasColumnOrder(3)
+                        .HasComment("Forecast horizon of a run in weeks (4-12).");
+
+                    b.Property<short>("ReviewWeeks")
+                        .HasColumnType("smallint")
+                        .HasColumnName("review_weeks")
+                        .HasColumnOrder(2)
+                        .HasComment("Review period R in weeks: the time until the next forecast run, covered by the order-up-to level.");
+
+                    b.Property<decimal>("ServiceLevel")
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("service_level")
+                        .HasColumnOrder(1)
+                        .HasComment("Target cycle service level (0.800-0.999): the probability of no stock-out within a cover period; z follows from it.");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasColumnOrder(4)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the last change (maintained by trigger).");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_planning_policy");
+
+                    b.ToTable("planning_policy", "forecast", t =>
+                        {
+                            t.HasComment("The planning policy of the forecast runs (one row): the service level, the review period and the horizon.");
+
+                            t.HasCheckConstraint("ck_planning_policy_horizon_weeks", "((horizon_weeks >= 4) AND (horizon_weeks <= 12))");
+
+                            t.HasCheckConstraint("ck_planning_policy_review_weeks", "((review_weeks >= 1) AND (review_weeks <= 4))");
+
+                            t.HasCheckConstraint("ck_planning_policy_service_level", "((service_level >= 0.800) AND (service_level <= 0.999))");
+
+                            t.HasCheckConstraint("ck_planning_policy_single_row", "(id = 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.BacktestSeries", b =>
                 {
                     b.Property<int>("ModelVersionId")

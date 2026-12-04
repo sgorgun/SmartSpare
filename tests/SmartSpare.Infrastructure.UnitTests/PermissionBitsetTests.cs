@@ -106,6 +106,9 @@ public sealed class PermissionBitsetTests
         [92] = "Procurement.ApprovalThreshold.Edit",
         [93] = "Forecasting.Model.View",
         [94] = "Forecasting.Model.Manage",
+        [95] = "Forecasting.Forecast.View",
+        [96] = "Forecasting.Run.Start",
+        [97] = "Forecasting.Policy.Edit",
     };
 
     [Fact]
