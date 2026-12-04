@@ -915,6 +915,7 @@ UPDATE forecast.planning_policy SET service_level = 0.950 WHERE id = 1;   -- bac
 RESET ROLE;                                               -- the audit trail is read by the owner, not by app_write
 SELECT pg_temp.ok(EXISTS (SELECT 1 FROM audit.audit_log WHERE table_name = 'forecast.planning_policy' AND action = 'UPDATE'),
                   'STAGE_8_PLAN 5.1: a change of the planning policy is audited');
+SET LOCAL ROLE smartspare_api;                            -- back to the API login this part of the suite runs as
 SELECT pg_temp.act_as('egle.stankeviciute');             -- the actor the next block starts from
 
 -- PR 8g1a1 (STAGE_8_PLAN 14.2): the stock levels and their "set by planner" mark need Inventory.Stock.EditLevels in the
