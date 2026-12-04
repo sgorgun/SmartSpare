@@ -220,7 +220,7 @@ public sealed partial class ExperimentTrackingTests
         OriginScore[] origins = [new(DemandClass.Lumpy, ForecastMethodKind.Tsb, 0, OriginSet.Validation, 30, 0.8), new(DemandClass.Lumpy, ForecastMethodKind.Tsb, 7, OriginSet.Test, 30, 0.7)];
         MlShare[] shares = [new(DemandClass.Lumpy, 30, 5, 10, 0.5, false), new(null, 150, 40, 49, 0.594, false)];
         var groups = new Dictionary<DemandClass, List<FeatureScore>> { [DemandClass.Lumpy] = [new("Recent history", 0.2, 0.01), new("Peer demand (hub/brand)", 0.1, 0.02)] };
-        var input = new TrainingRunInput(FastTreeSettings.Chosen, window, BacktestDesign.Weekly, record, "d96bbe91", 150, classes, scores, origins, shares,
+        var input = new TrainingRunInput(new FastTreeSettings(150, 24, 47, 0.197, 1.83, 2026), window, BacktestDesign.Weekly, record, "d96bbe91", 150, classes, scores, origins, shares,
             new Dictionary<DemandClass, List<FeatureScore>>(), groups, Started, Started.AddMinutes(4));
 
         var run = TrainingRun.Build(input);
