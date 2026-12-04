@@ -2,7 +2,7 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401) and 8g2b1 (#403: the run's computation; NFR02 on E1 1.68 s at 2,000 SKUs, no series served by the model). In progress: 8g2b2 (#402). Then the owner switches sessions before 8g2c (#392); then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0. About 9.25 PR-days remain for 5–11 December.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403) and 8g2b2 (#404). **Next: 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -10,6 +10,47 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 - *Stage 8:* 8f3 MLflow (#390), 8g2a planning policy and permissions (#394), 8g2 split into 8g2a–d; F10 (the single host's jobs ran as the API login) fixed (#396).
 - *Figures:* coverage 76.1 % → 76.2 % (8,984/11,791 → 9,083/11,912; +99 lines added by tests, 0 moved out); SQL assertions 373 → 378.
 - *Not started:* 8g2b waits for the owner's answer on D5 (how an API-started run executes); 8l1 (the final test on E1) was not touched.
+
+**Status on 4 December, end of the day (handoff; details on #329):**
+- *Merged today after the overnight run:* #399 (MLflow pinned at 3.18.0; one real incompatibility fixed: MLflow 3 ignores a
+  chunked request body, so the client sends a Content-Length), #401 (8g2p: the gate judges the served per-series policy, ADR
+  0034 amendment 6), #403 (8g2b1: the forecast run's computation) and #404 (8g2b2: forecast runs as asynchronous request-reply
+  with a lease, ADR 0035). Main green after each merge.
+- *Decisions (15.22, 15.23, 15.24):* D1 rejected (MLflow 3.18.0, local only, never public; the advisory GHSA-7gwp-5pfp-969j
+  lists 3.3.0–3.14.x as affected, fixed in 3.15.0); D2 and D3 confirmed; D4 confirmed with its rationale (z is defined for every
+  level in (0, 1), negative below 0.5; the bound 0.800–0.999 because lower targets are not meaningful for spare parts); D5
+  accepted with seven requirements, built in 8g2b2 (a second POST returns the active run); the gate judges what is served
+  (nested: choice on validation origins 1–4, scored on 5–6; ADR 0034 amendment 6, changed before the test set was opened; H1
+  unchanged).
+- *E1 gate result (ML_REPORT 3.2, `policy.csv`):* no class passes; the policy is −0.3 % (erratic, 17 series), +0.1 %
+  (intermittent, 5,130), −0.1 % (lumpy, 1,878) and +1.4 % (smooth, 33) against the best BA benchmark on origins 5–6. The gate
+  correctly withholds the model; the policy would serve 59.4 % of the series (4,189 of 7,058) if promoted. Limitation: two
+  12-week origins per series. Every earlier E1 figure reproduced.
+- *NFR02:* a run on E1 at 2,000 SKUs takes 1.68 s (read 756 ms, plan 49 ms, write 878 ms; budget 6 s, CI asserts 15 s), with no
+  series served by the model, so inference is not in the figure yet (8g2c).
+- *Findings (12.1):* F9 (test employee codes overflowed), F10 (the single host's jobs ran as the API login, fixed in #396).
+  Found and fixed inside the day's PRs: the MLflow 3 chunked body (#399); a new enum value used in the transaction that adds it,
+  and a non-immutable index predicate (#404).
+- *Figures:* coverage 76.5 % (9,256 of 12,102); SQL assertions 387.
+- *Remaining (about 8.75 PR-days for 5–11 December):*
+
+  | Item | PR-days |
+  |---|---:|
+  | 8g2c (#392) | 0.5 |
+  | 8g2d (#393) | 0.5 |
+  | 8h (#306) | 1 |
+  | 8i (#14) | 1.25 |
+  | 8j (#337) | 1.5 |
+  | 8k (#338) | 1 |
+  | 8l1 (#339) | 0.75 |
+  | 8l2 (#356) | 1 |
+  | 8m (#340) | 0.25 |
+  | Stage docs and v0.8.0 | 0.5 |
+
+- *Next: 8g2c (#392):* 15.4 inference optimisation, measured before and after. The model inference path must be timed
+  explicitly: on E1 no series is served by the model, so force it in the measurement only, never in the gate. Then 15.8:
+  structured input and output logs per training and run; invalid input logged with a code and listed in `forecast.run_issue`;
+  a missing or corrupt model file falls back to the baselines and is recorded on the run.
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
