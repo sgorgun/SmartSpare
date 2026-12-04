@@ -40,6 +40,10 @@ None yet.
 - Forecasting's warehouse and route copies and the primary supplier's order terms (PR 8c2b, ADR 0034): `WarehouseSnapshot.Routes` (additive; null when an event does not state them) carries each warehouse's active routes, sent by `inventory.demand-publish` after a route write and by `inventory.warehouse-catalog-publish`; `PrimarySupplierSnapshot` gains MOQ, pack size and the price in effect with its currency (additive), and `procurement.lead-time-publish` runs daily. `forecast.apply_primary_suppliers` takes the four new arrays. T001 fills Forecasting's catalogue copies.
 - The planned-kit share of orders completed before PR 8c1 (PR 8c1b, ADR 0034 amendment 2): Fleet keeps it on the line (`fleet.service_order_line.qty_planned`, set at completion by a trigger and backfilled by the migration with the same rule); the manual job `fleet.planned-kit-publish` sends it to Inventory as `PlannedKitSharesStated`, and the affected demand weeks are republished. T001 records the demo shares.
 
+### Fixed
+
+- The single host's jobs connect as `smartspare_jobs` (STAGE_8_PLAN 12.1 F10, #395): before, they used the API login (`app_write` only), so the weekly `forecasting.train` and `forecasting.tune` failed in the AppHost when storing their results. Inside a job's scope the module contexts use `ConnectionStrings:smartspare-jobs`, which the AppHost sets; API requests keep `app_write` only, and the service images keep their own logins.
+
 ## [0.7.0] - 2026-12-01
 
 Stage 7: master data, employee-derived authorization and procurement ([STAGE_7_PLAN.md](docs/stage-7/STAGE_7_PLAN.md)).
