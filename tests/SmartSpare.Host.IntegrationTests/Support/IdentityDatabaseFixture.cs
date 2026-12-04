@@ -52,13 +52,13 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         hasherOptions.IterationCount = iterations;
         var hash = new PasswordHasher<object>(Options.Create(hasherOptions)).HashPassword(new object(), Password);
 
-        await ExecuteAsync(
+        await InsertEmployeeAsync(
             """
             INSERT INTO iam.position (code, name) VALUES ('T_' || upper(left(replace(@id::text, '-', ''), 12)), 'Test position');
             INSERT INTO iam.position_role (position_id, role_id)
             SELECT p.id, r.id FROM iam.position p JOIN iam.role r ON r.code = ANY(@roles) WHERE p.code = 'T_' || upper(left(replace(@id::text, '-', ''), 12));
             INSERT INTO iam.employee (id, code, full_name, position_id)
-            SELECT @id, 'E' || lpad((coalesce((SELECT max(substr(code, 2)::int) FROM iam.employee), 0) + 1)::text, 6, '0'), 'Test User', p.id
+            SELECT @id, @code, 'Test User', p.id
             FROM iam.position p WHERE p.code = 'T_' || upper(left(replace(@id::text, '-', ''), 12));
             INSERT INTO iam.app_user (id, employee_id, user_name, password_hash) VALUES (@id, @id, @name, @hash);
             INSERT INTO inventory.employee_snapshot (employee_id, code, display_name, is_active, account_id, source_occurred_at)
@@ -70,6 +70,41 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
             """,
             ("id", id), ("name", userName), ("hash", hash), ("roles", roles), ("brands", brandCodes));
         return id;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="sql"/>, which inserts an employee with the code <c>@code</c>, in one transaction with a random free
+    /// code (12.1 F9). Codes follow <c>^E[0-9]{4,6}$</c>, so they end at E999999: "the highest code plus one" overflowed once other
+    /// tests had added random high codes (and <c>lpad</c> truncated it into a code in use), and the range a test takes depends on
+    /// which classes share a database. A random code from E100000-E899999 (E0... are seeded, E9... belong to
+    /// <c>EmployeeCopyTests</c>) is retried with another one only when that code is taken.
+    /// </summary>
+    public async Task InsertEmployeeAsync(string sql, params (string Name, object Value)[] parameters)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var code = "E" + RandomNumberGenerator.GetInt32(100_000, 900_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await using var connection = new NpgsqlConnection(MigratorConnectionString);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
+            foreach (var (name, value) in parameters)
+            {
+                command.Parameters.AddWithValue(name, value);
+            }
+
+            command.Parameters.AddWithValue("code", code);
+            try
+            {
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+                await transaction.CommitAsync(TestContext.Current.CancellationToken);
+                return;
+            }
+            catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && e.ConstraintName == "uq_employee_code" && attempt < 5)
+            {
+                await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+            }
+        }
     }
 
     public async Task ExecuteAsync(string sql, params (string Name, object Value)[] parameters)

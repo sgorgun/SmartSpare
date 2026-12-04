@@ -121,10 +121,10 @@ public sealed class SuperadministratorTests(IdentityDatabaseFixture database) : 
     private async Task<TestUser> SuperadministratorAsync(string suffix)
     {
         var id = Guid.NewGuid();
-        await database.ExecuteAsync(
+        await database.InsertEmployeeAsync(
             $"""
             INSERT INTO iam.employee (id, code, full_name, position_id)
-            SELECT @id, 'E' || lpad((coalesce((SELECT max(substr(code, 2)::int) FROM iam.employee), 0) + 1)::text, 6, '0'), 'Super Test', p.id
+            SELECT @id, @code, 'Super Test', p.id
             FROM iam.position p WHERE p.code = 'SUPERADMINISTRATOR';
             INSERT INTO iam.app_user (id, employee_id, user_name, password_hash) VALUES (@id, @id, @name, 'AQAAAAIAA1tgAAAAE{new string('A', 67)}');
             """,
