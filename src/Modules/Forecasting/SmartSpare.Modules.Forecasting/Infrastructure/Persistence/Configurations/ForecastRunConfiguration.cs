@@ -12,10 +12,10 @@ internal sealed class ForecastRunConfiguration : IEntityTypeConfiguration<Foreca
         {
             t.HasComment("One execution of the forecasting pipeline (Quartz.NET weekly or user-triggered, horizon 4-12 weeks).");
             t.HasCheckConstraint("ck_forecast_run_error", "((status = 'failed'::forecast.run_status) = (error_message IS NOT NULL))");
-            // ADR 0035: status compared as text, so the migration that adds 'pending' never uses the new enum value in its own transaction.
-            t.HasCheckConstraint("ck_forecast_run_finished", "(((status)::text = ANY (ARRAY['pending'::text, 'running'::text])) = (finished_at IS NULL))");
-            t.HasCheckConstraint("ck_forecast_run_started", "(((status)::text = 'pending'::text) = (started_at IS NULL))");
-            t.HasCheckConstraint("ck_forecast_run_lease", "(((status)::text = 'running'::text) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
+            // ADR 0035: the migration adds 'pending' outside its transaction first, so these can use the new value.
+            t.HasCheckConstraint("ck_forecast_run_finished", "((status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status])) = (finished_at IS NULL))");
+            t.HasCheckConstraint("ck_forecast_run_started", "((status = 'pending'::forecast.run_status) = (started_at IS NULL))");
+            t.HasCheckConstraint("ck_forecast_run_lease", "((status = 'running'::forecast.run_status) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
             t.HasCheckConstraint("ck_forecast_run_attempts", "(attempts >= 0)");
             t.HasCheckConstraint("ck_forecast_run_first_week_monday", "(EXTRACT(isodow FROM first_week) = (1)::numeric)");
             t.HasCheckConstraint("ck_forecast_run_horizon", "((horizon_weeks >= 4) AND (horizon_weeks <= 12))");
@@ -65,7 +65,7 @@ internal sealed class ForecastRunConfiguration : IEntityTypeConfiguration<Foreca
         builder.HasIndex(x => x.StartedAt).HasDatabaseName("ix_forecast_run_latest").IsDescending(true).HasFilter("(status = 'succeeded'::forecast.run_status)");
         builder.HasIndex(x => x.ModelVersionId).HasDatabaseName("ix_forecast_run_model");
         builder.HasIndex(x => x.Scope).IsUnique().HasDatabaseName("uq_forecast_run_active")
-            .HasFilter("((status)::text = ANY (ARRAY['pending'::text, 'running'::text]))");
+            .HasFilter("(status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status]))");
         builder.HasOne<PlanningSnapshot>().WithMany().HasForeignKey(x => x.PlanningSnapshotId)
             .HasConstraintName("fk_forecast_run_snapshot").OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(x => x.RequestedBy).HasDatabaseName("ix_forecast_run_user");

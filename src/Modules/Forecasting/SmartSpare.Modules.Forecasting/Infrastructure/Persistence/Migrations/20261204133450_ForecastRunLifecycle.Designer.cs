@@ -12,7 +12,7 @@ using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ForecastingDbContext))]
-    [Migration("20261204130446_ForecastRunLifecycle")]
+    [Migration("20261204133450_ForecastRunLifecycle")]
     partial class ForecastRunLifecycle
     {
         /// <inheritdoc />
@@ -766,7 +766,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                     b.HasIndex("Scope")
                         .IsUnique()
                         .HasDatabaseName("uq_forecast_run_active")
-                        .HasFilter("((status)::text = ANY (ARRAY['pending'::text, 'running'::text]))");
+                        .HasFilter("(status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status]))");
 
                     b.HasIndex("StartedAt")
                         .IsDescending()
@@ -781,15 +781,15 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_forecast_run_error", "((status = 'failed'::forecast.run_status) = (error_message IS NOT NULL))");
 
-                            t.HasCheckConstraint("ck_forecast_run_finished", "(((status)::text = ANY (ARRAY['pending'::text, 'running'::text])) = (finished_at IS NULL))");
+                            t.HasCheckConstraint("ck_forecast_run_finished", "((status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status])) = (finished_at IS NULL))");
 
                             t.HasCheckConstraint("ck_forecast_run_first_week_monday", "(EXTRACT(isodow FROM first_week) = (1)::numeric)");
 
                             t.HasCheckConstraint("ck_forecast_run_horizon", "((horizon_weeks >= 4) AND (horizon_weeks <= 12))");
 
-                            t.HasCheckConstraint("ck_forecast_run_lease", "(((status)::text = 'running'::text) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
+                            t.HasCheckConstraint("ck_forecast_run_lease", "((status = 'running'::forecast.run_status) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
 
-                            t.HasCheckConstraint("ck_forecast_run_started", "(((status)::text = 'pending'::text) = (started_at IS NULL))");
+                            t.HasCheckConstraint("ck_forecast_run_started", "((status = 'pending'::forecast.run_status) = (started_at IS NULL))");
 
                             t.HasCheckConstraint("ck_forecast_run_timeline", "((finished_at IS NULL) OR (finished_at >= started_at))");
 
