@@ -21,11 +21,11 @@ BEGIN
     INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, requested_by, started_at, scope)
     SELECT 'pending', p.horizon_weeks, date_trunc('week', now())::date, p_trigger, p_user, NULL, p_scope
     FROM forecast.planning_policy p
-    ON CONFLICT (scope) WHERE (status)::text = ANY (ARRAY['pending'::text, 'running'::text]) DO NOTHING
+    ON CONFLICT (scope) WHERE status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status]) DO NOTHING
     RETURNING id INTO v_id;
     IF v_id IS NULL THEN
         SELECT id INTO v_id FROM forecast.forecast_run
-         WHERE scope = p_scope AND (status)::text = ANY (ARRAY['pending'::text, 'running'::text]);
+         WHERE scope = p_scope AND status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status]);
     END IF;
     RETURN v_id;
 END $$;

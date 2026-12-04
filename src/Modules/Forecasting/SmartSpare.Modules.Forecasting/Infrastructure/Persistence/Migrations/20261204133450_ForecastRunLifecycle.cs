@@ -7,8 +7,8 @@ using SmartSpare.Infrastructure.Persistence;
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// The forecast run's lifecycle (PR 8g2b2, ADR 0035): the pending state, the scope with one active run per scope, the lease
-    /// and the attempts; the transition functions and grants in <c>forecasting/0021</c>.
+    /// The forecast run's lifecycle (PR 8g2b2, ADR 0035): the pending state (added outside the transaction), the scope with one
+    /// active run per scope, the lease and the attempts; the transition functions and grants in <c>forecasting/0021</c>.
     /// </summary>
     internal partial class ForecastRunLifecycle : Migration
     {
@@ -20,17 +20,9 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                 schema: "forecast",
                 table: "forecast_run");
 
-            migrationBuilder.AlterDatabase()
-                .Annotation("Npgsql:Enum:forecast.forecast_method", "zero,ma3,ses,croston,sba,fasttree,naive,snaive,tsb,tsb_fasttree")
-                .Annotation("Npgsql:Enum:forecast.model_status", "training,candidate,active,retired,rejected")
-                .Annotation("Npgsql:Enum:forecast.recommendation_kind", "transfer,purchase")
-                .Annotation("Npgsql:Enum:forecast.recommendation_status", "open,accepted,overridden,rejected,expired")
-                .Annotation("Npgsql:Enum:forecast.run_status", "running,succeeded,failed,pending")
-                .OldAnnotation("Npgsql:Enum:forecast.forecast_method", "zero,ma3,ses,croston,sba,fasttree,naive,snaive,tsb,tsb_fasttree")
-                .OldAnnotation("Npgsql:Enum:forecast.model_status", "training,candidate,active,retired,rejected")
-                .OldAnnotation("Npgsql:Enum:forecast.recommendation_kind", "transfer,purchase")
-                .OldAnnotation("Npgsql:Enum:forecast.recommendation_status", "open,accepted,overridden,rejected,expired")
-                .OldAnnotation("Npgsql:Enum:forecast.run_status", "running,succeeded,failed");
+            // ADR 0035: 'pending' is added and committed before the rest of the migration, which uses it in CHECKs, the partial
+            // unique index and functions; PostgreSQL refuses a new enum value in the transaction that adds it.
+            migrationBuilder.Sql("ALTER TYPE forecast.run_status ADD VALUE IF NOT EXISTS 'pending';", suppressTransaction: true);
 
             migrationBuilder.AlterColumn<DateTimeOffset>(
                 name: "started_at",
@@ -99,7 +91,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                 table: "forecast_run",
                 column: "scope",
                 unique: true,
-                filter: "((status)::text = ANY (ARRAY['pending'::text, 'running'::text]))");
+                filter: "(status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status]))");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_forecast_run_attempts",
@@ -111,19 +103,19 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                 name: "ck_forecast_run_finished",
                 schema: "forecast",
                 table: "forecast_run",
-                sql: "(((status)::text = ANY (ARRAY['pending'::text, 'running'::text])) = (finished_at IS NULL))");
+                sql: "((status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status])) = (finished_at IS NULL))");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_forecast_run_lease",
                 schema: "forecast",
                 table: "forecast_run",
-                sql: "(((status)::text = 'running'::text) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
+                sql: "((status = 'running'::forecast.run_status) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_forecast_run_started",
                 schema: "forecast",
                 table: "forecast_run",
-                sql: "(((status)::text = 'pending'::text) = (started_at IS NULL))");
+                sql: "((status = 'pending'::forecast.run_status) = (started_at IS NULL))");
 
             migrationBuilder.SqlResource(typeof(ForecastRunLifecycle).Assembly, "forecasting/0021_forecast_run_lifecycle.sql");
         }
