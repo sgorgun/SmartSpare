@@ -24,7 +24,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "model_status", new[] { "training", "candidate", "active", "retired", "rejected" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "recommendation_kind", new[] { "transfer", "purchase" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "recommendation_status", new[] { "open", "accepted", "overridden", "rejected", "expired" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "run_status", new[] { "running", "succeeded", "failed" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "run_status", new[] { "running", "succeeded", "failed", "pending" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("SmartSpare.Infrastructure.Messaging.Outbox.InboxMessage", b =>
@@ -642,6 +642,14 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<short>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("attempts")
+                        .HasColumnOrder(17)
+                        .HasComment("Times the run was claimed; a run interrupted three times is failed (ADR 0035).");
+
                     b.Property<string>("ErrorMessage")
                         .HasColumnType("text")
                         .HasColumnName("error_message")
@@ -663,6 +671,18 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("horizon_weeks")
                         .HasColumnOrder(3);
 
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at")
+                        .HasColumnOrder(16)
+                        .HasComment("When the lease ends unless the worker's heartbeat renews it; an expired lease lets the run be claimed again.");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lease_owner")
+                        .HasColumnOrder(15)
+                        .HasComment("The worker that holds the running run's lease (ADR 0035).");
+
                     b.Property<int?>("ModelVersionId")
                         .HasColumnType("integer")
                         .HasColumnName("model_version_id")
@@ -675,11 +695,28 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(12)
                         .HasComment("The planning snapshot whose stock and maintenance inputs the run used (ADR 0034 decision 1).");
 
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at")
+                        .HasColumnOrder(14)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the run was requested.");
+
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("requested_by")
                         .HasColumnOrder(6)
                         .HasComment("User who created the record (iam.app_user).");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("all")
+                        .HasColumnName("scope")
+                        .HasColumnOrder(13)
+                        .HasComment("What the run covers: all hubs today. At most one pending or running run per scope (uq_forecast_run_active, ADR 0035).");
 
                     b.Property<int?>("SeriesCount")
                         .HasColumnType("integer")
@@ -687,13 +724,13 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(11)
                         .HasComment("Series (hub x demand key) the run forecast.");
 
-                    b.Property<DateTimeOffset>("StartedAt")
+                    b.Property<DateTimeOffset?>("StartedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at")
                         .HasColumnOrder(7)
                         .HasDefaultValueSql("now()")
-                        .HasComment("Time of the started event.");
+                        .HasComment("Time the run was first claimed; NULL while it is pending (ADR 0035).");
 
                     b.Property<RunStatus>("Status")
                         .HasColumnType("forecast.run_status")
@@ -723,6 +760,11 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                     b.HasIndex("RequestedBy")
                         .HasDatabaseName("ix_forecast_run_user");
 
+                    b.HasIndex("Scope")
+                        .IsUnique()
+                        .HasDatabaseName("uq_forecast_run_active")
+                        .HasFilter("((status)::text = ANY (ARRAY['pending'::text, 'running'::text]))");
+
                     b.HasIndex("StartedAt")
                         .IsDescending()
                         .HasDatabaseName("ix_forecast_run_latest")
@@ -732,13 +774,19 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         {
                             t.HasComment("One execution of the forecasting pipeline (Quartz.NET weekly or user-triggered, horizon 4-12 weeks).");
 
+                            t.HasCheckConstraint("ck_forecast_run_attempts", "(attempts >= 0)");
+
                             t.HasCheckConstraint("ck_forecast_run_error", "((status = 'failed'::forecast.run_status) = (error_message IS NOT NULL))");
 
-                            t.HasCheckConstraint("ck_forecast_run_finished", "((status = 'running'::forecast.run_status) = (finished_at IS NULL))");
+                            t.HasCheckConstraint("ck_forecast_run_finished", "(((status)::text = ANY (ARRAY['pending'::text, 'running'::text])) = (finished_at IS NULL))");
 
                             t.HasCheckConstraint("ck_forecast_run_first_week_monday", "(EXTRACT(isodow FROM first_week) = (1)::numeric)");
 
                             t.HasCheckConstraint("ck_forecast_run_horizon", "((horizon_weeks >= 4) AND (horizon_weeks <= 12))");
+
+                            t.HasCheckConstraint("ck_forecast_run_lease", "(((status)::text = 'running'::text) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))");
+
+                            t.HasCheckConstraint("ck_forecast_run_started", "(((status)::text = 'pending'::text) = (started_at IS NULL))");
 
                             t.HasCheckConstraint("ck_forecast_run_timeline", "((finished_at IS NULL) OR (finished_at >= started_at))");
 

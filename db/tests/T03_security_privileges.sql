@@ -898,6 +898,17 @@ SELECT pg_temp.expect_denied($$INSERT INTO forecast.series_plan (forecast_run_id
 SELECT pg_temp.expect_denied($$INSERT INTO forecast.interval_calibration (model_version_id, policy, band, lower_error, upper_error) VALUES (-1, 'choice', 1, 0, 0)$$,
                              'STAGE_8_PLAN 5.1: only the training job (app_ml) stores the interval calibration');
 
+SELECT pg_temp.expect_denied($$SELECT forecast.claim_forecast_run('api', 120, 3)$$,
+                             'ADR 0035: only a job (app_ml) claims a forecast run');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at) VALUES ('succeeded', 12, DATE '2026-12-07', 'scheduler', now())$$,
+                             'ADR 0035: the API stores a run only through start_forecast_run');
+
+-- PR 8g2b2 (ADR 0035): requesting a forecast run needs Forecasting.Run.Start in the database too.
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Forecasting.Run.Start') AND EXISTS (SELECT 1 FROM forecast.planning_policy WHERE id = 1),
+    $$SELECT forecast.start_forecast_run('all')$$,
+    'SS301', 'ADR 0035: requesting a forecast run needs Forecasting.Run.Start, in the database too');
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

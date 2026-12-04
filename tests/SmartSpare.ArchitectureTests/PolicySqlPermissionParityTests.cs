@@ -17,6 +17,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Organisation.Employee.Anonymise] = ["iam.anonymise_user", "iam.anonymise_employee"],
         [Permissions.Inventory.Demand.Flag] = ["inventory.flag_exceptional_demand", "inventory.unflag_exceptional_demand"],
         [Permissions.Forecasting.Model.Manage] = ["forecast.set_model_pinned"],
+        [Permissions.Forecasting.Run.Start] = ["forecast.start_forecast_run"],
         [Permissions.Inventory.Stock.EditLevels] = ["inventory.trg_warehouse_part_levels"],   // the row trigger of warehouse_part (8g1a1)
         [Permissions.Procurement.PurchaseOrder.Create] = ["procurement.submit_purchase_order", "procurement.export_purchase_order"],
         [Permissions.Inventory.Transfer.Approve] = ["inventory.approve_transfer"],

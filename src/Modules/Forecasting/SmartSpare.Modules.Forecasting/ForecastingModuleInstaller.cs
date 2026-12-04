@@ -29,6 +29,12 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Infrastructure.Ml.ModelTrainer>();
         services.AddSingleton<Infrastructure.Runs.ForecastingMetrics>();
         services.AddScoped<Infrastructure.Runs.ForecastComputation>();
+        services.AddScoped<Infrastructure.Runs.ForecastRunStore>();
+        services.AddScoped<Infrastructure.Runs.ForecastRunExecutor>();
+        services.AddJob<Features.Runs.ForecastRunJob>();
+        services.AddJob<Features.Runs.RunPendingJob>();
+        services.AddSingleton<Infrastructure.Runs.ForecastRunTrigger>();
+        services.AddHostedService(sp => sp.GetRequiredService<Infrastructure.Runs.ForecastRunTrigger>());
         AddExperimentTracking(services, configuration);
         services.AddScoped<Infrastructure.Ml.ModelTuner>();
         services.AddScoped<Infrastructure.Persistence.ModelVersionStore>();
@@ -71,5 +77,6 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Forecasting");
         Features.Models.ModelEndpoints.Map(v1);
         Features.Policy.PlanningPolicyEndpoints.Map(v1);
+        Features.Runs.RunEndpoints.Map(v1);
     }
 }

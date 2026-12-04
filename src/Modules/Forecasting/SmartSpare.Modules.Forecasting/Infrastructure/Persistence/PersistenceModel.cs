@@ -51,6 +51,9 @@ internal enum RunStatus
     Running,
     Succeeded,
     Failed,
+
+    /// <summary>Requested and waiting to be claimed (ADR 0035); appended last, as PostgreSQL adds enum values.</summary>
+    Pending,
 }
 
 /// <summary>Row of <c>forecast.benchmark_result</c>.</summary>
@@ -114,7 +117,7 @@ internal sealed class ForecastRun
 
     public Guid? RequestedBy { get; set; }
 
-    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
 
     public DateTimeOffset? FinishedAt { get; set; }
 
@@ -125,6 +128,16 @@ internal sealed class ForecastRun
     public int? SeriesCount { get; set; }
 
     public long? PlanningSnapshotId { get; set; }
+
+    public string Scope { get; set; } = "all";
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public string? LeaseOwner { get; set; }
+
+    public DateTimeOffset? LeaseExpiresAt { get; set; }
+
+    public short Attempts { get; set; }
 }
 
 /// <summary>Row of <c>forecast.ml_model_version</c>.</summary>

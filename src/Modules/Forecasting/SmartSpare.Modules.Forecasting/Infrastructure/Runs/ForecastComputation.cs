@@ -50,7 +50,7 @@ internal sealed partial class ForecastComputation(
         var policy = await db.Set<PlanningPolicy>().AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
         var horizon = (int)policy.HorizonWeeks;
         var serving = await RunServing.LoadAsync(db, cancellationToken).ConfigureAwait(false)
-                      ?? throw new InvalidOperationException("No training has stored its results yet: run forecasting.train before the first forecast run.");
+                      ?? throw new RunRefusedException("No training has stored its results yet: run the training (forecasting.train) before the first forecast run.");
         var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
         var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();

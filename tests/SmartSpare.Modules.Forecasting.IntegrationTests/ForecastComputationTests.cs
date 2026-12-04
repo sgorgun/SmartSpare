@@ -82,7 +82,7 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
     public async Task A_run_serves_what_the_training_decided_and_writes_every_part_s_forecast_and_plan()
     {
         var before = await NewRunAsync();
-        (await Should.ThrowAsync<InvalidOperationException>(() => ComputeAsync(before, null))).Message.ShouldContain("No training");
+        (await Should.ThrowAsync<RunRefusedException>(() => ComputeAsync(before, null))).Message.ShouldContain("No training");
 
         await TrainAsync();
         var firstWeek = TrainingWindow.EndingBefore(Now).WeekStart(104);

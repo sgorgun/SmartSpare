@@ -1121,3 +1121,9 @@
 +^CREATE TABLE forecast\.demand_forecast \(
 +^CREATE TABLE forecast\.forecast_run \(
 +^GRANT UPDATE\((first_week|model_version_id|planning_snapshot_id|series_count|timings)\) ON TABLE forecast\.forecast_run TO app_ml;$
+
+# PR 8g2b2 (ADR 0035): the forecast run's lifecycle. pending runs, the scope with one active run per scope, the lease and the
+# attempts, and the transition functions (start, schedule, claim, renew, finish).
++\bforecast\.(enqueue|start|schedule|claim|finish)_forecast_run\b
++\bforecast\.renew_forecast_lease\b
++\buq_forecast_run_active\b
