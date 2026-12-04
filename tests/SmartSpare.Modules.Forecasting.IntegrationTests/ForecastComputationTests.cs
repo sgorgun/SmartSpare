@@ -136,12 +136,14 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
         row.Timings.ShouldNotBeNull().ShouldContain("WriteMs");
     }
 
+    /// <summary>A run as a claim leaves it, in a scope of its own (one active run per scope, ADR 0035).</summary>
     private async Task<long> NewRunAsync() =>
         await database.ScalarAsync<long>(
             """
-            INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at, lease_owner, lease_expires_at, attempts)
-            VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now(), 'test', now() + interval '1 hour', 1) RETURNING id
-            """);
+            INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at, lease_owner, lease_expires_at, attempts, scope)
+            VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now(), 'test', now() + interval '1 hour', 1, @scope) RETURNING id
+            """,
+            ("scope", "test-" + Guid.NewGuid().ToString("N")[..8]));
 
     private async Task TrainAsync()
     {
