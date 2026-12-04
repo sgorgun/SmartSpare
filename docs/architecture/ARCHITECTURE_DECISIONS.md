@@ -243,10 +243,10 @@ ML is built with **ML.NET 6** (the current stable release) inside the Forecastin
 | Croston, SBA, TSB | Baselines for intermittent demand | Own C#, a few dozen lines each |
 | Zero, naive, seasonal naive, MA(3), SES | Baselines for regular demand and the BA's benchmarks | Own C# |
 
-- **Model selection** ([ADR 0034](../adr/0034-forecasting-pipeline.md)) — the ML model is promoted per demand class by `promote_model` (≥ 10 % lower RMSSE than the best of the BA's five benchmarks); every series then uses the method that won its own rolling-origin backtest (8 origins, 12-week horizon), scored on origins the selection never saw. RMSSE, MASE and bias; never MAPE.
+- **Model selection** ([ADR 0034](../adr/0034-forecasting-pipeline.md)) — a demand class serves the per-series choice only if the served policy passes `promote_policy` (≥ 10 % lower RMSSE than the best of the BA's five benchmarks, scored nested on validation origins 5–6, ADR 0034 amendment 6; otherwise each series' best baseline serves); the choice is, per series, the method that won its own rolling-origin backtest (8 origins, 12-week horizon), and the test origins it never saw report it. RMSSE, MASE and bias; never MAPE.
 - **Inputs** — event-fed copies in `forecast` (weekly demand per hub, demand keys of analogue groups, parts, warehouses and routes, supplier terms) and a planning snapshot per run (stock positions, maintenance demand); no read of another module.
 - **Maintenance demand** — an additive, deterministic component projected from the maintenance plans; the base is trained on non-service demand.
-- **Model lifecycle** — the model in the database (`ml_model_artifact`, ADR 0034 amendment 4), version and metrics in `ml_model_version`, promotion via `promote_model`.
+- **Model lifecycle** — the model in the database (`ml_model_artifact`, ADR 0034 amendment 4), version and metrics in `ml_model_version`, promotion via `promote_policy` (the standalone model's `promote_model` verdict is recorded for information).
 - **Training** — a background job (`forecasting.train`) in the single host; a Container Apps job in production. Inference in the forecast run, timed per phase (NFR02).
 - **Image** — SSA is not used (ADR 0008 amendment), so no Intel MKL; the image is built for linux-x64.
 
