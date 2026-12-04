@@ -908,9 +908,10 @@ SELECT pg_temp.expect_denied($$INSERT INTO forecast.planning_policy (id, service
 SELECT pg_temp.expect_denied($$DELETE FROM forecast.planning_policy$$,
                              'STAGE_8_PLAN 5.1: no application role removes the planning policy');
 SELECT pg_temp.act_as('admin.smartspare');
-UPDATE forecast.planning_policy SET service_level = service_level WHERE id = 1;
-SELECT pg_temp.ok(pg_temp.holds('Forecasting.Policy.Edit') AND (SELECT count(*) FROM forecast.planning_policy) = 1,
+UPDATE forecast.planning_policy SET service_level = 0.960 WHERE id = 1;   -- a real change: an unchanged row is not audited
+SELECT pg_temp.ok(pg_temp.holds('Forecasting.Policy.Edit') AND (SELECT service_level FROM forecast.planning_policy) = 0.960,
                   'STAGE_8_PLAN 5.1: an administrator changes the planning policy');
+UPDATE forecast.planning_policy SET service_level = 0.950 WHERE id = 1;   -- back to the seed value
 RESET ROLE;                                               -- the audit trail is read by the owner, not by app_write
 SELECT pg_temp.ok(EXISTS (SELECT 1 FROM audit.audit_log WHERE table_name = 'forecast.planning_policy' AND action = 'UPDATE'),
                   'STAGE_8_PLAN 5.1: a change of the planning policy is audited');
