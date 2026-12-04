@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 
 /// <summary>
-/// The experiment tracker over MLflow 2.x's REST API (STAGE_8_PLAN 15.2): .NET has no official client, and the five calls a run
+/// The experiment tracker over MLflow 3's REST API (tested against 3.18.0) (STAGE_8_PLAN 15.2): .NET has no official client, and the five calls a run
 /// needs are small and stable.
 /// <list type="number">
 /// <item>the experiment by name (<c>experiments/get-by-name</c>), created when missing (<c>experiments/create</c>);</item>
@@ -158,7 +158,10 @@ internal sealed partial class MlflowExperimentTracker(HttpClient http, IOptions<
         using var request = new HttpRequestMessage(method, new Uri(Api + path, UriKind.Relative));
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body, body.GetType(), options: Json);
+            // Buffered, with a Content-Length: MLflow 3's server ignores a chunked body (JsonContent streams one) and then
+            // reports the fields as missing.
+            request.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, body.GetType(), Json));
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         }
 
         using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
