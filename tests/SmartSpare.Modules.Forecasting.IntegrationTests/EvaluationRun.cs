@@ -22,6 +22,15 @@ internal static class EvaluationRun
             ? new FixedDate(new DateTimeOffset(DateOnly.ParseExact(asOf, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero))
             : TimeProvider.System;
 
+    /// <summary>
+    /// The weeks no method is scored on (ADR 0034 amendment 7 point 3): on E1 (as of 2026-12-04) its two go-live weeks, the demo's
+    /// live sales without the seasonal weight and capped by stock (censored demand, #406); none otherwise.
+    /// </summary>
+    public static IReadOnlyCollection<DateOnly> UnscoredWeeks() =>
+        string.Equals(Environment.GetEnvironmentVariable("FULL_BACKTEST_AS_OF"), "2026-12-04", StringComparison.Ordinal)
+            ? [new DateOnly(2026, 11, 16), new DateOnly(2026, 11, 23)]
+            : [];
+
     /// <summary>A clock that stands at one moment for dates while the stopwatch runs on, so durations stay real.</summary>
     private sealed class FixedDate(DateTimeOffset now) : TimeProvider
     {

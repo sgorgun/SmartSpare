@@ -69,12 +69,12 @@ public sealed class FullSearchTests
                 $"| {t.Trial}{mark} | {t.Set.Trees} | {t.Set.Leaves} | {t.Set.MinExamplesPerLeaf} | {t.Set.LearningRate:0.0000} | {t.Set.TweediePower:0.00} | {t.ValidationRmsse:0.0000} | {t.ValidationMase:0.0000} |\n");
         }
 
-        var curve = new StringBuilder("trees,validation_rmsse,training_rmse,validation_rmse\n");
+        var curve = new StringBuilder("trees,validation_rmsse,training_rmse,validation_rmse,trained_trees,last_tree_leaves,last_tree_gain\n");
         md.Append("\n### Learning curve of the chosen set\n\nValidation RMSSE over origins 1-6; RMSE in units on the training rows and the forecast rows of origin 6.\n\n");
         md.Append("| Trees | Validation RMSSE | Training RMSE | Validation RMSE |\n|---:|---:|---:|---:|\n");
         foreach (var p in outcome.Curve)
         {
-            curve.Append(CultureInfo.InvariantCulture, $"{p.Trees},{p.ValidationRmsse:0.0000},{p.TrainingRmse:0.0000},{p.ValidationRmse:0.0000}\n");
+            curve.Append(CultureInfo.InvariantCulture, $"{p.Trees},{p.ValidationRmsse:0.0000},{p.TrainingRmse:0.0000},{p.ValidationRmse:0.0000},{p.Trained?.Trees},{p.Trained?.LastTreeLeaves},{p.Trained?.LastTreeGain:0.0000}\n");
             md.Append(CultureInfo.InvariantCulture, $"| {p.Trees} | {p.ValidationRmsse:0.0000} | {p.TrainingRmse:0.000} | {p.ValidationRmse:0.000} |\n");
         }
 

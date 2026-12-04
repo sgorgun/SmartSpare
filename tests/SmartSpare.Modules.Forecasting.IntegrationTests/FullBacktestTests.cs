@@ -48,7 +48,7 @@ public sealed class FullBacktestTests
         await using var context = ForecastingDatabase.Instance.CreateContext(connection);
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
             new NullExperimentTracker(), EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance);
-        var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct);
+        var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct, EvaluationRun.UnscoredWeeks());
         var ablationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         var ablation = await trainer.AblateAsync(FastTreeSettings.Chosen, ModelTrainer.AblationSets, ct);
         var ablationTime = System.Diagnostics.Stopwatch.GetElapsedTime(ablationStarted);

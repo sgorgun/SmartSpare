@@ -11,8 +11,11 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 internal sealed record SearchOutcome(
     int SearchId, IReadOnlyList<TrialScore> Trials, TrialScore Chosen, IReadOnlyList<CurvePoint> Curve, int SeriesCount, TimeSpan Duration);
 
-/// <summary>One point of the learning curve: tree count, validation RMSSE, and RMSE on training and validation rows (units).</summary>
-internal sealed record CurvePoint(int Trees, double ValidationRmsse, double TrainingRmse, double ValidationRmse);
+/// <summary>
+/// One point of the learning curve: the tree count set, validation RMSSE, RMSE on training and validation rows (units), and what
+/// origin 6's trained ensemble actually holds (its tree count, the last tree's leaves and summed split gain).
+/// </summary>
+internal sealed record CurvePoint(int Trees, double ValidationRmsse, double TrainingRmse, double ValidationRmse, EnsembleStats? Trained = null);
 
 /// <summary>
 /// The hyperparameter search of STAGE_8_PLAN 15.1 (PR 8f2b1): the trials of <see cref="HyperparameterSearch"/> are each
@@ -67,7 +70,7 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
         Parallel.For(0, sets.Count, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount, CancellationToken = cancellationToken }, t =>
         {
             var trialStarted = Stopwatch.GetTimestamp();
-            var (rmsse, mase, _, _) = evaluation.Score(Settings(sets[t], seed), measureRmse: false);
+            var (rmsse, mase, _, _, _) = evaluation.Score(Settings(sets[t], seed), measureRmse: false);
             scores[t] = new TrialScore(t, sets[t], rmsse, mase);
             seconds[t] = Stopwatch.GetElapsedTime(trialStarted).TotalSeconds;
             LogTrial(t, rmsse, seconds[t]);
@@ -78,8 +81,8 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
         Parallel.For(0, curve.Length, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount, CancellationToken = cancellationToken }, k =>
         {
             var trees = HyperparameterSearch.CurveTrees[k];
-            var (rmsse, _, trainingRmse, validationRmse) = evaluation.Score(Settings(chosen.Set with { Trees = trees }, seed), measureRmse: true);
-            curve[k] = new CurvePoint(trees, rmsse, trainingRmse, validationRmse);
+            var (rmsse, _, trainingRmse, validationRmse, trained) = evaluation.Score(Settings(chosen.Set with { Trees = trees }, seed), measureRmse: true);
+            curve[k] = new CurvePoint(trees, rmsse, trainingRmse, validationRmse, trained);
         });
 
         run.ChosenTrial = chosen.Trial;
@@ -135,10 +138,11 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
     {
         private static readonly IReadOnlyList<ForecastMethodKind> Model = [ForecastMethodKind.FastTree];
 
-        public (double Rmsse, double Mase, double TrainingRmse, double ValidationRmse) Score(FastTreeSettings settings, bool measureRmse)
+        public (double Rmsse, double Mase, double TrainingRmse, double ValidationRmse, EnsembleStats? Trained) Score(FastTreeSettings settings, bool measureRmse)
         {
             var predictions = new Dictionary<(int, int), double[]>();
             double trainingRmse = double.NaN, validationRmse = double.NaN;
+            EnsembleStats? trained = null;
             foreach (var origin in validation.Origins)
             {
                 var (training, forecastRows) = rows[origin];
@@ -151,6 +155,7 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
 
                 if (measureRmse && origin == validation.Origins[^1])
                 {
+                    trained = model.Ensemble;
                     trainingRmse = Rmse(FastTreeModel.Predict(model.Content, training), training.Select(r => (double)r.Label));
                     validationRmse = Rmse(forecast, forecastRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1]));
                 }
@@ -159,7 +164,7 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
                 RollingOrigin.Run(v, validation, Model, extra: ModelTrainer.ModelForecasters(predictions, i, validation)), classesByOrigin[i])).ToList();
             var (rmsse, mase) = HyperparameterSearch.Overall(BacktestSummary.ByClass(results, Model));
-            return (rmsse, mase, trainingRmse, validationRmse);
+            return (rmsse, mase, trainingRmse, validationRmse, trained);
         }
 
         private static double Rmse(float[] predicted, IEnumerable<double> actual) =>

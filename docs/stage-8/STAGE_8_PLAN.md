@@ -2,7 +2,7 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404) and the docs consistency PR (15.25). **Next: 8g2q1 (F11: the demand class per origin), 8g2q2 (the go-live weeks out of scoring), 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409) and 8g2q2 (15.27). **Next: 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -32,12 +32,10 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
   Found and fixed inside the day's PRs: the MLflow 3 chunked body (#399); a new enum value used in the transaction that adds it,
   and a non-immutable index predicate (#404).
 - *Figures:* coverage 76.5 % (9,256 of 12,102); SQL assertions 387.
-- *Remaining (about 9.0 PR-days for 5–11 December, after the docs consistency PR; 15.25):*
+- *Remaining (about 8.25 PR-days for 5–11 December, after 8g2q2; 15.27):*
 
   | Item | PR-days |
   |---|---:|
-  | 8g2q1 (F11: demand class per origin, amendment 7) | 0.5 |
-  | 8g2q2 (go-live weeks out of scoring, amendment 7) | 0.25 |
   | 8g2c (#392) | 0.5 |
   | 8g2d (#393) | 0.5 |
   | 8h (#306) | 1 |
@@ -49,7 +47,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
   | 8m (#340) | 0.25 |
   | Stage docs and v0.8.0 | 0.5 |
 
-- *Next: 8g2q1, 8g2q2, then 8g2c (15.25).* 8g2c (#392): 15.4 inference optimisation, measured before and after. The model inference path must be timed
+- *Next: 8g2c (15.25, 15.27).* 8g2c (#392): 15.4 inference optimisation, measured before and after. The model inference path must be timed
   explicitly: on E1 no series is served by the model, so force it in the measurement only, never in the gate. Then 15.8:
   structured input and output logs per training and run; invalid input logged with a code and listed in `forecast.run_issue`;
   a missing or corrupt model file falls back to the baselines and is recorded on the run.
@@ -633,7 +631,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F8 | 4 Dec, #381's CI run | `MachineCatalogTests.An_inactive_machine_takes_readings_and_stays_on_the_due_list_flagged` looked for its new machine in the first 100 rows of a shared hub's due list (`pageSize=100`); other tests keep adding machines to the shared hubs, so it could land on page 2: order-dependent, like F6. With F7 it kept main red; both fixes go in one PR (#381), because neither could pass alone. | The test reads every page (`DueRowsAsync`) and checks the machine's rows as before. The audit of other unfiltered first-page reads is #384. |
 | F9 | 4 Dec, CI speed A's second verification run (#388) | Nine tests in one collection failed with `uq_employee_code`: the fixture and `SuperadministratorTests` gave each new employee "the highest code plus one", but codes follow `^E[0-9]{4,6}$` (they end at E999999) and other tests add random high codes (`EmployeeCopyTests` E9xxxxx, `UserAdministrationTests` E1xxxxx-E9xxxxx), so the next code overflowed and `lpad` truncated it into a code in use, after which every insert collided. In one shared database the counter happened to stay clear; with four copies the classes sharing a database, and their order, decide. | Both take a random free code from E100000-E899999 in one transaction and retry only on that code's collision (`IdentityDatabaseFixture.InsertEmployeeAsync`). The verification runs started again from zero. |
 | F10 | 4 Dec, designing 8g2b (#395) | The single host gave every module one connection, the API login `smartspare_api` (`app_write` only), and its Quartz jobs used it too; storing model versions, benchmark rows and search results is granted to `app_ml` only, so in the AppHost the weekly `forecasting.train` and an on-demand `forecasting.tune` failed with "permission denied" once their computation was done. The services topology was not affected (`smartspare_forecasting` holds `app_ml`), and the training tests run as the owner, so no test saw it. The bootstrap and ARCHITECTURE_DECISIONS section 5 already said the single host's jobs connect as `smartspare_jobs`. | `JobRunner` marks the job's scope (`JobScope`) before it resolves the job; inside it the module contexts use `ConnectionStrings:smartspare-jobs` where configured. The AppHost sets it for the single host; API requests keep `app_write` only; the service images keep their own logins. `JobLoginTests` runs the real `forecasting.train` through `JobRunner` in the host and pins the two logins' privileges. |
-| F11 | 4 Dec, verifying the go-live weeks before 8l1 (15.25) | **(1) fixed in 8g2q1 (#409); (2) and the clean-weeks check in 8g2q2.** (1) The demand class looked ahead: `ModelTrainer` classifies each series once over all 104 weeks, test weeks 88–103 included, and the class is a model feature at every origin, the gate's and the tables' grouping and the class-best fallback. On E1, 87 of 7,219 series change class without weeks 102–103, 513 without the test weeks, 1,125 on the weeks before origin 1. (2) Weeks 102–103 (2026-11-16, 2026-11-23) are the demo's live sales after go-live: no seasonal weight, capped by stock, so censored sales from a different generator; they lie only in test origin 8's horizon. (3) Also stated: the validation targets reach week 95, so test weeks 88–95 were validation targets of origins 5–6 (by design, 4.2). The guard trigger's message "only through forecast.promote_model()" is stale since `promote_policy` activates too (#408). | Owner, 4 Dec (15.25, 15.26): (1) 8g2q1 computes the class at each origin from the weeks before it (R1-R3, amendment 7); the recorded E1 results are re-recorded in that PR (data and model hashes unchanged; no class passes the gate before or after; the mean is best on validation in 2 of 4 classes after it, 3 before; H2a frozen at -0.139 intermittent, +0.010 lumpy); (2) 8g2q2 excludes weeks 102–103 from scoring for every method at every origin (origin 8 on its first 10 weeks); 8l1 reports H1/H2 with and without, the exclusion primary; both in ADR 0034 amendment 7 before the test origins are scored. E1 unchanged. Generator fix #406 (v0.11.0). |
+| F11 | 4 Dec, verifying the go-live weeks before 8l1 (15.25) | **(1) fixed in 8g2q1 (#409); (2) and the clean-weeks check built in 8g2q2.** (1) The demand class looked ahead: `ModelTrainer` classifies each series once over all 104 weeks, test weeks 88–103 included, and the class is a model feature at every origin, the gate's and the tables' grouping and the class-best fallback. On E1, 87 of 7,219 series change class without weeks 102–103, 513 without the test weeks, 1,125 on the weeks before origin 1. (2) Weeks 102–103 (2026-11-16, 2026-11-23) are the demo's live sales after go-live: no seasonal weight, capped by stock, so censored sales from a different generator; they lie only in test origin 8's horizon. (3) Also stated: the validation targets reach week 95, so test weeks 88–95 were validation targets of origins 5–6 (by design, 4.2). The guard trigger's message "only through forecast.promote_model()" is stale since `promote_policy` activates too (#408). | Owner, 4 Dec (15.25, 15.26): (1) 8g2q1 computes the class at each origin from the weeks before it (R1-R3, amendment 7); the recorded E1 results are re-recorded in that PR (data and model hashes unchanged; no class passes the gate before or after; the mean is best on validation in 2 of 4 classes after it, 3 before; H2a frozen at -0.139 intermittent, +0.010 lumpy); (2) 8g2q2 excludes weeks 102–103 from scoring for every method at every origin (origin 8 on its first 10 weeks); 8l1 reports H1/H2 with and without, the exclusion primary; both in ADR 0034 amendment 7 before the test origins are scored. E1 unchanged. Generator fix #406 (v0.11.0). |
 
 ---
 
@@ -964,10 +962,9 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
 
 ### 15.21 The thesis framing and a frozen evaluation dataset (product owner, 4 December 2026)
 
-1. **Framing:** "a hybrid forecasting system: per-series automatic choice among statistical methods, the ML model and their
-   combination; the model serves 59 % of series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias;
-   the standalone model meets the 10 % gate in no class, and the system detects that." Recorded in ML_REPORT.md section 1.1.
-   H1 and H2 run once in 8l1 as pre-registered.
+1. **Framing** (restated by the owner on 4 December 2026 after the F11 fix, 15.27): "SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 0.1–2.5 % of the best benchmark (slightly worse) in every class, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.7 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent, lumpy and smooth classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2)." Recorded in
+   ML_REPORT.md section 1.1. H1 and H2 run once in 8l1 as pre-registered. *History:* the framing first recorded here on
+   4 December 2026, before the F11 fix: "a hybrid forecasting system: per-series automatic choice among statistical methods, the ML model and their combination; the model serves 59 % of series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets the 10 % gate in no class, and the system detects that."
 2. **Every reported figure reproduces exactly** (ADR 0034 amendment 5). The evaluation dataset **E1** (what the training
    reads, exported once as of 2026-12-04, at 2,000 SKUs) is committed as versioned gzip CSVs with a SHA-256 manifest and a
    dataset card under `db/evaluation/E1/`; the loader refuses a changed file; every figure of ML_REPORT.md and the thesis
@@ -1083,3 +1080,23 @@ which explains the gate result.
    0.1 PR-day). A result for the per-series choice counts only if it also holds on the clean weeks.
 4. **Order unchanged:** 8g2q1 → 8g2q2 → 8g2c → 8g2d. The new per-class gate result is reported to the owner after 8g2q1,
    before 8g2q2 starts. Long CI watches stay in the foreground, polling under the shell's limit.
+
+### 15.27 After 8g2q1 (product owner, 4 December 2026)
+
+1. **Go on 8g2q2**, as pre-registered in amendment 7 (points 3 and 4).
+2. **The learning curve's flat end** (identical figures at 200, 400 and 600 trees after the F11 fix) is suspicious: FastTree
+   stops early only when `EarlyStoppingRule` is set, which the code does not set. Before 8l1 the curve records what each
+   trained ensemble holds (`TrainedTreeEnsemble.Trees.Count`, the last tree's leaves and summed split gain) at 150, 200 and 600
+   trees and the other curve points, in the CI search job on E1 (built in 8g2q2, under 0.1 PR-day). If the count does not
+   follow the setting, it is a bug in how `NumberOfTrees` reaches the trainer: it is fixed, recorded as a finding, the curve
+   and the search are rerun, and the work stops for the owner if the search no longer picks trial 1. If it follows, the flat
+   curve is explained with that evidence, not a guess.
+3. **The framing is restated** (15.21 item 1 and ML_REPORT 1.1; the earlier wording kept with its date): the gate keeps the
+   statistical methods in service; the policy is within 0.1–2.5 % of the best benchmark (slightly worse) in every class; if
+   promoted it would hand 58.7 % of series to the model or the combination; the combination's measured benefit is lower bias
+   than TSB and SES in the intermittent, lumpy and smooth classes.
+4. **Erratic stays labelled indicative** (12–17 series by origin) wherever it appears.
+5. **CI rule** (owner, 4 December 2026): when a required job fails, read its log and start the fix at once while watching the
+   other jobs, so one commit fixes every failure shown; push as soon as the fix is ready and local checks pass (the workflow's
+   concurrency cancels the old run); never cancel a run by hand to save time; never merge before a full green run on the final
+   commit.
