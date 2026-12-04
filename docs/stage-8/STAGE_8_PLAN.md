@@ -1101,3 +1101,20 @@ which explains the gate result.
    other jobs, so one commit fixes every failure shown; push as soon as the fix is ready and local checks pass (the workflow's
    concurrency cancels the old run); never cancel a run by hand to save time; never merge before a full green run on the final
    commit.
+
+### 15.28 Finding F12: option A (product owner, 4 December 2026)
+
+Its own PR before 8g2c (8g2q3). ML.NET's source (`FastTree.cs`, `LeastSquaresRegressionTreeLearner.FitTargets`) ends below
+`NumberOfTrees` only when a round fails to grow a tree, which happens only when the root split's gain is NaN or −∞; every later
+round then sees the same scores and fails too. Two hypotheses are tested explicitly on E1 at origin 6 (the diagnostic in the
+backtest CI job, `tree-stop.md`), and the tree count is recorded at all six origins and for the final model:
+1. **Convergence:** at round 132 no candidate split meets the constraints (minimum leaf count 47): ML.NET's log for the round,
+   the best root-split gain at round 132 against the threshold, the gradient magnitudes at rounds 125–132.
+2. **Numerical failure:** non-finite or exploding gradients or scores at round 132 (Tweedie, learning rate 0.197): the count of
+   non-finite scores and gradients per round near the stop.
+
+Convergence is documented as expected behaviour in ML_REPORT 4 and F12 closed, with the chosen 150 trees read as "up to 150";
+a defect is fixed, the curve and the search rerun, and the work stops for the owner if the search no longer picks trial 1.
+Either way F12 gains the line: before the F11 fix the curve kept improving to 600 trees, consistent with the leaked class
+feature giving the model extra signal to fit. Then 8g2c.
+

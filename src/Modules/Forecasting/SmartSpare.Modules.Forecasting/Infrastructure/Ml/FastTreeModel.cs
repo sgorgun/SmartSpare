@@ -116,7 +116,10 @@ internal static class FastTreeModel
     private static readonly string[] CategoricalColumns =
         [nameof(ModelRow.SeasonPhase), nameof(ModelRow.Hub), nameof(ModelRow.Category), nameof(ModelRow.Brand), nameof(ModelRow.DemandClass)];
 
-    public static TrainedModel Train(IReadOnlyList<FeatureVector> rows, FastTreeSettings settings)
+    /// <param name="rows">The training rows, in their fixed order.</param>
+    /// <param name="settings">The hyperparameters.</param>
+    /// <param name="log">Receives ML.NET's info and warning messages (a diagnostic of finding F12); none by default.</param>
+    public static TrainedModel Train(IReadOnlyList<FeatureVector> rows, FastTreeSettings settings, Action<string>? log = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(settings);
@@ -126,6 +129,17 @@ internal static class FastTreeModel
         }
 
         var ml = new MLContext(seed: settings.Seed);
+        if (log is not null)
+        {
+            ml.Log += (_, e) =>
+            {
+                if (e.Kind is Microsoft.ML.Runtime.ChannelMessageKind.Warning or Microsoft.ML.Runtime.ChannelMessageKind.Info)
+                {
+                    log($"{e.Kind}: {e.Message}");
+                }
+            };
+        }
+
         var data = ml.Data.LoadFromEnumerable(rows.Select(ToModelRow));
         var encoded = CategoricalColumns.Select(c => new InputOutputColumnPair(c + "Encoded", c)).ToArray();
         var pipeline = ml.Transforms.Categorical.OneHotEncoding(encoded)
@@ -191,7 +205,7 @@ internal static class FastTreeModel
         return Convert.ToHexStringLower(sha.GetHashAndReset());
     }
 
-    private static ModelRow ToModelRow(FeatureVector v) => new()
+    internal static ModelRow ToModelRow(FeatureVector v) => new()
     {
         Lag1 = v.Lag1,
         Lag2 = v.Lag2,
