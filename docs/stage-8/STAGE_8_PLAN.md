@@ -2,7 +2,14 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378, 15.21), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389: the integration job 15–18 min → about 10–11 min, the database checks about 6.5 min beside it; "Database checks" is the eleventh required check), 8f3 (#390: MLflow) and 8g2a (#394: the planning policy and the forecast permissions; 8g2 split into 8g2a–8g2d on 4 December). In progress: the F10 fix (#395, found while designing 8g2b). Next, in order: 8g2b (#336; its execution design is proposed in 15.22 D5), 8g2c (#392), 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340, #380 if time allows), stage docs and v0.8.0. Overnight decisions pending confirmation: 15.22.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378, 15.21), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390: MLflow), 8g2a (#394: the planning policy and the forecast permissions) and the F10 fix (#396). Next, in order: 8g2b (#336; its execution design waits for the owner, 15.22 D5), 8g2c (#392), 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340, #380 if time allows), stage docs and v0.8.0. Overnight decisions pending confirmation: 15.22.
+
+**Overnight run, 3–4 December (summary; details on #329):**
+- *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
+- *CI speed:* host tests in four parallel collections on copies of a read-only template (#388, after three consecutive green manual runs; F9 found on the way), the database steps in their own job (#389). Integration 15–18 min → about 10–11 min, Database checks about 6.5 min beside it. The ruleset gained "Database checks" as its eleventh required check after it passed on main; nothing else changed (strict kept).
+- *Stage 8:* 8f3 MLflow (#390), 8g2a planning policy and permissions (#394), 8g2 split into 8g2a–d; F10 (the single host's jobs ran as the API login) fixed (#396).
+- *Figures:* coverage 76.1 % → 76.2 % (8,984/11,791 → 9,083/11,912; +99 lines added by tests, 0 moved out); SQL assertions 373 → 378.
+- *Not started:* 8g2b waits for the owner's answer on D5 (how an API-started run executes); 8l1 (the final test on E1) was not touched.
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
