@@ -10,7 +10,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// a shorter retention. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup4.Name)]
 public sealed class AuditPurgeJobTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Job = "reporting.audit-purge";

@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// in-process one, including uniform failures, lockout, rehash and session revocation.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class SignInThroughIdentityServiceTests(IdentityDatabaseFixture database) : SignInMatrix(database)
 {
     private IdentityServiceFactory? _identity;
@@ -47,7 +47,7 @@ public sealed class SignInThroughIdentityServiceTests(IdentityDatabaseFixture da
 
 /// <summary>The Identity service host itself: its internal endpoints, their policy, and the 503 of the BFF.</summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class IdentityServiceTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private IdentityServiceFactory _identity = null!;

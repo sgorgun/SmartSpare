@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// writes run as app_admin for one transaction only, and administrators cannot lock themselves out.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class UserAdministrationTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Password = "a long initial password";

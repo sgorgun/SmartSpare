@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: '30 2 * * 1'
   workflow_dispatch:
+    inputs:
+      search:
+        description: Run the hyperparameter search (about 50 minutes)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -45,8 +50,12 @@ jobs:
         id: diff
         env:
           EVENT: ${{ github.event_name }}
+          SEARCH: ${{ inputs.search }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$SEARCH" = "false" ]; then
+            echo "forecasting=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "push" ]; then
             echo "forecasting=true" >> "$GITHUB_OUTPUT"; exit 0
           fi

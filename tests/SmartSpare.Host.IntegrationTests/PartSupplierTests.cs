@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the past and whose future prices may be withdrawn. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class PartSupplierTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("partsup.admin", [AppRoles.Administrator]);

@@ -19,7 +19,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// produced by delivering the stored order's <c>ServiceOrderDrafted</c> after the order was closed.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class CancellationApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("cancel.engineer", [AppRoles.ServiceEngineer]);

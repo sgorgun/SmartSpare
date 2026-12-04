@@ -14,7 +14,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// service or repair) with the kit reserved by Inventory afterwards, and start with the state machine's 409s.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class ServiceOrderApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("so.engineer", [AppRoles.ServiceEngineer]);

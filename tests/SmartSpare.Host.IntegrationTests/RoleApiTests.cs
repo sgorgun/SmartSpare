@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the stamp rotation that refreshes sessions. Single host, PostgreSQL 17 as <c>smartspare_api</c>.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup2.Name)]
 public sealed class RoleApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Roles = "/api/v1/identity/roles";

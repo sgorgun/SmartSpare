@@ -18,7 +18,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// the seven demo hubs.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class WarehouseCatalogTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("whcat.admin", [AppRoles.Administrator]);

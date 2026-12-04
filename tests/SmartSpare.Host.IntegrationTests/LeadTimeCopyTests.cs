@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// <c>forecast.lead_time_default_copy</c>. Single host (in-process transport) and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup3.Name)]
 public sealed class LeadTimeCopyTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Admin = TestUser.Create("leadtime.admin", [AppRoles.Administrator]);
