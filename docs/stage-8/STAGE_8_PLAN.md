@@ -861,8 +861,8 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
    - changes only through pull requests (no approval required: one developer; review threads must be resolved), merged by
      **rebase only**; squash merge is also turned off in the repository settings, merge commits were already off;
    - linear history, no force-push, no deletion, no bypass actors (the owner included);
-   - **ten required checks** from GitHub Actions, the branch up to date before merging (`strict`): Build and test,
-     Integration tests, End-to-end smoke test, Topology test, Coverage report, Forecasting changes, Hyperparameter search at
+   - **ten required checks** from GitHub Actions (eleven since 4 December: Database checks, added after #389 passed on main,
+     nothing else changed), the branch up to date before merging (`strict`): Build and test, Integration tests, End-to-end smoke test, Topology test, Coverage report, Forecasting changes, Hyperparameter search at
      2,000 SKUs (skipped, so passing, when the gate finds no forecasting change), Forecast backtest at 2,000 SKUs, Demo dataset
      at full size on key dates (it protects the 3 January and 16 February demos) and Container images (it protects stage 10).
      A check that does not block a merge eventually fails and gets ignored, so every CI check is required.
