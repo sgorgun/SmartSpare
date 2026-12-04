@@ -113,6 +113,25 @@ internal static class FastTreeModel
         nameof(ModelRow.PeerMean13), nameof(ModelRow.Horizon),
     ];
 
+    /// <summary>
+    /// The largest output of one tree, in log space (finding F12, STAGE_8_PLAN 12.1). FastTreeTweedie sets a leaf whose rows all
+    /// have zero demand to log(0) = −∞, clamped to ±<c>MaximumTreeOutput</c> (ML.NET's default 100), so such rows' scores fall by 100
+    /// a round; at about −854 the Tweedie gradient's exp((1 − p)·s) overflows, 0 · ∞ gives NaN, the root gain is NaN, and every later
+    /// round grows no tree (origin 6 of E1 stopped at 131 trees of 150). At 1 the score moves at most one unit a tree, so the bound
+    /// <see cref="ScoreBound"/> stays finite for every set of the search.
+    /// </summary>
+    public const double MaximumTreeOutput = 1.0;
+
+    /// <summary>The largest exponent the Tweedie gradient can reach: trees × the largest output × max(|1 − p|, |2 − p|).</summary>
+    public static double ScoreBound(FastTreeSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.Trees * MaximumTreeOutput * Math.Max(Math.Abs(1 - settings.TweediePower), Math.Abs(2 - settings.TweediePower));
+    }
+
+    /// <summary>exp(x) overflows a double above about 709.78.</summary>
+    public const double OverflowExponent = 709.78;
+
     private static readonly string[] CategoricalColumns =
         [nameof(ModelRow.SeasonPhase), nameof(ModelRow.Hub), nameof(ModelRow.Category), nameof(ModelRow.Brand), nameof(ModelRow.DemandClass)];
 
@@ -126,6 +145,11 @@ internal static class FastTreeModel
         if (rows.Count == 0)
         {
             throw new ArgumentException("A model needs training rows.", nameof(rows));
+        }
+
+        if (ScoreBound(settings) >= OverflowExponent)
+        {
+            throw new ArgumentException($"{settings.Trees} trees at Tweedie power {settings.TweediePower} can overflow the gradient (finding F12).", nameof(settings));
         }
 
         var ml = new MLContext(seed: settings.Seed);
@@ -153,6 +177,7 @@ internal static class FastTreeModel
                 MinimumExampleCountPerLeaf = settings.MinExamplesPerLeaf,
                 LearningRate = settings.LearningRate,
                 Index = settings.TweediePower,
+                MaximumTreeOutput = MaximumTreeOutput,
                 NumberOfThreads = 1,
             }));
 

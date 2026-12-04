@@ -80,6 +80,36 @@ public sealed class MlModelTests
     }
 
     [Fact]
+    public void Rows_that_never_sell_no_longer_drive_the_scores_to_overflow_and_every_round_grows_a_tree()
+    {
+        // Finding F12: zero-only leaves fell by ML.NET's default maximum output (100) a round, until exp((1 - p) s) overflowed,
+        // the gradient became NaN and no further tree grew. Sixty of these seventy series never sell.
+        var series = SyntheticSlice(10, 80).Concat(Enumerable.Range(0, 60).Select(_ => (IReadOnlyList<double>)new double[80])).ToList();
+        var contexts = series.Select((_, i) => Context with { Hub = i < 10 ? "VLN" : "KLP" }).ToList();
+        var rows = FeatureBuilder.TrainingRows(series, contexts, 68, 12, 52, 2026);
+
+        var model = FastTreeModel.Train(rows, FastTreeSettings.Chosen with { Trees = 150, MinExamplesPerLeaf = 5 });
+
+        model.Ensemble.Trees.ShouldBe(150, "no round fails to grow a tree");
+    }
+
+    [Fact]
+    public void Every_set_the_search_can_draw_keeps_the_tweedie_gradient_finite()
+    {
+        foreach (var trees in new[] { 100, 300, 600 })
+        {
+            foreach (var power in new[] { 1.1, 1.5, 1.83, 1.9 })
+            {
+                FastTreeModel.ScoreBound(FastTreeSettings.Default with { Trees = trees, TweediePower = power })
+                    .ShouldBeLessThan(FastTreeModel.OverflowExponent, $"{trees} trees at power {power}");
+            }
+        }
+
+        Should.Throw<ArgumentException>(() => FastTreeModel.Train(
+            FeatureBuilder.TrainingRows(SyntheticSlice(2, 40), [Context, Context], 30, 4, 52, 1), FastTreeSettings.Default with { Trees = 5000 }));
+    }
+
+    [Fact]
     public void The_trained_ensemble_reports_how_many_trees_it_holds_and_the_setting_reaches_the_trainer()
     {
         var series = SyntheticSlice(30, 80);
