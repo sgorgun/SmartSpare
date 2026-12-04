@@ -91,13 +91,14 @@ internal static class StockPolicy
 
     /// <summary>
     /// z for a service level, the standard normal quantile (Acklam's rational approximation, relative error below 1.2e-9):
-    /// 95 % gives 1.645.
+    /// 95 % gives 1.645. The quantile exists for every level in (0, 1), but at or below 50 % it is zero or negative, which would
+    /// mean no or a negative safety stock, so a safety-stock level is refused there.
     /// </summary>
     public static double Z(double serviceLevel)
     {
         if (serviceLevel is <= 0.5 or >= 1)
         {
-            throw new ArgumentOutOfRangeException(nameof(serviceLevel), serviceLevel, "A service level lies between 50 % and 100 %.");
+            throw new ArgumentOutOfRangeException(nameof(serviceLevel), serviceLevel, "A safety-stock service level lies above 50 % (below it z, and the safety stock, would be negative) and below 100 %.");
         }
 
         // Coefficients of P. J. Acklam's algorithm, written out so the domain keeps no compiler-generated data types.

@@ -15,6 +15,10 @@ internal sealed class PlanningPolicy
     /// <summary>The key of the one row (a CHECK keeps the table at one row).</summary>
     public const short SingleId = 1;
 
+    /// <summary>
+    /// The lowest service level a planner may set (owner, 4 December 2026, STAGE_8_PLAN 15.22 D4): lower targets are not
+    /// meaningful for spare-parts planning. z itself is defined for every level in (0, 1); below 0.5 it is negative.
+    /// </summary>
     public const decimal MinServiceLevel = 0.800m;
     public const decimal MaxServiceLevel = 0.999m;
     public const int MinReviewWeeks = 1;
@@ -24,7 +28,7 @@ internal sealed class PlanningPolicy
 
     public static readonly Error Invalid = Error.Validation(
         "Forecasting.InvalidPlanningPolicy",
-        "The service level is a share between 0.800 and 0.999 with at most three decimals, the review period 1 to 4 weeks and the horizon 4 to 12 weeks.");
+        "The service level is a share between 0.800 and 0.999 with at most three decimals (lower targets are not meaningful for spare-parts planning), the review period 1 to 4 weeks and the horizon 4 to 12 weeks.");
 
     public static readonly Error Missing = Error.NotFound(
         "Forecasting.PlanningPolicyMissing", "The planning policy row is missing; the migration seeds it, so the database needs repair.");
