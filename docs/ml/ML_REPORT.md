@@ -38,6 +38,11 @@ meets the 10 % promotion gate (decision 4) in no class, and the system detects t
 those of the frozen evaluation dataset E1 (section 2.1). The pre-registered final test of section 3.1 (H1, the per-series
 choice against the best single method per class; H2, bias stability) runs once in 8l1, as registered.
 
+**After the gate was set on the served policy (ADR 0034 amendment 6, 4 December 2026, section 3.2):** scored without
+selection optimism, the per-series policy is within ±1.4 % of the best BA benchmark in every class, far from the 10 %
+threshold. So **the gate correctly withholds the model**: every class serves each series' best baseline, and the policy would
+serve the model (alone or in the mean) for **59.4 % of the series** if promoted. This is the framing the thesis follows.
+
 ## 2. Datasets
 
 **Synthetic demo data** (`db/testdata/T001__demo_dataset.sql`, date-proof, loaded at 300 or 2,000 SKUs): 7 hubs, 2,032 parts,
@@ -101,6 +106,32 @@ the whole history with the chosen settings.
 
 Code: `RollingOrigin`, `BacktestDesign` (`src/Modules/Forecasting/SmartSpare.Modules.Forecasting/Domain/Forecasting/`); tests:
 `EvaluationTests`, including one that changes the test periods and shows the choice does not move.
+
+### 3.2 The gate on the served policy (ADR 0034 amendment 6)
+
+What a class serves is the per-series choice, so the gate judges that policy, not the standalone model (owner, 4 December
+2026, before the test set was opened; H1 and H2 are unchanged). To avoid selection optimism the policy is nested inside the
+validation origins: each series chooses its method on origins 1-4 (a series too short to choose takes its class's best), and
+that choice is scored on origins 5-6 against the best of the BA's five benchmarks on the same origins, at the 10 % threshold.
+A class that passes serves each series' choice on origins 1-6; a class that fails serves each series' best of the eight
+baselines. The test origins 7-8 are not used. The standalone model's own gate is shown for information.
+
+**Limitation.** The score rests on two origins of 12 weeks each per series; the number of series scored is next to each
+class, and a class under 30 series is a small sample whose figure is indicative only.
+
+Results on E1 (`db/evaluation/E1/results/FullBacktest/policy.csv`, reproduced by the CI job "Forecast backtest at 2,000 SKUs"):
+
+| Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
+|---|---:|---:|---|---:|---:|---|---|---:|
+| Erratic (small sample) | 17 | 0.632 | Croston | 0.630 | -0.3 % | no | no | 70.6 % |
+| Intermittent | 5,130 | 0.642 | SES | 0.642 | +0.1 % | no | no | 63.4 % |
+| Lumpy | 1,878 | 0.908 | SES | 0.907 | -0.1 % | no | no | 48.2 % |
+| Smooth (small sample) | 33 | 0.633 | Croston | 0.642 | +1.4 % | no | no | 67.6 % |
+
+No class passes: the honestly scored policy is as good as the best BA benchmark, not 10 % better. The system therefore serves
+the baselines, and the model would serve 59.4 % of the series (4,189 of 7,058) if a class were promoted. The per-series choice
+on origins 1-6 (section 4) looks better than this because the same origins chose and scored it; the nested score removes that
+optimism, which is why the gate uses it.
 
 ### 3.1 The pre-registered final test
 
