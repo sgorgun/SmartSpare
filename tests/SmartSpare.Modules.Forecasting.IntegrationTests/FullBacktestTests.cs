@@ -228,6 +228,9 @@ public sealed class FullBacktestTests
                 $"| {classOf[g.ModelVersionId]} | {g.SeriesCount} | {g.PolicyRmsse:0.000} | {benchmark} | {g.BenchmarkRmsse:0.000} | {improvement:0.0%} | {(g.Passed == true ? "yes" : "no")} | {(g.ModelPassed == true ? "yes" : "no")} | {g.ServedShare:0.0%} |\n");
         }
 
+        // ADR 0034 amendment 7 R2: classes as of origin 5; a series without demand before it is in no class's figure.
+        md.Append(CultureInfo.InvariantCulture, $"\nClasses as of origin 5 (ADR 0034 amendment 7). No history before origin 5, in no class: {outcome.Policy.NoHistory} series.\n");
+
         await File.WriteAllTextAsync(Path.Combine(output, "policy.csv"), csv.ToString(), ct);
         await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }

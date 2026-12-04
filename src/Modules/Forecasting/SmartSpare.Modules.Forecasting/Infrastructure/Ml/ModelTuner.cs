@@ -38,8 +38,13 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
         var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
         var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
+        var classesByOrigin = values.Select(v => DemandClassifier.ClassesAt(v, validation.Origins)).ToList();
+        var originNumber = validation.Origins.Select((o, n) => (o, n)).ToDictionary(x => x.o, x => x.n);
         var start = FastTreeSettings.Default;
-        var contexts = ModelTrainer.Contexts(data, values, classes, window, calendar, start.Features);
+
+        // What was known at each origin (ADR 0034 amendment 7 R1): the class from the weeks before it.
+        List<SeriesContext> ContextsAt(int origin) =>
+            ModelTrainer.Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, start.Features);
 
         var run = new HyperparameterSearchRun { Seed = seed, TrialCount = trials, SeriesCount = data.Count, StartedAt = clock.GetUtcNow() };
         db.Add(run);
@@ -48,9 +53,13 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
         // The rows depend on the origin and the seed, not on the hyperparameters: built once, read by every trial.
         var rows = validation.Origins.ToDictionary(
             o => o,
-            o => (Training: FeatureBuilder.TrainingRows(values, contexts, o, design.Horizon, design.SeasonalPeriod, seed),
-                  Forecast: values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], o, design.Horizon, design.SeasonalPeriod)).ToList()));
-        var evaluation = new Evaluation(values, data, classes, validation, rows);
+            o =>
+            {
+                var contexts = ContextsAt(o);
+                return (Training: FeatureBuilder.TrainingRows(values, contexts, o, design.Horizon, design.SeasonalPeriod, seed),
+                        Forecast: values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], o, design.Horizon, design.SeasonalPeriod)).ToList());
+            });
+        var evaluation = new Evaluation(values, data, classes, classesByOrigin, validation, rows);
 
         var sets = HyperparameterSearch.Trials(new HyperparameterSet(start.Trees, start.Leaves, start.MinExamplesPerLeaf, start.LearningRate, start.TweediePower), trials, seed);
         var scores = new TrialScore[sets.Count];
@@ -120,7 +129,8 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
 
     /// <summary>Scores settings on the validation origins from the shared rows.</summary>
     private sealed class Evaluation(
-        IReadOnlyList<IReadOnlyList<double>> values, IReadOnlyList<TrainingSeries> data, List<DemandClass> classes, BacktestDesign validation,
+        IReadOnlyList<IReadOnlyList<double>> values, IReadOnlyList<TrainingSeries> data, List<DemandClass> classes,
+        List<List<DemandClass?>> classesByOrigin, BacktestDesign validation,
         Dictionary<int, (List<FeatureVector> Training, List<FeatureVector> Forecast)> rows)
     {
         private static readonly IReadOnlyList<ForecastMethodKind> Model = [ForecastMethodKind.FastTree];
@@ -147,7 +157,7 @@ internal sealed partial class ModelTuner(ForecastingDbContext db, TimeProvider c
             }
 
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
-                RollingOrigin.Run(v, validation, Model, extra: ModelTrainer.ModelForecasters(predictions, i, validation)))).ToList();
+                RollingOrigin.Run(v, validation, Model, extra: ModelTrainer.ModelForecasters(predictions, i, validation)), classesByOrigin[i])).ToList();
             var (rmsse, mase) = HyperparameterSearch.Overall(BacktestSummary.ByClass(results, Model));
             return (rmsse, mase, trainingRmse, validationRmse);
         }
