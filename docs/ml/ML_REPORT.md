@@ -417,21 +417,23 @@ E1 the same search picks the same trial, before and after the fix. Trial 21, the
 **Learning curve** of the chosen set (tree count varied, the rest fixed; validation RMSSE over origins 1–6, RMSE in units on
 origin 6's training and forecast rows):
 
-| Trees | Validation RMSSE | Training RMSE | Validation RMSE |
-|---:|---:|---:|---:|
-| 25 | 0.6804 | 4.614 | 4.577 |
-| 50 | 0.6727 | 4.604 | 4.575 |
-| 100 | 0.6678 | 4.580 | 4.571 |
-| 200 | 0.6666 | 4.558 | 4.579 |
-| 400 | 0.6666 | 4.558 | 4.579 |
-| 600 | 0.6666 | 4.558 | 4.579 |
+| Trees set | Validation RMSSE | Training RMSE | Validation RMSE | Trees trained (origin 6) | Last tree: leaves, summed split gain |
+|---:|---:|---:|---:|---:|---|
+| 25 | 0.6804 | 4.614 | 4.577 | 25 | 24, 5,088.5 |
+| 50 | 0.6727 | 4.604 | 4.575 | 50 | 24, 2,339.6 |
+| 100 | 0.6678 | 4.580 | 4.571 | 100 | 24, 2,909.3 |
+| 150 | 0.6669 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
+| 200 | 0.6666 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
+| 400 | 0.6666 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
+| 600 | 0.6666 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
 
-On E1 after the F11 fix (`db/evaluation/E1/results/HyperparameterSearch/curve.csv`). Up to 200 trees the validation RMSSE falls
-(0.680 to 0.667) and the training error with it, while the validation RMSE in units stays flat (4.57–4.58). From 200 trees on
-every figure is identical: the ensemble stops growing somewhere between 100 and 200 trees, which is consistent with FastTree
-ending the boosting once a new tree finds no split that improves the fit (here at a learning rate of 0.197); the exact count
-is not recorded. The chosen
-150 trees lie on the falling part, close to where it ends. The chosen trial is kept as the rule fixed before the search says;
+On E1 after the F11 fix (`db/evaluation/E1/results/HyperparameterSearch/curve.csv`; the tree counts are read from the trained
+ensemble, `TrainedTreeEnsemble.Trees.Count`, PR 8g2q2). Up to 100 trees the trained count equals the setting; from 150 trees on,
+origin 6's model holds **131 trees whatever the setting**, so its training and validation RMSE are identical. The 131st tree is
+a full tree (24 leaves, positive gain), so the boosting did not end on a zero-gain tree, and `EarlyStoppingRule` is not set.
+**Why FastTree adds no 132nd tree is open (STAGE_8_PLAN 12.1 F12)**; until it is explained, the chosen set's "150 trees" means
+at most 150, and 131 at origin 6. The validation RMSSE still differs between 150 (0.6669) and 200 (0.6666) because it averages
+the models of origins 1–6, whose counts are not recorded. The chosen trial is kept as the rule fixed before the search says;
 the curve is not used to pick a tree count afterwards, which would be a second, unplanned choice on the same validation
 origins.
 
