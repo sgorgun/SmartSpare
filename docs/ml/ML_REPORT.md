@@ -194,7 +194,7 @@ gives a 95 % percentile interval for each difference; series are the unit, becau
 | H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
 | H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
 | H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0. | intermittent, lumpy |
-| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its validation bias (on E1: −0.095 intermittent, −0.187 lumpy; the values first written here on 2 December, −0.022 and −0.171, came from the demo data before E1 existed). | intermittent, lumpy |
+| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its E1 validation bias as re-recorded after F11 (frozen by PR 8g2q1, ADR 0034 amendment 7: *pending*). Earlier values, kept for the record: −0.022 intermittent, −0.171 lumpy (2 December, demo data); −0.095, −0.187 (E1 before the F11 fix). | intermittent, lumpy |
 
 **How it is judged.** Each hypothesis is reported as supported, not supported, or inconclusive (the interval contains 0) with
 its point estimate and interval; nothing else is concluded from it. H1 is the primary claim; H1a, H1b, H2 and H2a are secondary
@@ -203,6 +203,17 @@ have a scale) are reported with their figures and the small-sample caveat but no
 revisited: the gate stays as fixed before any result. The test figures are already stored by every training (so the run
 itself only reads them); until the final run nobody reads them: the CI summary shows validation only, and the models API, which
 returns them for the model screen, is not read for test rows before then.
+
+**Added before the test set is opened** (owner, 4 December 2026; ADR 0034 amendment 7; plan 15.17 item 4, 15.25, 15.26):
+- **Classes.** The test tables and H1/H2 group series by their class as of origin 7 (computed from the weeks before it);
+  series without demand before it are a reported "no history" group.
+- **Weeks 102–103 are not scored** for any method: origin 7 is scored in full, origin 8 on its first 10 weeks (section 3.3).
+  **Sensitivity:** H1 and H2 are also reported without the exclusion, side by side; the exclusion is primary.
+- **Clean weeks for H1.** Test weeks 88–95 were also validation targets of origins 5–6, which favours the per-series choice.
+  H1 is therefore also scored on weeks 96–101 only (origin 7's steps 9–12, origin 8's steps 5–10), which no choice ever saw.
+  A result in favour of the per-series choice counts as **supported only if it also holds on the clean weeks**; otherwise it is
+  reported as not robust to the overlap. A result against it stands as it is. The clean-weeks series counts are given per
+  class.
 
 **Optional: the business effect of bias.** If 8l1 has time (otherwise it is tracked for stage 11), an inventory simulation on
 the 24 test weeks replays each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety
@@ -243,10 +254,11 @@ Found while checking which origins the go-live weeks touch, before the test orig
 1. **The demand class looks ahead.** The training classifies each series once over all 104 weeks (`ModelTrainer`), test
    weeks 88–103 included, and that class is a model feature at every origin, the grouping of the gate and the per-class
    tables, and the class-best fallback of short series. On E1, 87 of 7,219 series change class without the last two weeks,
-   513 without the test weeks and 1,125 when classified on the weeks before origin 1. **Decided (owner, 4 December):** the
-   class is computed at each origin from the weeks before it (PR 8g2q1), recorded in ADR 0034 amendment 7 before the test
-   origins are scored; the recorded E1 results are re-recorded in that PR and every figure of this report that moves is
-   updated there.
+   513 without the test weeks and 1,125 when classified on the weeks before origin 1. **Decided (owner, 4 December; ADR 0034
+   amendment 7, rules R1–R3):** the model feature uses the class from the weeks before each origin; what is scored is grouped
+   by the class at the first scored origin of its set (validation as of origin 1, the nested gate as of origin 5, test as of
+   origin 7), with a reported "no history" group; serving keeps the whole-window class. PR 8g2q1 re-records E1's results and
+   this report shows the old and new figures side by side.
 2. **The last two weeks are not demand.** Weeks 102–103 (2026-11-16 and 2026-11-23) are the demo's live counter sales after
    go-live: drawn without the seasonal weight and capped by the stock on hand, so censored sales from a different generator.
    They lie only in the horizon of test origin 8. **Decided (owner, 4 December):** they are excluded from scoring at every
@@ -254,9 +266,16 @@ Found while checking which origins the go-live weeks touch, before the test orig
    H1 and H2 are unchanged, and 8l1 reports them with and without the exclusion side by side, the exclusion primary. E1
    itself is unchanged; the demo generator is fixed later (#406).
 
-The validation horizons also reach week 95 (origin 6), so the test targets 88–95 were validation targets of origins 5 and 6;
-the test origins differ by their origin and history, not by disjoint weeks. This is how the design was registered
-(STAGE_8_PLAN 4.2) and is stated here so the test result is read with it.
+3. **Validation and test weeks overlap.** The validation horizons reach week 95 (origin 6), so test weeks 88–95 were
+   validation targets of origins 5 and 6: each series chose its method on errors that include them, which favours exactly the
+   per-series choice H1 tests. Inside the nested gate the same holds for weeks 80–87 (chosen on origins 1–4, scored on 5–6).
+   **Decided (owner, 4 December; amendment 7 point 4):**
+   - *The gate:* the overlap can only make the per-series policy look better than it is. The benchmark it is compared with
+     is the best of five on the same origins (KPI-02's rule), a small optimism in the benchmark's favour, far below the 10 %
+     margin. The policy still fails the gate in every class (section 3.2), so the conclusion that the gate correctly
+     withholds the model holds.
+   - *H1:* a pre-registered clean-weeks check on weeks 96–101 (section 3.1); a result for the per-series choice counts only
+     if it also holds there.
 
 ## 4. Methods
 
