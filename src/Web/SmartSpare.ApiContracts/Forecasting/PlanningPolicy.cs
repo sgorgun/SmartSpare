@@ -19,7 +19,7 @@ public sealed record PlanningPolicyDto(
 /// <summary>Body of changing the planning policy.</summary>
 [Description("A new planning policy.")]
 public sealed record PlanningPolicyWrite(
-    [property: Description("Target service level between 0.800 and 0.999, with at most three decimals.")] decimal ServiceLevel,
+    [property: Description("Target service level between 0.800 and 0.999, with at most three decimals; lower targets are not meaningful for spare-parts planning.")] decimal ServiceLevel,
     [property: Description("Review period in weeks, 1 to 4.")] int ReviewWeeks,
     [property: Description("Forecast horizon in weeks, 4 to 12.")] int HorizonWeeks);
 
@@ -39,7 +39,7 @@ public sealed class PlanningPolicyWriteValidator : AbstractValidator<PlanningPol
     public PlanningPolicyWriteValidator()
     {
         // WithMessage applies to the rule just before it, so each rule states it in plain language.
-        const string ServiceLevel = "The service level is a share between 0.800 and 0.999 with at most three decimals, e.g. 0.950 for 95 %.";
+        const string ServiceLevel = "The service level is a share between 0.800 and 0.999 with at most three decimals, e.g. 0.950 for 95 %; lower targets are not meaningful for spare-parts planning.";
         RuleFor(p => p.ServiceLevel)
             .InclusiveBetween(PlanningPolicyLimits.MinServiceLevel, PlanningPolicyLimits.MaxServiceLevel).WithMessage(ServiceLevel)
             .Must(s => decimal.Round(s, 3) == s).WithMessage(ServiceLevel);
