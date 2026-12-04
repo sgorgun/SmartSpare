@@ -51,6 +51,17 @@ internal static class DemandClassifier
         return new DemandProfile(periods, sizes.Count, adi, cv2, Of(adi, cv2));
     }
 
+    /// <summary>
+    /// The class of the series as of each origin, from the periods before it only (ADR 0034 amendment 7 R1, R2): what was known
+    /// there, so nothing after an origin reaches a choice or a feature at it. Null where the series had no demand yet.
+    /// </summary>
+    public static List<DemandClass?> ClassesAt(IReadOnlyList<double> series, IReadOnlyList<int> origins)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(origins);
+        return origins.Select(origin => Classify(series.Take(origin).ToList()).Class).ToList();
+    }
+
     /// <summary>The class of an ADI and CV² pair, by the ranges of <c>ref.demand_class</c>.</summary>
     public static DemandClass Of(double adi, double cv2) => (adi < AdiCut, cv2 < Cv2Cut) switch
     {

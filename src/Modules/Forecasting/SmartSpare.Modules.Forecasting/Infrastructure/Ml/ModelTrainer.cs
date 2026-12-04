@@ -87,15 +87,22 @@ internal sealed partial class ModelTrainer(
         }
 
         IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
+        // The serving class from the whole window (R3) for the final model and what is stored per series; the class as of each
+        // origin, from the weeks before it, for the features at that origin and the grouping of what is scored (ADR 0034
+        // amendment 7 R1, R2).
         var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
-        var contexts = Contexts(data, values, classes, window, calendar, settings.Features);
+        var classesByOrigin = values.Select(v => DemandClassifier.ClassesAt(v, design.Origins)).ToList();
+        var originNumber = design.Origins.Select((o, n) => (o, n)).ToDictionary(x => x.o, x => x.n);
+        var contexts = Contexts(data, values, [.. classes.Select(c => (DemandClass?)c)], window, calendar, settings.Features);
+        List<SeriesContext> ContextsAt(int origin) =>
+            Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, settings.Features);
 
         var keyRevision = await db.Set<DemandKeyRevision>().AsNoTracking().Select(r => r.Revision).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var dataSha256 = Reproducibility.DataHash(data, window, keyRevision);
         var lastValidation = design.Origins[design.ValidationOrigins - 1];
-        var (predictions, validationModel) = BacktestPredictions(values, contexts, design.Origins, design, settings, keep: lastValidation);
+        var (predictions, validationModel) = BacktestPredictions(values, ContextsAt, design.Origins, design, settings, keep: lastValidation);
         var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
-            RollingOrigin.Run(v, design, Methods, extra: ModelForecasters(predictions, i, design)))).ToList();
+            RollingOrigin.Run(v, design, Methods, extra: ModelForecasters(predictions, i, design)), classesByOrigin[i])).ToList();
         results = BacktestSummary.WithClassFallback(results, values, design, Methods);
         var scores = BacktestSummary.ByClass(results, Methods);
 
@@ -107,12 +114,17 @@ internal sealed partial class ModelTrainer(
             ServingUncertainty.Compute(results, i => results[i].Backtest.Selected ?? policy.Fallbacks[i]),
             ServingUncertainty.Compute(results, i => policy.Fallbacks[i]));
 
-        // Permutation importance on the validation rows of the last validation origin, per demand class (15.3).
-        var importanceRows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], lastValidation, design.Horizon, design.SeasonalPeriod)).ToList();
+        // Permutation importance on the validation rows of the last validation origin, per demand class (15.3), with that
+        // origin's features; grouped like every validation table by the class at the first validation origin (R2), so a series
+        // without demand before it is left out.
+        var validationContexts = ContextsAt(lastValidation);
+        var importanceRows = values.SelectMany((v, i) => results[i].ClassAt(0) is null
+            ? []
+            : FeatureBuilder.ForecastRows(i, v, validationContexts[i], lastValidation, design.Horizon, design.SeasonalPeriod)).ToList();
         var importance = FeatureImportance.Compute(validationModel!, importanceRows,
-            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => classes[importanceRows[k].SeriesIndex], settings.Seed);
+            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => results[importanceRows[k].SeriesIndex].ClassAt(0)!.Value, settings.Seed);
         var groupImportance = FeatureImportance.ComputeGroups(validationModel!, importanceRows,
-            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => classes[importanceRows[k].SeriesIndex], settings.Seed);
+            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => results[importanceRows[k].SeriesIndex].ClassAt(0)!.Value, settings.Seed);
 
         var final = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, window.Weeks, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
         var record = new TrainingRecord(Reproducibility.GitCommit, dataSha256, settings.Seed);
@@ -156,15 +168,18 @@ internal sealed partial class ModelTrainer(
         var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
         var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
+        var classesByOrigin = values.Select(v => DemandClassifier.ClassesAt(v, validation.Origins)).ToList();
+        var originNumber = validation.Origins.Select((o, n) => (o, n)).ToDictionary(x => x.o, x => x.n);
         IReadOnlyList<ForecastMethodKind> model = [ForecastMethodKind.FastTree];
 
         var scores = new List<AblationScore>();
         foreach (var features in sets)
         {
-            var contexts = Contexts(data, values, classes, window, calendar, features);
-            var (predictions, _) = BacktestPredictions(values, contexts, validation.Origins, validation, settings with { Features = features });
+            List<SeriesContext> ContextsAt(int origin) =>
+                Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, features);
+            var (predictions, _) = BacktestPredictions(values, ContextsAt, validation.Origins, validation, settings with { Features = features });
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
-                RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)))).ToList();
+                RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)), classesByOrigin[i])).ToList();
             scores.AddRange(BacktestSummary.ByClass(results, model)
                 .Select(s => new AblationScore(features, s.Class, s.SeriesCount, s.Rmsse, s.Mase)));
         }
@@ -174,10 +189,10 @@ internal sealed partial class ModelTrainer(
 
     /// <summary>
     /// What the model knows of each series with the given feature groups: a group that is off enters as a constant (the
-    /// category "ALL", no peers, no calendar), which no tree splits on.
+    /// category "ALL", no peers, no calendar), which no tree splits on. A null class (no demand yet at an origin) is "NONE".
     /// </summary>
     internal static List<SeriesContext> Contexts(
-        IReadOnlyList<TrainingSeries> data, IReadOnlyList<IReadOnlyList<double>> values, List<DemandClass> classes, TrainingWindow window,
+        IReadOnlyList<TrainingSeries> data, IReadOnlyList<IReadOnlyList<double>> values, IReadOnlyList<DemandClass?> classes, TrainingWindow window,
         AgroCalendar calendar, FeatureGroups features)
     {
         var peers = features.HasFlag(FeatureGroups.PeerDemand) ? PeerDemand.Build(values, [.. data.Select(s => (s.Hub, s.Category))]) : null;
@@ -200,17 +215,19 @@ internal sealed partial class ModelTrainer(
         };
 
     /// <summary>
-    /// The model's forecasts of every series at the given origins, keyed by (series, origin), from one model per origin; and the
-    /// model of origin <paramref name="keep"/>, if given (for the importance on the validation rows).
+    /// The model's forecasts of every series at the given origins, keyed by (series, origin), from one model per origin, each with
+    /// what was known at its origin (<paramref name="contextsAt"/>, ADR 0034 amendment 7 R1); and the model of origin
+    /// <paramref name="keep"/>, if given (for the importance on the validation rows).
     /// </summary>
     private static (Dictionary<(int Series, int Origin), double[]> Predictions, byte[]? Kept) BacktestPredictions(
-        IReadOnlyList<IReadOnlyList<double>> values, List<SeriesContext> contexts, IReadOnlyList<int> origins, BacktestDesign design, FastTreeSettings settings,
-        int? keep = null)
+        IReadOnlyList<IReadOnlyList<double>> values, Func<int, List<SeriesContext>> contextsAt, IReadOnlyList<int> origins, BacktestDesign design,
+        FastTreeSettings settings, int? keep = null)
     {
         var predictions = new Dictionary<(int, int), double[]>();
         byte[]? kept = null;
         foreach (var origin in origins)
         {
+            var contexts = contextsAt(origin);
             var model = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, origin, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
             if (origin == keep)
             {

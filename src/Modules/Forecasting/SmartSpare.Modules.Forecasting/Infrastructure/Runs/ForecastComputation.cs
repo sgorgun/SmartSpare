@@ -70,7 +70,7 @@ internal sealed partial class ForecastComputation(
         {
             var settings = await ModelSettingsAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
             var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
-            var contexts = ModelTrainer.Contexts(data, values, classes, window, calendar, settings.Features);
+            var contexts = ModelTrainer.Contexts(data, values, [.. classes.Select(c => (DemandClass?)c)], window, calendar, settings.Features);
             var rows = modelIndexes.SelectMany(i => FeatureBuilder.ForecastRows(i, values[i], contexts[i], window.Weeks, ModelHorizon, BacktestDesign.Weekly.SeasonalPeriod)).ToList();
             var content = await store.LoadAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
             featuresMs = Lap(phase);
