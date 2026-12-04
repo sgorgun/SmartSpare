@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7) and 5 December 2026 (a numerical defect and the configuration chosen without it, amendment 8); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -316,3 +316,37 @@ hypotheses H1 and H2 do not change.
      the per-series choice counts as **supported only if it also holds on the clean weeks**; otherwise it is reported as not
      robust to the overlap. A result against the per-series choice stands as it is. The clean-weeks series counts are
      reported per class.
+
+## Amendment 8 (product owner, 5 December 2026, before the test origins 7–8 are scored): a numerical defect, and the configuration chosen without it
+
+Finding F12 (STAGE_8_PLAN 12.1, 15.27, 15.28, 15.29). Decided before the test origins are opened; E1, the threshold, the
+benchmarks and the hypotheses H1 and H2 do not change.
+
+1. **The defect.** FastTreeTweedie sets the output of a leaf whose rows all have zero demand to log(0) = −∞, clamped to
+   −`MaximumTreeOutput`, ML.NET's default 100. The scores of such rows fell by 100 a round until the Tweedie gradient's
+   exp((1 − p)·s) overflowed; with a zero label the gradient became 0 · ∞ = NaN, the root split's gain NaN, and FastTree grew no
+   further tree (`LeastSquaresRegressionTreeLearner.FitTargets`), every later round seeing the same scores.
+2. **The evidence** (E1, origin 6, the backtest CI job's `tree-stop.md`): the lowest score fell from −702 to −802 to −902 over
+   rounds 125–132; at round 132 one row's exp((1 − p)·s) overflowed and its gradient was NaN; ML.NET logged "19 of the boosting
+   iterations failed to grow a tree"; without that row the best root split still gained 39.7, so it was not convergence. The
+   models of origins 1–4 had stopped at 86, 103, 119 and 115 trees of 150, origin 6 at 131.
+3. **The fix.** `MaximumTreeOutput` = 1: a score moves at most one unit a tree, so trees × 1 × max(|1 − p|, |2 − p|) stays below
+   exp's overflow (709.8) for every set the search can draw (at most 540), and training refuses a set that could overflow. With
+   it every origin and the final model train all their trees, and the lowest score at rounds 125–132 is about −25.
+4. **The earlier searches were distorted by it.** Trials with many trees and a slow learning rate stopped early or failed, so
+   the search favoured few fast trees. The same 24 seeded trials on E1 before and after the fix (validation RMSSE, rank):
+
+   | Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Before the fix | After the fix |
+   |---:|---:|---:|---:|---:|---:|---:|---:|
+   | 21 | 500 | 64 | 40 | 0.0655 | 1.86 | 0.6859 (12th) | **0.6390 (1st)** |
+   | 17 | 600 | 43 | 48 | 0.0288 | 1.86 | 0.7970 (23rd) | 0.6510 (2nd) |
+   | 10 | 600 | 43 | 14 | 0.0237 | 1.90 | 0.8460 (24th) | 0.6519 (3rd) |
+   | 11 | 500 | 55 | 6 | 0.0347 | 1.79 | 0.7883 (22nd) | 0.6530 (4th) |
+   | 1 | 150 | 24 | 47 | 0.197 | 1.83 | 0.6669 (1st) | 0.6601 (5th) |
+   | 0 | 300 | 31 | 20 | 0.05 | 1.50 | 0.6859 (11th) | 0.6767 (10th) |
+
+5. **The configuration is trial 21** (500 trees, 64 leaves, at least 40 examples per leaf, learning rate 0.0655, Tweedie power
+   1.86, seed 2026), the lowest validation RMSSE of the search without the defect. The choice is made on the validation origins
+   only, by the rule fixed before any result (STAGE_8_PLAN 15.1), which 15.15 allows: the frozen configuration changed because
+   a defect was fixed, not because of a test result. Every E1 result is re-recorded with it, and H2a's reference is frozen
+   again on the trial-21 figures (ML_REPORT 3.1, with the earlier values kept).

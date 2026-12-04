@@ -1118,3 +1118,18 @@ a defect is fixed, the curve and the search rerun, and the work stops for the ow
 Either way F12 gains the line: before the F11 fix the curve kept improving to 600 trees, consistent with the leaked class
 feature giving the model extra signal to fit. Then 8g2c.
 
+### 15.29 F12 resolved: trial 21 (product owner, 5 December 2026)
+
+1. **Option A:** the configuration becomes trial 21, recorded as ADR 0034 amendment 8 (the defect, the fix, the evidence, the
+   distorted earlier searches with the before/after table), chosen on validation only as 15.15 allows. All E1 results are
+   re-recorded with it and the per-class gate table is reported before continuing; H2a is frozen again on the trial-21 figures
+   with its history (demo, before F11, after F11, after F12). The framing keeps the owner's wording and structure with the
+   numbers of trial 21; if the result changes in kind (a class passes the gate), the work stops for the owner.
+2. **CI time:** the backtest and the search are measured with trial 21 against their budgets (45 minutes for the backtest job);
+   over budget, the work stops with options, and the configuration, the origins and the data are not changed to make it fit.
+3. **Order:** a docs-only PR with `docs/ml/ML_SUMMARY.md` and `docs/ml/ML_CRITERIA.md` first (#412, merged), then #411 with
+   amendment 8 and the re-recorded results, then 8g2c.
+4. **Stage 10 moves forward:** the first Azure deployment happens this weekend (the university's cloud reviewer was told the
+   README holds the public URL and the cloud documentation afterwards; the application stays reachable from 11 December). The
+   plan goes to the owner before anything runs; the Azure work comes out of the stage 8 window, and what slips follows 15.14
+   (stage 9 gives first; stage 10 and the never-cut ML items stay).

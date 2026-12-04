@@ -88,7 +88,7 @@ public sealed class MlModelTests
         var contexts = series.Select((_, i) => Context with { Hub = i < 10 ? "VLN" : "KLP" }).ToList();
         var rows = FeatureBuilder.TrainingRows(series, contexts, 68, 12, 52, 2026);
 
-        var model = FastTreeModel.Train(rows, FastTreeSettings.Chosen with { Trees = 150, MinExamplesPerLeaf = 5 });
+        var model = FastTreeModel.Train(rows, new FastTreeSettings(150, 24, 5, 0.197, 1.83, 2026));
 
         model.Ensemble.Trees.ShouldBe(150, "no round fails to grow a tree");
     }
