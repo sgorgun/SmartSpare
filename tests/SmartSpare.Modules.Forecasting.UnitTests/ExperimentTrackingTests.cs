@@ -12,32 +12,33 @@ using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 namespace SmartSpare.Modules.Forecasting;
 
 /// <summary>
-/// The MLflow tracker (STAGE_8_PLAN 15.2) against an exchange recorded from MLflow 2.22.4 (<c>ghcr.io/mlflow/mlflow:v2.22.4</c>,
-/// <c>mlflow server</c> with its defaults, 4 December 2026): the responses below are the server's own, so the tracker is held to
+/// The MLflow tracker (STAGE_8_PLAN 15.2) against an exchange recorded from MLflow 3.18.0 (<c>ghcr.io/mlflow/mlflow:v3.18.0</c>,
+/// <c>mlflow server</c> with the AppHost's arguments, 4 December 2026): the responses below are the server's own, so the tracker is held to
 /// what MLflow really answers, including its error format.
 /// </summary>
 public sealed partial class ExperimentTrackingTests
 {
-    private const string ExperimentId = "451381669627834199";
-    private const string RunId = "29b844d2768a442db4e33c78926b706a";
+    private const string ExperimentId = "1";
+    private const string RunId = "4b893b751bec42079bcaffadef56324c";
 
-    private const string GetMissing = """{"error_code": "RESOURCE_DOES_NOT_EXIST", "message": "Could not find experiment with name 'smartspare-forecasting'"}""";
+    private const string GetMissing = """{"error_code": "RESOURCE_DOES_NOT_EXIST", "message": "Could not find experiment with name 'smartspare-forecasting'", "sqlstate": "KAM00", "error_class": "RESOURCE_NOT_FOUND"}""";
 
     private const string Created = """
         {
-          "experiment_id": "451381669627834199"
+          "experiment_id": "1"
         }
         """;
 
     private const string GetExisting = """
         {
           "experiment": {
-            "experiment_id": "451381669627834199",
+            "experiment_id": "1",
             "name": "smartspare-forecasting",
-            "artifact_location": "mlflow-artifacts:/451381669627834199",
+            "artifact_location": "mlflow-artifacts:/1",
             "lifecycle_stage": "active",
-            "last_update_time": 1796357999775,
-            "creation_time": 1796357999775
+            "last_update_time": 1796374486047,
+            "creation_time": 1796374486047,
+            "workspace": "default"
           }
         }
         """;
@@ -46,15 +47,15 @@ public sealed partial class ExperimentTrackingTests
         {
           "run": {
             "info": {
-              "run_uuid": "29b844d2768a442db4e33c78926b706a",
-              "experiment_id": "451381669627834199",
+              "run_uuid": "4b893b751bec42079bcaffadef56324c",
+              "experiment_id": "1",
               "run_name": "training 2026-12-04",
               "user_id": "",
               "status": "RUNNING",
               "start_time": 1796357999000,
-              "artifact_uri": "mlflow-artifacts:/451381669627834199/29b844d2768a442db4e33c78926b706a/artifacts",
+              "artifact_uri": "mlflow-artifacts:/1/4b893b751bec42079bcaffadef56324c/artifacts",
               "lifecycle_stage": "active",
-              "run_id": "29b844d2768a442db4e33c78926b706a"
+              "run_id": "4b893b751bec42079bcaffadef56324c"
             },
             "data": {
               "tags": [
@@ -72,16 +73,21 @@ public sealed partial class ExperimentTrackingTests
     private const string RunFinished = """
         {
           "run_info": {
-            "run_uuid": "29b844d2768a442db4e33c78926b706a",
-            "experiment_id": "451381669627834199",
+            "run_uuid": "4b893b751bec42079bcaffadef56324c",
+            "experiment_id": "1",
+            "run_name": "training 2026-12-04",
+            "user_id": "",
             "status": "FINISHED",
-            "artifact_uri": "mlflow-artifacts:/451381669627834199/29b844d2768a442db4e33c78926b706a/artifacts",
-            "run_id": "29b844d2768a442db4e33c78926b706a"
+            "start_time": 1796357999000,
+            "end_time": 1796358060000,
+            "artifact_uri": "mlflow-artifacts:/1/4b893b751bec42079bcaffadef56324c/artifacts",
+            "lifecycle_stage": "active",
+            "run_id": "4b893b751bec42079bcaffadef56324c"
           }
         }
         """;
 
-    private const string BadKey = """{"error_code": "INVALID_PARAMETER_VALUE", "message": "Invalid value \"bad key!\" for parameter 'metrics[0].name' supplied: Names may only contain alphanumerics, underscores (_), dashes (-), periods (.), spaces ( ), colon(:) and slashes (/)."}""";
+    private const string BadKey = """{"error_code": "INVALID_PARAMETER_VALUE", "message": "Invalid value \"bad key!\" for parameter 'metrics[0].name' supplied: Names may only contain alphanumerics, underscores (_), dashes (-), periods (.), spaces ( ), colon(:) and slashes (/).", "sqlstate": "KAM00", "error_class": "INVALID_PARAMETER_VALUE"}""";
 
     private static readonly DateTimeOffset Started = new(2026, 12, 4, 3, 0, 0, TimeSpan.Zero);
 
@@ -300,6 +306,12 @@ public sealed partial class ExperimentTrackingTests
             }
 
             var path = request.RequestUri!.PathAndQuery;
+            if (request.Content is not null && request.Content.Headers.ContentLength is null)
+            {
+                // MLflow 3 ignores a chunked body (recorded on 3.18.0): every body states its length.
+                throw new InvalidOperationException($"{request.Method} {path} sends a body without a Content-Length.");
+            }
+
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add(new Recorded(request.Method.Method, path, body, request.Content?.Headers.ContentType?.MediaType));
             var (status, text) = _responses.TryGetValue((request.Method.Method, path), out var response)

@@ -26,14 +26,20 @@ Every job runs through `JobRunner` as the system user, so its writes are attribu
 
 ## Experiment tracking (MLflow)
 
-Every `forecasting.train` run is mirrored to **MLflow 2.22** (STAGE_8_PLAN 15.2, ADR 0034 amendment 3) where a tracking URL is
+Every `forecasting.train` run is mirrored to **MLflow 3.18** (STAGE_8_PLAN 15.2, ADR 0034 amendment 3) where a tracking URL is
 configured. The database record stays the source of truth (versions, benchmark rows, choices, importance and the
 reproducibility record of 15.7), so production on Azure runs without MLflow and records nothing outside the database.
 
-- **Locally:** the AppHost starts the container `mlflow` (`ghcr.io/mlflow/mlflow:v2.22.4`) in both topologies, with runs and
+- **Locally:** the AppHost starts the container `mlflow` (`ghcr.io/mlflow/mlflow:v3.18.0`) in both topologies, with runs and
   artefacts in the volume `smartspare-mlflow-data`. Open its UI from the dashboard. The host (or the Forecasting service)
   gets `Forecasting__Tracking__MlflowUrl`. To use another server, set `Forecasting:Tracking:MlflowUrl`, and optionally
   `Forecasting:Tracking:Experiment` (default `smartspare-forecasting`).
+- **Security:** MLflow runs only in local development and is never deployed. Its server has no authentication, so it must be
+  reachable only from localhost or an internal network, never from a public one; the AppHost exposes it on its localhost
+  endpoint only. The version is pinned at **3.18.0**, the current release (owner, 4 December 2026, STAGE_8_PLAN 15.22 D1):
+  CVE-2026-64849 (GHSA-7gwp-5pfp-969j, critical) is an unauthenticated full-read SSRF through the webhooks API of a default
+  `mlflow server`, affecting 3.3.0 up to 3.14.x and fixed in 3.15.0. MLflow 3's server reads a request body only with a
+  Content-Length (a chunked body arrives empty), so the client always sends one.
 - **What a run holds:**
 
   | Kind | Content |
