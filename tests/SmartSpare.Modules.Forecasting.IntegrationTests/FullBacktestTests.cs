@@ -231,6 +231,13 @@ public sealed class FullBacktestTests
         // ADR 0034 amendment 7 R2: classes as of origin 5; a series without demand before it is in no class's figure.
         md.Append(CultureInfo.InvariantCulture, $"\nClasses as of origin 5 (ADR 0034 amendment 7). No history before origin 5, in no class: {outcome.Policy.NoHistory} series.\n");
 
+        // Finding F12: the trees each model actually holds, at the eight origins and in the final model (week 104).
+        md.Append("\n### Trees trained (finding F12)\n\n| Origin (week) | Trees set | Trees trained | Last tree: leaves, summed split gain |\n|---:|---:|---:|---|\n");
+        foreach (var (week, trees) in (outcome.TreesPerOrigin ?? new Dictionary<int, EnsembleStats>()).OrderBy(t => t.Key))
+        {
+            md.Append(CultureInfo.InvariantCulture, $"| {week}{(week == 104 ? " (final)" : string.Empty)} | {FastTreeSettings.Chosen.Trees} | {trees.Trees} | {trees.LastTreeLeaves}, {trees.LastTreeGain:0.0} |\n");
+        }
+
         await File.WriteAllTextAsync(Path.Combine(output, "policy.csv"), csv.ToString(), ct);
         await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }
