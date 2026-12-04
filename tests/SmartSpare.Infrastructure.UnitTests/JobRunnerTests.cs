@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -43,6 +44,44 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task A_job_s_scope_is_marked_before_the_job_and_its_database_contexts_are_built()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddScoped<JobScope>();
+        services.AddScoped<IJob>(sp => new ScopeProbeJob(sp.GetRequiredService<JobScope>().IsJob));
+        await using var provider = services.BuildServiceProvider();
+
+        (await JobRunner.RunAsync(provider, ScopeProbeJob.JobName, TestContext.Current.CancellationToken)).ShouldBe(JobRunner.Succeeded);
+
+        ScopeProbeJob.SeenAtConstruction.ShouldBe(true, "the job and the contexts in its constructor see the jobs login (F10)");
+        await using var request = provider.CreateAsyncScope();
+        request.ServiceProvider.GetRequiredService<JobScope>().IsJob.ShouldBeFalse("any other scope, an API request, is not a job's");
+    }
+
+    [Theory]
+    [InlineData(false, "Host=db;Username=smartspare_jobs", "Host=db;Username=smartspare_api")]
+    [InlineData(true, "Host=db;Username=smartspare_jobs", "Host=db;Username=smartspare_jobs")]
+    [InlineData(true, null, "Host=db;Username=smartspare_api")]
+    [InlineData(true, "", "Host=db;Username=smartspare_api")]
+    public void A_job_s_contexts_use_the_jobs_login_where_one_is_configured(bool inJob, string? jobsConnection, string expected)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [$"ConnectionStrings:{PersistenceRegistration.JobsConnectionStringName}"] = jobsConnection })
+            .Build());
+        services.AddScoped<JobScope>();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        if (inJob)
+        {
+            scope.ServiceProvider.GetRequiredService<JobScope>().Enter();
+        }
+
+        PersistenceRegistration.ConnectionStringFor(scope.ServiceProvider, "Host=db;Username=smartspare_api").ShouldBe(expected);
+    }
+
+    [Fact]
     public async Task A_failing_job_exits_with_failed()
     {
         await using var services = Services(new RecordingJob("test.fails", fail: true));
@@ -81,6 +120,19 @@ public sealed class JobRunnerTests
 
             return fail ? throw new InvalidOperationException("The job failed (test).") : Task.CompletedTask;
         }
+    }
+
+    private sealed class ScopeProbeJob : IJob
+    {
+        public const string JobName = "test.scope-probe";
+
+        public ScopeProbeJob(bool isJob) => SeenAtConstruction = isJob;
+
+        public static bool? SeenAtConstruction { get; private set; }
+
+        public string Name => JobName;
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class ActingUserJob(ActingUser acting) : IJob

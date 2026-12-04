@@ -24,6 +24,9 @@ public class HostFactory : WebApplicationFactory<Program>
 
     public string? ConnectionString { get; init; }
 
+    /// <summary>The jobs login's connection (<c>ConnectionStrings:smartspare-jobs</c>), as the AppHost gives the single host (F10).</summary>
+    public string? JobsConnectionString { get; init; }
+
     public bool WithSigningKey { get; init; } = true;
 
     /// <summary>More test services, registered last; for example an HTTP <see cref="ICredentialVerifier"/>.</summary>
@@ -52,6 +55,10 @@ public class HostFactory : WebApplicationFactory<Program>
         if (ConnectionString is not null)
         {
             builder.UseSetting("ConnectionStrings:smartspare", ConnectionString);
+            if (JobsConnectionString is not null)
+            {
+                builder.UseSetting("ConnectionStrings:smartspare-jobs", JobsConnectionString);
+            }
         }
 
         // Tests run jobs themselves, at their own clock; the scheduler only where a test asks for it.

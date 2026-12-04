@@ -83,8 +83,14 @@ else
     var database = builder.AddConnectionString("smartspare", ReferenceExpression.Create(
         $"Host={endpoint.Property(EndpointProperty.Host)};Port={endpoint.Property(EndpointProperty.Port)};Database=smartspare;Username=smartspare_api;Password={apiPassword}"));
 
+    // Its jobs connect as smartspare_jobs (app_write and app_ml: training and the forecast run), never its API requests
+    // (STAGE_8_PLAN 12.1 F10; JobScope).
+    var jobsDatabase = builder.AddConnectionString("smartspare-jobs", ReferenceExpression.Create(
+        $"Host={endpoint.Property(EndpointProperty.Host)};Port={endpoint.Property(EndpointProperty.Port)};Database=smartspare;Username=smartspare_jobs;Password={jobsPassword}"));
+
     builder.AddDotnetProject("host", HostProject)
         .WithReference(database)
+        .WithReference(jobsDatabase)
         .WithEnvironment(ExperimentTracking.EnvironmentVariable, mlflow)
         .WaitForCompletion(migrations)
         .WithHttpHealthCheck("/health/ready");

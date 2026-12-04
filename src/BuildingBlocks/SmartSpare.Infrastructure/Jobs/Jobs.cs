@@ -67,6 +67,8 @@ public static class JobRunner
         var scope = services.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
+            // Before any job is resolved: their DbContexts then connect with the jobs login where one is configured (F10).
+            scope.ServiceProvider.GetService<JobScope>()?.Enter();
             var jobs = scope.ServiceProvider.GetServices<IJob>().ToList();
             var job = jobs.FirstOrDefault(j => string.Equals(j.Name, name, StringComparison.Ordinal));
             if (job is null)
