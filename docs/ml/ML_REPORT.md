@@ -29,21 +29,25 @@ Demand that maintenance plans prescribe (the planned kits of service orders) is 
 deterministically from the fleet's maintenance plans and added (ADR 0034, decision 2 and its amendments), so it is never
 counted twice.
 
-### 1.1 The framing of the result (product owner, 4 December 2026)
+### 1.1 The framing of the result (product owner, restated 4 December 2026 after the F11 fix)
 
-The system is **a hybrid forecasting system: an automatic choice, per series, among the statistical methods, the ML model and
-their combination.** The pre-registered final test of section 3.1 (H1, the per-series choice against the best single method
-per class; H2, bias stability) runs once in 8l1, as registered. The figures are those of the frozen evaluation dataset E1
-(section 2.1), with the demand class computed at each origin (ADR 0034 amendment 7, re-recorded by PR 8g2q1):
+> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 0.1–2.5 % of the best benchmark (slightly worse) in every class, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.7 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent, lumpy and smooth classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2).
+
+*History.* The framing first recorded on 4 December 2026, before the F11 fix (STAGE_8_PLAN 15.21): "a hybrid forecasting
+system: per-series automatic choice among statistical methods, the ML model and their combination; the model serves 59 % of
+series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets the 10 % gate in
+no class, and the system detects that." After the fix the mean is best in 2 of 4 classes and its bias is not lower in erratic,
+so the owner restated it (15.27).
+
+The figures behind it, on validation of the frozen evaluation dataset E1 (section 2.1), with the demand class computed at each
+origin (ADR 0034 amendment 7, re-recorded by PR 8g2q1):
 
 | On validation | Before the F11 fix (whole-window classes) | After the F11 fix (class as of origin 1) |
 |---|---|---|
 | Series whose chosen method uses the model (alone or in the mean) | 59.4 % | 59.7 % (of 7,219) |
-| Classes where the TSB + model mean is the best method | 3 of 4 | **2 of 4** (erratic, lumpy; TSB is best in intermittent, SBA in smooth) |
-| The mean's bias against TSB and SES | lower in every class | lower in intermittent, lumpy and smooth; **higher in erratic** (0.098 against 0.016 and 0.017; 15 series) |
+| Classes where the TSB + model mean is the best method | 3 of 4 | **2 of 4** (erratic, indicative only, and lumpy; TSB is best in intermittent, SBA in smooth) |
+| The mean's bias against TSB and SES | lower in every class | lower in intermittent, lumpy and smooth; **higher in erratic** (0.098 against 0.016 and 0.017; 15 series, indicative only) |
 | The standalone model meets the 10 % gate (`promote_model`, information only since amendment 6) | in no class | in no class |
-
-*The framing of 15.21 ("the mean is best in 3 of 4 classes") no longer holds after the fix and is for the owner to restate.*
 
 **After the gate was set on the served policy (ADR 0034 amendment 6, 4 December 2026, section 3.2):** scored without
 selection optimism, the per-series policy is never better than the best BA benchmark after the F11 fix (−0.1 % to −2.5 %;
@@ -248,7 +252,7 @@ origin 5 are in no class):
 
 | Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
 |---|---:|---:|---|---:|---:|---|---|---:|
-| Erratic (small sample) | 12 | 0.634 | Croston | 0.619 | -2.5 % | no | no | 58.3 % |
+| Erratic (indicative: 12 series) | 12 | 0.634 | Croston | 0.619 | -2.5 % | no | no | 58.3 % |
 | Intermittent | 5,289 | 0.743 | SES | 0.742 | -0.1 % | no | no | 62.3 % |
 | Lumpy | 1,706 | 0.630 | SES | 0.628 | -0.3 % | no | no | 47.1 % |
 | Smooth | 33 | 0.604 | Croston | 0.591 | -2.3 % | no | no | 66.7 % |
@@ -257,7 +261,7 @@ Before the fix (classes over the whole window, test weeks included; kept for the
 
 | Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
 |---|---:|---:|---|---:|---:|---|---|---:|
-| Erratic (small sample) | 17 | 0.632 | Croston | 0.630 | -0.3 % | no | no | 70.6 % |
+| Erratic (indicative: 17 series) | 17 | 0.632 | Croston | 0.630 | -0.3 % | no | no | 70.6 % |
 | Intermittent | 5,130 | 0.642 | SES | 0.642 | +0.1 % | no | no | 63.4 % |
 | Lumpy | 1,878 | 0.908 | SES | 0.907 | -0.1 % | no | no | 48.2 % |
 | Smooth (small sample) | 33 | 0.633 | Croston | 0.642 | +1.4 % | no | no | 67.6 % |
@@ -273,7 +277,7 @@ optimism, which is why the gate uses it.
 ### 3.3 Test-period data in the choices (STAGE_8_PLAN 12.1 F11, found 4 December 2026)
 
 Found while checking which origins the go-live weeks touch, before the test origins were scored; item 1 is fixed (8g2q1),
-item 2 follows in 8g2q2:
+item 2 and the clean-weeks check are built in 8g2q2:
 
 1. **The demand class looked ahead (fixed).** The training classifies each series once over all 104 weeks (`ModelTrainer`), test
    weeks 88–103 included, and that class is a model feature at every origin, the grouping of the gate and the per-class
@@ -289,7 +293,9 @@ item 2 follows in 8g2q2:
    They lie only in the horizon of test origin 8. **Decided (owner, 4 December):** they are excluded from scoring at every
    origin and for every method (PR 8g2q2, amendment 7), so origin 7 is scored in full and origin 8 on its first 10 weeks;
    H1 and H2 are unchanged, and 8l1 reports them with and without the exclusion side by side, the exclusion primary. E1
-   itself is unchanged; the demo generator is fixed later (#406).
+   itself is unchanged; the demo generator is fixed later (#406). **Built in PR 8g2q2:** `BacktestDesign.Unscored` with
+   `RollingOrigin.ScoreOn` leaves the periods out of every method's score at every origin; the evaluation job passes E1's two
+   weeks (`EvaluationRun.UnscoredWeeks`), the weekly training none. The recorded validation results reproduce unchanged.
 
 3. **Validation and test weeks overlap.** The validation horizons reach week 95 (origin 6), so test weeks 88–95 were
    validation targets of origins 5 and 6: each series chose its method on errors that include them, which favours exactly the
@@ -300,7 +306,9 @@ item 2 follows in 8g2q2:
      margin. The policy still fails the gate in every class (section 3.2), so the conclusion that the gate correctly
      withholds the model holds.
    - *H1:* a pre-registered clean-weeks check on weeks 96–101 (section 3.1); a result for the per-series choice counts only
-     if it also holds there.
+     if it also holds there. Built in PR 8g2q2 with the same mask: `BacktestDesign.IsCleanTestPeriod` and
+     `RollingOrigin.Rescore` score the stored forecasts again on the clean weeks only, and `BacktestSummary.ByClass` gives
+     the clean-weeks series counts per class; 8l1 runs it once.
 
 ## 4. Methods
 

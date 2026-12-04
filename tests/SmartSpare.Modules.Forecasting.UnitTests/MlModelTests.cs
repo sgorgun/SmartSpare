@@ -80,6 +80,22 @@ public sealed class MlModelTests
     }
 
     [Fact]
+    public void The_trained_ensemble_reports_how_many_trees_it_holds_and_the_setting_reaches_the_trainer()
+    {
+        var series = SyntheticSlice(30, 80);
+        var contexts = series.Select((_, i) => Context with { Hub = i % 2 == 0 ? "VLN" : "KLP" }).ToList();
+        var rows = FeatureBuilder.TrainingRows(series, contexts, 68, 12, 52, 2026);
+
+        var ten = FastTreeModel.Train(rows, FastTreeSettings.Default with { Trees = 10 });
+        var twenty = FastTreeModel.Train(rows, FastTreeSettings.Default with { Trees = 20 });
+
+        ten.Ensemble.Trees.ShouldBe(10, "NumberOfTrees reaches FastTree (the learning curve's evidence, ADR 0034 amendment 7)");
+        twenty.Ensemble.Trees.ShouldBe(20);
+        twenty.Ensemble.LastTreeLeaves.ShouldBeGreaterThan(1);
+        twenty.Ensemble.LastTreeGain.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
     public void Forecasts_are_never_negative_and_follow_a_steady_series()
     {
         var steady = Enumerable.Range(0, 30).Select(_ => (IReadOnlyList<double>)Enumerable.Repeat(3.0, 80).ToArray()).ToList();

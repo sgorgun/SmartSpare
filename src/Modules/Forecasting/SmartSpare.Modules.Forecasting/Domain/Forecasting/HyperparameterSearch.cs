@@ -17,7 +17,7 @@ internal static class HyperparameterSearch
     public const int DefaultTrials = 24;
 
     /// <summary>The tree counts of the learning curve.</summary>
-    public static IReadOnlyList<int> CurveTrees { get; } = new List<int> { 25, 50, 100, 200, 400, 600 }.AsReadOnly();
+    public static IReadOnlyList<int> CurveTrees { get; } = new List<int> { 25, 50, 100, 150, 200, 400, 600 }.AsReadOnly();
 
     /// <summary>The trials: <paramref name="start"/> first, then <paramref name="count"/> − 1 sets drawn with <paramref name="seed"/>.</summary>
     public static List<HyperparameterSet> Trials(HyperparameterSet start, int count, int seed)

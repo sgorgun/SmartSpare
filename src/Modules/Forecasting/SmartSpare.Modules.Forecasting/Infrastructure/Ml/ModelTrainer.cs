@@ -70,13 +70,19 @@ internal sealed partial class ModelTrainer(
         FeatureGroups.All & ~FeatureGroups.PeerDemand, FeatureGroups.None,
     ];
 
-    public async Task<TrainingOutcome> TrainAsync(FastTreeSettings settings, CancellationToken cancellationToken)
+    /// <param name="settings">The hyperparameters and feature groups.</param>
+    /// <param name="unscoredWeeks">
+    /// Weeks (Mondays) of the window whose errors are not scored at any origin, for any method (ADR 0034 amendment 7 point 3: the
+    /// censored go-live weeks of E1, set by the evaluation job only); none for the weekly training.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the training.</param>
+    public async Task<TrainingOutcome> TrainAsync(FastTreeSettings settings, CancellationToken cancellationToken, IReadOnlyCollection<DateOnly>? unscoredWeeks = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var started = Stopwatch.GetTimestamp();
         var startedAt = clock.GetUtcNow();
         var window = TrainingWindow.EndingBefore(startedAt);
-        var design = BacktestDesign.Weekly;
+        var design = BacktestDesign.Weekly with { Unscored = UnscoredPeriods(window, unscoredWeeks) };
         var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
         var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
         var nonZeroWeeks = data.Sum(s => s.Weekly.Count(x => x > 0));
@@ -150,6 +156,25 @@ internal sealed partial class ModelTrainer(
             BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance, groupImportance, startedAt, startedAt + duration)),
             cancellationToken).ConfigureAwait(false);
         return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance, policy);
+    }
+
+    /// <summary>The window's period indices of <paramref name="weeks"/>; every week must be a Monday inside the window.</summary>
+    internal static List<int> UnscoredPeriods(TrainingWindow window, IReadOnlyCollection<DateOnly>? weeks)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        var periods = new List<int>();
+        foreach (var week in weeks ?? [])
+        {
+            var days = week.DayNumber - window.FirstWeek.DayNumber;
+            if (days % 7 != 0 || days < 0 || days / 7 >= window.Weeks)
+            {
+                throw new ArgumentException($"The unscored week {week:yyyy-MM-dd} is not a week start inside the training window.", nameof(weeks));
+            }
+
+            periods.Add(days / 7);
+        }
+
+        return periods;
     }
 
     /// <summary>

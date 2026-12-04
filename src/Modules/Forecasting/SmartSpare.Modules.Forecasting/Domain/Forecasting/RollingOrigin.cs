@@ -22,7 +22,26 @@ internal sealed record BacktestDesign(IReadOnlyList<int> Origins, int Horizon, i
     /// </summary>
     public static BacktestDesign Monthly { get; } = new(Every(25, 2, 8), 12, 12, 6);
 
+    /// <summary>
+    /// Periods (indices of the series) left out of scoring at every origin and for every method (ADR 0034 amendment 7 point 3:
+    /// the censored go-live weeks of E1). They still enter the history of later origins; only their errors are not scored.
+    /// </summary>
+    public IReadOnlyCollection<int> Unscored { get; init; } = Array.Empty<int>();
+
     public OriginSet SetOf(int originNumber) => originNumber < ValidationOrigins ? OriginSet.Validation : OriginSet.Test;
+
+    /// <summary>Whether the error of <paramref name="period"/> is scored.</summary>
+    public bool IsScored(int period) => !Unscored.Contains(period);
+
+    /// <summary>
+    /// The test periods no validation origin ever forecast (ADR 0034 amendment 7 point 4, H1's clean-weeks check): after the last
+    /// validation horizon, up to the end of the last test horizon, and scored.
+    /// </summary>
+    public bool IsCleanTestPeriod(int period)
+    {
+        var lastValidationTarget = Origins[ValidationOrigins - 1] + Horizon - 1;
+        return period > lastValidationTarget && period < Origins[^1] + Horizon && IsScored(period);
+    }
 
     private static List<int> Every(int first, int step, int count) => Enumerable.Range(0, count).Select(i => first + (step * i)).ToList();
 }
@@ -96,7 +115,7 @@ internal static class RollingOrigin
                 var forecast = extra is not null && extra.TryGetValue(method, out var forecaster)
                     ? forecaster(history, design.Horizon)
                     : ForecastMethods.Forecast(method, history, design.Horizon, design.SeasonalPeriod);
-                results.Add(new OriginResult(number, origin, design.SetOf(number), method, forecast, actual, Accuracy.Score(history, actual, forecast)));
+                results.Add(new OriginResult(number, origin, design.SetOf(number), method, forecast, actual, ScoreOn(history, actual, forecast, origin, design.IsScored)));
             }
         }
 
@@ -108,6 +127,42 @@ internal static class RollingOrigin
 
         var selected = Select(backtest, methods);
         return selected is null ? backtest : Choose(backtest, selected.Value, byClassFallback: false);
+    }
+
+    /// <summary>
+    /// The backtest scored again on the periods <paramref name="scored"/> keeps (the same forecasts, a different mask), with its
+    /// choice unchanged and its test means recomputed: H1's clean-weeks check (ADR 0034 amendment 7 point 4).
+    /// </summary>
+    public static SeriesBacktest Rescore(SeriesBacktest backtest, IReadOnlyList<double> series, Func<int, bool> scored)
+    {
+        ArgumentNullException.ThrowIfNull(backtest);
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(scored);
+        var rescored = backtest with
+        {
+            Results = backtest.Results.Select(r => r with { Score = ScoreOn(Slice(series, 0, r.Origin), r.Actual, r.Forecast, r.Origin, scored) }).ToList(),
+        };
+        return rescored.Selected is { } method ? Choose(rescored, method, rescored.SelectedByClassFallback) : rescored;
+    }
+
+    /// <summary>
+    /// The score of a forecast on the steps whose period (<paramref name="origin"/> + step) <paramref name="scored"/> keeps; no score
+    /// when it keeps none.
+    /// </summary>
+    public static AccuracyScore ScoreOn(IReadOnlyList<double> history, IReadOnlyList<double> actual, IReadOnlyList<double> forecast, int origin, Func<int, bool> scored)
+    {
+        ArgumentNullException.ThrowIfNull(actual);
+        ArgumentNullException.ThrowIfNull(forecast);
+        ArgumentNullException.ThrowIfNull(scored);
+        var steps = Enumerable.Range(0, actual.Count).Where(h => scored(origin + h)).ToList();
+        if (steps.Count == actual.Count)
+        {
+            return Accuracy.Score(history, actual, forecast);
+        }
+
+        return steps.Count == 0
+            ? new AccuracyScore(null, null, null, double.NaN, double.NaN)
+            : Accuracy.Score(history, steps.Select(h => actual[h]).ToList(), steps.Select(h => forecast[h]).ToList());
     }
 
     /// <summary>Whether a series can choose its own method: at least <see cref="MinNonZeroForSelection"/> demands before the first origin.</summary>

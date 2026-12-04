@@ -26,8 +26,17 @@ internal sealed record FastTreeSettings(int Trees, int Leaves, int MinExamplesPe
     public FeatureGroups Features { get; init; } = FeatureGroups.All;
 }
 
-/// <summary>A trained model: the ML.NET zip, its hash over the zip's entries (ADR 0034 amendment 4), the settings and the row count.</summary>
-internal sealed record TrainedModel(byte[] Content, string Sha256, FastTreeSettings Settings, int TrainingRows);
+/// <summary>
+/// A trained model: the ML.NET zip, its hash over the zip's entries (ADR 0034 amendment 4), the settings, the row count and what
+/// the trained ensemble holds.
+/// </summary>
+internal sealed record TrainedModel(byte[] Content, string Sha256, FastTreeSettings Settings, int TrainingRows, EnsembleStats Ensemble);
+
+/// <summary>
+/// The trained tree ensemble as FastTree built it: the number of trees (which can fall short of <see cref="FastTreeSettings.Trees"/>
+/// only if the boosting ended early), and the last tree's leaves and summed split gain.
+/// </summary>
+internal sealed record EnsembleStats(int Trees, int LastTreeLeaves, double LastTreeGain);
 
 /// <summary>The row ML.NET reads; mirrors <see cref="FeatureVector"/>.</summary>
 internal sealed class ModelRow
@@ -137,7 +146,11 @@ internal static class FastTreeModel
         using var stream = new MemoryStream();
         ml.Model.Save(model, data.Schema, stream);
         var content = stream.ToArray();
-        return new TrainedModel(content, Hash(content), settings, rows.Count);
+        var trees = model.LastTransformer.Model.TrainedTreeEnsemble.Trees;
+        var stats = trees.Count == 0
+            ? new EnsembleStats(0, 0, 0)
+            : new EnsembleStats(trees.Count, trees[^1].NumberOfLeaves, trees[^1].SplitGains.Sum());
+        return new TrainedModel(content, Hash(content), settings, rows.Count, stats);
     }
 
     /// <summary>The model's forecasts for <paramref name="rows"/>, in their order, floored at zero.</summary>
