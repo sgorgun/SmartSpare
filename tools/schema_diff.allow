@@ -1095,3 +1095,12 @@
 +\bforecast\.policy_gate\b
 +\bpk_policy_gate\b
 +\bforecast\.promote_policy\b
++^IF v_passed THEN UPDATE forecast\.ml_model_version SET status = 'retired', retired_at = now\(\) WHERE status = 'active' AND coalesce\(demand_class_code, '\*'\) = coalesce\(v_cand\.demand_class_code, '\*'\);$
++^IF v_policy IS NULL OR v_bench IS NULL THEN RAISE EXCEPTION 'Model version % has no policy score or nested benchmark rows'
++^v_bench\s+forecast\.forecast_method;$
++^v_bench_rmsse\s+numeric;$
++^v_model\s+numeric;$
++^v_model_best\s+numeric;$
++^v_passed\s+boolean;$
++^v_passed := v_policy <= v_bench_rmsse \* \(1 - p_min_improvement\);$
++^v_policy\s+numeric;$

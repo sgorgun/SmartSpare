@@ -35,9 +35,14 @@ internal static class PolicyGate
     /// <summary>KPI-02's threshold: at least 10 % lower RMSSE than the best benchmark.</summary>
     public const double MinImprovement = 0.10;
 
-    /// <summary>The BA's five benchmarks, the reference of the gate (ADR 0034 decision 3).</summary>
-    public static readonly IReadOnlyList<ForecastMethodKind> Benchmarks =
-        [ForecastMethodKind.Zero, ForecastMethodKind.Ma3, ForecastMethodKind.Ses, ForecastMethodKind.Croston, ForecastMethodKind.Sba];
+    /// <summary>
+    /// The BA's five benchmarks, the reference of the gate (ADR 0034 decision 3). An explicit list, not a collection expression,
+    /// so the domain keeps no compiler-generated types (EvolvabilityTests).
+    /// </summary>
+    public static readonly IReadOnlyList<ForecastMethodKind> Benchmarks = new List<ForecastMethodKind>
+    {
+        ForecastMethodKind.Zero, ForecastMethodKind.Ma3, ForecastMethodKind.Ses, ForecastMethodKind.Croston, ForecastMethodKind.Sba,
+    };
 
     /// <summary>The origins that choose and the two that score (origin numbers from 0).</summary>
     public static (IReadOnlyList<int> Choose, IReadOnlyList<int> Score) Split(BacktestDesign design)
@@ -49,7 +54,7 @@ internal static class PolicyGate
             throw new ArgumentException("The nested gate needs at least three validation origins: one to choose, two to score.", nameof(design));
         }
 
-        return ([.. Enumerable.Range(0, validation - 2)], [validation - 2, validation - 1]);
+        return (Enumerable.Range(0, validation - 2).ToList(), new List<int> { validation - 2, validation - 1 });
     }
 
     /// <summary>
