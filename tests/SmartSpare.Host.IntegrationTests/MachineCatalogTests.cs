@@ -98,9 +98,10 @@ public sealed class MachineCatalogTests(DemoDatabaseFixture database) : IAsyncLi
         reading.StatusCode.ShouldBe(HttpStatusCode.Created, await reading.Content.ReadAsStringAsync(Ct));
         (await reading.Content.ReadFromJsonAsync<RecordReadingResponse>(Ct))!.DraftedOrders.ShouldNotBeEmpty("an inactive machine's reading drafts as usual");
 
-        var due = await GetAsync<PagedResponse<DueMaintenanceRow>>($"/api/v1/fleet/maintenance/due?warehouseId={_hub}&horizonDays=365&pageSize=100");
-        due.Items.Where(r => r.MachineId == created.Id).ShouldAllBe(r => r.MachineInactive);
-        due.Items.ShouldContain(r => r.MachineId == created.Id, "an idle machine's maintenance is still computed");
+        // Every page of the hub's due list: other tests keep adding machines to the shared hubs (STAGE_8_PLAN 12.1 F8).
+        var rows = await DueRowsAsync(created.Id);
+        rows.ShouldNotBeEmpty("an idle machine's maintenance is still computed");
+        rows.ShouldAllBe(r => r.MachineInactive);
     }
 
     [Fact]
@@ -134,6 +135,21 @@ public sealed class MachineCatalogTests(DemoDatabaseFixture database) : IAsyncLi
         using var created = await SendAsync(HttpMethod.Post, "/api/v1/fleet/machines", Write());
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
         return (await created.Content.ReadFromJsonAsync<MachineDto>(Ct))!;
+    }
+
+    /// <summary>The due rows of one machine, read from every page of its hub's due list.</summary>
+    private async Task<List<DueMaintenanceRow>> DueRowsAsync(long machineId)
+    {
+        var rows = new List<DueMaintenanceRow>();
+        for (var page = 1; ; page++)
+        {
+            var due = await GetAsync<PagedResponse<DueMaintenanceRow>>($"/api/v1/fleet/maintenance/due?warehouseId={_hub}&horizonDays=365&page={page}&pageSize=100");
+            rows.AddRange(due.Items.Where(r => r.MachineId == machineId));
+            if (page * due.PageSize >= due.TotalCount || due.Items.Count == 0)
+            {
+                return rows;
+            }
+        }
     }
 
     private async Task<T> GetAsync<T>(string path)
