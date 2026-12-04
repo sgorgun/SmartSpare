@@ -2,9 +2,11 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
+using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 
 namespace SmartSpare.Infrastructure.Persistence;
@@ -21,6 +23,12 @@ public static class PersistenceRegistration
 
     /// <summary>Connection string of the application login (<c>ConnectionStrings:smartspare</c>).</summary>
     public const string ConnectionStringName = "smartspare";
+
+    /// <summary>
+    /// Connection string of the jobs login (<c>ConnectionStrings:smartspare-jobs</c>), used inside a job's scope (<see cref="JobScope"/>)
+    /// where it is configured: the single host's <c>smartspare_jobs</c> (STAGE_8_PLAN 12.1 F10).
+    /// </summary>
+    public const string JobsConnectionStringName = "smartspare-jobs";
 
     /// <summary>
     /// Registers a module's persistence for the application: its DbContext, its unit of work for the
@@ -43,9 +51,10 @@ public static class PersistenceRegistration
         services.TryAddScoped<ICurrentUser, NoCurrentUser>();
         services.TryAddScoped<ActingUser>();
         services.TryAddScoped<SessionContextInterceptor>();
+        services.TryAddScoped<JobScope>();
         services.AddDbContext<TContext>((sp, options) =>
         {
-            Configure(options, connectionString, historySchema, npgsql =>
+            Configure(options, ConnectionStringFor(sp, connectionString), historySchema, npgsql =>
             {
                 npgsql.EnableRetryOnFailure(3);              // transient Azure network errors
                 configureNpgsql?.Invoke(npgsql);
@@ -64,6 +73,16 @@ public static class PersistenceRegistration
 
         return services;
     }
+
+    /// <summary>
+    /// The application login's connection string, or inside a job's scope the jobs login's where one is configured: the single
+    /// host's jobs then hold <c>app_ml</c> (training, the forecast run) while its API requests keep <c>app_write</c> only (F10).
+    /// </summary>
+    internal static string? ConnectionStringFor(IServiceProvider services, string? connectionString) =>
+        services.GetService<JobScope>() is { IsJob: true }
+        && services.GetService<IConfiguration>()?.GetConnectionString(JobsConnectionStringName) is { Length: > 0 } jobs
+            ? jobs
+            : connectionString;
 
     /// <summary>
     /// Declares <typeparamref name="TUnitOfWork"/> as the unit of work of the commands in

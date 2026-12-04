@@ -22,6 +22,9 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
 
     public string MigratorConnectionString { get; private set; } = null!;
 
+    /// <summary>The single host's jobs login, <c>smartspare_jobs</c> (<c>app_write</c> and <c>app_ml</c>, F10).</summary>
+    public string JobsConnectionString { get; private set; } = null!;
+
     /// <summary>This collection's own copy of the migrated template (<see cref="HostDatabaseServer"/>).</summary>
     public string DatabaseName { get; private set; } = null!;
 
@@ -36,6 +39,7 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
             Username = "smartspare_api",
             Password = server.Options.Passwords.Api,
         }.ConnectionString;
+        JobsConnectionString = new NpgsqlConnectionStringBuilder(ApiConnectionString) { Username = "smartspare_jobs", Password = server.Options.Passwords.Jobs }.ConnectionString;
     }
 
     /// <summary>
