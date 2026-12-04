@@ -2,6 +2,8 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378, 15.21), the F7/F8 fixes (#381) and 8ci-a (#388: host tests in four parallel collections on copies of a read-only template; integration job 15–18 min → about 10–12 min in three consecutive green manual runs 47255168459, 47257201592, 47259224205). In progress: 8ci-b (#387). Next, in order: 8f3 (#355), 8g2 (#336), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340, #380 if time allows), stage docs and v0.8.0.
+
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
 - **maintenance-driven demand** from Fleet's plans and due list is an additive, deterministic component (section 2.3);
