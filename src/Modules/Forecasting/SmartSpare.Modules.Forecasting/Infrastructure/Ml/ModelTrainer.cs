@@ -8,6 +8,7 @@ using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
+using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 
@@ -39,11 +40,17 @@ internal sealed record AblationScore(FeatureGroups Features, DemandClass Class, 
 /// <item>trains the final model on every week;</item>
 /// <item>in one transaction stores, per demand class, a model version with the model file, the benchmark rows of validation
 /// and test, and the series' choices; then promotes per class on validation (<c>promote_model</c>) and applies the
-/// retention rule (the active model, pinned ones and the last five per class keep their file).</item>
+/// retention rule (the active model, pinned ones and the last five per class keep their file);</item>
+/// <item>mirrors the training to the experiment tracker (STAGE_8_PLAN 15.2; MLflow where configured, which never fails it).</item>
 /// </list>
 /// </summary>
 internal sealed partial class ModelTrainer(
-    ForecastingDbContext db, EfUnitOfWork<ForecastingDbContext> unitOfWork, IModelStore store, TimeProvider clock, ILogger<ModelTrainer> logger)
+    ForecastingDbContext db,
+    EfUnitOfWork<ForecastingDbContext> unitOfWork,
+    IModelStore store,
+    IExperimentTracker tracker,
+    TimeProvider clock,
+    ILogger<ModelTrainer> logger)
 {
     /// <summary>How many recent candidates per class keep their model file besides the active and pinned ones.</summary>
     public const int RetainedPerClass = 5;
@@ -62,7 +69,8 @@ internal sealed partial class ModelTrainer(
     {
         ArgumentNullException.ThrowIfNull(settings);
         var started = Stopwatch.GetTimestamp();
-        var window = TrainingWindow.EndingBefore(clock.GetUtcNow());
+        var startedAt = clock.GetUtcNow();
+        var window = TrainingWindow.EndingBefore(startedAt);
         var design = BacktestDesign.Weekly;
         var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
         var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
@@ -110,6 +118,12 @@ internal sealed partial class ModelTrainer(
         var duration = Stopwatch.GetElapsedTime(started);
         var promotedCount = outcome.Count(c => c.Promoted);
         LogOutputs(final.Sha256, outcome.Count, promotedCount, removed, duration.TotalSeconds);
+
+        var choices = results.Where(r => r.Backtest.Selected is not null)
+            .Select(r => new MethodChoice(r.Class, r.Backtest.Selected!.Value, r.Backtest.SelectedByClassFallback)).ToList();
+        await tracker.TrackAsync(TrainingRun.Build(new TrainingRunInput(settings, window, design, record, final.Sha256, data.Count, outcome, scores,
+            BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance, groupImportance, startedAt, startedAt + duration)),
+            cancellationToken).ConfigureAwait(false);
         return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance);
     }
 

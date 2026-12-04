@@ -6,6 +6,7 @@ using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 
 namespace SmartSpare.Modules.Forecasting;
 
@@ -40,7 +41,7 @@ public sealed class FullBacktestTests
 
         await using var context = ForecastingDatabase.Instance.CreateContext(connection);
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
-            EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance);
+            new NullExperimentTracker(), EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance);
         var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct);
         var ablationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         var ablation = await trainer.AblateAsync(FastTreeSettings.Chosen, ModelTrainer.AblationSets, ct);

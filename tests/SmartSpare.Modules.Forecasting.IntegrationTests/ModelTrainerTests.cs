@@ -6,6 +6,7 @@ using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
+using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 
 namespace SmartSpare.Modules.Forecasting;
 
@@ -75,7 +76,8 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
     [Fact]
     public async Task A_training_backtests_every_method_stores_a_version_per_class_and_promotes_on_validation()
     {
-        var first = await TrainAsync();
+        var tracker = new RecordingTracker();
+        var first = await TrainAsync(tracker);
 
         first.SeriesCount.ShouldBe(16);
         first.Classes.ShouldNotBeEmpty();
@@ -112,6 +114,29 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
         details.FeatureImportance.ShouldNotBeNull().Count.ShouldBe(FeatureImportance.Features.Count);
         details.FeatureImportance.Select(f => f.Rank).ShouldBe(Enumerable.Range(1, FeatureImportance.Features.Count));
         details.FeatureImportance.Select(f => f.RmseIncrease).ShouldBeInOrder(SortDirection.Descending);
+
+        // STAGE_8_PLAN 15.2: the tracked run mirrors what the training stored, read back from the database.
+        var run = tracker.Runs.ShouldHaveSingleItem();
+        var tags = run.Tags.ToDictionary(t => t.Key, t => t.Value);
+        tags["data_sha256"].ShouldBe(first.DataSha256);
+        tags["model_sha256"].ShouldBe(first.ModelSha256);
+        foreach (var stored in versions)
+        {
+            var classKey = TrainingRun.Key(DemandClassifier.Parse(stored.DemandClassCode!));
+            tags[$"model_version/{classKey}"].ShouldBe(stored.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        var metrics = run.Metrics.Where(m => m.Step == 0).ToDictionary(m => m.Key, m => m.Value);
+        foreach (var row in benchmarks.Where(b => b.Method == ForecastMethod.Fasttree))
+        {
+            var key = $"{row.OriginSet}/rmsse/{TrainingRun.Key(DemandClassifier.Parse(row.DemandClassCode))}/fast_tree";
+            metrics[key].ShouldBe((double)row.Rmsse, 0.00006, key);
+        }
+
+        run.Metrics.Where(m => m.Key.StartsWith("origin/", StringComparison.Ordinal)).Select(m => m.Step).Distinct().Order()
+            .ShouldBe(Enumerable.Range(1, BacktestDesign.Weekly.Origins.Count), "one step per origin, numbered 1-8");
+        run.Parameters.ShouldContain(new KeyValuePair<string, string>("seed", Small.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        run.Artifacts.Select(a => a.Path).ShouldBe(["scores.json", "importance.json"]);
     }
 
     [Fact]
@@ -119,7 +144,7 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
     {
         await using var context = database.CreateContext();
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
-            new FakeTimeProvider(Now), NullLogger<ModelTrainer>.Instance);
+            new NullExperimentTracker(), new FakeTimeProvider(Now), NullLogger<ModelTrainer>.Instance);
 
         var scores = await trainer.AblateAsync(Small, [FeatureGroups.All, FeatureGroups.None], Ct);
 
@@ -159,11 +184,22 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
         (await Should.ThrowAsync<InvalidOperationException>(() => TrainAsync())).Message.ShouldContain("nothing to train on");
     }
 
-    private async Task<TrainingOutcome> TrainAsync()
+    private async Task<TrainingOutcome> TrainAsync(IExperimentTracker? tracker = null)
     {
         await using var context = database.CreateContext();
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
-            new FakeTimeProvider(Now), NullLogger<ModelTrainer>.Instance);
+            tracker ?? new NullExperimentTracker(), new FakeTimeProvider(Now), NullLogger<ModelTrainer>.Instance);
         return await trainer.TrainAsync(Small, Ct);
+    }
+
+    private sealed class RecordingTracker : IExperimentTracker
+    {
+        public List<TrackedRun> Runs { get; } = [];
+
+        public Task<string?> TrackAsync(TrackedRun run, CancellationToken cancellationToken)
+        {
+            Runs.Add(run);
+            return Task.FromResult<string?>("run");
+        }
     }
 }

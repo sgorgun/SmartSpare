@@ -2,7 +2,7 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378, 15.21), the F7/F8 fixes (#381) and 8ci-a (#388: host tests in four parallel collections on copies of a read-only template; integration job 15–18 min → about 10–12 min in three consecutive green manual runs 47255168459, 47257201592, 47259224205). In progress: 8ci-b (#387). Next, in order: 8f3 (#355), 8g2 (#336), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340, #380 if time allows), stage docs and v0.8.0.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378, 15.21), the F7/F8 fixes (#381), 8ci-a (#388: host tests in four parallel collections on copies of a read-only template) and 8ci-b (#389: the database checks in their own job; the integration job 15–18 min → about 10–11 min, the database checks about 6.5 min beside it). In progress: 8f3 (#355). Next, in order: 8g2 (#336), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340, #380 if time allows), stage docs and v0.8.0. Overnight decisions pending confirmation: 15.22.
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
@@ -910,3 +910,13 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
    search result without a code change (an approved hyperparameter set in the database, `Forecasting.Model.Manage`, audited,
    the code default as fallback) is **#379, stage 11**: it completes "retrain on real data without code changes"; the
    degradation alert against the previous model version is **#380, in 8m if time allows**, otherwise stage 11.
+
+### 15.22 Decided overnight, pending confirmation (4 December 2026)
+
+Cheap, reversible choices taken during the owner's overnight run, each the most conservative option; the owner confirms or changes them.
+
+| # | PR | Decision | Alternatives |
+|---|---|---|---|
+| D1 | 8f3 | MLflow pinned at **2.22.4**, the last 2.x release (the plan says 2.x); the AppHost container keeps runs in SQLite and artefacts as files in a volume, served through the tracking server (`--artifacts-destination`) | MLflow 3.x (a new major, its REST paths unchanged but its security middleware differs); a PostgreSQL backend store (needs a database and a login outside the module schemas) |
+| D2 | 8f3 | Only `forecasting.train` is mirrored to MLflow; the search (`forecasting.tune`) keeps its trials and learning curve in the database only | Mirror each search as a parent run with a child run per trial (24 runs per search) |
+| D3 | 8f3 | The CI run against an MLflow service container stays in the evaluation job of 8l1, as the plan row says; 8f3 is verified against an exchange recorded from MLflow 2.22.4 and once by hand against the container | Add an MLflow service container to the backtest job now (about 1.2 GB pulled per run) |
