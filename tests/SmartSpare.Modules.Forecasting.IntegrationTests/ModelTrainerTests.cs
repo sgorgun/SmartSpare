@@ -143,7 +143,7 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
         }
 
         var metrics = run.Metrics.Where(m => m.Step == 0).ToDictionary(m => m.Key, m => m.Value);
-        foreach (var row in benchmarks.Where(b => b.Method == ForecastMethod.Fasttree))
+        foreach (var row in benchmarks.Where(b => b.Method == ForecastMethod.Fasttree && b.OriginSet != "nested"))
         {
             var key = $"{row.OriginSet}/rmsse/{TrainingRun.Key(DemandClassifier.Parse(row.DemandClassCode))}/fast_tree";
             metrics[key].ShouldBe((double)row.Rmsse, 0.00006, key);

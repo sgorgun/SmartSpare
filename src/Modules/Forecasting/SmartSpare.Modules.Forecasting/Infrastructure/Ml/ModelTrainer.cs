@@ -312,19 +312,19 @@ internal sealed partial class ModelTrainer(
             }));
             db.AddRange(results.Select((r, i) => (r, Fallback: policy.Fallbacks[i]))
                 .Where(x => x.r.Class == demandClass && x.r.Backtest.Selected is not null).Select(x => new BacktestSeries
-            {
-                ModelVersionId = version.Id,
-                WarehouseId = x.r.WarehouseId,
-                GroupId = x.r.GroupId,
-                DemandClassCode = DemandClassifier.Code(demandClass),
-                SelectedMethod = ToStored(x.r.Backtest.Selected!.Value),
-                ByClassFallback = x.r.Backtest.SelectedByClassFallback,
-                ValidationRmsse = Round(x.r.Backtest.ValidationRmsse),
-                TestRmsse = Round(x.r.Backtest.TestRmsse),
-                TestMase = Round(x.r.Backtest.TestMase),
-                TestBias = Round(x.r.Backtest.TestBias),
-                FallbackMethod = ToStored(x.Fallback),
-            }));
+                {
+                    ModelVersionId = version.Id,
+                    WarehouseId = x.r.WarehouseId,
+                    GroupId = x.r.GroupId,
+                    DemandClassCode = DemandClassifier.Code(demandClass),
+                    SelectedMethod = ToStored(x.r.Backtest.Selected!.Value),
+                    ByClassFallback = x.r.Backtest.SelectedByClassFallback,
+                    ValidationRmsse = Round(x.r.Backtest.ValidationRmsse),
+                    TestRmsse = Round(x.r.Backtest.TestRmsse),
+                    TestMase = Round(x.r.Backtest.TestMase),
+                    TestBias = Round(x.r.Backtest.TestBias),
+                    FallbackMethod = ToStored(x.Fallback),
+                }));
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

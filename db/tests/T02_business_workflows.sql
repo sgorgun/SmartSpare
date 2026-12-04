@@ -588,13 +588,15 @@ JOIN (VALUES ('v9.1', 'fasttree', 1.00, 'validation'), ('v9.1', 'zero', 0.90, 'v
 ORDER BY 1, 2, 7;
 INSERT INTO forecast.policy_gate (model_version_id, series_count, policy_rmsse, served_share)
 SELECT t.id, 10, CASE t.version_label WHEN 'v9.1' THEN 0.85 ELSE 0.95 END, 0.5 FROM t_pp t ORDER BY 1;
+-- The gate runs first, on its own: an AND chain has no evaluation order, so a check beside it could read the old status.
+CREATE TEMP TABLE t_pp_result AS SELECT t.version_label, forecast.promote_policy(t.id) AS promoted FROM t_pp t ORDER BY t.id;
 SELECT pg_temp.ok(pg_temp.has_rows('t_pp')
-                  AND forecast.promote_policy((SELECT id FROM t_pp WHERE version_label = 'v9.1'))
+                  AND (SELECT promoted FROM t_pp_result WHERE version_label = 'v9.1')
                   AND (SELECT g.passed AND g.benchmark_method = 'ma3' AND g.benchmark_rmsse = 1.00 AND NOT g.model_passed AND v.status = 'active'
                        FROM forecast.policy_gate g JOIN forecast.ml_model_version v ON v.id = g.model_version_id
                        WHERE v.version_label = 'v9.1' AND v.id IN (SELECT id FROM t_pp)),
                   'ADR 0034 amendment 6: a policy 15 % below the best BA benchmark on the nested origins activates the class, though the standalone model fails its own gate');
-SELECT pg_temp.ok(NOT forecast.promote_policy((SELECT id FROM t_pp WHERE version_label = 'v9.2'))
+SELECT pg_temp.ok(NOT (SELECT promoted FROM t_pp_result WHERE version_label = 'v9.2')
                   AND (SELECT NOT g.passed AND g.benchmark_method = 'ma3' AND g.model_passed AND v.status = 'rejected'
                        FROM forecast.policy_gate g JOIN forecast.ml_model_version v ON v.id = g.model_version_id
                        WHERE v.version_label = 'v9.2' AND v.id IN (SELECT id FROM t_pp)),
