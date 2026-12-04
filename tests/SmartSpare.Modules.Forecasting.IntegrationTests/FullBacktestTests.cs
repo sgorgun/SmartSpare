@@ -54,6 +54,8 @@ public sealed class FullBacktestTests
             .OrderBy(s => s.WarehouseId).ThenBy(s => s.GroupId).ToListAsync(ct);
         var choices = series.Select(s => new MethodChoice(DemandClassifier.Parse(s.DemandClassCode), Kinds[s.SelectedMethod], s.ByClassFallback)).ToList();
         await WriteAsync(output, outcome, rows, choices, ablation, ablationTime, ct);
+        var gates = await context.Set<PolicyGateRow>().AsNoTracking().Where(g => ids.Contains(g.ModelVersionId)).ToListAsync(ct);
+        await WritePolicyAsync(output, outcome, gates, ct);
 
         // The hashes the reproduction check compares (ADR 0034 amendment 5): the data exactly, the model file for information.
         await File.WriteAllTextAsync(Path.Combine(output, "data.sha256"), outcome.DataSha256 + "\n", ct);
@@ -185,6 +187,34 @@ public sealed class FullBacktestTests
         await File.WriteAllTextAsync(Path.Combine(output, "choices.csv"), choicesCsv.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.csv"), csv.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+    }
+
+    /// <summary>
+    /// The gate on the served policy per class (ADR 0034 amendment 6), as the database decided it: the policy chosen on validation
+    /// origins 1-4 and scored on 5-6 against the best of the BA's five there, the standalone model's own gate for information, and
+    /// the share of series the model would serve after a pass.
+    /// </summary>
+    private static async Task WritePolicyAsync(string output, TrainingOutcome outcome, IReadOnlyList<PolicyGateRow> gates, CancellationToken ct)
+    {
+        var classOf = outcome.Classes.ToDictionary(c => c.ModelVersionId, c => DemandClassifier.Code(c.Class));
+        var csv = new StringBuilder("demand_class,series,policy_rmsse,benchmark,benchmark_rmsse,improvement,passed,model_passed,served_share\n");
+        var md = new StringBuilder("\n### Gate on the served policy (validation origins 5-6)\n\n");
+        md.Append("Each series chooses its method on validation origins 1-4; that choice is scored on origins 5-6 and compared with the best of the BA's five there (10 % threshold). ");
+        md.Append("Limitation: the score rests on two origins of 12 weeks each per series; the series count is next to each result. The test origins 7-8 are not used.\n\n");
+        md.Append("| Class | Series | Policy RMSSE | Best BA benchmark | Its RMSSE | Improvement | Policy passes | Standalone model passes | Served by the model after a pass |\n");
+        md.Append("|---|---:|---:|---|---:|---:|---|---|---:|\n");
+        foreach (var g in gates.OrderBy(g => classOf[g.ModelVersionId], StringComparer.Ordinal))
+        {
+            var improvement = g.BenchmarkRmsse is > 0 ? 1 - (g.PolicyRmsse / g.BenchmarkRmsse.Value) : 0;
+            var benchmark = g.BenchmarkMethod is { } m ? Name(m) : "-";
+            csv.Append(CultureInfo.InvariantCulture,
+                $"{classOf[g.ModelVersionId]},{g.SeriesCount},{g.PolicyRmsse},{benchmark},{g.BenchmarkRmsse},{improvement:0.0000},{g.Passed},{g.ModelPassed},{g.ServedShare}\n");
+            md.Append(CultureInfo.InvariantCulture,
+                $"| {classOf[g.ModelVersionId]} | {g.SeriesCount} | {g.PolicyRmsse:0.000} | {benchmark} | {g.BenchmarkRmsse:0.000} | {improvement:0.0%} | {(g.Passed == true ? "yes" : "no")} | {(g.ModelPassed == true ? "yes" : "no")} | {g.ServedShare:0.0%} |\n");
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, "policy.csv"), csv.ToString(), ct);
+        await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }
 
     private static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();

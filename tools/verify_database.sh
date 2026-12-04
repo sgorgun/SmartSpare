@@ -23,7 +23,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PARTS="${1:-2000}"
-EXPECTED_ASSERTIONS=378
+EXPECTED_ASSERTIONS=382
 IMAGE="postgres:17"
 NAME="ss-verify-$$"
 PORT="${PORT:-55434}"

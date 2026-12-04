@@ -1088,3 +1088,10 @@
 # with Forecasting.Policy.Edit (util.trg_require_write_permission, the DB twin of the API policy); no role adds or removes a row.
 +\bforecast\.planning_policy\b
 +\bpk_planning_policy\b
+
+# ADR 0034 amendment 6 (owner, 4 December 2026): the gate judges the served per-series policy. forecast.policy_gate (the
+# policy scored on validation origins 5-6), backtest_series.fallback_method, the nested origin set of benchmark_result and
+# forecast.promote_policy, which decides per class from the stored rows.
++\bforecast\.policy_gate\b
++\bpk_policy_gate\b
++\bforecast\.promote_policy\b

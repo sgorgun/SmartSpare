@@ -566,6 +566,40 @@ SELECT pg_temp.ok(pg_temp.has_rows('t_pm')
 SELECT pg_temp.ok(forecast.promote_model((SELECT id FROM t_pm WHERE version_label = 'v8.2')),
                   'KPI-02: promotion compares with the BA''s five benchmarks; a better naive forecast does not block it');
 
+-- ADR 0034 amendment 6 (owner, 4 December 2026): the gate judges the served policy on the nested origins 5-6 against the
+-- best of the BA's five there; the standalone model's gate is recorded for information only.
+CREATE TEMP TABLE t_pp AS
+WITH v AS (
+    INSERT INTO forecast.ml_model_version (algorithm, version_label, demand_class_code, training_from, training_to, holdout_from, holdout_to)
+    VALUES ('fasttree', 'v9.1', 'ERRATIC', DATE '2024-01-01', DATE '2025-06-30', DATE '2025-07-01', DATE '2025-09-30'),
+           ('fasttree', 'v9.2', 'ERRATIC', DATE '2024-01-01', DATE '2025-06-30', DATE '2025-07-01', DATE '2025-09-30')
+    RETURNING id, version_label)
+SELECT id, version_label FROM v;
+UPDATE forecast.ml_model_version SET status = 'candidate', rmsse = 1, trained_at = now(), artifact_uri = 'db:test'
+ WHERE id IN (SELECT id FROM t_pp);
+INSERT INTO forecast.benchmark_result (model_version_id, method, demand_class_code, series_count, rmsse, mase, origin_set)
+SELECT t.id, x.method::forecast.forecast_method, 'ERRATIC', 10, x.rmsse, 1, x.origin_set
+FROM t_pp t
+JOIN (VALUES ('v9.1', 'fasttree', 1.00, 'validation'), ('v9.1', 'zero', 0.90, 'validation'),
+             ('v9.1', 'zero', 1.20, 'nested'), ('v9.1', 'ma3', 1.00, 'nested'),
+             ('v9.2', 'fasttree', 0.50, 'validation'), ('v9.2', 'zero', 1.00, 'validation'),
+             ('v9.2', 'ma3', 1.00, 'nested'), ('v9.2', 'naive', 0.01, 'nested'))
+     AS x (label, method, rmsse, origin_set) ON x.label = t.version_label
+ORDER BY 1, 2, 7;
+INSERT INTO forecast.policy_gate (model_version_id, series_count, policy_rmsse, served_share)
+SELECT t.id, 10, CASE t.version_label WHEN 'v9.1' THEN 0.85 ELSE 0.95 END, 0.5 FROM t_pp t ORDER BY 1;
+SELECT pg_temp.ok(pg_temp.has_rows('t_pp')
+                  AND forecast.promote_policy((SELECT id FROM t_pp WHERE version_label = 'v9.1'))
+                  AND (SELECT g.passed AND g.benchmark_method = 'ma3' AND g.benchmark_rmsse = 1.00 AND NOT g.model_passed AND v.status = 'active'
+                       FROM forecast.policy_gate g JOIN forecast.ml_model_version v ON v.id = g.model_version_id
+                       WHERE v.version_label = 'v9.1' AND v.id IN (SELECT id FROM t_pp)),
+                  'ADR 0034 amendment 6: a policy 15 % below the best BA benchmark on the nested origins activates the class, though the standalone model fails its own gate');
+SELECT pg_temp.ok(NOT forecast.promote_policy((SELECT id FROM t_pp WHERE version_label = 'v9.2'))
+                  AND (SELECT NOT g.passed AND g.benchmark_method = 'ma3' AND g.model_passed AND v.status = 'rejected'
+                       FROM forecast.policy_gate g JOIN forecast.ml_model_version v ON v.id = g.model_version_id
+                       WHERE v.version_label = 'v9.2' AND v.id IN (SELECT id FROM t_pp)),
+                  'ADR 0034 amendment 6: a policy only 5 % below the best BA benchmark is rejected, whatever the standalone model or a better naive forecast does');
+
 -- PR 8f1c (ADR 0034 amendment 4): a planner pins a model with a reason; who, when and the reason are recorded.
 SELECT pg_temp.act_as('ignas.zukauskas');
 SELECT forecast.set_model_pinned((SELECT id FROM t_pm WHERE version_label = 'v8.2'), true, 'Behind the figures of the report');

@@ -111,7 +111,7 @@ echo "== results in $OUTPUT"
 
 # Every figure the report quotes reproduces exactly (ADR 0034 amendment 5): compare with the recorded results.
 case "$CATEGORY" in
-  FullBacktest) files="backtest.csv choices.csv ablation.csv importance.csv importance-groups.csv data.sha256" ;;
+  FullBacktest) files="backtest.csv choices.csv ablation.csv importance.csv importance-groups.csv policy.csv data.sha256" ;;
   HyperparameterSearch) files="trials.csv curve.csv" ;;
   *) echo "== no recorded results for $CATEGORY"; exit 0 ;;
 esac
@@ -123,9 +123,18 @@ if [[ ! -d "$recorded" ]]; then
   exit 3
 fi
 different=0
+missing=""
 for f in $files; do
+  # A table added to the report after E1 was recorded (e.g. policy.csv, ADR 0034 amendment 6) is recorded once, like the rest.
+  if [[ ! -f "$recorded/$f" ]]; then missing="$missing $f"; continue; fi
   if ! diff -u "$recorded/$f" "$OUTPUT/$f"; then different=1; echo "== DIFFERS: $f"; fi
 done
+if [[ -n "$missing" && "$different" == 0 ]]; then
+  mkdir -p "$OUTPUT/results-to-commit/$CATEGORY"
+  for f in $missing; do cp "$OUTPUT/$f" "$OUTPUT/results-to-commit/$CATEGORY/"; done
+  echo "== FAILED: every recorded figure reproduces, but$missing is not recorded yet; commit the artefact's results-to-commit/$CATEGORY to db/evaluation/$DATASET/results/$CATEGORY"
+  exit 3
+fi
 if [[ -f "$OUTPUT/model.sha256" && -f "$recorded/model.sha256" ]] && ! diff -q "$recorded/model.sha256" "$OUTPUT/model.sha256" >/dev/null; then
   echo "== note: the model file hash differs from the recorded one; every reported figure is compared above"
 fi

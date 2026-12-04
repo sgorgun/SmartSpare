@@ -889,6 +889,11 @@ SELECT pg_temp.expect_denied($$UPDATE forecast.ml_model_version SET is_pinned = 
 SELECT pg_temp.expect_denied($$INSERT INTO forecast.backtest_series (model_version_id, warehouse_id, group_id, demand_class_code, selected_method, by_class_fallback) VALUES (-1, 1, 1, 'LUMPY', 'zero', false)$$,
                              'STAGE_8_PLAN 4.4: only the training job (app_ml) stores backtest results');
 
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.policy_gate (model_version_id, series_count, policy_rmsse, served_share) VALUES (-1, 1, 0, 0)$$,
+                             'ADR 0034 amendment 6: only the training job (app_ml) stores the served policy''s score');
+SELECT pg_temp.expect_denied($$SELECT forecast.promote_policy(-1)$$,
+                             'ADR 0034 amendment 6: only the training job (app_ml) runs the gate');
+
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(
