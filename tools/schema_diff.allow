@@ -1127,3 +1127,12 @@
 +\bforecast\.(enqueue|start|schedule|claim|finish)_forecast_run\b
 +\bforecast\.renew_forecast_lease\b
 +\buq_forecast_run_active\b
+-^COMMENT ON COLUMN forecast\.forecast_run\.started_at IS 'Time of the started event\.';$
+-^CREATE TYPE forecast\.run_status AS ENUM \( 'running', 'succeeded', 'failed' \);$
++^BEGIN UPDATE forecast\.forecast_run SET status = 'failed', finished_at = now\(\), lease_owner = NULL, lease_expires_at = NULL, error_message = format\('The run was interrupted %s times before it finished \(its worker stopped\); start a new run\.', attempts\) WHERE status = 'running' AND lease_expires_at < now\(\) AND attempts >= p_max_attempts;$
++^CREATE TYPE forecast\.run_status AS ENUM \( 'running', 'succeeded', 'failed', 'pending' \);$
++^GRANT SELECT ON TABLE forecast\.forecast_run TO app_write;$
++^IF v_id IS NULL THEN SELECT id INTO v_id FROM forecast\.forecast_run WHERE scope = p_scope AND status = ANY \(ARRAY\['pending'::forecast\.run_status, 'running'::forecast\.run_status\]\);$
++^RETURN v_id;$
++^UPDATE forecast\.forecast_run r SET status = 'running', lease_owner = p_owner, lease_expires_at = now\(\) \+ make_interval\(secs => p_lease_seconds\), attempts = r\.attempts \+ 1, started_at = coalesce\(r\.started_at, now\(\)\) WHERE r\.id = \(SELECT c\.id FROM forecast\.forecast_run c WHERE c\.status = 'pending' OR \(c\.status = 'running' AND c\.lease_expires_at < now\(\)\) ORDER BY c\.id LIMIT 1 FOR UPDATE SKIP LOCKED\) RETURNING r\.id INTO v_id;$
++^COMMENT ON COLUMN forecast\.forecast_run\.(attempts|lease_expires_at|lease_owner|requested_at|started_at|scope) IS 
