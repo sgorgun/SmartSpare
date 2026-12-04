@@ -38,10 +38,11 @@ public sealed class PlanningPolicyWriteValidator : AbstractValidator<PlanningPol
 {
     public PlanningPolicyWriteValidator()
     {
+        // WithMessage applies to the rule just before it, so each rule states it in plain language.
+        const string ServiceLevel = "The service level is a share between 0.800 and 0.999 with at most three decimals, e.g. 0.950 for 95 %.";
         RuleFor(p => p.ServiceLevel)
-            .InclusiveBetween(PlanningPolicyLimits.MinServiceLevel, PlanningPolicyLimits.MaxServiceLevel)
-            .Must(s => decimal.Round(s, 3) == s)
-            .WithMessage("The service level is a share between 0.800 and 0.999 with at most three decimals, e.g. 0.950 for 95 %.");
+            .InclusiveBetween(PlanningPolicyLimits.MinServiceLevel, PlanningPolicyLimits.MaxServiceLevel).WithMessage(ServiceLevel)
+            .Must(s => decimal.Round(s, 3) == s).WithMessage(ServiceLevel);
         RuleFor(p => p.ReviewWeeks)
             .InclusiveBetween(PlanningPolicyLimits.MinReviewWeeks, PlanningPolicyLimits.MaxReviewWeeks)
             .WithMessage("The review period is 1 to 4 weeks.");

@@ -32,8 +32,9 @@ public sealed class PlanningPolicyTests
     public void A_policy_lies_within_the_bounds_the_form_and_the_database_share(double serviceLevel, int reviewWeeks, int horizonWeeks, bool valid)
     {
         PlanningPolicy.IsValid((decimal)serviceLevel, reviewWeeks, horizonWeeks).ShouldBe(valid);
-        new PlanningPolicyWriteValidator().Validate(new PlanningPolicyWrite((decimal)serviceLevel, reviewWeeks, horizonWeeks)).IsValid.ShouldBe(valid,
-            "the API contract's validator agrees with the domain");
+        var result = new PlanningPolicyWriteValidator().Validate(new PlanningPolicyWrite((decimal)serviceLevel, reviewWeeks, horizonWeeks));
+        result.IsValid.ShouldBe(valid, "the API contract's validator agrees with the domain");
+        result.Errors.ShouldAllBe(e => e.ErrorMessage.StartsWith("The ", StringComparison.Ordinal), "every refusal is a plain-language sentence, never the library's default");
     }
 
     [Fact]
