@@ -1,0 +1,88 @@
+# SmartSpare — Machine learning summary
+
+A short overview of the machine-learning part of SmartSpare for reviewers. The full method, every figure and its source are in
+[ML_REPORT.md](ML_REPORT.md); how each assessment criterion is met is in [ML_CRITERIA.md](ML_CRITERIA.md).
+
+## What is predicted
+
+For every hub × spare part, the weekly demand of the next 12 weeks, with an 80 % interval. Safety stock and the reorder point
+follow from the forecast, its backtest error, the lead time and a service level, and the recommendations (transfers between
+hubs, purchases) follow from those ([ML_REPORT 1](ML_REPORT.md#1-task)).
+
+Spare-parts demand is mostly **intermittent**: three quarters of the weeks of a series are zero. Demand that maintenance plans
+prescribe (the planned kits of service orders) is not forecast statistically: it is projected from the fleet's plans and added,
+so it is never counted twice ([ADR 0034](../adr/0034-forecasting-pipeline.md), decision 2).
+
+## Data
+
+- **The frozen evaluation dataset E1** ([`db/evaluation/E1/`](../../db/evaluation/E1/README.md)): what the training reads,
+  exported once from the synthetic demo data at 2,000 SKUs and committed with a SHA-256 manifest: 190,284 weekly demand rows,
+  7,230 hub × part series, 7 hubs, 2,032 parts. Every figure of the report and the thesis comes from it, and CI fails when a
+  recorded figure does not reproduce ([ADR 0034](../adr/0034-forecasting-pipeline.md), amendment 5).
+- **Why synthetic:** a dealer's real ledger is confidential. The generator is described exactly as the code builds it, with
+  what each feature can and cannot learn from it ([ML_REPORT 2 and 2.2](ML_REPORT.md#2-datasets)): one seasonal curve on demand
+  occurrence is its only exogenous signal.
+- **Real data:** the public Car Parts dataset (Monash Forecasting Archive, doi:10.5281/zenodo.4656022) runs through the same
+  pipeline as a real-data check (STAGE_8_PLAN 15.10, PR 8l2).
+
+## Methods
+
+| Method | Role |
+|---|---|
+| Zero, naive, seasonal naive, MA(3), SES, Croston, SBA, TSB (pure C#) | Statistical baselines; the BA's five (zero, MA(3), SES, Croston, SBA) are the benchmark of the promotion gate |
+| One global **ML.NET FastTree** regression with the **Tweedie** loss | The ML model: direct multi-horizon, over lag, rolling, calendar, category, hub, brand, demand-class and peer-demand features |
+| The mean of TSB and the model | A combination, competing as one more method |
+
+Each series uses the method that won its own backtest. **Hyperparameters** are chosen by a seeded random search of 24 trials
+on the validation origins only, with every trial stored and its learning curve recorded; the chosen set and the reasoning are in
+[ML_REPORT 4](ML_REPORT.md#4-methods) and the trial table in `db/evaluation/E1/results/HyperparameterSearch/trials.csv`.
+
+## How it is evaluated
+
+- **Rolling origin:** 8 origins 4 weeks apart, 12-week horizon; every method and the model are refit at every origin.
+  Origins 1–6 are validation (search, choice, gate), origins 7–8 the held-out test, scored once
+  ([ML_REPORT 3](ML_REPORT.md#3-evaluation-design-training-validation-and-test)).
+- **Metrics that work with zeros:** RMSSE (primary), MASE and scaled bias; never MAPE ([ML_REPORT 5](ML_REPORT.md#5-metrics)).
+- **The gate judges what would be served:** the per-series policy must beat the strongest benchmark by at least 10 % RMSSE,
+  scored with nested selection (chosen on origins 1–4, scored on 5–6) and without look-ahead; otherwise the statistical methods
+  stay in service ([ML_REPORT 3.2](ML_REPORT.md#32-the-gate-on-the-served-policy-adr-0034-amendment-6), ADR 0034 amendment 6).
+- **Pre-registered final test:** two hypotheses (H1, per-series choice against the best single method per class; H2, bias
+  stability) are written down before the test origins are opened and judged once, with paired bootstrap intervals
+  ([ML_REPORT 3.1](ML_REPORT.md#31-the-pre-registered-final-test)).
+- **No look-ahead and no censored weeks:** classes are computed only from the weeks before each origin, the censored go-live
+  weeks of E1 are not scored, and the overlap of validation and test weeks gets its own clean-weeks check
+  (ML_REPORT 3.3,
+  ADR 0034 amendment 7).
+
+## Results
+
+The result is stated in [ML_REPORT 1.1](ML_REPORT.md)
+with the per-class gate table in [ML_REPORT 3.2](ML_REPORT.md#32-the-gate-on-the-served-policy-adr-0034-amendment-6). In
+short: on E1 the per-series policy does not beat the strongest benchmark by the required 10 % in any class, so the gate keeps
+the statistical methods in service, and the report says how much the model would serve if promoted and what the combination
+gains in bias. The test-origin results (H1, H2) are reported once, as pre-registered.
+
+## Reproducibility and tracking
+
+- Training is single-threaded and seeded; every model version records the git commit, the SHA-256 of its training data and
+  the seed, and the same three give the same model hash ([ML_REPORT 4](ML_REPORT.md#4-methods), ADR 0034 amendment 4).
+- Models are stored in the database with their hash and never loaded if it does not match.
+- Every training is mirrored to **MLflow** where a tracking URL is configured
+  ([FORECASTING_JOBS](../operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)).
+- CI trains on E1 on every pull request ("Forecast backtest at 2,000 SKUs") and reruns the search when the model code changes
+  ("Hyperparameter search at 2,000 SKUs"); both fail if a recorded figure does not reproduce.
+
+## How to run it
+
+- **The application:** `dotnet run --project src/SmartSpare.AppHost` ([README, Quick start](../../README.md#quick-start-application));
+  the forecasting jobs and how to rerun them are in [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md).
+- **The full backtest on E1:** `tools/ml_backtest.sh` (it runs in its own CI job; locally it needs Docker).
+- **The API:** `GET /api/v1/forecasting/models`, `GET /api/v1/forecasting/models/{id}`, `POST /api/v1/forecasting/runs`,
+  `GET /api/v1/forecasting/runs/{id}` ([API_DOCUMENTATION](../architecture/API_DOCUMENTATION.md)).
+
+## Limitations
+
+- The evaluation data are synthetic, with one seasonal curve as their only exogenous signal ([ML_REPORT 2.2](ML_REPORT.md#22-what-the-synthetic-data-can-teach-a-model)).
+- The gate's honest score rests on two 12-week origins per series; the erratic class is small and its figures are indicative.
+- Real sales are censored when a part is out of stock; retraining on real data should exclude stock-out weeks
+  ([ML_REPORT 9.1](ML_REPORT.md#91-operating-on-real-data), #406).
