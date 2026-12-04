@@ -236,8 +236,9 @@ Unstructured JSON is avoided. Exactly two columns use `jsonb`, both with a CHECK
 | `procurement.trg_po_line_validate` | trigger | US12: part offered by supplier, MOQ, pack size, price from the valid price list |
 | `procurement.trg_po_line_total` | trigger | PO total |
 | `procurement.submit/approve/export/receive/cancel_*` | functions | US13, US14 (four-eyes > €5,000), goods receipt |
-| `forecast.promote_model` | function | candidate replaces the active model only if RMSSE ≥ 10 % better than the best of 5 benchmarks (KPI-02) |
-| `forecast.trg_model_status_guard` | trigger | activation only through `promote_model` |
+| `forecast.promote_policy` | function | the gate (KPI-02, ADR 0034 amendment 6): a class version becomes active only if its served per-series policy, scored nested on validation origins 5–6, is ≥ 10 % better than the best of the 5 benchmarks |
+| `forecast.promote_model` | function | the standalone model's gate (≥ 10 % better than the best of 5 benchmarks); since amendment 6 its verdict is recorded for information (`policy_gate.model_passed`) |
+| `forecast.trg_model_status_guard` | trigger | activation only through the owner's promote functions (`promote_policy`, `promote_model`) |
 | `forecast.fn_stock_position` | function | UC01 step 5 net position and NFR08 decomposition |
 | `forecast.decide_recommendation` | function | accept / override with reason / reject; creates transfer or consolidated PO (KPI-04) |
 | `staging.validate_*`, `load_*`, `process_batch` | functions | import pipeline with quality gate |

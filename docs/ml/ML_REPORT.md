@@ -7,14 +7,14 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | Section | State |
 |---|---|
 | 1. Task | written (8e) |
-| 2. Datasets | the synthetic demo data described; Car Parts follows in 8l2 |
-| 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December) |
-| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1) written; feature importance follows in 8f2b2 |
+| 2. Datasets | the synthetic generator as built and what it can teach a model (2.2); E1 (2.1); Car Parts follows in 8l2 |
+| 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December); the gate on the served policy (3.2, 4 December); open finding F11 (3.3) |
+| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2) and grouped importance (8g1b3) written |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
 | 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
-| 9. Usage guide | 9.1 operating on real data written (4 December); the screens and the API follow in 8g2 and 8j |
+| 9. Usage guide | 9.1 operating on real data written (4 December); the screens and the API follow in 8g2d and 8j |
 | 10. Future improvements | follows in 8l1 |
 
 ## 1. Task
@@ -22,7 +22,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 For every hub × spare part, forecast the weekly demand of the next 12 weeks with an 80 % interval, so that the planner can
 keep the right stock at each hub: safety stock and reorder point follow from the forecast, the lead time and a service level,
 and recommendations (transfers between hubs, purchases) follow from those. Demand for spare parts is mostly **intermittent**:
-in the demo data 76 % of the weeks of a hub × part are zero. This shapes every choice below: the methods built for
+in E1 75 % of the weeks of a hub × part series are zero. This shapes every choice below: the methods built for
 intermittent demand, the metrics that work with zero weeks, and a model loss for zero-inflated targets.
 
 Demand that maintenance plans prescribe (the planned kits of service orders) is **not** forecast statistically: it is projected
@@ -34,7 +34,7 @@ counted twice.
 The system is **a hybrid forecasting system: an automatic choice, per series, among the statistical methods, the ML model and
 their combination.** On validation the model serves 59 % of the series (alone or in the TSB + model mean); the TSB + model
 mean is the best method in three of four demand classes and has markedly lower bias than TSB and SES; the standalone model
-meets the 10 % promotion gate (decision 4) in no class, and the system detects that and does not promote it. The figures are
+meets the 10 % gate (`promote_model`, information only since ADR 0034 amendment 6) in no class. The figures are
 those of the frozen evaluation dataset E1 (section 2.1). The pre-registered final test of section 3.1 (H1, the per-series
 choice against the best single method per class; H2, bias stability) runs once in 8l1, as registered.
 
@@ -42,16 +42,37 @@ choice against the best single method per class; H2, bias stability) runs once i
 selection optimism, the per-series policy is within ±1.4 % of the best BA benchmark in every class, far from the 10 %
 threshold. So **the gate correctly withholds the model**: every class serves each series' best baseline, and the policy would
 serve the model (alone or in the mean) for **59.4 % of the series** if promoted. This is the framing the thesis follows.
+The validation figures of this report are re-recorded once finding F11 (section 3.3) is fixed; the framing is restated then
+if they move it.
 
 ## 2. Datasets
 
 **Synthetic demo data** (`db/testdata/T001__demo_dataset.sql`, date-proof, loaded at 300 or 2,000 SKUs): 7 hubs, 2,032 parts,
-104 weeks, 190,488 demand rows at 2,000 SKUs. Demand classes of the 7,602 hub × part series: 5,299 intermittent, 1,875 lumpy,
-30 smooth, 17 erratic. Synthetic because a dealer's real ledger is confidential; the generator gives seasonal profiles per
-part category, a superseded part, interchangeable groups, a maintenance cluster and an exceptional order, so that each method
-has something real to win or lose on (STAGE_8_PLAN section 8).
+104 weeks of ERP history. Synthetic because a dealer's real ledger is confidential. Every figure of this report comes from the
+frozen export E1 (2.1), whose counts are given there; the demo data change with the day they are loaded.
 
-**Car Parts** (real, public): *follows in 8l2* with its citation, licence and preprocessing.
+**How the demand is generated** (T001 sections 4 and 5, as the code builds it):
+- **Series.** Every part is stocked at Vilnius and at each other hub with probability 0.45; each hub × part is one series.
+- **Rate and size, per series.** A rate λ = 0.01 + 1.2 · U³ and a size scale 0.3 + 2.5 · U (U uniform on [0, 1)), drawn for
+  each series **independently of its hub, brand, category, machines and maintenance plans**.
+- **Occurrence.** In each week demand occurs with probability 1 − exp(−λ · w), where w is the week's seasonal weight in
+  `ref.agro_calendar_week`: **one curve for every part** (0.70 in ISO weeks 1–5 and 0.50 in weeks 47–53, the winter repair season; 1.60 before
+  the season, 1.20 at sowing, 0.80 in crop care, 1.80 at harvest, 0.90 in autumn tillage). The season changes how often
+  demand occurs, not its size.
+- **Size.** 1 + ⌊Exp · size scale⌋ (geometric); oils come in 20-litre packs (20 · (1 + ⌊Exp · 0.8⌋)), whatever the size scale.
+- **Obsolescence.** 10 % of the series stop a year before go-live (dead stock).
+- **Rare bulk orders.** With probability 0.0004 an order is 25 times its size (US08); the strongest outliers are flagged as
+  exceptional demand and leave the series.
+- **Supersession.** One part (RE900001) supersedes an older oil filter with factor 1.2: the only non-trivial demand key.
+- **Maintenance.** The fleet (machines, readings, plans, service history) does not enter the demand generator. Planned kits
+  are measured in E1 at 338 units over two years and repairs at 1 unit, so maintenance is almost invisible in the history;
+  it enters forecasts through the deterministic projection (ADR 0034 decision 2), not through the series.
+- **After go-live** (the last two weeks before the load day) the counter sales are drawn daily at λ / 7 **without the seasonal
+  weight**, and capped by the stock on hand; see section 3.3.
+
+**Planned, not built:** seasonal profiles per part category, an OEM ↔ aftermarket interchangeable group and a maintenance
+cluster inside the horizon are the demo story of 8k (STAGE_8_PLAN section 8, decision F11 of section 0). Until then the data
+hold none of them.
 
 ### 2.1 The evaluation dataset E1
 
@@ -64,6 +85,7 @@ keys, the warehouses and the parts written to gzip CSVs. It is never regenerated
 |---|---|
 | Location | `db/evaluation/E1/` with its dataset card (`README.md`) and `MANIFEST.sha256` |
 | Content | 190,284 demand rows (hub x ISO week x part), 7,230 hub x part series, weeks 2024-11-18 to 2026-11-30; 7 hubs; 2,032 parts; 1 non-trivial demand key |
+| As the training reads it | 104 complete weeks from 2024-12-02 to 2026-11-23; 7,219 hub x demand-key series, 75 % of their weeks zero; classes over the whole window: 5,285 intermittent, 1,880 lumpy, 37 smooth, 17 erratic (`choices.csv`; to be re-recorded per origin, section 3.3) |
 | Training data hash | `5ef7e393dd7b0dd96142a9787d065c78f3b5b27b4a4085f344c31791b4436c9c` (amendment 3's data hash of the training snapshot) |
 | Model file hash | `d96bbe91a901cf46cff7556fc101fcfb1855a4c30dc319b4b0338f6f574d1646` (the frozen configuration trained on E1) |
 | Licence and privacy | synthetic, generated by the repository's own script: no personal data, no third-party licence |
@@ -74,6 +96,32 @@ the search job does the same for its trial table and learning curve. On E1 the s
 RMSSE 0.6504), so the earlier pick of trial 21 on the drifting demo data was the drift (plan 15.20). Training on the demo data
 remains a weekly smoke check within a sane band and gives no figure.
 
+### 2.2 What the synthetic data can teach a model
+
+By construction, a series is a seasonal compound Bernoulli process whose only covariate is the common seasonal weight. What
+each feature of section 4 can carry follows from that, and it explains the gate result of section 3.2:
+
+| Feature or effect | Signal by construction | Available to TSB |
+|---|---|---|
+| Seasonal weight of the target week (`SeasonWeight`, the generating variable itself; `SeasonPhase`, sine and cosine and weeks to harvest are fixed functions of the ISO week) | **Yes, the only covariate.** In E1 the weeks before go-live correlate at 0.978 with the weight: on average 951 series have demand in a week of weight 0.5 and 2,434 in a week of weight 1.8 | **No**: TSB has no seasonality |
+| Seasonal history (the season lag, mean and non-zero rate) | The season again, noisily | No |
+| Peer demand (`PeerMean13`) | Only as a noisy echo of the common season: rates are drawn independently per series | No |
+| Horizon | Only through the season of the target week | — |
+| The series' level: lags, rolling means, non-zero rates, mean size | Yes, from the series' own history | **Yes.** The model's 52-week windows estimate a stationary rate more efficiently than TSB with α = 0.1: an estimation advantage, not new information |
+| Obsolescence: weeks since the last demand, non-zero rates | Yes | **Yes**: TSB is built for it |
+| Category | Only the oils' 20-litre packs, which the series' own sizes show anyway | — |
+| Hub, brand | **Noise**: the median weekly mean is 0.40–0.44 per hub and 0.39–0.47 per brand in E1 | — |
+| Demand class | No covariate of its own: a summary of the series' own history | — |
+| Rare 25 × orders | **Noise** | — |
+| Engine hours, fleet age, operating condition, maintenance schedules | **None**: they never enter the generator, and the model has no fleet feature (the installed base is recorded, not built, 3.1) | — |
+
+So the model's only edge over TSB is one multiplicative season on occurrence, on series that are mostly sparse, where the
+week-to-week Bernoulli noise dominates; and a more efficient level estimate. A gain of the policy within ±1.4 % of the best
+benchmark (3.2) is what this data can give. Real dealer data, with category seasons and fleet-driven demand, could give more;
+the Car Parts run (8l2) is the real-data check.
+
+**Car Parts** (real, public): *follows in 8l2* with its citation, licence and preprocessing.
+
 ## 3. Evaluation design: training, validation and test
 
 A **rolling-origin** backtest (Tashman 2000): at each origin every method is refit on the periods before it and forecasts the
@@ -82,11 +130,11 @@ A **rolling-origin** backtest (Tashman 2000): at each origin every method is ref
 | Set | Synthetic data (weekly, 104 weeks) | Car Parts (monthly, 51 months) | Used for |
 |---|---|---|---|
 | **Training** | the weeks before each origin (an expanding window) | the months before each origin | fitting every method at every origin |
-| **Validation** | the 12 weeks after origins 1–6 (weeks 64, 68, …, 84) | the 12 months after origins 1–6 (months 25, 27, …, 35) | hyperparameter search, method choice per series, ML promotion per class, ablations |
-| **Test (held out)** | the 12 weeks after origins 7–8 (weeks 88 and 92) | the 12 months after origins 7–8 (months 37 and 39) | the reported scores only; nothing is chosen on it |
+| **Validation** | the 12 weeks after origins 1–6 (origins at weeks 64, 68, …, 84; targets weeks 64–95) | the 12 months after origins 1–6 (months 25, 27, …, 35) | hyperparameter search, method choice per series, the gate on the served policy (nested inside 1–6, section 3.2), ablations |
+| **Test (held out)** | the 12 weeks after origins 7–8 (origins at weeks 88 and 92; targets weeks 88–103) | the 12 months after origins 7–8 (months 37 and 39) | the reported scores only; nothing is chosen on it |
 
 **Validation figures are optimistic by construction.** The validation origins are used three times: by the hyperparameter
-search, by each series' choice of method, and by promotion, so every validation figure in this report is the best of several
+search, by each series' choice of method, and by the gate, so every validation figure in this report is the best of several
 candidates measured on the same weeks and overstates what to expect on new weeks; the held-out test origins 7–8, evaluated once
 for the final configuration in 8l1 (section 3.1), are the honest estimate.
 
@@ -94,44 +142,19 @@ Choosing on validation and reporting on test keeps the test result honest: an ea
 on the test origins, which leaks them into the result (STAGE_8_PLAN 12.1 F4).
 
 **Disclosure.** The test origins 7–8 were seen once, at the untuned stage: the first full backtest (PR 8f1b, 2 December 2026,
-before any search or feature work) printed validation and test figures in its CI summary. Nothing has been chosen on them since:
-every later decision (the hyperparameter search, the features, the combination, promotion) uses the validation origins only,
+before any search or feature work) printed validation and test figures in its CI summary. Nothing has been chosen on the test
+origins since: every later decision (the hyperparameter search, the features, the combination, the gate) uses the validation
+origins only,
 the CI summary shows validation only, the promotion gate (10 % better than the best of the BA's five benchmarks) was fixed
 before any result and does not change, and the test figures of section 7 are reported once, for the final configuration
-(STAGE_8_PLAN 15.15).
+(STAGE_8_PLAN 15.15). Two ways in which test-period data still reach the choices were found on 4 December and are open
+(section 3.3).
 
-A series with fewer than 4 non-zero periods
-before the first origin cannot choose by itself and takes its demand class's best method. The production model is retrained on
+A series with fewer than 4 non-zero periods before the first origin cannot choose by itself and takes its demand class's best method. The production model is retrained on
 the whole history with the chosen settings.
 
 Code: `RollingOrigin`, `BacktestDesign` (`src/Modules/Forecasting/SmartSpare.Modules.Forecasting/Domain/Forecasting/`); tests:
 `EvaluationTests`, including one that changes the test periods and shows the choice does not move.
-
-### 3.2 The gate on the served policy (ADR 0034 amendment 6)
-
-What a class serves is the per-series choice, so the gate judges that policy, not the standalone model (owner, 4 December
-2026, before the test set was opened; H1 and H2 are unchanged). To avoid selection optimism the policy is nested inside the
-validation origins: each series chooses its method on origins 1-4 (a series too short to choose takes its class's best), and
-that choice is scored on origins 5-6 against the best of the BA's five benchmarks on the same origins, at the 10 % threshold.
-A class that passes serves each series' choice on origins 1-6; a class that fails serves each series' best of the eight
-baselines. The test origins 7-8 are not used. The standalone model's own gate is shown for information.
-
-**Limitation.** The score rests on two origins of 12 weeks each per series; the number of series scored is next to each
-class, and a class under 30 series is a small sample whose figure is indicative only.
-
-Results on E1 (`db/evaluation/E1/results/FullBacktest/policy.csv`, reproduced by the CI job "Forecast backtest at 2,000 SKUs"):
-
-| Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
-|---|---:|---:|---|---:|---:|---|---|---:|
-| Erratic (small sample) | 17 | 0.632 | Croston | 0.630 | -0.3 % | no | no | 70.6 % |
-| Intermittent | 5,130 | 0.642 | SES | 0.642 | +0.1 % | no | no | 63.4 % |
-| Lumpy | 1,878 | 0.908 | SES | 0.907 | -0.1 % | no | no | 48.2 % |
-| Smooth (small sample) | 33 | 0.633 | Croston | 0.642 | +1.4 % | no | no | 67.6 % |
-
-No class passes: the honestly scored policy is as good as the best BA benchmark, not 10 % better. The system therefore serves
-the baselines, and the model would serve 59.4 % of the series (4,189 of 7,058) if a class were promoted. The per-series choice
-on origins 1-6 (section 4) looks better than this because the same origins chose and scored it; the nested score removes that
-optimism, which is why the gate uses it.
 
 ### 3.1 The pre-registered final test
 
@@ -143,7 +166,7 @@ negative one.
 grouped importance) are merged: the hyperparameters `FastTreeSettings.Chosen` (150 trees, 24 leaves, at least 47 examples per
 leaf, learning rate 0.197, Tweedie power 1.83, seed 2026) and every feature group of 8f2a (`FeatureGroups.All`: history,
 season position, hub, brand, demand class, category, the agricultural calendar and peer demand), trained by
-`forecasting.train` on the 2,000-SKU demo data at the commit that 8l1 names. Its model versions are pinned and listed in
+`forecasting.train` on the evaluation dataset E1 (section 2.1, ADR 0034 amendment 5) at the commit that 8l1 names. Its model versions are pinned and listed in
 section 7 with their hashes. Nothing is tuned, added or removed after that run; a fault found by the run is fixed and the
 whole run repeated, and the report says so.
 
@@ -171,12 +194,12 @@ gives a 95 % percentile interval for each difference; series are the unit, becau
 | H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
 | H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
 | H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0. | intermittent, lumpy |
-| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units (validation: −0.022 intermittent, −0.171 lumpy). | intermittent, lumpy |
+| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its validation bias (on E1: −0.095 intermittent, −0.187 lumpy; the values first written here on 2 December, −0.022 and −0.171, came from the demo data before E1 existed). | intermittent, lumpy |
 
 **How it is judged.** Each hypothesis is reported as supported, not supported, or inconclusive (the interval contains 0) with
 its point estimate and interval; nothing else is concluded from it. H1 is the primary claim; H1a, H1b, H2 and H2a are secondary
-and are reported as a set, without correction for multiple comparisons, and read as such. Erratic (18 series) and smooth (28)
-are reported with their figures and the small-sample caveat but not judged. The promotion decision of section 4 is not
+and are reported as a set, without correction for multiple comparisons, and read as such. Erratic (17 series on E1) and smooth (37, of which 33
+have a scale) are reported with their figures and the small-sample caveat but not judged. The gate decision of section 3.2 is not
 revisited: the gate stays as fixed before any result. The test figures are already stored by every training (so the run
 itself only reads them); until the final run nobody reads them: the CI summary shows validation only, and the models API, which
 returns them for the model screen, is not read for test rows before then.
@@ -186,6 +209,54 @@ the 24 test weeks replays each method's forecasts through the planning policy of
 stock z · σ · √(L + R), the class's service level), starting from the stock at the first test origin, with real lead times and
 the actual demand. It reports stock-out weeks, fill rate and average stock per method and class, so the effect of a systematic
 bias is shown in stock rather than in scaled error. It is reported descriptively, without a hypothesis.
+
+### 3.2 The gate on the served policy (ADR 0034 amendment 6)
+
+What a class serves is the per-series choice, so the gate judges that policy, not the standalone model (owner, 4 December
+2026, before the test set was opened; H1 and H2 are unchanged). To avoid selection optimism the policy is nested inside the
+validation origins: each series chooses its method on origins 1-4 (a series too short to choose takes its class's best), and
+that choice is scored on origins 5-6 against the best of the BA's five benchmarks on the same origins, at the 10 % threshold.
+A class that passes serves each series' choice on origins 1-6; a class that fails serves each series' best of the eight
+baselines. The test origins 7-8 are not used. The standalone model's own gate is shown for information.
+
+**Limitation.** The score rests on two origins of 12 weeks each per series; the number of series scored is next to each
+class, and a class under 30 series is a small sample whose figure is indicative only.
+
+Results on E1 (`db/evaluation/E1/results/FullBacktest/policy.csv`, reproduced by the CI job "Forecast backtest at 2,000 SKUs"):
+
+| Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
+|---|---:|---:|---|---:|---:|---|---|---:|
+| Erratic (small sample) | 17 | 0.632 | Croston | 0.630 | -0.3 % | no | no | 70.6 % |
+| Intermittent | 5,130 | 0.642 | SES | 0.642 | +0.1 % | no | no | 63.4 % |
+| Lumpy | 1,878 | 0.908 | SES | 0.907 | -0.1 % | no | no | 48.2 % |
+| Smooth (small sample) | 33 | 0.633 | Croston | 0.642 | +1.4 % | no | no | 67.6 % |
+
+No class passes: the honestly scored policy is as good as the best BA benchmark, not 10 % better. The system therefore serves
+the baselines, and the model would serve 59.4 % of the series (4,189 of 7,058) if a class were promoted. The per-series choice
+on origins 1-6 (section 4) looks better than this because the same origins chose and scored it; the nested score removes that
+optimism, which is why the gate uses it.
+
+### 3.3 Open: test-period data in the choices (STAGE_8_PLAN 12.1 F11, found 4 December 2026)
+
+Found while checking which origins the go-live weeks touch, before the test origins were scored, and open until fixed:
+
+1. **The demand class looks ahead.** The training classifies each series once over all 104 weeks (`ModelTrainer`), test
+   weeks 88–103 included, and that class is a model feature at every origin, the grouping of the gate and the per-class
+   tables, and the class-best fallback of short series. On E1, 87 of 7,219 series change class without the last two weeks,
+   513 without the test weeks and 1,125 when classified on the weeks before origin 1. **Decided (owner, 4 December):** the
+   class is computed at each origin from the weeks before it (PR 8g2q1), recorded in ADR 0034 amendment 7 before the test
+   origins are scored; the recorded E1 results are re-recorded in that PR and every figure of this report that moves is
+   updated there.
+2. **The last two weeks are not demand.** Weeks 102–103 (2026-11-16 and 2026-11-23) are the demo's live counter sales after
+   go-live: drawn without the seasonal weight and capped by the stock on hand, so censored sales from a different generator.
+   They lie only in the horizon of test origin 8. **Decided (owner, 4 December):** they are excluded from scoring at every
+   origin and for every method (PR 8g2q2, amendment 7), so origin 7 is scored in full and origin 8 on its first 10 weeks;
+   H1 and H2 are unchanged, and 8l1 reports them with and without the exclusion side by side, the exclusion primary. E1
+   itself is unchanged; the demo generator is fixed later (#406).
+
+The validation horizons also reach week 95 (origin 6), so the test targets 88–95 were validation targets of origins 5 and 6;
+the test origins differ by their origin and history, not by disjoint weeks. This is how the design was registered
+(STAGE_8_PLAN 4.2) and is stated here so the test result is read with it.
 
 ## 4. Methods
 
@@ -235,8 +306,9 @@ section 7). A group that is off enters as a constant, which no tree splits on.
 on validation like every other method and has its own row in the per-class tables. **How much of the forecast the model
 serves** is therefore measured by the share of series whose chosen method uses it (the model alone or the mean), per class and
 in total, on validation (`MethodChoices`; CI summary, `GET /api/v1/forecasting/models`, the model-comparison screen). Combining a statistical and a learned
-forecast is a standard way to reduce the variance of either. It does not change promotion: `promote_model` decides on the model
-alone against the BA's five benchmarks, with the gate fixed before any result.
+forecast is a standard way to reduce the variance of either. Whether a class serves the per-series choice at all is decided by
+the gate on the served policy (section 3.2, `forecast.promote_policy`), with the threshold fixed before any result; the
+standalone model's own gate (`promote_model`) is recorded for information only.
 
 No numeric scaling: trees split on thresholds and are invariant to monotone transformations of a feature; the categories are
 one-hot encoded (the comparison with ML.NET's categorical splits is in section 6, *8l1*). A test changes the periods from t on
@@ -255,45 +327,51 @@ behind this report's figures, listed in section 7) are never removed by retentio
 of the last 104 complete weeks in Forecasting's own copy. The backtest retrains the model at each of the 8 origins on the weeks
 before it and lets it compete with the eight baselines on the same origins; each series takes its method on validation, a
 short series its class's best. One model is then trained on all 104 weeks and registered once per demand class with the
-class's validation and test figures, and `promote_model` makes it active in a class only if its validation RMSSE beats the
-best of the BA's five benchmarks by at least 10 %. The full run on the 2,000-SKU demo data is its own CI job
-(`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7 and the ablation.
+class's validation and test figures, and `forecast.promote_policy` activates a class only if its served policy, scored nested on
+validation origins 5–6, beats the best of the BA's five benchmarks by at least 10 % (section 3.2; ADR 0034 amendment 6). A class
+that fails serves each series' best baseline; `promote_model`'s verdict on the standalone model is recorded for information.
+The full run on E1 is its own CI job (`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7 and the
+ablation.
 
 **Hyperparameter search** (15.1; `HyperparameterSearch`, `ModelTuner`; job `forecasting.tune`, CI job "Hyperparameter search
 at 2,000 SKUs"). A seeded random search of 24 trials: trial 0 is ADR 0034's starting set (300 trees, 31 leaves, 20 examples per
 leaf, learning rate 0.05, Tweedie power 1.5); the others are drawn from trees 100–600, leaves 8–64, examples per leaf 5–50,
 learning rate 0.02–0.2 on a log scale and Tweedie power 1.1–1.9. Each trial is backtested on the **validation origins 1–6
-only** with every feature group, and scored by the series-weighted validation RMSSE over all 7,216 series; the lowest wins, ties
+only** with every feature group, and scored by the series-weighted validation RMSSE over all 7,219 series; the lowest wins, ties
 to fewer trees. Random search rather than AutoML: a fixed, reproducible budget, no extra package, every trial visible. The search
-of 2 December 2026 (29 minutes on four cores; trials in parallel, each training single-threaded and seeded):
+on E1 (`db/evaluation/E1/results/HyperparameterSearch/trials.csv`, reproduced by the CI job "Hyperparameter search at 2,000
+SKUs"; trials in parallel, each training single-threaded and seeded):
 
 | Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Validation RMSSE |
 |---:|---:|---:|---:|---:|---:|---:|
-| **1 (chosen)** | 150 | 24 | 47 | 0.197 | 1.83 | **0.6495** |
-| 18 | 250 | 12 | 40 | 0.167 | 1.76 | 0.6558 |
-| 4 | 250 | 37 | 10 | 0.067 | 1.73 | 0.6579 |
-| 21 | 500 | 64 | 40 | 0.066 | 1.86 | 0.6602 |
-| 14 | 500 | 19 | 33 | 0.054 | 1.55 | 0.6653 |
-| 0 (ADR 0034) | 300 | 31 | 20 | 0.050 | 1.50 | 0.6669 |
-| … 18 more | | | | | | 0.6682–0.7479 |
+| **1 (chosen)** | 150 | 24 | 47 | 0.197 | 1.83 | **0.6504** |
+| 21 | 500 | 64 | 40 | 0.066 | 1.86 | 0.6526 |
+| 18 | 250 | 12 | 40 | 0.167 | 1.76 | 0.6585 |
+| 4 | 250 | 37 | 10 | 0.067 | 1.73 | 0.6626 |
+| 14 | 500 | 19 | 33 | 0.054 | 1.55 | 0.6647 |
+| 16 | 300 | 42 | 44 | 0.105 | 1.33 | 0.6681 |
+| 0 (ADR 0034) | 300 | 31 | 20 | 0.050 | 1.50 | 0.6683 |
+| … 17 more | | | | | | 0.6695–0.8062 |
 
-The chosen set is 2.6 % better than trial 0 on validation. The four best trials share a Tweedie power of 1.73–1.86 and larger
-minimum leaves: a heavier-tailed, zero-inflated loss and smoother leaves suit intermittent demand; very slow learning rates
-(below 0.03) did worst. The full table is the CI artefact `trials.csv`.
+The chosen set is 2.7 % better than trial 0 on validation. The four best trials share a Tweedie power of 1.73–1.86, and three of
+them a minimum leaf of 40 or more: a heavier-tailed, zero-inflated loss and smoother leaves suit intermittent demand; the slowest
+learning rates (below 0.035) did worst. The set was chosen by the first search on the demo data (2 December, trial 1 at 0.6495)
+and frozen (STAGE_8_PLAN 15.15); on E1 the same search picks the same trial.
 
 **Learning curve** of the chosen set (tree count varied, the rest fixed; validation RMSSE over origins 1–6, RMSE in units on
 origin 6's training and forecast rows):
 
 | Trees | Validation RMSSE | Training RMSE | Validation RMSE |
 |---:|---:|---:|---:|
-| 25 | 0.6689 | 4.540 | 4.571 |
-| 50 | 0.6618 | 4.520 | 4.565 |
-| 100 | 0.6549 | 4.509 | 4.570 |
-| 200 | 0.6455 | 4.466 | 4.574 |
-| 400 | 0.6424 | 4.365 | 4.595 |
-| 600 | 0.6400 | 4.286 | 4.634 |
+| 25 | 0.6686 | 4.622 | 4.570 |
+| 50 | 0.6603 | 4.605 | 4.566 |
+| 100 | 0.6544 | 4.575 | 4.570 |
+| 200 | 0.6464 | 4.529 | 4.576 |
+| 400 | 0.6394 | 4.438 | 4.595 |
+| 600 | 0.6368 | 4.325 | 4.622 |
 
-The training error keeps falling with more trees while the validation RMSE in units rises from about 100 trees, yet the scaled
+On E1 (`db/evaluation/E1/results/HyperparameterSearch/curve.csv`). The training error keeps falling with more trees while the
+validation RMSE in units rises from about 50 trees, yet the scaled
 validation RMSSE keeps falling. The two disagree because they weight series differently: RMSE in units is dominated by the few
 large series, while RMSSE scales each series by its own naive error and so weights the many small series equally; with more trees
 the model starts overfitting the large series while it is still improving on the small ones. The chosen trial is kept as the rule fixed before the search says; the
@@ -337,7 +415,7 @@ RMSSE can therefore differ a lot in what they do to stock, and the per-class tab
 backtest summary, the model-comparison screen of 15.5). The zero forecast is the extreme: low RMSSE on very sparse series, but a
 bias of −1 scale unit, which is a stock-out policy.
 
-**Small samples.** The erratic (18 series) and smooth (28 series) classes of the demo data are small: their figures are
+**Small samples.** The erratic (17 series) and smooth (37 series, 33 with a scale) classes of E1 are small: their figures are
 indicative only and are cited with that caveat wherever they appear (a class under 30 series is marked in every table).
 
 A series whose history is constant has no scale and gets no score; it is counted, never dropped silently. **MAPE is never used**:
@@ -355,8 +433,8 @@ The pipeline needs no code change when a dealer's real data replace the demo dat
 
 - **Retraining.** The weekly job `forecasting.train` (Sunday 03:00) reads the live copy `forecast.demand_week_copy` over the
   104 complete weeks before the run, never E1 (E1 is loaded only by `tools/ml_backtest.sh`, into its own CI database). Each
-  run repeats the rolling-origin backtest, the per-series method choice, the promotion per class on validation
-  (`promote_model`, the 10 % gate), the importance tables and the retention of model files, and versions every model with
+  run repeats the rolling-origin backtest, the per-series method choice, the gate per class on the served policy
+  (`promote_policy`, the 10 % threshold, section 3.2), the importance tables and the retention of model files, and versions every model with
   its git commit, the SHA-256 of its training data and its seed (section 4).
 - **Legacy history.** The CSV import of `HISTORICAL_DEMAND` writes demand movements; their statement trigger marks each hub
   x week dirty, `inventory.demand-publish` (every 15 minutes) publishes the weeks as `DemandWeekChanged`, and Forecasting
@@ -372,3 +450,7 @@ The pipeline needs no code change when a dealer's real data replace the demo dat
   the validation origins), but the training uses `FastTreeSettings.Chosen` from the code, so adopting a different set needs
   a code change today: #379 proposes an approved set in the database. An alert when a new version degrades against the
   previous one is #380; 8m (#340) alerts on a failed or missing weekly run.
+- **Censored sales (known limitation, not built).** Real sales are censored when a part is out of stock: a week with no stock
+  records what could be sold, not what was demanded (the demo's live sales after go-live show the same effect, section 3.3; the demo generator is fixed in #406).
+  Retraining on real data should flag stock-out weeks (from the stock ledger) and exclude them from training and scoring; this
+  is not built (#406).

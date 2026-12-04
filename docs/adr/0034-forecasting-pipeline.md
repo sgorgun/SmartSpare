@@ -39,8 +39,8 @@ The product owner asked for baselines before the ML model, the method per part c
    | `lead_time_default_copy` | `LeadTimeDefaultChanged` (exists) | single row |
 
    - **Demand weeks.** Inventory queues a hub × week as dirty when a demand movement is posted, or when a demand exception is flagged or unflagged (US08). The job `inventory.demand-publish` sends the dirty weeks every 15 minutes.
-   - **Demand keys.** Inventory computes the non-trivial keys inside each analogue write's transaction. That costs about 60 ms at 20,000 parts (STAGE_8_PLAN section 1, #218).
-   - **Snapshot.** Stock positions and maintenance demand change all day, so each forecast run asks for them. It writes `PlanningSnapshotRequested` and waits in the status `awaiting_inputs`.
+   - **Demand keys.** Inventory computes the non-trivial keys inside each analogue write's transaction. That costs about 60 ms at 20,000 parts (STAGE_8_PLAN section 1, #218). *As built (8c2a, STAGE_8_PLAN 14.4 item 4): a trigger on `catalog.part_analogue` marks the key set dirty and the existing `inventory.demand-publish` sends it within 15 minutes, so the API, the CSV import, T001 and any direct write share one path and no job is added.*
+   - **Snapshot.** Stock positions and maintenance demand change all day, so each forecast run asks for them. It writes `PlanningSnapshotRequested` and waits for the answers. *As built (8g1a2, 8g2b2): the snapshot is its own record (`forecast.planning_snapshot`) and the run waits on it while `running` under a lease, so there is no `awaiting_inputs` status ([ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)).*
      - Inventory answers per hub with `StockPositionsCaptured`: available, configured safety stock, in transit including expected receipts.
      - Fleet answers per hub with `MaintenanceDemandCaptured`: kit demand by part and week, projected or from open orders, with machine counts and never customers.
      - The answers are stored with the run, so an explanation shows the inputs as of the run.
@@ -68,13 +68,13 @@ The product owner asked for baselines before the ML model, the method per part c
      - part category, brand, hub, demand class and h.
    - Starting hyperparameters, stored in `ml_model_version.hyperparameters`: 300 trees, 31 leaves, at least 20 examples per leaf, learning rate 0.05, Tweedie index 1.5, seed 2026. They are changed only by an amendment of this ADR and are never tuned on the scoring origins.
    - The model file goes to Blob Storage through `IModelStore` (Azurite locally, a temporary directory in tests), with its SHA-256. *Superseded by amendment 4: the model is stored in the database.*
-   - The training job registers **one candidate per demand class**. Each candidate points to the same file and carries its class's benchmark rows, and `forecast.promote_model` is called per class. The model serves only the classes where it passed the gate; elsewhere the baselines serve.
+   - The training job registers **one candidate per demand class**. Each candidate points to the same file and carries its class's benchmark rows, and `forecast.promote_model` is called per class. The model serves only the classes where it passed the gate; elsewhere the baselines serve. *Superseded by amendment 6: the gate judges the served per-series policy through `forecast.promote_policy`; `promote_model`'s verdict is information only.*
 5. **The method per series is chosen by a rolling-origin backtest.**
    - **Series.** A series is a hub × demand key (ADR 0027 decision 5):
      - superseded history moves to the end of its chain, scaled by the chain's factor;
      - interchangeable groups are pooled, and a group forecast is split back to its members by their 52-week share.
    - **Origins.** History is 104 weeks. There are 8 origins, 4 weeks apart, at weeks 64–92, each with a 12-week horizon. Every method is refit at every origin, and the ML model is retrained at every origin.
-   - **Selection.** A series uses the method with the lowest mean RMSSE on origins 1–6. Only the classes where the ML model is active offer it as a candidate.
+   - **Selection.** A series uses the method with the lowest mean RMSSE on origins 1–6. Only the classes where the ML model is active offer it as a candidate. *Amended (amendment 6): every series chooses among all methods; a class that fails the gate on the served policy serves each series' best baseline.*
    - **Scoring.** The chosen methods are scored on origins 7–8, which the selection never saw.
    - **Short history.** A series with fewer than 4 non-zero weeks before the selection origins takes its class's best method. A series with no demand gets zero.
    - **Pooling.** A group is pooled only where pooling beat the per-member forecasts in its backtest.
@@ -83,7 +83,7 @@ The product owner asked for baselines before the ML model, the method per part c
    - **MASE** uses the same scale with absolute errors.
    - **Scaled bias** is Σ(ŷ − y)/H divided by the in-sample mean |yₜ − yₜ₋₁|.
    - Series without a scale are counted and listed, never dropped silently.
-   - Aggregates are series-weighted per class, as `promote_model` uses them.
+   - Aggregates are series-weighted per class, as the gate uses them.
    - **MAPE is not used.**
    - **Storage:** `benchmark_result` (gains `bias`) per model version × method × class; `backtest_series` per series × method; `backtest_point` only for the demo's showcase series.
 7. **Forecast, interval, safety stock and reorder point.**
@@ -129,7 +129,7 @@ The product owner asked for baselines before the ML model, the method per part c
 ## Consequences
 
 - **Subscriptions.** Forecasting gains 10, Inventory 2, Fleet 1 and Procurement 1: 42 of the 45 the broker budget allows (`TopologyBoundaryTests`); 43 with the planned-kit backfill of amendment 2. Folding the routes, the brand id and the purchase answer into existing or single events is what keeps it under the limit.
-- **Jobs.** The new jobs (`forecasting.train`, `forecasting.forecast-run`, `inventory.demand-publish`, `inventory.demand-key-publish`) run through `JobRunner`. Their Container Apps cron entries belong to the first deployment (#85).
+- **Jobs.** The new jobs (`forecasting.train`, `forecasting.forecast-run`, `inventory.demand-publish`) run through `JobRunner`; as built, the demand keys travel with `inventory.demand-publish` (no `inventory.demand-key-publish`), and the jobs added later (`forecasting.tune`, `forecasting.run-pending`, `forecasting.maintenance-backtest`, `forecasting.planning-snapshot`, `fleet.planned-kit-publish`, `procurement.lead-time-publish`) are listed in docs/operations/FORECASTING_JOBS.md. Their Container Apps cron entries belong to the first deployment (#85).
 - **Copy size.** The demand copy holds about 190,000 rows at 2,000 SKUs and about 1.9 million at 20,000. The backfill is 728 events (7 hubs × 104 weeks).
 - **Packages and image.** ML.NET enters as `Microsoft.ML` and `Microsoft.ML.FastTree` only, inside Forecasting (`EvolvabilityTests`). Without SSA, the image needs no Intel MKL.
 - **Results.** The thesis gets the same figures the system uses: per class and method, selected against single, pooled against per part, and the ML gain against the best of the BA's five. KPI-02 is reported whatever the result. A class in which the model does not pass the gate is a finding, not a failure.
@@ -185,8 +185,8 @@ STAGE_8_PLAN 12.1 (finding F1) and 14.3 change decision 2 again, before any trai
 
 STAGE_8_PLAN section 15 maps the criteria to PRs. It changes these decisions:
 
-1. **Hyperparameters are searched, not fixed.** The starting values of decision 3 (300 trees, 31 leaves, at least 20 examples per leaf, learning rate 0.05, Tweedie index 1.5, seed 2026) become trial 0 of a seeded random search of 24 trials on the validation origins 1–6. The chosen set and every trial are stored with the model; the search never sees the test origins.
-2. **Train / validation / test.** Origins 1–6 are the validation set: hyperparameter search, method selection per series, promotion per class through `promote_model`, and the ablations. Origins 7–8 are the held-out test set, used for reporting only. (Decision 4 had promotion scored on origins 7–8; it now runs on validation so the test set stays untouched.)
+1. **Hyperparameters are searched, not fixed.** The starting values of decision 4 (300 trees, 31 leaves, at least 20 examples per leaf, learning rate 0.05, Tweedie index 1.5, seed 2026) become trial 0 of a seeded random search of 24 trials on the validation origins 1–6. The chosen set and every trial are stored with the model; the search never sees the test origins.
+2. **Train / validation / test.** Origins 1–6 are the validation set: hyperparameter search, method selection per series, promotion per class through `promote_model` (the gate on the served policy through `promote_policy` since amendment 6), and the ablations. Origins 7–8 are the held-out test set, used for reporting only. (Decision 4 had promotion scored on origins 7–8; it now runs on validation so the test set stays untouched.)
 3. **Every model is reproducible and explained:** git commit, data-snapshot hash and seed on `ml_model_version`; Permutation Feature Importance and a learning curve per trained model.
 4. **Experiment tracking** mirrors each training run to MLflow through its REST API where a tracking URL is configured (the AppHost, the evaluation CI job); the database record stays the source of truth, so production needs no MLflow service.
 5. **Real data.** The same pipeline runs, frequency-aware (monthly, period 12), on the public Car Parts dataset (Zenodo, doi:10.5281/zenodo.4656022), fetched by a script and not stored in the repository unless its licence allows; its results are reported next to the synthetic data's.
@@ -210,7 +210,7 @@ STAGE_8_PLAN section 15 maps the criteria to PRs. It changes these decisions:
    and it is backed up and restored with the database (point-in-time restore). `IModelStore` stays the seam, with a
    database implementation; a file that fails its hash check is never loaded (15.8). Retention: the active model and the
    last five candidates per class keep their artefact; older ones are deleted by the training job. This replaces Blob
-   Storage for model files (decision 3, the plan's 3.2): one durable store fewer to secure, configure and back up in
+   Storage for model files (decision 4, the plan's 3.2): one durable store fewer to secure, configure and back up in
    stage 10, and the same behaviour in the single host, the services topology and CI.
 4. **Pinned models** (owner, 2 December 2026). `ml_model_version` gains `is_pinned` with who and when. A pinned model's
    artefact is never deleted by the retention rule. Pinning and unpinning need `Forecasting.Model.Manage` (the
