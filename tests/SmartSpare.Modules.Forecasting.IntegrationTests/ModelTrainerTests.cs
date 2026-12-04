@@ -106,6 +106,13 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
 
         var fallbacks = await context.Set<BacktestSeries>().AsNoTracking().Select(s => s.FallbackMethod).ToListAsync(Ct);
         fallbacks.ShouldAllBe(f => f != null && f != ForecastMethod.Fasttree && f != ForecastMethod.TsbFasttree, "every series has a baseline to fall back to");
+
+        // What a forecast run reads instead of backtesting again (STAGE_8_PLAN 5.1): σ of both policies and the interval calibration.
+        (await context.Set<BacktestSeries>().AsNoTracking().CountAsync(s => s.SigmaChoice == null || s.SigmaFallback == null, Ct)).ShouldBe(0);
+        var calibration = await context.Set<IntervalCalibrationRow>().AsNoTracking().ToListAsync(Ct);
+        calibration.Select(c => c.Policy).Distinct().Order().ShouldBe(["choice", "fallback"]);
+        calibration.Select(c => c.ModelVersionId).Distinct().Order().ShouldBe(first.Classes.Select(c => c.ModelVersionId).Order(), "every class version is calibrated");
+        calibration.ShouldAllBe(c => c.Band >= 1 && c.Band <= 3 && c.LowerError <= c.UpperError);
         benchmarks.Select(b => b.Method).Distinct().Count().ShouldBe(10, "the eight baselines, the model and the TSB + model combination");
         (await context.Set<BacktestSeries>().AsNoTracking().CountAsync(Ct)).ShouldBe(16);
 

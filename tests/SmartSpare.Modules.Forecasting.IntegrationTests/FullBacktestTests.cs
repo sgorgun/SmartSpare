@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
+using SmartSpare.Modules.Forecasting.Infrastructure.Runs;
 using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 
 namespace SmartSpare.Modules.Forecasting;
@@ -27,6 +30,9 @@ public sealed class FullBacktestTests
 
     /// <summary>The time budget for the ablation's five feature sets on the six validation origins.</summary>
     private static readonly TimeSpan AblationBudget = TimeSpan.FromMinutes(15);
+
+    /// <summary>NFR02 at 2,000 SKUs (STAGE_8_PLAN 7): the run's budget is 6 s; CI asserts 15 s for the runners' noise.</summary>
+    private static readonly TimeSpan RunBudget = TimeSpan.FromSeconds(15);
 
     private static readonly Dictionary<ForecastMethod, ForecastMethodKind> Kinds =
         Enum.GetValues<ForecastMethodKind>().ToDictionary(ModelTrainer.ToStored);
@@ -57,6 +63,13 @@ public sealed class FullBacktestTests
         var gates = await context.Set<PolicyGateRow>().AsNoTracking().Where(g => ids.Contains(g.ModelVersionId)).ToListAsync(ct);
         await WritePolicyAsync(output, outcome, gates, ct);
 
+        // NFR02 (STAGE_8_PLAN 7): a full forecast run on what this training decided, timed per phase; the figure goes to the summary.
+        var run = await NewRunAsync(context, ct);
+        var metrics = new ForecastingMetrics(new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>());
+        var computation = new ForecastComputation(context, new DatabaseModelStore(context), new LeadTimes(context), metrics, NullLogger<ForecastComputation>.Instance);
+        var computed = await computation.ComputeAsync(run, null, EvaluationRun.Clock().GetUtcNow(), ct);
+        await WriteRunAsync(output, computed, ct);
+
         // The hashes the reproduction check compares (ADR 0034 amendment 5): the data exactly, the model file for information.
         await File.WriteAllTextAsync(Path.Combine(output, "data.sha256"), outcome.DataSha256 + "\n", ct);
         await File.WriteAllTextAsync(Path.Combine(output, "model.sha256"), outcome.ModelSha256 + "\n", ct);
@@ -69,6 +82,8 @@ public sealed class FullBacktestTests
         }
 
         outcome.Duration.ShouldBeLessThan(Budget, "the full backtest stays within its time budget");
+        TimeSpan.FromMilliseconds(computed.Timings.TotalMs).ShouldBeLessThan(RunBudget, "NFR02: a forecast run at 2,000 SKUs within 15 s in CI (budget 6 s)");
+        computed.SeriesCount.ShouldBe(outcome.SeriesCount, "the run forecasts every series the training saw");
         ablationTime.ShouldBeLessThan(AblationBudget, "the ablation stays within its time budget");
         outcome.SeriesCount.ShouldBeGreaterThan(1000);
         rows.Select(r => r.Method).Distinct().Count().ShouldBe(10);
@@ -215,6 +230,25 @@ public sealed class FullBacktestTests
 
         await File.WriteAllTextAsync(Path.Combine(output, "policy.csv"), csv.ToString(), ct);
         await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+    }
+
+    private static async Task<long> NewRunAsync(ForecastingDbContext context, CancellationToken ct) =>
+        (await context.Database.SqlQueryRaw<long>(
+                """
+                INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at)
+                VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now()) RETURNING id AS "Value"
+                """).ToListAsync(ct)).Single();
+
+    /// <summary>The run's timing per phase (NFR02) in the job summary and as a file; a measurement, never a recorded figure.</summary>
+    private static async Task WriteRunAsync(string output, ComputationResult run, CancellationToken ct)
+    {
+        var t = run.Timings;
+        var md = new StringBuilder("\n### Forecast run (NFR02)\n\n");
+        md.Append(CultureInfo.InvariantCulture, $"{run.SeriesCount} series, {run.PartCount} hub x part plans, {run.ModelServed} served by the model; budget 6 s at 2,000 SKUs (CI asserts 15 s).\n\n");
+        md.Append("| Read | Features | Inference | Plan | Write | Total |\n|---:|---:|---:|---:|---:|---:|\n");
+        md.Append(CultureInfo.InvariantCulture, $"| {t.ReadMs:0} ms | {t.FeaturesMs:0} ms | {t.InferenceMs:0} ms | {t.PlanMs:0} ms | {t.WriteMs:0} ms | **{t.TotalMs / 1000:0.00} s** |\n");
+        await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "run-timings.json"), System.Text.Json.JsonSerializer.Serialize(t), ct);
     }
 
     private static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();

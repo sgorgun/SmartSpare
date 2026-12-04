@@ -238,6 +238,18 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(4)
                         .HasComment("Method with the lowest mean validation RMSSE, or the class's best.");
 
+                    b.Property<decimal?>("SigmaChoice")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("sigma_choice")
+                        .HasColumnOrder(11)
+                        .HasComment("σ of the selected method: one-step-ahead RMSE on the validation origins, floored at the class median (STAGE_8_PLAN 5.1).");
+
+                    b.Property<decimal?>("SigmaFallback")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("sigma_fallback")
+                        .HasColumnOrder(12)
+                        .HasComment("σ of the fallback baseline, likewise: used when the class fails the gate on the served policy.");
+
                     b.Property<decimal?>("TestBias")
                         .HasColumnType("numeric(10,4)")
                         .HasColumnName("test_bias")
@@ -363,10 +375,34 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(3)
                         .HasComment("Monday of the forecast ISO week.");
 
+                    b.Property<decimal?>("BaseQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("base_qty")
+                        .HasColumnOrder(5)
+                        .HasComment("Stochastic base: the served method's forecast, split to the part by its 52-week share (STAGE_8_PLAN 5.1); NULL for the demo's synthetic rows.");
+
                     b.Property<decimal>("ForecastQty")
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("forecast_qty")
                         .HasColumnOrder(4);
+
+                    b.Property<decimal?>("LowerQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("lower_qty")
+                        .HasColumnOrder(7)
+                        .HasComment("Lower bound of the 80 % interval of forecast_qty (the 90 % error quantile of the served methods, floored at zero).");
+
+                    b.Property<decimal?>("MaintenanceQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("maintenance_qty")
+                        .HasColumnOrder(6)
+                        .HasComment("Deterministic maintenance demand from the run's planning snapshot; forecast_qty = base_qty + maintenance_qty.");
+
+                    b.Property<decimal?>("UpperQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("upper_qty")
+                        .HasColumnOrder(8)
+                        .HasComment("Upper bound of the 80 % interval of forecast_qty (the 10 % error quantile); maintenance adds no width.");
 
                     b.HasKey("ForecastRunId", "WarehouseId", "PartId", "WeekStart")
                         .HasName("pk_demand_forecast");
@@ -378,7 +414,11 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         {
                             t.HasComment("Weekly forecast quantity per run, warehouse and part (ternary relationship run x warehouse x part, plus week).");
 
+                            t.HasCheckConstraint("ck_demand_forecast_interval", "((lower_qty IS NULL) OR ((lower_qty >= (0)::numeric) AND (lower_qty <= upper_qty)))");
+
                             t.HasCheckConstraint("ck_demand_forecast_monday", "(EXTRACT(isodow FROM week_start) = (1)::numeric)");
+
+                            t.HasCheckConstraint("ck_demand_forecast_parts", "((base_qty IS NULL) OR ((base_qty >= (0)::numeric) AND (maintenance_qty >= (0)::numeric) AND (forecast_qty = (base_qty + maintenance_qty))))");
 
                             t.HasCheckConstraint("ck_demand_forecast_qty", "(forecast_qty >= (0)::numeric)");
                         });
@@ -623,17 +663,29 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("horizon_weeks")
                         .HasColumnOrder(3);
 
-                    b.Property<int>("ModelVersionId")
+                    b.Property<int?>("ModelVersionId")
                         .HasColumnType("integer")
                         .HasColumnName("model_version_id")
                         .HasColumnOrder(1)
-                        .HasComment("Reference to forecast.ml_model_version.");
+                        .HasComment("A class version of the training the run served (every class version of a training shares its model file); NULL until the run has computed.");
+
+                    b.Property<long?>("PlanningSnapshotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("planning_snapshot_id")
+                        .HasColumnOrder(12)
+                        .HasComment("The planning snapshot whose stock and maintenance inputs the run used (ADR 0034 decision 1).");
 
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("requested_by")
                         .HasColumnOrder(6)
                         .HasComment("User who created the record (iam.app_user).");
+
+                    b.Property<int?>("SeriesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_count")
+                        .HasColumnOrder(11)
+                        .HasComment("Series (hub x demand key) the run forecast.");
 
                     b.Property<DateTimeOffset>("StartedAt")
                         .ValueGeneratedOnAdd()
@@ -649,6 +701,12 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(2)
                         .HasDefaultValueSql("'running'::forecast.run_status")
                         .HasComment("Workflow status (state machine guarded by trigger).");
+
+                    b.Property<string>("Timings")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("timings")
+                        .HasColumnOrder(10)
+                        .HasComment("Phase timings in milliseconds (read, features, inference, plan, write; NFR02, STAGE_8_PLAN 7).");
 
                     b.Property<string>("TriggeredBy")
                         .IsRequired()
@@ -816,6 +874,53 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                     b.ToTable("hyperparameter_trial", "forecast", t =>
                         {
                             t.HasComment("One trial of a hyperparameter search with its scores on the validation origins 1-6 (STAGE_8_PLAN 15.1, 15.15).");
+                        });
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.IntervalCalibrationRow", b =>
+                {
+                    b.Property<int>("ModelVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("model_version_id")
+                        .HasColumnOrder(0)
+                        .HasComment("The class version.");
+
+                    b.Property<string>("Policy")
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("policy")
+                        .HasColumnOrder(1)
+                        .HasComment("choice = each series' selected method (a class that passed the gate); fallback = each series' best baseline.");
+
+                    b.Property<short>("Band")
+                        .HasColumnType("smallint")
+                        .HasColumnName("band")
+                        .HasColumnOrder(2)
+                        .HasComment("Horizon band: 1 = weeks 1-4, 2 = 5-8, 3 = 9-12.");
+
+                    b.Property<decimal>("LowerError")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("lower_error")
+                        .HasColumnOrder(3)
+                        .HasComment("10 % quantile of forecast - actual.");
+
+                    b.Property<decimal>("UpperError")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("upper_error")
+                        .HasColumnOrder(4)
+                        .HasComment("90 % quantile of forecast - actual.");
+
+                    b.HasKey("ModelVersionId", "Policy", "Band")
+                        .HasName("pk_interval_calibration");
+
+                    b.ToTable("interval_calibration", "forecast", t =>
+                        {
+                            t.HasComment("Error quantiles of the served methods per class version, serving policy and horizon band: the 80 % interval of a forecast run (STAGE_8_PLAN 5.1).");
+
+                            t.HasCheckConstraint("ck_interval_calibration_band", "((band >= 1) AND (band <= 3))");
+
+                            t.HasCheckConstraint("ck_interval_calibration_order", "(lower_error <= upper_error)");
+
+                            t.HasCheckConstraint("ck_interval_calibration_policy", "((policy)::text = ANY (ARRAY['choice'::text, 'fallback'::text]))");
                         });
                 });
 
@@ -1838,6 +1943,141 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SeriesPlanRow", b =>
+                {
+                    b.Property<long>("ForecastRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("forecast_run_id")
+                        .HasColumnOrder(0)
+                        .HasComment("The forecast run.");
+
+                    b.Property<short>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(1)
+                        .HasComment("Inventory hub id; no cross-module FK.");
+
+                    b.Property<long>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(2)
+                        .HasComment("Part id; no cross-module FK.");
+
+                    b.Property<decimal>("BaseOverReview")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("base_over_review")
+                        .HasColumnOrder(16)
+                        .HasComment("(a) base demand over R.");
+
+                    b.Property<string>("DemandClassCode")
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("demand_class_code")
+                        .HasColumnOrder(6)
+                        .HasComment("Demand class of the series.");
+
+                    b.Property<long?>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id")
+                        .HasColumnOrder(3)
+                        .HasComment("Demand key of the series that served the part; NULL for a part with maintenance demand only.");
+
+                    b.Property<decimal>("LeadTimeBuffer")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("lead_time_buffer")
+                        .HasColumnOrder(18)
+                        .HasComment("(c) base demand over L.");
+
+                    b.Property<string>("LeadTimeSource")
+                        .IsRequired()
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("lead_time_source")
+                        .HasColumnOrder(10)
+                        .HasComment("supplier = the primary supplier's lead time; default = the dealer's default; none = no lead time known yet.");
+
+                    b.Property<decimal>("LeadTimeWeeks")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("lead_time_weeks")
+                        .HasColumnOrder(9)
+                        .HasComment("Lead time L in weeks.");
+
+                    b.Property<decimal>("MaintenanceOverCover")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("maintenance_over_cover")
+                        .HasColumnOrder(17)
+                        .HasComment("(b) maintenance demand over R + L.");
+
+                    b.Property<decimal>("MeanWeeklyDemand")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("mean_weekly_demand")
+                        .HasColumnOrder(7)
+                        .HasComment("Mean weekly total forecast (base + maintenance) over the lead time.");
+
+                    b.Property<string>("Method")
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("method")
+                        .HasColumnOrder(5)
+                        .HasComment("The served method (forecast_method's names); NULL for maintenance only.");
+
+                    b.Property<bool>("Pooled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pooled")
+                        .HasColumnOrder(4)
+                        .HasComment("TRUE when the series pools several parts (ADR 0027).");
+
+                    b.Property<decimal>("ReorderPointQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("reorder_point_qty")
+                        .HasColumnOrder(15)
+                        .HasComment("ROP = mean weekly demand · L + SS.");
+
+                    b.Property<short>("ReviewWeeks")
+                        .HasColumnType("smallint")
+                        .HasColumnName("review_weeks")
+                        .HasColumnOrder(12)
+                        .HasComment("Review period R of the policy.");
+
+                    b.Property<decimal>("SafetyStockQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("safety_stock_qty")
+                        .HasColumnOrder(13)
+                        .HasComment("SS = z · σ · √(L + R), or the planner's level (safety_stock_source = planner).");
+
+                    b.Property<string>("SafetyStockSource")
+                        .IsRequired()
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("safety_stock_source")
+                        .HasColumnOrder(14)
+                        .HasComment("computed, or planner when a planner set the level (STAGE_8_PLAN 14.2).");
+
+                    b.Property<decimal>("Sigma")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("sigma")
+                        .HasColumnOrder(8)
+                        .HasComment("σ: the series' one-step RMSE floored at its class median, scaled by the part's share.");
+
+                    b.Property<decimal>("Z")
+                        .HasColumnType("numeric(5,3)")
+                        .HasColumnName("z")
+                        .HasColumnOrder(11)
+                        .HasComment("Safety factor of the policy's service level.");
+
+                    b.HasKey("ForecastRunId", "WarehouseId", "PartId")
+                        .HasName("pk_series_plan");
+
+                    b.ToTable("series_plan", "forecast", t =>
+                        {
+                            t.HasComment("Per forecast run, hub and part: the served method, sigma, lead time and policy, safety stock, reorder point and the NFR08 drivers (STAGE_8_PLAN 5.1-5.2).");
+
+                            t.HasCheckConstraint("ck_series_plan_lead_time_source", "((lead_time_source)::text = ANY (ARRAY['supplier'::text, 'default'::text, 'none'::text]))");
+
+                            t.HasCheckConstraint("ck_series_plan_quantities", "((mean_weekly_demand >= (0)::numeric) AND (sigma >= (0)::numeric) AND (lead_time_weeks >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (reorder_point_qty >= (0)::numeric) AND (base_over_review >= (0)::numeric) AND (maintenance_over_cover >= (0)::numeric) AND (lead_time_buffer >= (0)::numeric))");
+
+                            t.HasCheckConstraint("ck_series_plan_review", "((review_weeks >= 1) AND (review_weeks <= 4))");
+
+                            t.HasCheckConstraint("ck_series_plan_safety_stock_source", "((safety_stock_source)::text = ANY (ARRAY['computed'::text, 'planner'::text]))");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotAnswer", b =>
                 {
                     b.Property<long>("SnapshotId")
@@ -2156,8 +2396,13 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ModelVersionId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
                         .HasConstraintName("fk_forecast_run_model");
+
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PlanningSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("PlanningSnapshotId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_forecast_run_snapshot");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.HyperparameterTrial", b =>
@@ -2168,6 +2413,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_hyperparameter_trial_search");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.IntervalCalibrationRow", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_interval_calibration_model");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.LearningCurvePoint", b =>
@@ -2234,6 +2489,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_recommendation_run");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SeriesPlanRow", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.ForecastRun", null)
+                        .WithMany()
+                        .HasForeignKey("ForecastRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_series_plan_run");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SnapshotAnswer", b =>

@@ -27,6 +27,8 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Domain.LeadTimes.ILeadTimes, Infrastructure.Queries.LeadTimes>();
         services.AddScoped<Infrastructure.Persistence.IModelStore, Infrastructure.Persistence.DatabaseModelStore>();
         services.AddScoped<Infrastructure.Ml.ModelTrainer>();
+        services.AddSingleton<Infrastructure.Runs.ForecastingMetrics>();
+        services.AddScoped<Infrastructure.Runs.ForecastComputation>();
         AddExperimentTracking(services, configuration);
         services.AddScoped<Infrastructure.Ml.ModelTuner>();
         services.AddScoped<Infrastructure.Persistence.ModelVersionStore>();

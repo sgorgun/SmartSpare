@@ -1,0 +1,100 @@
+using Microsoft.EntityFrameworkCore;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
+using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
+using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+
+namespace SmartSpare.Modules.Forecasting.Infrastructure.Runs;
+
+/// <summary>How one series is served in a run: the method, whether it is the class's choice or the fallback, σ and the quantiles.</summary>
+internal sealed record SeriesServing(
+    ForecastMethodKind Method, bool Choice, double Sigma, IReadOnlyDictionary<(DemandClass Class, HorizonBand Band), ErrorQuantiles> Quantiles);
+
+/// <summary>
+/// What the latest training decided for serving (ADR 0034 amendment 6): per class whether its served policy passed the gate, per
+/// series its choice and fallback with their σ, and the interval calibration of both policies. A series the training has not
+/// seen (new since) takes its class's most common fallback with the class-median σ.
+/// </summary>
+internal sealed class RunServing
+{
+    private readonly Dictionary<DemandClass, bool> _passed;
+    private readonly Dictionary<(short, long), BacktestSeries> _series;
+    private readonly Dictionary<string, Dictionary<(DemandClass, HorizonBand), ErrorQuantiles>> _quantiles;
+    private readonly Dictionary<DemandClass, (ForecastMethodKind Method, double Sigma)> _unseen;
+
+    private RunServing(
+        int trainingVersionId,
+        Dictionary<DemandClass, bool> passed,
+        Dictionary<(short, long), BacktestSeries> series,
+        Dictionary<string, Dictionary<(DemandClass, HorizonBand), ErrorQuantiles>> quantiles)
+    {
+        TrainingVersionId = trainingVersionId;
+        _passed = passed;
+        _series = series;
+        _quantiles = quantiles;
+        _unseen = series.Values.GroupBy(s => DemandClassifier.Parse(s.DemandClassCode)).ToDictionary(
+            g => g.Key,
+            g => (ModelTrainer.Kind(g.Where(s => s.FallbackMethod is not null).GroupBy(s => s.FallbackMethod!.Value).OrderByDescending(m => m.Count()).ThenBy(m => m.Key)
+                     .Select(m => m.Key).FirstOrDefault(ForecastMethod.Ses)),
+                  ForecastUncertainty.Median([.. g.Where(s => s.SigmaFallback is not null).Select(s => (double)s.SigmaFallback!.Value)])));
+    }
+
+    /// <summary>A version of the latest training: every class version shares its model file.</summary>
+    public int TrainingVersionId { get; }
+
+    /// <summary>The serving decisions of the latest training, or null when no training has stored its series yet.</summary>
+    public static async Task<RunServing?> LoadAsync(ForecastingDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var versions = await db.Database.SqlQueryRaw<VersionRow>(
+                """
+                WITH latest AS (
+                    SELECT max(split_part(substr(v.version_label, 2), '.', 1)::int) AS training
+                    FROM forecast.ml_model_version v
+                    WHERE v.algorithm = 'fasttree' AND EXISTS (SELECT 1 FROM forecast.backtest_series s WHERE s.model_version_id = v.id))
+                SELECT v.id, v.demand_class_code, coalesce(g.passed, false) AS passed
+                FROM forecast.ml_model_version v
+                JOIN latest l ON split_part(substr(v.version_label, 2), '.', 1)::int = l.training
+                LEFT JOIN forecast.policy_gate g ON g.model_version_id = v.id
+                WHERE v.algorithm = 'fasttree' AND v.demand_class_code IS NOT NULL
+                ORDER BY v.id
+                """)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (versions.Count == 0)
+        {
+            return null;
+        }
+
+        var ids = versions.Select(v => v.Id).ToList();
+        var series = await db.Set<BacktestSeries>().AsNoTracking().Where(s => ids.Contains(s.ModelVersionId))
+            .ToDictionaryAsync(s => (s.WarehouseId, s.GroupId), cancellationToken).ConfigureAwait(false);
+        var calibration = await db.Set<IntervalCalibrationRow>().AsNoTracking().Where(c => ids.Contains(c.ModelVersionId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var classOf = versions.ToDictionary(v => v.Id, v => DemandClassifier.Parse(v.DemandClassCode));
+        var quantiles = calibration.GroupBy(c => c.Policy).ToDictionary(
+            g => g.Key,
+            g => g.ToDictionary(c => (classOf[c.ModelVersionId], (HorizonBand)(c.Band - 1)), c => new ErrorQuantiles((double)c.LowerError, (double)c.UpperError)));
+        return new RunServing(versions[0].Id, versions.ToDictionary(v => DemandClassifier.Parse(v.DemandClassCode), v => v.Passed), series, quantiles);
+    }
+
+    /// <summary>Whether a class serves each series' own choice (its policy passed the gate).</summary>
+    public bool Passed(DemandClass demandClass) => _passed.GetValueOrDefault(demandClass);
+
+    /// <summary>How the series of <paramref name="warehouseId"/> and <paramref name="groupId"/>, of class <paramref name="demandClass"/> now, is served.</summary>
+    public SeriesServing For(short warehouseId, long groupId, DemandClass demandClass)
+    {
+        var choice = Passed(demandClass);
+        var policy = choice ? IntervalCalibrationRow.Choice : IntervalCalibrationRow.Fallback;
+        var quantiles = _quantiles.GetValueOrDefault(policy) ?? [];
+        if (_series.TryGetValue((warehouseId, groupId), out var row) && row.FallbackMethod is { } fallback)
+        {
+            return choice
+                ? new SeriesServing(ModelTrainer.Kind(row.SelectedMethod), true, (double)(row.SigmaChoice ?? 0), quantiles)
+                : new SeriesServing(ModelTrainer.Kind(fallback), false, (double)(row.SigmaFallback ?? 0), quantiles);
+        }
+
+        var (method, sigma) = _unseen.GetValueOrDefault(demandClass, (ForecastMethodKind.Ses, 0));
+        return new SeriesServing(method, false, sigma, _quantiles.GetValueOrDefault(IntervalCalibrationRow.Fallback) ?? []);
+    }
+
+    internal sealed record VersionRow(int Id, string DemandClassCode, bool Passed);
+}

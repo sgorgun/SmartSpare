@@ -893,6 +893,10 @@ SELECT pg_temp.expect_denied($$INSERT INTO forecast.policy_gate (model_version_i
                              'ADR 0034 amendment 6: only the training job (app_ml) stores the served policy''s score');
 SELECT pg_temp.expect_denied($$SELECT forecast.promote_policy(-1)$$,
                              'ADR 0034 amendment 6: only the training job (app_ml) runs the gate');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.series_plan (forecast_run_id, warehouse_id, part_id, pooled, mean_weekly_demand, sigma, lead_time_weeks, lead_time_source, z, review_weeks, safety_stock_qty, safety_stock_source, reorder_point_qty, base_over_review, maintenance_over_cover, lead_time_buffer) VALUES (-1, 1, 1, false, 0, 0, 0, 'none', 0, 1, 0, 'computed', 0, 0, 0, 0)$$,
+                             'STAGE_8_PLAN 5.1: only the forecast run (app_ml) writes a hub x part plan');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.interval_calibration (model_version_id, policy, band, lower_error, upper_error) VALUES (-1, 'choice', 1, 0, 0)$$,
+                             'STAGE_8_PLAN 5.1: only the training job (app_ml) stores the interval calibration');
 
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
 SELECT pg_temp.act_as('egle.stankeviciute');

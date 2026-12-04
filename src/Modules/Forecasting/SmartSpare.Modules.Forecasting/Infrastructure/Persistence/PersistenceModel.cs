@@ -87,6 +87,14 @@ internal sealed class DemandForecast
     public DateOnly WeekStart { get; set; }
 
     public decimal ForecastQty { get; set; }
+
+    public decimal? BaseQty { get; set; }
+
+    public decimal? MaintenanceQty { get; set; }
+
+    public decimal? LowerQty { get; set; }
+
+    public decimal? UpperQty { get; set; }
 }
 
 /// <summary>Row of <c>forecast.forecast_run</c>.</summary>
@@ -94,7 +102,7 @@ internal sealed class ForecastRun
 {
     public long Id { get; set; }
 
-    public int ModelVersionId { get; set; }
+    public int? ModelVersionId { get; set; }
 
     public RunStatus Status { get; set; }
 
@@ -111,6 +119,12 @@ internal sealed class ForecastRun
     public DateTimeOffset? FinishedAt { get; set; }
 
     public string? ErrorMessage { get; set; }
+
+    public string? Timings { get; set; }
+
+    public int? SeriesCount { get; set; }
+
+    public long? PlanningSnapshotId { get; set; }
 }
 
 /// <summary>Row of <c>forecast.ml_model_version</c>.</summary>
