@@ -1104,3 +1104,12 @@
 +^v_passed\s+boolean;$
 +^v_passed := v_policy <= v_bench_rmsse \* \(1 - p_min_improvement\);$
 +^v_policy\s+numeric;$
+
+# PR 8g2b1 (STAGE_8_PLAN 5.1-5.2): the forecast run's outputs. series_plan per run, hub and part; interval_calibration and the
+# sigma columns of backtest_series, stored by the training for the run; demand_forecast gains base, maintenance and the 80 %
+# interval; forecast_run gains timings, series_count and planning_snapshot_id, and model_version_id becomes nullable.
++\bforecast\.series_plan\b
++\bpk_series_plan\b
++\bforecast\.interval_calibration\b
++\bpk_interval_calibration\b
++\bfk_forecast_run_snapshot\b

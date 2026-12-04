@@ -31,11 +31,16 @@ public sealed class ForecastingDatabaseFixture : IAsyncLifetime
 
     internal ForecastingDbContext CreateContext() => ForecastingDatabase.Instance.CreateContext(MigratorConnectionString);
 
-    public async Task<T> ScalarAsync<T>(string sql)
+    public async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(MigratorConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
         return (T)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 

@@ -39,6 +39,10 @@ public static class ServiceDefaultsExtensions
 
     /// <summary>Catalogue CSV imports of the shared master-data mechanism (MasterDataMetrics, 7v).</summary>
     public const string MasterDataMeter = "SmartSpare.MasterData";
+
+    /// <summary>The forecast run's duration per phase (NFR02, stage 8: ForecastingMetrics in the Forecasting module).</summary>
+    public const string ForecastingMeter = "SmartSpare.Forecasting";
+
     private const string LiveTag = "live";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
@@ -78,7 +82,9 @@ public static class ServiceDefaultsExtensions
                 // Archived hubs that still have open Fleet records (inventory.v_archived_hub_in_use, ADR 0029).
                 .AddMeter(InventoryMeter)
                 // Stage 7 business metrics: rights, purchase orders and catalogue imports (7v).
-                .AddMeter(IdentityMeter, ProcurementMeter, MasterDataMeter))
+                .AddMeter(IdentityMeter, ProcurementMeter, MasterDataMeter)
+                // Stage 8: the forecast run's phases (smartspare.forecast.run.duration).
+                .AddMeter(ForecastingMeter))
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
                 // Npgsql emits a span per database command under this source (ADR 0018): the SQL text with its

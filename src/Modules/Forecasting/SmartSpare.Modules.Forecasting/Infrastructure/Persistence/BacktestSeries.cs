@@ -31,6 +31,12 @@ internal sealed class BacktestSeries
 
     /// <summary>The series' best of the eight baselines on the validation origins: served when its class fails the gate.</summary>
     public ForecastMethod? FallbackMethod { get; set; }
+
+    /// <summary>σ of the series' own choice: one-step RMSE on the validation origins, floored at the class median.</summary>
+    public decimal? SigmaChoice { get; set; }
+
+    /// <summary>σ of the series' fallback baseline, likewise.</summary>
+    public decimal? SigmaFallback { get; set; }
 }
 
 /// <summary><c>forecast.backtest_series</c>; grants in <c>db/sql/forecasting/0010_training_results.sql</c>.</summary>
@@ -53,6 +59,10 @@ internal sealed class BacktestSeriesConfiguration : IEntityTypeConfiguration<Bac
         builder.Property(x => x.TestBias).HasColumnName("test_bias").HasColumnOrder(9).HasColumnType("numeric(10,4)").HasComment("Mean scaled bias on the test origins.");
         builder.Property(x => x.FallbackMethod).HasColumnName("fallback_method").HasColumnOrder(10)
             .HasComment("Best of the eight baselines on the validation origins: what the series serves when its class fails the gate on the served policy (ADR 0034 amendment 6).");
+        builder.Property(x => x.SigmaChoice).HasColumnName("sigma_choice").HasColumnOrder(11).HasColumnType("numeric(12,4)")
+            .HasComment("σ of the selected method: one-step-ahead RMSE on the validation origins, floored at the class median (STAGE_8_PLAN 5.1).");
+        builder.Property(x => x.SigmaFallback).HasColumnName("sigma_fallback").HasColumnOrder(12).HasColumnType("numeric(12,4)")
+            .HasComment("σ of the fallback baseline, likewise: used when the class fails the gate on the served policy.");
         builder.HasOne<MlModelVersion>().WithMany().HasForeignKey(x => x.ModelVersionId)
             .HasConstraintName("fk_backtest_series_model").OnDelete(DeleteBehavior.Cascade);
     }
