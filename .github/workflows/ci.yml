@@ -120,6 +120,37 @@ jobs:
       - name: Integration tests
         run: tools/check.sh integration
 
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-test-results
+          path: TestResults
+          if-no-files-found: ignore
+
+  database:
+    name: Database checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # The database steps in their own job, in parallel with the integration tests (STAGE_8_PLAN 15.20 item 3, #387): the SQL
+    # suite on the EF-built database, the schema diff against the V016 baseline, the upgrade from v0.6.0 and the demo data on
+    # other dates. A required check in the main ruleset.
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Restore
+        run: tools/check.sh restore
+
+      - name: Build
+        run: tools/check.sh build
+
       # MODULE_MAPPING section 6, steps 2-4: build the database with the MigrationRunner on
       # postgres:17, load T001 (2,000 SKUs), run the 102 SQL assertions and the concurrency test,
       # then require mart.v_data_quality = 0 and no util.v_privilege_findings.
@@ -157,17 +188,9 @@ jobs:
           path: artifacts/upgrade
           if-no-files-found: ignore
 
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: integration-test-results
-          path: TestResults
-          if-no-files-found: ignore
-
   # The three coverage figures in one job summary: business logic (unit, gated), all code (unit) and all code (unit +
   # integration), the last two as reports.
-  # Not a required check; it only reads the two jobs' Cobertura files.
+  # A required check in the main ruleset; it only reads the two jobs' Cobertura files.
   demo-dates:
     name: Demo dataset at full size on key dates
     runs-on: ubuntu-latest
