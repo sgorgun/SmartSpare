@@ -1113,3 +1113,11 @@
 +\bforecast\.interval_calibration\b
 +\bpk_interval_calibration\b
 +\bfk_forecast_run_snapshot\b
+-^COMMENT ON COLUMN forecast\.forecast_run\.model_version_id IS 'Reference to forecast\.ml_model_version\.';$
+-^CREATE TABLE forecast\.demand_forecast \(
+-^CREATE TABLE forecast\.forecast_run \(
++^COMMENT ON COLUMN forecast\.demand_forecast\.(base_qty|lower_qty|maintenance_qty|upper_qty) IS 
++^COMMENT ON COLUMN forecast\.forecast_run\.(model_version_id|planning_snapshot_id|series_count|timings) IS 
++^CREATE TABLE forecast\.demand_forecast \(
++^CREATE TABLE forecast\.forecast_run \(
++^GRANT UPDATE\((first_week|model_version_id|planning_snapshot_id|series_count|timings)\) ON TABLE forecast\.forecast_run TO app_ml;$
