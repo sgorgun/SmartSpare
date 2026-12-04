@@ -139,8 +139,8 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
     private async Task<long> NewRunAsync() =>
         await database.ScalarAsync<long>(
             """
-            INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at)
-            VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now()) RETURNING id
+            INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at, lease_owner, lease_expires_at, attempts)
+            VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now(), 'test', now() + interval '1 hour', 1) RETURNING id
             """);
 
     private async Task TrainAsync()
