@@ -555,6 +555,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8ci-a** | CI speed A (15.20 item 3, #386): one migrated template database, a copy per host test collection (database grants re-applied from the bootstrap, privilege self-check on a copy, read-only template, leak guard per copy), the host tests in four parallel collections | S | 8g1b3 | three consecutive green integration runs via workflow_dispatch, recorded here |
 | **8ci-b** | CI speed B (15.20 item 3, #387): the database steps (SQL suite, schema diff, upgrade, demo dates) in their own job; the new job added to the ruleset's required checks after it passed on main | S | 8ci-a | the job green on main; ruleset read back |
 | **8g2a** | Split from 8g2 for size (4 December, #391): `forecast.planning_policy` (one audited row, If-Match, DB twin `util.trg_require_write_permission`), `GET`/`PUT /api/v1/forecasting/policy`; permissions `Forecasting.Forecast.View`, `Forecasting.Run.Start`, `Forecasting.Policy.Edit` (`identity/0032`; `Forecasting.Model.Train` is not added: `Model.Manage` already covers training on demand, 8f1c) | S | 8f1c | T03 refusal and audit assertions; host tests for every role, If-Match and the DB twin |
+| **8g2p** | The gate judges the served per-series policy (owner, 4 December, 15.24, #400): nested choice on validation origins 1-4, scored on 5-6 against the best BA benchmark; fallback to the best baseline; `forecast.policy_gate`, `forecast.promote_policy`; ADR 0034 amendment 6; the result in ML_REPORT and `policy.csv` with E1 | M (0.5) | 8g2a | per-class result reported to the owner; recorded E1 figures unchanged |
 | **8g2b** | The forecast run (#336): job, `POST /runs` (DB twin `forecast.start_forecast_run`), `demand_forecast` with base, maintenance and interval, `series_plan`, phase timings and metric; NFR02 at 2,000 in CI | L | 8g2a, 8g1b1 | timing ≤ 15 s asserted in CI and the figure reported |
 | **8g2c** | 15.4 inference optimisation (measured before and after) and 15.8 structured model I/O logging, `forecast.run_issue` and the fallback for a missing or corrupt model file (#392) | M | 8g2b | both timings in ML_REPORT and FORECASTING_JOBS; invalid-input and corrupt-file tests |
 | **8g2d** | 15.11 "try a series": `POST /api/v1/forecasting/predictions` with `Forecasting.Prediction.Try`, limits, rate limiting, plain-language validation, docs and smoke sample (#393) | M | 8g2b | API, DB twin and limit tests |
@@ -959,3 +960,22 @@ Cheap, reversible choices taken during the owner's overnight run, each the most 
 5. **Pace:** about 9.25 PR-days remain for 5–11 December with zero buffer. After each merge the remaining-work estimate is
    updated; the moment the forecast shows stage 8 will not fit by 11 December, work stops and the owner is told, citing the
    slip priorities of 15.14. 8l1 is never cut or reordered (exactly once, after 8k, on E1) without the owner's approval.
+
+### 15.24 The gate judges what is served (product owner, 4 December 2026, before the test set is opened)
+
+Asked while starting 8g2b, because ADR 0034 decision 4 (the model serves only gated classes) and 15.16 (the model serves through
+the per-series choice) disagreed for E1, where the standalone model passes in no class:
+1. The gate (same 10 % threshold, same BA benchmarks, per class) judges the per-series choice policy, not the standalone model.
+   A class that passes serves each series' own choice on validation origins 1-6; one that fails falls back to each series' best
+   of the eight baselines.
+2. No selection optimism: each series chooses on validation origins 1-4 and the policy is scored on 5-6 (nested). The test
+   origins 7-8 are never used. The stored backtest data were not enough to compute this afterwards, but the training already
+   scores every method at every origin, so one ordinary training computes it (no extra retraining).
+3. The standalone model's gate result is reported too, as information only.
+4. ADR 0034 amendment 6, dated and recorded before 8l1: a change of what the gate judges, made before the test set was opened.
+   H1 is unchanged.
+5. Limitation, stated in the amendment and in ML_REPORT: the honest score rests on two origins of 12 weeks each, with the
+   per-class series counts next to each result.
+6. The thesis framing follows the result: if the policy passes, "the system serves the model through per-series choice in
+   classes X"; if not, "the gate correctly withholds the model; the policy would serve N % if promoted". Separate PR (8g2p) before
+   8g2b; about 0.5 PR-day, so about 9.75 PR-days remain for 5-11 December.

@@ -226,6 +226,12 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(3)
                         .HasComment("Demand class of the series.");
 
+                    b.Property<ForecastMethod?>("FallbackMethod")
+                        .HasColumnType("forecast.forecast_method")
+                        .HasColumnName("fallback_method")
+                        .HasColumnOrder(10)
+                        .HasComment("Best of the eight baselines on the validation origins: what the series serves when its class fails the gate on the served policy (ADR 0034 amendment 6).");
+
                     b.Property<ForecastMethod>("SelectedMethod")
                         .HasColumnType("forecast.forecast_method")
                         .HasColumnName("selected_method")
@@ -290,7 +296,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("validation")
                         .HasColumnName("origin_set")
                         .HasColumnOrder(6)
-                        .HasComment("Backtest set of the figures (STAGE_8_PLAN 4.2): validation = origins 1-6, where choices are made; test = origins 7-8, reported only.");
+                        .HasComment("Backtest set of the figures (STAGE_8_PLAN 4.2): validation = origins 1-6, where choices are made; test = origins 7-8, reported only; nested = origins 5-6, where the served policy chosen on 1-4 is judged (ADR 0034 amendment 6).");
 
                     b.Property<decimal?>("Bias")
                         .HasColumnType("numeric(8,4)")
@@ -325,7 +331,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_benchmark_result_metrics", "((rmsse >= (0)::numeric) AND (mase >= (0)::numeric))");
 
-                            t.HasCheckConstraint("ck_benchmark_result_origin_set", "((origin_set)::text = ANY (ARRAY['validation'::text, 'test'::text]))");
+                            t.HasCheckConstraint("ck_benchmark_result_origin_set", "((origin_set)::text = ANY (ARRAY['validation'::text, 'test'::text, 'nested'::text]))");
 
                             t.HasCheckConstraint("ck_benchmark_result_series", "(series_count > 0)");
                         });
@@ -1428,6 +1434,73 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PolicyGateRow", b =>
+                {
+                    b.Property<int>("ModelVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("model_version_id")
+                        .HasColumnOrder(0)
+                        .HasComment("The class version the gate decides.");
+
+                    b.Property<ForecastMethod?>("BenchmarkMethod")
+                        .HasColumnType("forecast.forecast_method")
+                        .HasColumnName("benchmark_method")
+                        .HasColumnOrder(4)
+                        .HasComment("The best of the BA's five on origins 5-6 (set by promote_policy).");
+
+                    b.Property<decimal?>("BenchmarkRmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("benchmark_rmsse")
+                        .HasColumnOrder(5)
+                        .HasComment("Its mean RMSSE on origins 5-6 (set by promote_policy).");
+
+                    b.Property<bool?>("ModelPassed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("model_passed")
+                        .HasColumnOrder(7)
+                        .HasComment("The standalone model's own gate on validation origins 1-6 (the rule of promote_model), information only.");
+
+                    b.Property<bool?>("Passed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passed")
+                        .HasColumnOrder(6)
+                        .HasComment("TRUE when the policy is at least 10 % below the benchmark: the class serves each series' choice; else each series' best baseline.");
+
+                    b.Property<decimal>("PolicyRmsse")
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("policy_rmsse")
+                        .HasColumnOrder(2)
+                        .HasComment("Mean RMSSE on origins 5-6 of each series' method chosen on origins 1-4.");
+
+                    b.Property<int>("SeriesCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("series_count")
+                        .HasColumnOrder(1)
+                        .HasComment("Series of the class scored on origins 5-6: the base of the policy's figure (two origins of 12 weeks each).");
+
+                    b.Property<decimal>("ServedShare")
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("served_share")
+                        .HasColumnOrder(3)
+                        .HasComment("Share of the class's series whose method chosen on origins 1-6 uses the model (alone or in the TSB + model mean): served after a pass.");
+
+                    b.HasKey("ModelVersionId")
+                        .HasName("pk_policy_gate");
+
+                    b.ToTable("policy_gate", "forecast", t =>
+                        {
+                            t.HasComment("The gate on the served per-series policy of a class version (ADR 0034 amendment 6): chosen on validation origins 1-4, judged on 5-6 against the best of the BA's five.");
+
+                            t.HasCheckConstraint("ck_policy_gate_decided", "((passed IS NULL) = (benchmark_rmsse IS NULL))");
+
+                            t.HasCheckConstraint("ck_policy_gate_rmsse", "((policy_rmsse >= (0)::numeric) AND ((benchmark_rmsse IS NULL) OR (benchmark_rmsse >= (0)::numeric)))");
+
+                            t.HasCheckConstraint("ck_policy_gate_series", "(series_count > 0)");
+
+                            t.HasCheckConstraint("ck_policy_gate_share", "((served_share >= (0)::numeric) AND (served_share <= (1)::numeric))");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PrimarySupplierCopy", b =>
                 {
                     b.Property<long>("PartId")
@@ -2141,6 +2214,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasForeignKey("DemandClassCode")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("fk_ml_model_version_class");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.PolicyGateRow", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.MlModelVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_policy_gate_model");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Recommendation", b =>

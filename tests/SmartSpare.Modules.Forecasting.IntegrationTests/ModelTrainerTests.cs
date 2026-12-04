@@ -85,11 +85,27 @@ public sealed class ModelTrainerTests(ForecastingDatabaseFixture database) : IAs
         var versions = await context.Set<MlModelVersion>().AsNoTracking().OrderBy(v => v.Id).ToListAsync(Ct);
         versions.ShouldAllBe(v => v.Algorithm == ForecastMethod.Fasttree && v.ArtifactSha256 == first.ModelSha256 && v.HoldoutFrom > v.TrainingTo);
         versions.Where(v => v.Status != ModelStatus.Rejected).ShouldAllBe(v => v.Rmsse != null);
-        versions.Select(v => v.Status).ShouldAllBe(s => s == ModelStatus.Active || s == ModelStatus.Rejected, "every candidate went through promote_model");
+        versions.Select(v => v.Status).ShouldAllBe(s => s == ModelStatus.Active || s == ModelStatus.Rejected, "every candidate went through the gate");
         (await context.Set<MlModelArtifact>().AsNoTracking().CountAsync(Ct)).ShouldBe(versions.Count);
 
         var benchmarks = await context.Set<BenchmarkResult>().AsNoTracking().ToListAsync(Ct);
-        benchmarks.Select(b => b.OriginSet).Distinct().Order().ShouldBe(["test", "validation"]);
+        benchmarks.Select(b => b.OriginSet).Distinct().Order().ShouldBe(["nested", "test", "validation"]);
+
+        // ADR 0034 amendment 6: the gate judged each class's served policy on the nested origins, and the decision is the class's status.
+        var gates = await context.Set<PolicyGateRow>().AsNoTracking().ToListAsync(Ct);
+        gates.Select(g => g.ModelVersionId).Order().ShouldBe(first.Classes.Select(c => c.ModelVersionId).Order(), "one gate per class the training decided");
+        foreach (var gate in gates)
+        {
+            var decided = versions.Single(v => v.Id == gate.ModelVersionId);
+            gate.Passed.ShouldNotBeNull("promote_policy decided the class");
+            (decided.Status == ModelStatus.Active).ShouldBe(gate.Passed!.Value);
+            gate.Passed!.Value.ShouldBe(PolicyGate.Passes((double)gate.PolicyRmsse, (double)gate.BenchmarkRmsse!.Value), "the database applies the domain's rule");
+            first.Classes.Single(c => c.ModelVersionId == gate.ModelVersionId).Promoted.ShouldBe(gate.Passed!.Value);
+            PolicyGate.Benchmarks.ShouldContain(ModelTrainer.Kind(gate.BenchmarkMethod!.Value));
+        }
+
+        var fallbacks = await context.Set<BacktestSeries>().AsNoTracking().Select(s => s.FallbackMethod).ToListAsync(Ct);
+        fallbacks.ShouldAllBe(f => f != null && f != ForecastMethod.Fasttree && f != ForecastMethod.TsbFasttree, "every series has a baseline to fall back to");
         benchmarks.Select(b => b.Method).Distinct().Count().ShouldBe(10, "the eight baselines, the model and the TSB + model combination");
         (await context.Set<BacktestSeries>().AsNoTracking().CountAsync(Ct)).ShouldBe(16);
 

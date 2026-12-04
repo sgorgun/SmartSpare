@@ -28,6 +28,9 @@ internal sealed class BacktestSeries
     public decimal? TestMase { get; set; }
 
     public decimal? TestBias { get; set; }
+
+    /// <summary>The series' best of the eight baselines on the validation origins: served when its class fails the gate.</summary>
+    public ForecastMethod? FallbackMethod { get; set; }
 }
 
 /// <summary><c>forecast.backtest_series</c>; grants in <c>db/sql/forecasting/0010_training_results.sql</c>.</summary>
@@ -48,6 +51,8 @@ internal sealed class BacktestSeriesConfiguration : IEntityTypeConfiguration<Bac
         builder.Property(x => x.TestRmsse).HasColumnName("test_rmsse").HasColumnOrder(7).HasColumnType("numeric(10,4)").HasComment("Mean RMSSE of the selected method on the test origins.");
         builder.Property(x => x.TestMase).HasColumnName("test_mase").HasColumnOrder(8).HasColumnType("numeric(10,4)").HasComment("Mean MASE on the test origins.");
         builder.Property(x => x.TestBias).HasColumnName("test_bias").HasColumnOrder(9).HasColumnType("numeric(10,4)").HasComment("Mean scaled bias on the test origins.");
+        builder.Property(x => x.FallbackMethod).HasColumnName("fallback_method").HasColumnOrder(10)
+            .HasComment("Best of the eight baselines on the validation origins: what the series serves when its class fails the gate on the served policy (ADR 0034 amendment 6).");
         builder.HasOne<MlModelVersion>().WithMany().HasForeignKey(x => x.ModelVersionId)
             .HasConstraintName("fk_backtest_series_model").OnDelete(DeleteBehavior.Cascade);
     }

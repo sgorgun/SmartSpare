@@ -245,3 +245,29 @@ them every figure, change from day to day: the 8g1b3 search chose a different se
 4. **The demo dataset** stays relative to the load day, for the application only (the refresh, the date checks). Training
    on it is a **smoke and robustness check**: it must train and score every class within a sane band (validation RMSSE
    between 0.3 and 1.5), and it runs weekly and on demand. No figure in the report or the thesis comes from it.
+
+## Amendment 6 (product owner, 4 December 2026, before 8g2b and before the test set is opened): the gate judges what is served
+
+Decisions 4 and 5 said that the model serves only the classes where it passed the 10 % gate, and that only those classes offer
+it as a candidate. But what a class serves is the per-series choice: each series uses the method that won its own validation
+origins, and on E1 the model is part of that choice for 59 % of the series, mostly through the TSB + model mean, while the
+standalone model passes the gate in no class. Gating the standalone model therefore judged something that is never served on
+its own. From now on the gate judges the served policy.
+
+1. **The policy is scored without selection optimism.** Each series chooses its method on validation origins 1-4 (a series
+   too short to choose takes its class's best there, as before); that choice is scored on validation origins 5-6. The class's
+   policy RMSSE is the series-weighted mean on 5-6, compared with the best of the BA's five benchmarks on the same origins at
+   the unchanged threshold: at least 10 % lower. The test origins 7-8 are never used.
+2. **What is served.** A class that passes serves each series' own choice on origins 1-6 (the model, the TSB + model mean or a
+   baseline). A class that fails serves each series' best of the eight baselines on origins 1-6 (`backtest_series.fallback_method`),
+   never the model.
+3. **The database decides.** `forecast.promote_policy` reads the stored policy score (`forecast.policy_gate`) and the nested
+   benchmark rows (`benchmark_result.origin_set = 'nested'`) and activates or rejects the class version.
+   `forecast.promote_model`, the standalone model's gate, is kept and its result is recorded for information
+   (`policy_gate.model_passed`).
+4. **Limitation.** The honest score rests on two origins of 12 weeks each per series. It is reported with the number of series
+   scored per class next to each result, and a class under 30 series is marked as a small sample (amendment 3).
+5. **Nothing else changes.** E1, the frozen configuration, the threshold, the BA's five benchmarks and the pre-registered
+   hypotheses H1 and H2 are unchanged; this is a change of what the gate judges, made before the test set is opened (8l1).
+   The thesis framing follows the result: where the policy passes, the system serves the model through the per-series choice
+   in those classes; where it fails, the gate correctly withholds the model, and the report states the share it would serve.

@@ -12,7 +12,10 @@ using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 
-/// <summary>The model version a training registered for one demand class, and whether <c>promote_model</c> made it active.</summary>
+/// <summary>
+/// The version a training registered for one demand class, and whether <c>promote_policy</c> made it active: the class's served
+/// per-series policy passed the gate (ADR 0034 amendment 6).
+/// </summary>
 internal sealed record ClassTraining(DemandClass Class, int ModelVersionId, int SeriesCount, double? ValidationRmsse, bool Promoted);
 
 /// <summary>
@@ -22,7 +25,8 @@ internal sealed record ClassTraining(DemandClass Class, int ModelVersionId, int 
 internal sealed record TrainingOutcome(
     IReadOnlyList<ClassTraining> Classes, string ModelSha256, int SeriesCount, TimeSpan Duration, string DataSha256,
     IReadOnlyDictionary<DemandClass, List<FeatureScore>> Importance,
-    IReadOnlyDictionary<DemandClass, List<FeatureScore>> GroupImportance);
+    IReadOnlyDictionary<DemandClass, List<FeatureScore>> GroupImportance,
+    PolicyEvaluation Policy);
 
 /// <summary>The reproducibility record stored with each version of a training (STAGE_8_PLAN 15.7).</summary>
 internal sealed record TrainingRecord(string? GitCommit, string DataSha256, int Seed);
@@ -39,7 +43,8 @@ internal sealed record AblationScore(FeatureGroups Features, DemandClass Class, 
 /// <item>chooses per series on the validation origins (a short series takes its class's best) and summarises per class;</item>
 /// <item>trains the final model on every week;</item>
 /// <item>in one transaction stores, per demand class, a model version with the model file, the benchmark rows of validation
-/// and test, and the series' choices; then promotes per class on validation (<c>promote_model</c>) and applies the
+/// and test, the series' choices and fallbacks, and the served policy's score on the nested origins; then lets the gate decide per
+/// class on that policy (<c>promote_policy</c>, ADR 0034 amendment 6) and applies the
 /// retention rule (the active model, pinned ones and the last five per class keep their file);</item>
 /// <item>mirrors the training to the experiment tracker (STAGE_8_PLAN 15.2; MLflow where configured, which never fails it).</item>
 /// </list>
@@ -94,6 +99,9 @@ internal sealed partial class ModelTrainer(
         results = BacktestSummary.WithClassFallback(results, values, design, Methods);
         var scores = BacktestSummary.ByClass(results, Methods);
 
+        // The gate on the served policy (ADR 0034 amendment 6): chosen on validation origins 1-4, judged on 5-6.
+        var policy = PolicyGate.Evaluate(results, values, design, Methods);
+
         // Permutation importance on the validation rows of the last validation origin, per demand class (15.3).
         var importanceRows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], lastValidation, design.Horizon, design.SeasonalPeriod)).ToList();
         var importance = FeatureImportance.Compute(validationModel!, importanceRows,
@@ -104,7 +112,7 @@ internal sealed partial class ModelTrainer(
         var final = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, window.Weeks, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
         var record = new TrainingRecord(Reproducibility.GitCommit, dataSha256, settings.Seed);
         var versions = await unitOfWork.ExecuteInTransactionAsync(
-            ct => StoreAsync(results, scores, importance, record, final, window, design, ct), _ => true, cancellationToken).ConfigureAwait(false);
+            ct => StoreAsync(results, scores, policy, importance, record, final, window, design, ct), _ => true, cancellationToken).ConfigureAwait(false);
 
         var outcome = new List<ClassTraining>();
         foreach (var (demandClass, versionId) in versions)
@@ -124,7 +132,7 @@ internal sealed partial class ModelTrainer(
         await tracker.TrackAsync(TrainingRun.Build(new TrainingRunInput(settings, window, design, record, final.Sha256, data.Count, outcome, scores,
             BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance, groupImportance, startedAt, startedAt + duration)),
             cancellationToken).ConfigureAwait(false);
-        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance);
+        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance, policy);
     }
 
     /// <summary>
@@ -216,7 +224,7 @@ internal sealed partial class ModelTrainer(
     }
 
     private async Task<List<(DemandClass Class, int VersionId)>> StoreAsync(
-        IReadOnlyList<SeriesResult> results, IReadOnlyList<MethodScore> scores, Dictionary<DemandClass, List<FeatureScore>> importance,
+        IReadOnlyList<SeriesResult> results, IReadOnlyList<MethodScore> scores, PolicyEvaluation policy, Dictionary<DemandClass, List<FeatureScore>> importance,
         TrainingRecord record, TrainedModel final, TrainingWindow window, BacktestDesign design, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -272,6 +280,28 @@ internal sealed partial class ModelTrainer(
                 Bias = s.Bias is { } bias ? Round(bias) : null,
                 OriginSet = s.Set == OriginSet.Validation ? "validation" : "test",
             }));
+            db.AddRange(policy.Nested.Where(n => n.Class == demandClass).Select(n => new BenchmarkResult
+            {
+                ModelVersionId = version.Id,
+                Method = ToStored(n.Method),
+                DemandClassCode = DemandClassifier.Code(demandClass),
+                SeriesCount = n.SeriesCount,
+                Rmsse = Round(n.Rmsse),
+                Mase = Round(n.Mase),
+                Bias = Round(n.Bias),
+                OriginSet = "nested",
+            }));
+            if (policy.Classes.FirstOrDefault(c => c.Class == demandClass) is { } gate)
+            {
+                db.Add(new PolicyGateRow
+                {
+                    ModelVersionId = version.Id,
+                    SeriesCount = gate.SeriesCount,
+                    PolicyRmsse = Round(gate.Rmsse),
+                    ServedShare = Math.Round((decimal)gate.ServedShare, 4),
+                });
+            }
+
             db.AddRange((importance.GetValueOrDefault(demandClass) ?? []).Select((f, k) => new FeatureImportanceRow
             {
                 ModelVersionId = version.Id,
@@ -280,18 +310,20 @@ internal sealed partial class ModelTrainer(
                 RmseIncrease = Round(f.RmseIncrease),
                 RmseIncreaseStd = Round(f.RmseIncreaseStd),
             }));
-            db.AddRange(results.Where(r => r.Class == demandClass && r.Backtest.Selected is not null).Select(r => new BacktestSeries
+            db.AddRange(results.Select((r, i) => (r, Fallback: policy.Fallbacks[i]))
+                .Where(x => x.r.Class == demandClass && x.r.Backtest.Selected is not null).Select(x => new BacktestSeries
             {
                 ModelVersionId = version.Id,
-                WarehouseId = r.WarehouseId,
-                GroupId = r.GroupId,
+                WarehouseId = x.r.WarehouseId,
+                GroupId = x.r.GroupId,
                 DemandClassCode = DemandClassifier.Code(demandClass),
-                SelectedMethod = ToStored(r.Backtest.Selected!.Value),
-                ByClassFallback = r.Backtest.SelectedByClassFallback,
-                ValidationRmsse = Round(r.Backtest.ValidationRmsse),
-                TestRmsse = Round(r.Backtest.TestRmsse),
-                TestMase = Round(r.Backtest.TestMase),
-                TestBias = Round(r.Backtest.TestBias),
+                SelectedMethod = ToStored(x.r.Backtest.Selected!.Value),
+                ByClassFallback = x.r.Backtest.SelectedByClassFallback,
+                ValidationRmsse = Round(x.r.Backtest.ValidationRmsse),
+                TestRmsse = Round(x.r.Backtest.TestRmsse),
+                TestMase = Round(x.r.Backtest.TestMase),
+                TestBias = Round(x.r.Backtest.TestBias),
+                FallbackMethod = ToStored(x.Fallback),
             }));
         }
 
@@ -300,7 +332,7 @@ internal sealed partial class ModelTrainer(
     }
 
     private async Task<bool> PromoteAsync(int versionId, CancellationToken cancellationToken) =>
-        (await db.Database.SqlQueryRaw<bool>("SELECT forecast.promote_model(@id) AS \"Value\"", new NpgsqlParameter<int>("id", versionId))
+        (await db.Database.SqlQueryRaw<bool>("SELECT forecast.promote_policy(@id) AS \"Value\"", new NpgsqlParameter<int>("id", versionId))
             .ToListAsync(cancellationToken).ConfigureAwait(false)).Single();
 
     /// <summary>Deletes the model files the retention rule no longer keeps (ADR 0034 amendment 4); returns how many.</summary>
@@ -318,6 +350,10 @@ internal sealed partial class ModelTrainer(
             cancellationToken);
 
     /// <summary>The stored method of a domain method (<c>forecast.forecast_method</c>).</summary>
+    /// <summary>The domain method of a stored one (the inverse of <see cref="ToStored"/>).</summary>
+    public static ForecastMethodKind Kind(ForecastMethod stored) =>
+        Enum.GetValues<ForecastMethodKind>().First(m => ToStored(m) == stored);
+
     public static ForecastMethod ToStored(ForecastMethodKind method) => method switch
     {
         ForecastMethodKind.Zero => ForecastMethod.Zero,
