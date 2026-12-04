@@ -235,8 +235,8 @@ public sealed class FullBacktestTests
     private static async Task<long> NewRunAsync(ForecastingDbContext context, CancellationToken ct) =>
         (await context.Database.SqlQueryRaw<long>(
                 """
-                INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at)
-                VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now()) RETURNING id AS "Value"
+                INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at, lease_owner, lease_expires_at, attempts)
+                VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now(), 'test', now() + interval '1 hour', 1) RETURNING id AS "Value"
                 """).ToListAsync(ct)).Single();
 
     /// <summary>The run's timing per phase (NFR02) in the job summary and as a file; a measurement, never a recorded figure.</summary>
