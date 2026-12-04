@@ -89,6 +89,9 @@ Details in [API_DOCUMENTATION.md](docs/architecture/API_DOCUMENTATION.md).
 
 ### Forecasting (ML)
 
+A short overview for reviewers: [docs/ml/ML_SUMMARY.md](docs/ml/ML_SUMMARY.md); each ML assessment criterion with its status,
+where it is implemented and how to check it: [docs/ml/ML_CRITERIA.md](docs/ml/ML_CRITERIA.md).
+
 What the model does, how it is evaluated and the results: [docs/ml/ML_REPORT.md](docs/ml/ML_REPORT.md); the plan and the
 university's ML rubric mapped item by item: [STAGE_8_PLAN section 15](docs/stage-8/STAGE_8_PLAN.md).
 
