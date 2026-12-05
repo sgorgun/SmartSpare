@@ -29,31 +29,33 @@ Demand that maintenance plans prescribe (the planned kits of service orders) is 
 deterministically from the fleet's maintenance plans and added (ADR 0034, decision 2 and its amendments), so it is never
 counted twice.
 
-### 1.1 The framing of the result (product owner, restated 4 December 2026 after the F11 fix)
+### 1.1 The framing of the result (product owner; numbers of the final configuration, trial 21)
 
-> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 0.1–2.5 % of the best benchmark (slightly worse) in every class, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.7 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent, lumpy and smooth classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2).
+> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent and lumpy classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2).
 
 *History.* The framing first recorded on 4 December 2026, before the F11 fix (STAGE_8_PLAN 15.21): "a hybrid forecasting
 system: per-series automatic choice among statistical methods, the ML model and their combination; the model serves 59 % of
 series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets the 10 % gate in
 no class, and the system detects that." After the fix the mean is best in 2 of 4 classes and its bias is not lower in erratic,
-so the owner restated it (15.27).
+so the owner restated it (15.27). That restatement read "within 0.1–2.5 % of the best benchmark (slightly worse) in every class
+... 58.7 % ... lower bias than TSB and SES in the intermittent, lumpy and smooth classes" (trial 1, before the F12 fix); after the
+fix and the change to trial 21 (ADR 0034 amendment 8) the owner's wording keeps its structure with the numbers above (15.29).
 
-The figures behind it, on validation of the frozen evaluation dataset E1 (section 2.1), with the demand class computed at each
-origin (ADR 0034 amendment 7, re-recorded by PR 8g2q1):
+The figures behind it, on validation of the frozen evaluation dataset E1 (section 2.1). The last column is the final
+configuration (trial 21, ADR 0034 amendment 8); the others are kept for the record:
 
-| On validation | Before the F11 fix (whole-window classes) | After the F11 fix (class as of origin 1) |
-|---|---|---|
-| Series whose chosen method uses the model (alone or in the mean) | 59.4 % | 59.7 % (of 7,219) |
-| Classes where the TSB + model mean is the best method | 3 of 4 | **2 of 4** (erratic, indicative only, and lumpy; TSB is best in intermittent, SBA in smooth) |
-| The mean's bias against TSB and SES | lower in every class | lower in intermittent, lumpy and smooth; **higher in erratic** (0.098 against 0.016 and 0.017; 15 series, indicative only) |
-| The standalone model meets the 10 % gate (`promote_model`, information only since amendment 6) | in no class | in no class |
+| On validation | Trial 1, whole-window classes (before F11) | Trial 1, class as of origin 1 (after F11, before F12) | **Trial 21 (after F12)** |
+|---|---|---|---|
+| Series whose chosen method uses the model (alone or in the mean) | 59.4 % | 59.7 % | **59.5 %** (of 7,219) |
+| Classes where the TSB + model mean is the best method | 3 of 4 | 2 of 4 | **4 of 4** |
+| The mean's bias against TSB and SES | lower in every class | lower in intermittent, lumpy and smooth; higher in erratic | **lower in intermittent and lumpy**; in smooth lower than TSB, not SES (−0.129 against −0.126); higher in erratic (0.090 against 0.016 and 0.017; 15 series, indicative only) |
+| The standalone model meets the 10 % gate (`promote_model`, information only since amendment 6) | in no class | in no class | in no class |
 
-**After the gate was set on the served policy (ADR 0034 amendment 6, 4 December 2026, section 3.2):** scored without
-selection optimism, the per-series policy is never better than the best BA benchmark after the F11 fix (−0.1 % to −2.5 %;
-before it: −0.3 % to +1.4 %), far from the 10 % threshold. So **the gate correctly withholds the model**: every class serves
-each series' best baseline, and the policy would serve the model (alone or in the mean) for **58.7 % of the series** (4,129 of
-7,040; before the fix 59.4 %, 4,189 of 7,058) if promoted.
+**The gate on the served policy (ADR 0034 amendment 6, section 3.2):** scored without selection optimism, the final
+configuration's per-series policy lies between −1.8 % and +1.5 % of the best BA benchmark (trial 1 after F11: −0.1 % to
+−2.5 %; before F11: −0.3 % to +1.4 %), far from the 10 % threshold. So **the gate correctly withholds the model**: every class
+serves each series' best baseline, and the policy would serve the model (alone or in the mean) for **58.4 % of the series**
+(4,113 of 7,040) if promoted.
 
 ## 2. Datasets
 
@@ -102,8 +104,8 @@ keys, the warehouses and the parts written to gzip CSVs. It is never regenerated
 
 The CI job "Forecast backtest at 2,000 SKUs" trains on E1 on every pull request and fails if any recorded figure
 (`db/evaluation/E1/results/`: the per-class table, the choices, the ablation, both importance tables, the data hash) differs;
-the search job does the same for its trial table and learning curve. On E1 the search picks the frozen set (trial 1, validation
-RMSSE 0.6669 after the F11 fix, 0.6504 before), so the earlier pick of trial 21 on the drifting demo data was the drift (plan 15.20). Training on the demo data
+the search job does the same for its trial table and learning curve. On E1 the search without the F12 defect picks trial 21
+(validation RMSSE 0.6390), the final configuration (ADR 0034 amendment 8); the distorted searches before it picked trial 1, so the earlier pick of trial 21 on the drifting demo data was the drift (plan 15.20). Training on the demo data
 remains a weekly smoke check within a sane band and gives no figure.
 
 ### 2.2 What the synthetic data can teach a model
@@ -173,8 +175,9 @@ are evaluated **once**, for the final configuration, and every result below is r
 negative one.
 
 **The final configuration** is the one in place when 8f2b (the hyperparameter search) and 8g1b (the maintenance side and
-grouped importance) are merged: the hyperparameters `FastTreeSettings.Chosen` (150 trees, 24 leaves, at least 47 examples per
-leaf, learning rate 0.197, Tweedie power 1.83, seed 2026) and every feature group of 8f2a (`FeatureGroups.All`: history,
+grouped importance) are merged, with the F12 defect fixed: the hyperparameters `FastTreeSettings.Chosen`, trial 21 (500 trees,
+64 leaves, at least 40 examples per leaf, learning rate 0.0655, Tweedie power 1.86, seed 2026; ADR 0034 amendment 8; trial 1
+was the choice of the searches the defect distorted), with a maximum tree output of 1, and every feature group of 8f2a (`FeatureGroups.All`: history,
 season position, hub, brand, demand class, category, the agricultural calendar and peer demand), trained by
 `forecasting.train` on the evaluation dataset E1 (section 2.1, ADR 0034 amendment 5) at the commit that 8l1 names. Its model versions are pinned and listed in
 section 7 with their hashes. Nothing is tuned, added or removed after that run; a fault found by the run is fixed and the
@@ -204,7 +207,7 @@ gives a 95 % percentile interval for each difference; series are the unit, becau
 | H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
 | H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
 | H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0. | intermittent, lumpy |
-| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its E1 validation bias as re-recorded after F11, **frozen by PR 8g2q1 (ADR 0034 amendment 7): −0.139 intermittent, +0.010 lumpy** (`backtest.csv`, `tsb_fasttree`, validation, classes as of origin 1). Earlier values, kept for the record: −0.022 intermittent, −0.171 lumpy (2 December, demo data); −0.095, −0.187 (E1 before the F11 fix). | intermittent, lumpy |
+| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its E1 validation bias as re-recorded after F11, **frozen on the final configuration (trial 21, ADR 0034 amendment 8): −0.259 intermittent, −0.018 lumpy** (`backtest.csv`, `tsb_fasttree`, validation, classes as of origin 1). Earlier values, kept for the record: −0.022 intermittent, −0.171 lumpy (demo data); −0.095, −0.187 (E1, trial 1, before the F11 fix); −0.139, +0.010 (trial 1 after F11, frozen by PR 8g2q1); −0.166, +0.006 (trial 1 after the F12 fix, never frozen). | intermittent, lumpy |
 
 **How it is judged.** Each hypothesis is reported as supported, not supported, or inconclusive (the interval contains 0) with
 its point estimate and interval; nothing else is concluded from it. H1 is the primary claim; H1a, H1b, H2 and H2a are secondary
@@ -243,12 +246,21 @@ baselines. The test origins 7-8 are not used. The standalone model's own gate is
 **Limitation.** The score rests on two origins of 12 weeks each per series; the number of series scored is next to each
 class, and a class under 30 series is a small sample whose figure is indicative only.
 
-Results on E1 (`db/evaluation/E1/results/FullBacktest/policy.csv`, reproduced by the CI job "Forecast backtest at 2,000 SKUs"):
+Results on E1 (`db/evaluation/E1/results/FullBacktest/policy.csv`, reproduced by the CI job "Forecast backtest at 2,000 SKUs"),
+the final configuration (trial 21, ADR 0034 amendment 8; classes as of origin 5, from the weeks before it, amendment 7; 179
+series without demand before origin 5 are in no class):
 
 | Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
 |---|---:|---:|---|---:|---:|---|---|---:|
-After the F11 fix (ADR 0034 amendment 7: classes as of origin 5, from the weeks before it; 179 series without demand before
-origin 5 are in no class):
+| Erratic (indicative: 12 series) | 12 | 0.630 | Croston | 0.619 | -1.8 % | no | no | 75.0 % |
+| Intermittent | 5,289 | 0.731 | SES | 0.742 | +1.5 % | no | no | 62.0 % |
+| Lumpy | 1,706 | 0.629 | SES | 0.628 | -0.2 % | no | no | 47.0 % |
+| Smooth | 33 | 0.599 | Croston | 0.591 | -1.4 % | no | no | 72.7 % |
+
+Trial 1 after the F12 fix, never adopted (kept for the record): erratic +0.6 %, intermittent −0.0 %, lumpy −0.3 %, smooth
+−2.8 %; no class passes.
+
+Trial 1 after the F11 fix, before the F12 fix (kept for the record):
 
 | Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
 |---|---:|---:|---|---:|---:|---|---|---:|
@@ -266,9 +278,9 @@ Before the fix (classes over the whole window, test weeks included; kept for the
 | Lumpy | 1,878 | 0.908 | SES | 0.907 | -0.1 % | no | no | 48.2 % |
 | Smooth (small sample) | 33 | 0.633 | Croston | 0.642 | +1.4 % | no | no | 67.6 % |
 
-No class passes, before or after the fix: the honestly scored policy is at best as good as the best BA benchmark, not 10 %
-better. The system therefore serves the baselines, and the model would serve 58.7 % of the series (4,129 of 7,040) if a class
-were promoted. The class sizes moved because a class now reads only the weeks before origin 5: the whole-window classes
+No class passes, in any of these versions: the honestly scored policy is within 2.5 % of the best BA benchmark, never 10 %
+better. The system therefore serves the baselines, and the final configuration would serve 58.4 % of the series (4,113 of
+7,040) if a class were promoted. The class sizes moved because a class now reads only the weeks before origin 5: the whole-window classes
 had counted later weeks, so many series looked lumpy that were intermittent at origin 5, and the per-class RMSSE moved with
 the membership. The per-series choice
 on origins 1-6 (section 4) looks better than this because the same origins chose and scored it; the nested score removes that
@@ -392,50 +404,53 @@ learning rate 0.02–0.2 on a log scale and Tweedie power 1.1–1.9. Each trial 
 only** with every feature group, and scored by the series-weighted validation RMSSE over all 7,219 series; the lowest wins, ties
 to fewer trees. Random search rather than AutoML: a fixed, reproducible budget, no extra package, every trial visible. The search
 on E1 (`db/evaluation/E1/results/HyperparameterSearch/trials.csv`, reproduced by the CI job "Hyperparameter search at 2,000
-SKUs"; trials in parallel, each training single-threaded and seeded), with the demand class at each origin (ADR 0034
-amendment 7, re-recorded by PR 8g2q1); the last column is the same search before the F11 fix, kept for the record:
+SKUs"; trials in parallel, each training single-threaded and seeded), with the demand class at each origin (amendment 7) and
+the F12 defect fixed (amendment 8); the last column is the same search before the F12 fix, which the defect distorted:
 
-| Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Validation RMSSE | Before the F11 fix |
+| Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Validation RMSSE | Before the F12 fix |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| **1 (chosen)** | 150 | 24 | 47 | 0.197 | 1.83 | **0.6669** | 0.6504 |
-| 18 | 250 | 12 | 40 | 0.167 | 1.76 | 0.6710 | 0.6585 |
-| 4 | 250 | 37 | 10 | 0.067 | 1.73 | 0.6759 | 0.6626 |
-| 13 | 200 | 45 | 37 | 0.155 | 1.28 | 0.6819 | 0.6708 |
-| 16 | 300 | 42 | 44 | 0.105 | 1.33 | 0.6820 | 0.6681 |
-| 2 | 100 | 46 | 44 | 0.085 | 1.39 | 0.6841 | 0.6712 |
-| 14 | 500 | 19 | 33 | 0.054 | 1.55 | 0.6844 | 0.6647 |
-| 0 (ADR 0034), 11th | 300 | 31 | 20 | 0.050 | 1.50 | 0.6859 | 0.6683 |
-| 21, 12th | 500 | 64 | 40 | 0.066 | 1.86 | 0.6859 | 0.6526 |
-| … 15 more | | | | | | 0.6851–0.8460 | |
+| **21 (chosen)** | 500 | 64 | 40 | 0.0655 | 1.86 | **0.6390** | 0.6859 (12th) |
+| 17 | 600 | 43 | 48 | 0.0288 | 1.86 | 0.6510 | 0.7970 (23rd) |
+| 10 | 600 | 43 | 14 | 0.0237 | 1.90 | 0.6519 | 0.8460 (24th) |
+| 11 | 500 | 55 | 6 | 0.0347 | 1.79 | 0.6530 | 0.7883 (22nd) |
+| 1 | 150 | 24 | 47 | 0.197 | 1.83 | 0.6601 | 0.6669 (1st) |
+| 4 | 250 | 37 | 10 | 0.0665 | 1.73 | 0.6644 | 0.6759 |
+| 6 | 400 | 54 | 5 | 0.0285 | 1.69 | 0.6667 | 0.7767 |
+| 18 | 250 | 12 | 40 | 0.1669 | 1.76 | 0.6674 | 0.6710 |
+| 14 | 500 | 19 | 33 | 0.0536 | 1.55 | 0.6743 | 0.6844 |
+| 0 (ADR 0034) | 300 | 31 | 20 | 0.05 | 1.50 | 0.6767 | 0.6859 (11th) |
+| … 14 more | | | | | | 0.6772–0.6937 | |
 
-The chosen set is 2.8 % better than trial 0 on validation (2.7 % before the fix). The three best trials share a Tweedie power of
-1.73–1.83: a heavier-tailed, zero-inflated loss suits intermittent demand; the slowest learning rates (below 0.035) did worst,
-as before. Every RMSSE is higher than before the fix, because the model no longer sees a class computed from later weeks.
-The set was chosen by the first search on the demo data (2 December, trial 1 at 0.6495) and frozen (STAGE_8_PLAN 15.15); on
-E1 the same search picks the same trial, before and after the fix. Trial 21, the near tie of 15.20, falls to 12th.
+The chosen set is 5.6 % better than trial 0 on validation. The four best trials share a Tweedie power of 1.79–1.90 and many
+trees (500–600) at slow learning rates: with the defect fixed, slow boosting with many trees fits intermittent demand best,
+where before the defect cut such trials short (ADR 0034 amendment 8). Trial 1, chosen by every search before the fix
+(STAGE_8_PLAN 15.15, 15.20), falls to 5th.
 
 **Learning curve** of the chosen set (tree count varied, the rest fixed; validation RMSSE over origins 1–6, RMSE in units on
 origin 6's training and forecast rows):
 
 | Trees set | Validation RMSSE | Training RMSE | Validation RMSE | Trees trained (origin 6) | Last tree: leaves, summed split gain |
 |---:|---:|---:|---:|---:|---|
-| 25 | 0.6804 | 4.614 | 4.577 | 25 | 24, 5,088.5 |
-| 50 | 0.6727 | 4.604 | 4.575 | 50 | 24, 2,339.6 |
-| 100 | 0.6678 | 4.580 | 4.571 | 100 | 24, 2,909.3 |
-| 150 | 0.6669 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
-| 200 | 0.6666 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
-| 400 | 0.6666 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
-| 600 | 0.6666 | 4.558 | 4.579 | **131** | 24, 1,907.0 |
+| 25 | 0.7233 | 4.780 | 4.872 | 25 | 64, 49,832.7 |
+| 50 | 0.6815 | 4.609 | 4.603 | 50 | 64, 17,162.4 |
+| 100 | 0.6647 | 4.581 | 4.571 | 100 | 64, 10,239.7 |
+| 150 | 0.6584 | 4.569 | 4.570 | 150 | 64, 5,555.7 |
+| 200 | 0.6545 | 4.538 | 4.572 | 200 | 64, 6,739.3 |
+| 400 | 0.6408 | 4.488 | 4.584 | 400 | 64, 2,397.7 |
+| 600 | 0.6364 | 4.426 | 4.596 | 600 | 64, 2,566.4 |
 
-On E1 after the F11 fix (`db/evaluation/E1/results/HyperparameterSearch/curve.csv`; the tree counts are read from the trained
-ensemble, `TrainedTreeEnsemble.Trees.Count`, PR 8g2q2). Up to 100 trees the trained count equals the setting; from 150 trees on,
-origin 6's model holds **131 trees whatever the setting**, so its training and validation RMSE are identical. The 131st tree is
-a full tree (24 leaves, positive gain), so the boosting did not end on a zero-gain tree, and `EarlyStoppingRule` is not set.
-**Why FastTree adds no 132nd tree is open (STAGE_8_PLAN 12.1 F12)**; until it is explained, the chosen set's "150 trees" means
-at most 150, and 131 at origin 6. The validation RMSSE still differs between 150 (0.6669) and 200 (0.6666) because it averages
-the models of origins 1–6, whose counts are not recorded. The chosen trial is kept as the rule fixed before the search says;
-the curve is not used to pick a tree count afterwards, which would be a second, unplanned choice on the same validation
-origins.
+The final configuration on E1 (`db/evaluation/E1/results/HyperparameterSearch/curve.csv`; tree counts read from the trained
+ensemble, `TrainedTreeEnsemble.Trees.Count`). Every model now holds the trees it is set to. The validation RMSSE keeps falling to
+600 trees while the training error falls and the validation RMSE in units rises slowly from about 150 trees: RMSE in units is
+dominated by the few large series and RMSSE weights every series equally, so the model starts to overfit the large series while
+it still improves on the small ones. The chosen 500 trees are the search's rule (the lowest validation RMSSE among the trials);
+the curve is not used to pick a tree count afterwards, which would be a second, unplanned choice on the same validation origins.
+
+**Finding F12, the flat curve of trial 1 (resolved, ADR 0034 amendment 8):** before the fix, trial 1's curve was identical from
+150 trees up because origin 6's model stopped at 131 trees: one row's Tweedie gradient overflowed to NaN at round 132 (a leaf of
+zero-demand rows set to log(0), clamped to −100 a round), so FastTree grew no further tree; the evidence (`tree-stop.md` in the
+backtest CI job) and the fix (a maximum tree output of 1) are in amendment 8. Its figures, kept for the record: 0.6804, 0.6727,
+0.6678, 0.6669, 0.6666, 0.6666, 0.6666 at 25 to 600 trees, with 25, 50, 100 and then 131 trees trained.
 
 Before the fix (whole-window classes; kept for the record) the curve kept improving to 600 trees (validation RMSSE 0.6686,
 0.6603, 0.6544, 0.6464, 0.6394, 0.6368 at 25, 50, 100, 200, 400, 600 trees) while the validation RMSE in units rose from about
