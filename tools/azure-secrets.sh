@@ -43,6 +43,26 @@ trap 'rm -rf "$WORK"' EXIT
 # az is a Windows program there: give it a Windows path, also when MSYS_NO_PATHCONV=1 (infra/README) turns conversion off.
 native_path() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 
+# openssl in Git Bash is a native Windows build too, which cannot open a POSIX path once MSYS_NO_PATHCONV=1 turns the
+# conversion off. Every openssl call therefore reads stdin and writes stdout, never a file, so the script works with the
+# variable set or unset; openssl's own error messages stay visible.
+fail() { echo "error: $1" >&2; exit 1; }
+# new_key: a P-256 private key, PKCS#8 PEM, on stdout.
+new_key() { openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt; }
+# public_point <pem>: the public key's uncompressed point (x then y, 32 bytes each) as base64, from the key's DER SPKI.
+public_point() { printf '%s\n' "$1" | openssl pkey -pubout -outform DER | tail -c 64 | base64 -w0; }
+# coordinate <point> <head|tail>: the first or last 32 bytes of the point, base64url without padding.
+coordinate() { printf '%s' "$1" | base64 -d | "$2" -c 32 | b64url; }
+b64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+
+# Self-test before anything is written: generate and parse a throwaway key, as the internal-token step does.
+test_key="$(new_key)" || fail "openssl could not generate a P-256 key"
+test_point="$(public_point "$test_key")" || fail "openssl could not read the generated key"
+[ "$(coordinate "$test_point" head | wc -c)" -eq 43 ] && [ "$(coordinate "$test_point" tail | wc -c)" -eq 43 ] \
+  || fail "the public point of the test key is not two 32-byte coordinates"
+unset test_key test_point
+echo "== openssl self-test passed"
+
 exists() {
   az keyvault secret show --vault-name "$VAULT" --name "$1" --query id --output tsv >/dev/null 2>&1
 }
@@ -97,10 +117,6 @@ password() {
   openssl rand -base64 48 | tr -d '/+=\n' | head -c 32
 }
 
-b64url() {
-  base64 -w0 | tr '+/' '-_' | tr -d '='
-}
-
 # The logins' passwords (generated) and their connection strings, TLS with the server's certificate verified.
 declare -A LOGIN=(
   [migrator]=smartspare_migrator [api]=smartspare_api [jobs]=smartspare_jobs [reporting]=smartspare_reporting
@@ -138,16 +154,18 @@ echo "== internal-token key (ADR 0016)"
 if [ "$FORCE" != "--force" ] && exists internal-token-signing-key; then
   echo "   kept    internal-token-signing-key (and internal-token-jwks)"
 else
-  ( umask 077; openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt > "$WORK/key.pem" )
-  point="$WORK/point"
-  openssl ec -in "$WORK/key.pem" -pubout -outform DER 2>/dev/null | tail -c 64 > "$point"
-  x="$(head -c 32 "$point" | b64url)"
-  y="$(tail -c 32 "$point" | b64url)"
+  # The key stays in a shell variable; put hands it to az through its private file like every other value.
+  key="$(new_key)" || fail "openssl could not generate the internal-token key"
+  point="$(public_point "$key")" || fail "openssl could not read the internal-token key"
+  x="$(coordinate "$point" head)"
+  y="$(coordinate "$point" tail)"
+  [ ${#x} -eq 43 ] && [ ${#y} -eq 43 ] || fail "the internal-token key's public point is not two 32-byte coordinates"
   # The key id is the RFC 7638 thumbprint, as InternalTokenKeyRing computes it.
-  kid="$(printf '{"crv":"P-256","kty":"EC","x":"%s","y":"%s"}' "$x" "$y" | openssl dgst -sha256 -binary | b64url)"
-  put internal-token-signing-key "$(cat "$WORK/key.pem")"
+  kid="$(printf '{"crv":"P-256","kty":"EC","x":"%s","y":"%s"}' "$x" "$y" | openssl dgst -sha256 -binary | b64url)" \
+    || fail "openssl could not compute the key id"
+  put internal-token-signing-key "$key"
   put internal-token-jwks "$(printf '{"keys":[{"kty":"EC","use":"sig","alg":"ES256","kid":"%s","crv":"P-256","x":"%s","y":"%s"}]}' "$kid" "$x" "$y")"
-  rm -f "$WORK/key.pem" "$point"
+  unset key point
 fi
 
 echo "== CloudAMQP (ADR 0017)"
