@@ -120,4 +120,10 @@ The product owner's conditions for the first deployment (STAGE_8_PLAN 15.29, 15.
 5. **The budget covers the month of the deployment** (start 2026-12-01; it had been set to 2027-01-01, so no alert would have
    fired in December). EUR 35 a month, alerts at 50, 80 and 100 % and at a 100 % forecast. After the review, deleting
    `rg-smartspare-prod` removes every paid resource.
+6. **The gateway scales out to three replicas** on HTTP load (10 concurrent requests per replica); the services stay at 0-1.
+   The gateway holds no database connection, so B1ms's 35 connections are untouched, and its Data Protection key ring is in
+   Blob Storage, so every replica reads every cookie and antiforgery token. The sign-in and API rate limits are in memory per
+   replica, so at three replicas a client can get up to three times the limit; the account lockout is in the Identity module's
+   database and holds across replicas. A load test far above the demo's traffic stays inside the monthly free grant
+   (0.25 vCPU per replica: ten minutes at three replicas is 450 vCPU-seconds of the 180,000 free).
 
