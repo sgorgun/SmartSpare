@@ -203,7 +203,19 @@ variable() {
     printf '%s' "$value"
   fi
 }
-is_email() { [[ "$1" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; }
+# One @, no whitespace or control character anywhere, and a domain of dot-separated non-empty labels.
+is_email() { [[ "$1" =~ ^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:].]+(\.[^@[:space:][:cntrl:].]+)+$ ]]; }
+# A typed value with a control character (an arrow key's escape sequence, a stray tab) is refused, never stored.
+has_control() { [[ "$1" =~ [[:cntrl:]] ]]; }
+# prompt <text>: reads a visible line into REPLY, with line editing (arrow keys, history) when the input is a terminal.
+prompt() {
+  REPLY=""
+  if [ -t 0 ]; then read -r -e -p "$1" REPLY; else read -r -p "$1" REPLY; fi
+  if has_control "$REPLY"; then
+    say "the value contains control characters; type it again"
+    return 1
+  fi
+}
 set_variable() {
   if [ "$(variable "$1")" = "$2" ]; then
     say "variable $1 is correct"
@@ -222,10 +234,11 @@ budget="$(variable BUDGET_EMAIL)"
 is_email "$budget" || budget=""   # a missing or malformed value offers no default
 while :; do
   if [ -n "$budget" ]; then
-    read -r -p "   Budget alert e-mail [Enter keeps $budget]: " answer
-    answer="${answer:-$budget}"
+    prompt "   Budget alert e-mail [Enter keeps $budget]: " || continue
+    answer="${REPLY:-$budget}"
   else
-    read -r -p "   Budget alert e-mail: " answer
+    prompt "   Budget alert e-mail: " || continue
+    answer="$REPLY"
   fi
   if is_email "$answer"; then
     break
@@ -237,8 +250,8 @@ set_variable BUDGET_EMAIL "$answer"
 secret_exists() { gh api "repos/$REPO/actions/secrets/$1" --silent 2>/dev/null; }
 write_password=yes
 if secret_exists POSTGRES_ADMIN_PASSWORD; then
-  read -r -p "   POSTGRES_ADMIN_PASSWORD exists. Replace it? Only before phase 1 has run [y/N]: " answer
-  case "$answer" in y | Y | yes) ;; *) write_password=no ;; esac
+  until prompt "   POSTGRES_ADMIN_PASSWORD exists. Replace it? Only before phase 1 has run [y/N]: "; do :; done
+  case "$REPLY" in y | Y | yes) ;; *) write_password=no ;; esac
 fi
 if [ "$write_password" = yes ]; then
   while :; do
@@ -251,7 +264,10 @@ if [ "$write_password" = yes ]; then
     [[ "$password" =~ [a-z] ]] && classes=$((classes + 1))
     [[ "$password" =~ [0-9] ]] && classes=$((classes + 1))
     [[ "$password" =~ [^A-Za-z0-9] ]] && classes=$((classes + 1))
-    if [ "$password" != "$again" ]; then
+    # Hidden input has no line editing: an arrow key lands in the value as an escape sequence.
+    if has_control "$password"; then
+      say "the password contains control characters (arrow keys do not edit hidden input); type it again"
+    elif [ "$password" != "$again" ]; then
       say "the two entries differ, try again"
     elif [ "${#password}" -lt 8 ] || [ "${#password}" -gt 128 ] || [ "$classes" -lt 3 ]; then
       say "Azure refuses this password (length or character classes), try again"
