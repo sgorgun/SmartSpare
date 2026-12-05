@@ -1,5 +1,5 @@
 demand_class,series,policy_rmsse,benchmark,benchmark_rmsse,improvement,passed,model_passed,served_share
-ERRATIC,12,0.6342,croston,0.6187,-0.0251,False,False,0.5833
-INTERMITTENT,5289,0.7429,ses,0.7422,-0.0009,False,False,0.6234
-LUMPY,1706,0.6301,ses,0.6281,-0.0032,False,False,0.4707
-SMOOTH,33,0.6041,croston,0.5905,-0.0230,False,False,0.6667
+ERRATIC,12,0.6296,croston,0.6187,-0.0176,False,False,0.7500
+INTERMITTENT,5289,0.7314,ses,0.7422,0.0146,False,False,0.6198
+LUMPY,1706,0.6293,ses,0.6281,-0.0019,False,False,0.4701
+SMOOTH,33,0.5990,croston,0.5905,-0.0144,False,False,0.7273

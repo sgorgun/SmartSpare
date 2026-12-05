@@ -2,7 +2,7 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409) and 8g2q2 (15.27). **Next: 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412) and 8g2q3 (#411, F12 and trial 21). **Next: the Azure first deployment (15.29 item 4), then 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -32,10 +32,11 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
   Found and fixed inside the day's PRs: the MLflow 3 chunked body (#399); a new enum value used in the transaction that adds it,
   and a non-immutable index predicate (#404).
 - *Figures:* coverage 76.5 % (9,256 of 12,102); SQL assertions 387.
-- *Remaining (about 8.25 PR-days for 5–11 December, after 8g2q2; 15.27):*
+- *Remaining (about 10.0 PR-days, after 8g2q3 (#411); the Azure work of 15.29 item 4 comes out of the stage 8 window):*
 
   | Item | PR-days |
   |---|---:|
+  | Azure first deployment: the infrastructure PR (phased bootstrap, cron and demo-refresh jobs, secrets script, budget start), the deployment with the owner, README "Cloud (Azure)" | 1.75 |
   | 8g2c (#392) | 0.5 |
   | 8g2d (#393) | 0.5 |
   | 8h (#306) | 1 |
@@ -963,8 +964,10 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
 
 ### 15.21 The thesis framing and a frozen evaluation dataset (product owner, 4 December 2026)
 
-1. **Framing** (restated by the owner on 4 December 2026 after the F11 fix, 15.27): "SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 0.1–2.5 % of the best benchmark (slightly worse) in every class, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.7 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent, lumpy and smooth classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2)." Recorded in
-   ML_REPORT.md section 1.1. H1 and H2 run once in 8l1 as pre-registered. *History:* the framing first recorded here on
+1. **Framing** (restated by the owner on 4 December 2026 after the F11 fix, 15.27): "SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent and lumpy classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2)." Recorded in
+   ML_REPORT.md section 1.1; numbers of trial 21 since the F12 fix (15.29; the 15.27 numbers were "within 0.1–2.5 % ... (slightly
+   worse) in every class ... 58.7 % ... in the intermittent, lumpy and smooth classes"). H1 and H2 run once in 8l1 as
+   pre-registered. *History:* the framing first recorded here on
    4 December 2026, before the F11 fix: "a hybrid forecasting system: per-series automatic choice among statistical methods, the ML model and their combination; the model serves 59 % of series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets the 10 % gate in no class, and the system detects that."
 2. **Every reported figure reproduces exactly** (ADR 0034 amendment 5). The evaluation dataset **E1** (what the training
    reads, exported once as of 2026-12-04, at 2,000 SKUs) is committed as versioned gzip CSVs with a SHA-256 manifest and a
