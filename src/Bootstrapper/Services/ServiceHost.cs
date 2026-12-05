@@ -94,10 +94,23 @@ internal static partial class ServiceHost
         var tracers = app.Services.GetService<TracerProvider>();
         var loggers = app.Services.GetService<LoggerProvider>();
 
-        var exitCode = await JobRunner.RunAsync(app.Services, job, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
-        if (!await DrainOutboxAsync(app).ConfigureAwait(false))
+        // Job mode never starts the host, so the outbox dispatcher (a hosted service) is started here for the job's duration
+        // (#85): a job's events must leave while it runs, because some jobs wait for the answers (the forecast run's planning
+        // snapshot), and the service that would otherwise deliver them scales to zero and is not woken by an outbox row.
+        var outbox = app.Services.GetServices<IHostedService>().OfType<OutboxDispatcher>().SingleOrDefault();
+        if (outbox is not null)
         {
-            exitCode = 1;
+            await outbox.StartAsync(app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+        }
+
+        var exitCode = await JobRunner.RunAsync(app.Services, job, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+        if (outbox is not null)
+        {
+            await outbox.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            if (!await DrainOutboxAsync(app, outbox).ConfigureAwait(false))
+            {
+                exitCode = 1;
+            }
         }
 
         const int FlushTimeoutMilliseconds = 10_000;
@@ -108,18 +121,12 @@ internal static partial class ServiceHost
     }
 
     /// <summary>
-    /// Delivers the integration events the job wrote (#85): job mode never starts the host, so the outbox dispatcher does not
-    /// run, and the service that would deliver them scales to zero and is not woken by an outbox row. Even after a failed
-    /// job, events of transactions it committed go out. False when the outbox could not be read (the events stay in the
-    /// outbox for the service's dispatcher, and the execution shows as failed).
+    /// Delivers what the job wrote after the dispatcher's last pass, before the process exits; even after a failed job,
+    /// events of transactions it committed go out. False when the outbox could not be read (the events stay in the outbox
+    /// for the service's dispatcher, and the execution shows as failed).
     /// </summary>
-    private static async Task<bool> DrainOutboxAsync(WebApplication app)
+    private static async Task<bool> DrainOutboxAsync(WebApplication app, OutboxDispatcher outbox)
     {
-        if (app.Services.GetServices<IHostedService>().OfType<OutboxDispatcher>().SingleOrDefault() is not { } outbox)
-        {
-            return true;
-        }
-
         try
         {
             var claimed = await outbox.DrainAsync(OutboxDrainLimit, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
