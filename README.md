@@ -231,7 +231,11 @@ independently. A redeploy from zero takes about 1.5–2 hours, mostly the image 
 
 - **Scale to zero and out:** every app scales to zero when idle. The gateway scales out to three replicas on HTTP load (it
   holds no database connection, and its key ring is in Blob Storage, so any replica serves any session); the services stay
-  at one replica because PostgreSQL B1ms allows 35 connections. Load-test results: *added after the test runs.*
+  at one replica because PostgreSQL B1ms allows 35 connections. **Load test** (`load-test.yml`, 60 parallel streams of
+  `GET /` for 180 s): the gateway went from 1 to 3 replicas within about 12 seconds and served 19,671 requests (109 a second,
+  all 200; average 0.55 s, slowest 6.8 s), using about 362 vCPU-seconds of the 180,000 free each month. It stayed at 3 for
+  the 6 minutes observed after the load; the scale-in after the cool-down is shown by the next run, which observes for 15
+  minutes.
 - **Cold start**, measured on this deployment after about 40 minutes without traffic:
 
   | Step | Cold | Warm |
@@ -301,7 +305,7 @@ secret names, budget, Grafana dashboards, workflow runs, fault-tolerance and sca
 | Secrets management | Key Vault references, managed identities, OIDC sign-in; [Secrets](#secrets) | Key Vault shows secret names only; no secret in the repository (gitleaks in CI) |
 | Network security | external ingress for the gateway only, internal for the services, TLS everywhere; [Network](#network) | the services have no public URL; `/internal/...` through the gateway gets the sign-in redirect of any unknown page, never a service |
 | Least privilege | the pipeline: Contributor and a condition-limited RBAC Administrator on one resource group; each app its own identity and roles ([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)) | the bootstrap script's checklist; the group's role assignments |
-| Auto-scaling | scale to zero for all apps; the gateway 0–3 on HTTP concurrency; consumers on queue length (KEDA) | the app's replica count during the load test (results: *added after the test runs*) |
+| Auto-scaling | scale to zero for all apps; the gateway 0–3 on HTTP concurrency; consumers on queue length (KEDA) | `load-test.yml`: 1 → 3 replicas within about 12 s ([Scaling](#scaling-cold-start-and-availability)) |
 | Fault tolerance | probes and restarts, outbox retries, idempotent consumers, stateless gateway | the fault-tolerance test results (*added after the tests run*) |
 | Availability during review | measured cold start, always-on windows, warm-up workflow, smoke tests, uptime check | the cold-start table above; `always-on.yml` and `warm-up.yml` runs |
 | Monitoring and logging | OpenTelemetry to Grafana Cloud, dashboards, alerts; Azure Monitor metrics | Grafana dashboards; the apps' Metrics blade |
