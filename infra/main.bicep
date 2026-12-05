@@ -12,8 +12,8 @@ targetScope = 'resourceGroup'
 @allowed(['prod', 'dev'])
 param environmentName string = 'prod'
 
-@description('Azure region; ACR in the same region keeps image pulls short (cold start, STAGE_4_PLAN 8.7).')
-param location string = resourceGroup().location
+@description('Azure region (ADR 0022: North Europe); the owner creates the resource group there. ACR in the same region keeps image pulls short.')
+param location string = 'northeurope'
 
 @description('Image tag of every app and job: the commit SHA from the pipeline.')
 param imageTag string
