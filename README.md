@@ -5,6 +5,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 ## For reviewers
 
 - **Review target:** the release [`v0.7.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.7.0) (1 December 2026). `main` keeps moving with stage 8. Changes made after the release: [`v0.7.0...main`](https://github.com/sgorgun/SmartSpare/compare/v0.7.0...main). The earlier snapshot tag `review-2026-12-01` is superseded by the release.
+- **Live:** <https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io>; the cloud deployment, its resources, security, cost and the cloud criteria are in [Cloud (Azure)](#cloud-azure).
 - **Run it:** follow [Quick start (application)](#quick-start-application): start `dotnet run --project src/SmartSpare.AppHost`, then run **Load demo data** on the `postgres` resource. The demo users and their roles are in [Sign in as a demo user](#sign-in-as-a-demo-user).
 - **What to read first:**
   - [Diploma criteria](#diploma-criteria);
@@ -112,6 +113,204 @@ chosen on the validation origins and reported on held-out test origins, with RMS
 | Experiment tracking in MLflow (local container; [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)) | done (8f3) |
 | Forecast runs, recommendations with their explanation, prediction for a new series | stage 8 (8g2–8i) |
 | Model comparison screen, real-data backtest (Car Parts), the full report | stage 8 (8j, 8l1, 8l2) |
+
+## Cloud (Azure)
+
+**Public URL:** <https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io> (sign in with a
+[demo user](#sign-in-as-a-demo-user); API reference at `/scalar`). The apps scale to zero, so the first request after an idle
+period waits for a cold start (measured below); on the review and defence days the gateway and Identity stay running.
+
+Decisions: [ADR 0009](docs/adr/0009-azure-hosting-and-delivery.md) and its amendments (hosting, cost, least privilege, the
+database's network, always-on windows), [ADR 0015](docs/adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)
+(topology), [ADR 0017](docs/adr/0017-rabbitmq-integration-event-transport.md) (broker),
+[ADR 0018](docs/adr/0018-observability-with-the-grafana-stack.md) (observability),
+[ADR 0020](docs/adr/0020-database-migrations-through-the-migration-runner-job.md) (migrations),
+[ADR 0022](docs/adr/0022-azure-region-north-europe.md) (region). Templates and the full command reference:
+[infra/README.md](infra/README.md).
+
+### Architecture
+
+```
+            Internet (HTTPS 443)
+                   │
+        ┌──────────▼───────────┐   Container Apps environment cae-smartspare-prod (Consumption, North Europe)
+        │ gateway (YARP + BFF) │   external ingress · cookie sign-in · antiforgery · rate limits · 0–3 replicas
+        └──────────┬───────────┘
+                   │ internal ingress, 2-minute ES256 internal token
+   ┌────────┬──────┴───┬───────────┬─────────────┬───────────┐
+identity inventory   fleet   procurement  forecasting  reporting      six services, 0–1 replicas each
+   │         │         │          │            │           │
+   └─────────┴────┬────┴──────────┴────────────┴───────────┘
+                  │ TLS (VerifyFull), one login per service           ┌─────────────────────────────┐
+     ┌────────────▼─────────────┐                                     │ Container Apps jobs (cron): │
+     │ PostgreSQL 17 Flexible   │◄────────────────────────────────────┤ expiry, demand publish,     │
+     │ Server B1ms, schema per  │                                     │ retention, purge, training, │
+     │ module                   │                                     │ forecast run, migrations,   │
+     └──────────────────────────┘                                     │ demo refresh                │
+   integration events: Outbox → RabbitMQ (CloudAMQP) → Inbox          └─────────────────────────────┘
+   telemetry: OpenTelemetry (OTLP) → Grafana Cloud · secrets: Key Vault references · images: ACR
+```
+
+Every module runs as its own service; the gateway is the only public endpoint. The services talk to each other through
+integration events (transactional outbox, RabbitMQ, idempotent inbox) and, for reads during a request, through internal
+HTTP with the caller's internal token. Consumers also wake on their RabbitMQ queues (KEDA). Scheduled work runs as
+Container Apps jobs from the owning service's image (`--job <name>`), because an app at zero runs no timers.
+
+### Deployed resources
+
+All in the resource group `rg-smartspare-prod` (North Europe), created by [Bicep](infra/main.bicep) except the group itself.
+
+| Resource | Name | Size and settings |
+|---|---|---|
+| Container Apps environment | `cae-smartspare-prod` | Consumption workload profile; no Log Analytics workspace (telemetry goes to Grafana Cloud) |
+| Container App: gateway | `gateway` | 0.25 vCPU, 0.5 GiB; external ingress; 0–3 replicas (HTTP rule: 10 concurrent requests per replica); 1 minimum on the always-on days |
+| Container Apps: services | `identity`, `inventory`, `fleet`, `procurement`, `forecasting`, `reporting` | 0.25 vCPU, 0.5 GiB; internal ingress; 0–1 replicas (HTTP rule; consumers also a RabbitMQ queue-length rule); Identity 1 minimum on the always-on days |
+| Container Apps jobs | 11 cron jobs, `migrations`, `demo-refresh` | listed in [infra/README.md](infra/README.md#scheduled-jobs-utc); 0.25 vCPU / 0.5 GiB, training 2 vCPU / 4 GiB |
+| PostgreSQL Flexible Server | `psql-smartspare-prod` | PostgreSQL 17, Burstable B1ms (1 vCore, 2 GiB), 32 GiB storage, 7-day backups, TLS required |
+| Container Registry | `acrsmartspareprod` | Basic; admin user off; the apps pull with their identities |
+| Key Vault | `kv-smartspare-prod` | Standard, RBAC authorization, purge protection, 7-day soft delete; every secret and the gateway's Data Protection key |
+| Storage account | `stsmartspareprod` | Standard LRS; the gateway's Data Protection key ring (no shared keys, no anonymous access) |
+| Managed identities | `id-smartspare-prod-<app>` | one per app (the gateway, six services, the migrations image), shared by that image's jobs; each holds only the roles it needs |
+| Budget | `budget-smartspare-prod` | €40 a month; e-mail alerts at 50, 80 and 100 % and at a 100 % forecast |
+
+**Managed services outside Azure** (free plans): RabbitMQ on **CloudAMQP** "Little Lemur" (events between services) and
+**Grafana Cloud** Free (logs, metrics, traces, dashboards, alerts). Both are reached over TLS with credentials kept in Key
+Vault.
+
+### Secrets
+
+No secret is in the repository, an image or a workflow file. Every secret is a Key Vault secret, written once by the owner
+with [`tools/azure-secrets.sh`](tools/azure-secrets.sh): generated values (database passwords, the internal-token key) never
+leave the script, typed values are read without echo, nothing is printed or passed on a command line. Each app reads only
+its own secrets as Key Vault references through its managed identity (Key Vault Secrets User). The pipeline signs in to
+Azure with OIDC (a federated credential for the GitHub environment `production`): no client secret exists. The only GitHub
+secret is the PostgreSQL admin password, used by the deployment that creates the server. The list of secrets and who reads
+each: [infra/README.md, Secrets](infra/README.md#secrets).
+
+### Network
+
+| What | Reachable from | Port | Protection |
+|---|---|---|---|
+| Gateway | the internet (external ingress) | 443; 80 redirects to HTTPS | TLS at the ingress, HttpOnly SameSite=Strict cookie, antiforgery, rate limits, CSP; forwarded headers trusted from the ingress only |
+| Six services | inside the environment only (internal ingress) | 443 | the gateway's 2-minute ES256 internal token on every request; `/internal/*` never routed by the gateway |
+| Jobs | nothing (outbound only) | — | — |
+| PostgreSQL | public endpoint with the firewall rule "Allow Azure services" (0.0.0.0) | 5432 | TLS required by the server and verified by the clients (`SSL Mode=VerifyFull`); one login per service with its own generated password; the admin login used only by the migrations job's bootstrap |
+| Key Vault, Storage, Registry | public endpoints | 443 | Entra ID and RBAC only (no access keys, no admin user, no anonymous access) |
+
+**The PostgreSQL firewall rule and its trade-off.** A Container Apps environment without its own virtual network has no
+fixed outbound IP address, so the server cannot allow-list our apps by address. The rule "Allow Azure services" admits
+connections from Azure's address space, which includes other customers' services; what protects the data is TLS, a strong
+password per login and the absence of any app using the admin login. The upgrade path is private access: the environment in
+a virtual network and the server in a delegated subnet without a public endpoint, about €24 a month more; a NAT gateway with
+a fixed outbound IP would cost about €58 more. Both were rejected against the €35 monthly target
+([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)).
+
+### Deployment from zero
+
+Two scripts for the owner's one-time steps and GitHub Actions workflows for everything else, the same for every
+deployment. Commands and details: [infra/README.md, First deployment](infra/README.md#first-deployment-from-zero).
+
+1. **Bootstrap** (owner, once): `tools/azure-bootstrap.sh "<subscription name>"` registers the resource providers, creates
+   the resource group, the app registration with its federated credential, the pipeline's two roles on that group only
+   (Contributor; Role Based Access Control Administrator limited by a condition to the four roles the templates assign), the
+   GitHub environment and variables, and the admin password secret. It ends with a checklist and is safe to run again.
+2. **Phase 1, the platform:** `infra.yml` with `phase=platform` (registry, Key Vault, storage, PostgreSQL, environment,
+   identities, budget).
+3. **Secrets** (owner): `tools/azure-secrets.sh rg-smartspare-prod` writes every secret into Key Vault.
+4. **Images:** `images.yml` builds and pushes all eight images (gateway, six services, migrations) at one commit.
+5. **Phase 2, the apps and jobs:** `infra.yml` with `phase=apps` at the same commit; its output is the public URL.
+6. **Database:** `deploy-migrations.yml` creates the logins and migrates every module (MigrationRunner job, ADR 0020).
+7. **Services:** each `deploy-<service>.yml`: quality gates, image, the module's migrations, new revision, then a smoke test
+   that waits for the revision and requires the service's own readiness through the gateway.
+8. **Data:** `run-job.yml` with `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`.
+
+A deploy workflow runs for each changed service on every push to `main` once `DEPLOY_ON_PUSH` is set; each service deploys
+independently. A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the first migration and the training.
+
+### Scaling, cold start and availability
+
+- **Scale to zero and out:** every app scales to zero when idle. The gateway scales out to three replicas on HTTP load (it
+  holds no database connection, and its key ring is in Blob Storage, so any replica serves any session); the services stay
+  at one replica because PostgreSQL B1ms allows 35 connections. Load-test results: *added after the test runs.*
+- **Cold start**, measured on this deployment after about 40 minutes without traffic:
+
+  | Step | Cold | Warm |
+  |---|---|---|
+  | First page (the gateway starting from zero) | 26.4 s | 0.2 s |
+  | Sign-in (Identity starting from zero) | 29.2 s | 2.1 s |
+  | `/warmup` (all seven apps from zero) | 47 s | 0.2 s |
+
+- **Always-on windows:** on the review and defence days the gateway and Identity keep one replica running, so neither the
+  first page nor the sign-in waits; the days are in [`infra/always-on-windows.txt`](infra/always-on-windows.txt), applied daily
+  by `always-on.yml` and switchable by hand with one workflow run (`mode=on|off|auto`). On other days `warm-up.yml` wakes every
+  app before a demo (and weekly).
+- **Health:** every app has startup, liveness and readiness probes on `/health/live` and `/health/ready` (database, broker,
+  outbox state); Container Apps restarts a replica whose liveness probe fails.
+- **Fault tolerance:** events are written to the outbox in the same transaction as the data and delivered with retries and
+  back-off, so a broker outage delays events but loses none; consumers are idempotent (inbox). Results of the scripted
+  fault-tolerance test (revision restarts, a killed replica, a broker outage, a redeploy with sign-in and data intact): *added
+  after the tests run.*
+- **External uptime check:** *added after it is set up* (Grafana Cloud Synthetic Monitoring, alert to the owner).
+
+### Monitoring and logging
+
+- **Logs, metrics and traces** go from every app and job to **Grafana Cloud** over OpenTelemetry (OTLP): Loki, Prometheus-
+  compatible metrics and Tempo, with provisioned dashboards (ASP.NET Core, per-service rate, errors and duration, messaging,
+  business KPIs, free-tier usage) and alert rules delivered by e-mail and Telegram, provisioned by Terraform
+  ([infra/grafana](infra/grafana)). A ProblemDetails response carries its trace id, shown in the UI as "Reference"
+  ([TRACING.md](docs/operations/TRACING.md)).
+- **Container Apps' own log destination is off:** sending console and system logs to a Log Analytics workspace is billed per
+  GB ingested, while the same logs already reach Grafana Cloud's free tier; the environment therefore has no workspace.
+- **Azure Monitor metrics** need no workspace and are available in the portal for every app (replicas, requests, CPU,
+  memory, restarts) and for PostgreSQL (CPU, memory, connections, storage).
+
+### Cost control and teardown
+
+| Item | Monthly |
+|---|---|
+| PostgreSQL B1ms, 32 GiB storage, backups | about €17–18 |
+| Container Registry Basic | about €4.6 |
+| Container Apps (apps and jobs) | €0 within the monthly free grant; about €0.36 a day for the two always-on replicas on window days |
+| Key Vault, Storage | under €0.50 |
+| CloudAMQP, Grafana Cloud | €0 (free plans) |
+| **Total** | **about €22–23** in a month without a window, about €28 in December |
+
+The budget (€40) alerts the owner by e-mail at 50, 80 and 100 % of actual cost and at a 100 % forecast. The pipeline's
+identity cannot create anything outside `rg-smartspare-prod`. **Teardown** after the review removes every paid resource:
+`az group delete --name rg-smartspare-prod --yes` (Key Vault keeps the vault soft-deleted for 7 days, so its name is reserved
+until then). Before the pre-defence the environment is deployed again from zero with the same scripts and workflows, as
+proof that the deployment is reproducible.
+
+### Evidence
+
+Screenshots under [`docs/cloud/images`](docs/cloud/images), with secrets, keys, connection strings and subscription and
+tenant IDs redacted: *added after they are taken* (resource group, environment and apps, PostgreSQL networking, Key Vault
+secret names, budget, Grafana dashboards, workflow runs, fault-tolerance and scaling results).
+
+### Cloud criteria
+
+| Criterion | Where it is implemented | How to check |
+|---|---|---|
+| Application deployed to a public cloud and reachable | Azure Container Apps, North Europe; [infra/](infra) | open the public URL above and sign in |
+| Infrastructure as code | Bicep: [main.bicep](infra/main.bicep), [platform](infra/modules/platform.bicep), [apps](infra/modules/apps.bicep), [budget](infra/modules/budget.bicep); built, linted and what-if on every infrastructure PR | `infra.yml` runs; `az bicep build --file infra/main.bicep` |
+| CI/CD pipeline | [ci.yml](.github/workflows/ci.yml) (gates), `images.yml`, `infra.yml`, `deploy-<service>.yml` (generated per service), `deploy-migrations.yml`, `run-job.yml` | Actions tab: the deploy runs with their smoke tests |
+| Containers and a registry | one image per service (SDK container publishing, chiseled Ubuntu, non-root), Azure Container Registry | `images.yml` run; the registry's repositories |
+| Microservices, independently deployable | gateway + six services, one Container App each; one deploy workflow per service ([ADR 0015](docs/adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)) | run one `deploy-<service>.yml`: only that app gets a new revision |
+| Managed database | PostgreSQL 17 Flexible Server, schema per module, login per service, migrations as a job ([ADR 0020](docs/adr/0020-database-migrations-through-the-migration-runner-job.md)) | `deploy-migrations.yml` run; the server in the resource group |
+| Managed messaging | RabbitMQ on CloudAMQP, outbox and inbox ([ADR 0017](docs/adr/0017-rabbitmq-integration-event-transport.md)) | a forecast run: its planning snapshot travels as events between Forecasting, Inventory and Fleet |
+| Secrets management | Key Vault references, managed identities, OIDC sign-in; [Secrets](#secrets) | Key Vault shows secret names only; no secret in the repository (gitleaks in CI) |
+| Network security | external ingress for the gateway only, internal for the services, TLS everywhere; [Network](#network) | the services have no public URL; `/internal/...` through the gateway gets the sign-in redirect of any unknown page, never a service |
+| Least privilege | the pipeline: Contributor and a condition-limited RBAC Administrator on one resource group; each app its own identity and roles ([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)) | the bootstrap script's checklist; the group's role assignments |
+| Auto-scaling | scale to zero for all apps; the gateway 0–3 on HTTP concurrency; consumers on queue length (KEDA) | the app's replica count during the load test (results: *added after the test runs*) |
+| Fault tolerance | probes and restarts, outbox retries, idempotent consumers, stateless gateway | the fault-tolerance test results (*added after the tests run*) |
+| Availability during review | measured cold start, always-on windows, warm-up workflow, smoke tests, uptime check | the cold-start table above; `always-on.yml` and `warm-up.yml` runs |
+| Monitoring and logging | OpenTelemetry to Grafana Cloud, dashboards, alerts; Azure Monitor metrics | Grafana dashboards; the apps' Metrics blade |
+| Scheduled jobs in the cloud | 11 Container Apps cron jobs and the manual jobs | each job's execution history; `run-job.yml` |
+| Cost control | budget with alerts, scale to zero, free tiers, cost table above | the budget in Cost Management |
+| Teardown and reproducible redeploy | one resource group; the two scripts and the workflows deploy from zero | [Deployment from zero](#deployment-from-zero); the redeploy before the pre-defence |
+| Evidence | screenshots in `docs/cloud/images` | *added after they are taken* |
+| Penalty: application fails after a restart or a deployment | sessions survive (key ring in Blob Storage, data in PostgreSQL); smoke test after every deploy | the fault-tolerance test's redeploy step (*added after the tests run*) |
+| Penalty: application unavailable during review | always-on windows, warm-up, uptime check with an alert | the public URL on a review day |
 
 ## Quick start (application)
 
