@@ -67,6 +67,34 @@ public sealed partial class OutboxDispatcher(
         return total;
     }
 
+    /// <summary>
+    /// Dispatches until no message is due or <paramref name="limit"/> has passed; returns the number of messages claimed.
+    /// A job run in a service image (<c>--job</c>) never starts the host, so this background service never runs there, and
+    /// the job's events (a publish job's) would wait until the service itself wakes: the job drains its outbox before it
+    /// exits. A message that fails backs off and is not due again within the drain, so the loop ends; the service's own
+    /// dispatcher retries it later.
+    /// </summary>
+    public async Task<int> DrainAsync(TimeSpan limit, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(limit);
+        var total = 0;
+        try
+        {
+            int claimed;
+            while ((claimed = await DispatchOnceAsync(timeout.Token).ConfigureAwait(false)) > 0)
+            {
+                total += claimed;
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            LogDrainStopped(total, limit);
+        }
+
+        return total;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var nextStatus = DateTimeOffset.MinValue;
@@ -103,6 +131,9 @@ public sealed partial class OutboxDispatcher(
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Outbox {Schema}: dispatched {Count} message(s).")]
     private partial void LogDispatched(int count, string schema);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Outbox drain stopped after {Limit} with {Count} message(s) claimed; the service's dispatcher delivers the rest.")]
+    private partial void LogDrainStopped(int count, TimeSpan limit);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Outbox dispatch failed; retrying after the polling interval.")]
     private partial void LogFailed(Exception exception);

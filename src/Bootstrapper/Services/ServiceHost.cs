@@ -2,12 +2,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Jobs;
+using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Infrastructure.Modules;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Infrastructure.RabbitMq;
@@ -20,13 +22,16 @@ namespace SmartSpare.Services;
 /// into each service project. One module, the RabbitMQ transport, internal-token authentication only, no Blazor, no
 /// migrations at start-up. <c>--job &lt;name&gt;</c> runs one job and exits instead of serving HTTP.
 /// </summary>
-internal static class ServiceHost
+internal static partial class ServiceHost
 {
     /// <summary>
     /// Connections per replica (STAGE_4_PLAN 8.5): six services share one Burstable server, so each pools at most four
     /// unless the connection string sets its own limit.
     /// </summary>
     public const int MaxPoolSize = 4;
+
+    /// <summary>Longest a job waits for its outbox to drain after the job itself (#85).</summary>
+    private static readonly TimeSpan OutboxDrainLimit = TimeSpan.FromMinutes(2);
 
     /// <param name="args">Command line; <c>--job &lt;name&gt;</c> selects job mode.</param>
     /// <param name="module">The service's module.</param>
@@ -90,6 +95,10 @@ internal static class ServiceHost
         var loggers = app.Services.GetService<LoggerProvider>();
 
         var exitCode = await JobRunner.RunAsync(app.Services, job, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+        if (!await DrainOutboxAsync(app).ConfigureAwait(false))
+        {
+            exitCode = 1;
+        }
 
         const int FlushTimeoutMilliseconds = 10_000;
         meters?.ForceFlush(FlushTimeoutMilliseconds);
@@ -97,6 +106,40 @@ internal static class ServiceHost
         loggers?.ForceFlush(FlushTimeoutMilliseconds);
         return exitCode;
     }
+
+    /// <summary>
+    /// Delivers the integration events the job wrote (#85): job mode never starts the host, so the outbox dispatcher does not
+    /// run, and the service that would deliver them scales to zero and is not woken by an outbox row. Even after a failed
+    /// job, events of transactions it committed go out. False when the outbox could not be read (the events stay in the
+    /// outbox for the service's dispatcher, and the execution shows as failed).
+    /// </summary>
+    private static async Task<bool> DrainOutboxAsync(WebApplication app)
+    {
+        if (app.Services.GetServices<IHostedService>().OfType<OutboxDispatcher>().SingleOrDefault() is not { } outbox)
+        {
+            return true;
+        }
+
+        try
+        {
+            var claimed = await outbox.DrainAsync(OutboxDrainLimit, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+            LogOutboxDrained(app.Logger, claimed);
+            return true;
+        }
+#pragma warning disable CA1031 // Reported through the exit code; the events stay in the outbox.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            LogOutboxDrainFailed(app.Logger, ex);
+            return false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job outbox drained: {Count} message(s) claimed.")]
+    private static partial void LogOutboxDrained(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The job's outbox could not be drained; the service's dispatcher delivers it when the service runs.")]
+    private static partial void LogOutboxDrainFailed(ILogger logger, Exception exception);
 
     private static void LimitConnectionPool(ConfigurationManager configuration)
     {
