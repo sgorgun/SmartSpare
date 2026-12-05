@@ -1,24 +1,28 @@
-// SmartSpare in Azure (ADR 0009 amended, ADR 0015–0020, STAGE_4_PLAN 8.5–8.8): one resource group with the Container
-// Apps environment, the gateway and six services, the migration job, PostgreSQL 17, ACR, Key Vault and the gateway's
-// key-ring storage. Validated with what-if in stage 4; first applied in stage 10 (#85). CloudAMQP and Grafana Cloud
-// are created by hand; their secrets go to Key Vault.
-targetScope = 'subscription'
+// SmartSpare in Azure (ADR 0009 amended, ADR 0015–0020, STAGE_4_PLAN 8.5–8.8, STAGE_8_PLAN 15.29–15.30): inside the resource
+// group rg-smartspare-prod, which the owner creates; the pipeline's identity holds Contributor on that group only (least
+// privilege, ADR 0009 amendment 2). The Container Apps environment, the gateway and six services, the jobs, PostgreSQL 17,
+// ACR, Key Vault and the gateway's key-ring storage. CloudAMQP and Grafana Cloud are created by hand; every secret goes to
+// Key Vault (tools/azure-secrets.sh, run by the owner).
+//
+// Two phases (deployApps): `false` creates the platform and the budget, so the registry and Key Vault exist before any
+// image or secret; `true` adds the apps and jobs once the images are pushed and the secrets are set.
+targetScope = 'resourceGroup'
 
 @description('Short environment name, part of every resource name.')
 @allowed(['prod', 'dev'])
 param environmentName string = 'prod'
 
 @description('Azure region; ACR in the same region keeps image pulls short (cold start, STAGE_4_PLAN 8.7).')
-param location string = 'northeurope'
+param location string = resourceGroup().location
 
 @description('Image tag of every app and job: the commit SHA from the pipeline.')
 param imageTag string
 
-@description('Server admin of PostgreSQL; used once by the migration job to bootstrap logins (ADR 0020).')
+@description('Server admin of PostgreSQL; used only by the migrations job to bootstrap the logins (ADR 0020), never by an app.')
 param postgresAdminLogin string = 'smartspareadmin'
 
 @secure()
-@description('Server admin password, passed from a GitHub secret; Entra logins replace it in stage 10 (#16).')
+@description('Server admin password, passed from a GitHub secret; the same value is in Key Vault for the bootstrap (db-admin).')
 param postgresAdminPassword string
 
 @description('Addresses that get the budget alerts (NFR07: at most EUR 35 a month).')
@@ -27,25 +31,18 @@ param budgetContactEmails array
 @description('Monthly budget in the subscription currency.')
 param monthlyBudget int = 35
 
-@description('First day of the budget period (yyyy-MM-01).')
-param budgetStartDate string = '2027-01-01'
+@description('First day of the budget period (yyyy-MM-01); the month of the first deployment, so the alerts cover it.')
+param budgetStartDate string = '2026-12-01'
 
-@description('Deploy the broker metrics cron job (STAGE_4_PLAN 6.2); its schedule starts with stage 10 (#85).')
+@description('Deploy the apps and jobs (phase 2); false deploys the platform and the budget only (phase 1).')
+param deployApps bool = true
+
+@description('Deploy the broker metrics cron job (STAGE_4_PLAN 6.2).')
 param deployBrokerMetricsJob bool = false
 
 var name = 'smartspare-${environmentName}'
 
-resource group 'Microsoft.Resources/resourceGroups@2024-03-01' = {
-  name: 'rg-${name}'
-  location: location
-  tags: {
-    application: 'smartspare'
-    environment: environmentName
-  }
-}
-
 module platform 'modules/platform.bicep' = {
-  scope: group
   params: {
     name: name
     location: location
@@ -54,8 +51,7 @@ module platform 'modules/platform.bicep' = {
   }
 }
 
-module apps 'modules/apps.bicep' = {
-  scope: group
+module apps 'modules/apps.bicep' = if (deployApps) {
   params: {
     location: location
     imageTag: imageTag
@@ -70,7 +66,6 @@ module apps 'modules/apps.bicep' = {
 }
 
 module budget 'modules/budget.bicep' = {
-  scope: group
   params: {
     name: name
     amount: monthlyBudget
@@ -79,6 +74,8 @@ module budget 'modules/budget.bicep' = {
   }
 }
 
-output resourceGroup string = group.name
 output registryServer string = platform.outputs.registryServer
-output gatewayUrl string = apps.outputs.gatewayUrl
+output registryName string = platform.outputs.registryName
+output keyVaultName string = platform.outputs.keyVaultName
+output postgresHost string = platform.outputs.postgresHost
+output gatewayUrl string = deployApps ? apps!.outputs.gatewayUrl : ''

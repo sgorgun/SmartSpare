@@ -2,7 +2,10 @@ name: Infrastructure
 
 # STAGE_4_PLAN 8.8: the Bicep templates in infra/. Every pull request that changes them builds and lints them. Once
 # Azure sign-in is configured (repository variable AZURE_CLIENT_ID, federated credential), it also runs what-if against
-# the subscription, which creates nothing. Only a manual run with mode "deploy" applies them (stage 10, #85).
+# the resource group, which creates nothing. Only a manual run with mode "deploy" applies them. The templates deploy into
+# the resource group the owner created (RESOURCE_GROUP); the pipeline's identity holds Contributor on that group only
+# (ADR 0009 amendment 2). Phase "platform" creates the platform and the budget; phase "apps" adds the apps and jobs once
+# the images are pushed (images.yml) and the secrets are set (tools/azure-secrets.sh).
 on:
   pull_request:
     branches: [main]
@@ -18,6 +21,11 @@ on:
         type: choice
         options: [what-if, deploy]
         default: what-if
+      phase:
+        description: platform (registry, Key Vault, database, environment, budget) or apps (also the apps and jobs)
+        type: choice
+        options: [platform, apps]
+        default: apps
 
 permissions:
   contents: read
@@ -51,6 +59,7 @@ jobs:
       IMAGE_TAG: ${{ github.sha }}
       POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
       BUDGET_EMAIL: ${{ vars.BUDGET_EMAIL }}
+      DEPLOY_APPS: ${{ inputs.phase == 'platform' && 'false' || 'true' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -63,11 +72,12 @@ jobs:
       - name: What-if
         if: inputs.mode != 'deploy'
         run: >-
-          az deployment sub what-if --name "smartspare-${{ github.run_id }}" --location northeurope
+          az deployment group what-if --name "smartspare-${{ github.run_id }}" --resource-group "${{ vars.RESOURCE_GROUP }}"
           --template-file infra/main.bicep --parameters infra/main.prod.bicepparam
 
       - name: Deploy
         if: inputs.mode == 'deploy'
         run: >-
-          az deployment sub create --name "smartspare-${{ github.run_id }}" --location northeurope
+          az deployment group create --name "smartspare-${{ github.run_id }}" --resource-group "${{ vars.RESOURCE_GROUP }}"
           --template-file infra/main.bicep --parameters infra/main.prod.bicepparam
+          --query properties.outputs --output json
