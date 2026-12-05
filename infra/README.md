@@ -96,7 +96,7 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
    ```bash
    export MSYS_NO_PATHCONV=1   # az on Windows also ends its output with CR, hence tr
    VAULT=$(az keyvault show --name kv-smartspare-prod --query id --output tsv | tr -d '\r')
-   az role assignment create --assignee "$(az ad signed-in-user show --query id --output tsv | tr -d '\r')" \
+   az role assignment create --assignee-object-id "$(az ad signed-in-user show --query id --output tsv | tr -d '\r')" \
      --assignee-principal-type User --role "Key Vault Secrets Officer" --scope "$VAULT"
    tools/azure-secrets.sh rg-smartspare-prod
    ```
