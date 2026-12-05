@@ -16,7 +16,11 @@ namespace SmartSpare.Modules.Forecasting;
 [Trait("Category", "HyperparameterSearch")]
 public sealed class FullSearchTests
 {
-    private static readonly TimeSpan Budget = TimeSpan.FromMinutes(50);
+    /// <summary>
+    /// The search's time budget: 80 minutes since trial 21 (64.8 minutes on one run against the former 50; owner, STAGE_8_PLAN
+    /// 15.31), below the job's 90.
+    /// </summary>
+    private static readonly TimeSpan Budget = TimeSpan.FromMinutes(80);
 
     [Fact]
     public async Task The_search_scores_every_trial_on_validation_within_the_time_budget()

@@ -1156,3 +1156,11 @@ feature giving the model extra signal to fit. Then 8g2c.
    over about 10 seconds, `minReplicas` = 1 for the gateway (and Identity if needed) is proposed with its cost. The non-secret
    GitHub variables may be set by the agent; the owner sets `BUDGET_EMAIL` and confirms the currency.
 
+### 15.31 The search's time budget (product owner, 5 December 2026)
+
+With trial 21 the search test took 64.8 minutes on one run against its budget of 50 (the previous run of the same code stayed
+under it; the trial table and the curve reproduced exactly). The budget becomes 80 minutes, below the job's 90. The next
+small PR (the parallel ablation) also checks the search's parallelism and reports the new search and backtest job times; the
+24 trials and the curve's seven points already run in parallel on the runner's cores, each training single-threaded and
+seeded. If memory or reproducibility fails, that PR is reverted.
+
