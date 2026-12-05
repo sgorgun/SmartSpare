@@ -106,8 +106,10 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
 5. **Phase 2, the apps and jobs:** `gh workflow run infra.yml -f mode=deploy -f phase=apps` (same commit as step 4). Set
    `GATEWAY_URL` from the deployment's output.
 6. **The database:** `gh workflow run deploy-migrations.yml` (the first run bootstraps the logins and migrates every module).
-7. **The services:** each `deploy-<service>.yml` (build, migrate the module, roll out, smoke test through `/warmup`).
-8. **Demo data and the first forecast:** `run-job.yml` with `demo-refresh`, then `forecasting-train`, then
+7. **The services:** each `deploy-<service>.yml` (build, migrate the module, roll out, move the service's jobs to the new
+   image, smoke test through `/warmup`).
+8. **Demo data and the first forecast:** `run-job.yml` with `demo-refresh`, then `inventory-demand-publish` (the dataset
+    does not fill Forecasting's demand copy; the job sends it as events), then `forecasting-train`, then
     `forecasting-forecast-run`.
 9. **Check:** the gateway URL answers, sign-in works, every module's page opens, a forecast run succeeds, and every cron job
     has a successful execution.

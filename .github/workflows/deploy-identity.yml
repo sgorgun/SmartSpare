@@ -32,6 +32,7 @@ on:
       - 'db/sql/identity/**'
       - 'tools/run-migration-job.sh'
       - 'tools/smoke-test.sh'
+      - 'tools/update-jobs.sh'
       - '.github/workflows/deploy-identity.yml'
   workflow_dispatch:
 
@@ -86,6 +87,10 @@ jobs:
         run: >-
           az containerapp update --name identity --resource-group "${{ vars.RESOURCE_GROUP }}"
           --image "${{ vars.ACR_LOGIN_SERVER }}/smartspare/identity:${{ github.sha }}"
+
+      # The app's cron and manual jobs run the same image (#423).
+      - name: Move the jobs to the new image
+        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" identity "${{ vars.ACR_LOGIN_SERVER }}/smartspare/identity:${{ github.sha }}"
 
       # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
       # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.

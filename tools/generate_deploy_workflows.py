@@ -155,6 +155,10 @@ def service_body(name: str, module: str | None) -> str:
           az containerapp update --name {name} --resource-group "${{{{ vars.RESOURCE_GROUP }}}}"
           --image "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ github.sha }}}}"
 
+      # The app's cron and manual jobs run the same image (#423).
+      - name: Move the jobs to the new image
+        run: tools/update-jobs.sh "${{{{ vars.RESOURCE_GROUP }}}}" {name} "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ github.sha }}}}"
+
       # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
       # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
       - name: Smoke test
@@ -172,6 +176,10 @@ MIGRATIONS_BODY = """
       # Every context in catalogue order (ADR 0020 §3): the first deployment, and changes to the runner or the Platform.
       - name: Migrate everything
         run: tools/run-migration-job.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ github.sha }}"
+
+      # The migrations and demo-refresh jobs keep this image for their next executions (#423; demo-refresh embeds the dataset).
+      - name: Move the jobs to the new image
+        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" migrations "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ github.sha }}"
 """
 
 
@@ -180,7 +188,7 @@ def main() -> int:
     outputs: dict[pathlib.Path, str] = {}
     for name, (project, module) in SERVICES.items():
         extra = [f"db/sql/{module}/**", "tools/run-migration-job.sh"] if module else []
-        extra += ["tools/smoke-test.sh", f".github/workflows/deploy-{name}.yml"]
+        extra += ["tools/smoke-test.sh", "tools/update-jobs.sh", f".github/workflows/deploy-{name}.yml"]
         outputs[WORKFLOWS / f"deploy-{name}.yml"] = render(name, f"Deploy {name}", paths_for(project, extra), service_body(name, module))
     outputs[WORKFLOWS / "deploy-migrations.yml"] = render(
         "migrations", "Deploy migrations",
@@ -188,7 +196,7 @@ def main() -> int:
          "db/sql/platform/**", "src/BuildingBlocks/SmartSpare.Infrastructure/Persistence/Platform/**",
          # The demo refresh (ADR 0032) runs from this image, which embeds the demo dataset and the seed snapshot.
          "db/testdata/T001__demo_dataset.sql", "db/demo/**"]
-        + SHARED + ["tools/run-migration-job.sh", ".github/workflows/deploy-migrations.yml"],
+        + SHARED + ["tools/run-migration-job.sh", "tools/update-jobs.sh", ".github/workflows/deploy-migrations.yml"],
         MIGRATIONS_BODY)
 
     stale = []
