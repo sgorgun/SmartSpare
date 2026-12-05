@@ -28,8 +28,11 @@ public sealed class FullBacktestTests
     /// <summary>The time budget for training and the backtest (the CI job itself stops at 45 minutes).</summary>
     private static readonly TimeSpan Budget = TimeSpan.FromMinutes(20);
 
-    /// <summary>The time budget for the ablation's five feature sets on the six validation origins.</summary>
-    private static readonly TimeSpan AblationBudget = TimeSpan.FromMinutes(15);
+    /// <summary>
+    /// The time budget for the ablation's five feature sets on the six validation origins: 25 minutes since trial 21 (500 trees,
+    /// 64 leaves; 16.0 minutes on one run against the former 15; owner, STAGE_8_PLAN 15.30). The job's 45 minutes still hold.
+    /// </summary>
+    private static readonly TimeSpan AblationBudget = TimeSpan.FromMinutes(25);
 
     /// <summary>NFR02 at 2,000 SKUs (STAGE_8_PLAN 7): the run's budget is 6 s; CI asserts 15 s for the runners' noise.</summary>
     private static readonly TimeSpan RunBudget = TimeSpan.FromSeconds(15);
