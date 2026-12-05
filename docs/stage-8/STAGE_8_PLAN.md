@@ -964,7 +964,7 @@ framing. The order is 8g1a1 → 8g1a2 → 8g1b, because 8g1b's snapshot needs 8g
 
 ### 15.21 The thesis framing and a frozen evaluation dataset (product owner, 4 December 2026)
 
-1. **Framing** (restated by the owner on 4 December 2026 after the F11 fix, 15.27): "SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. The combination's measured benefit is lower bias than TSB and SES in the intermittent and lumpy classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2)." Recorded in
+1. **Framing** (restated by the owner on 4 December 2026 after the F11 fix, 15.27): "SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. On validation, the TSB + model mean is the most accurate single method in all four classes (erratic indicative), and it has lower bias than TSB and SES in the intermittent and lumpy classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2)." Recorded in
    ML_REPORT.md section 1.1; numbers of trial 21 since the F12 fix (15.29; the 15.27 numbers were "within 0.1–2.5 % ... (slightly
    worse) in every class ... 58.7 % ... in the intermittent, lumpy and smooth classes"). H1 and H2 run once in 8l1 as
    pre-registered. *History:* the framing first recorded here on
@@ -1136,3 +1136,23 @@ feature giving the model extra signal to fit. Then 8g2c.
    README holds the public URL and the cloud documentation afterwards; the application stays reachable from 11 December). The
    plan goes to the owner before anything runs; the Azure work comes out of the stage 8 window, and what slips follows 15.14
    (stage 9 gives first; stage 10 and the never-cut ML items stay).
+
+### 15.30 After amendment 8 (product owner, 5 December 2026)
+
+1. **Framing confirmed** with its final wording for the last part (15.21 item 1, ML_REPORT 1.1): the TSB + model mean is the
+   most accurate single method on validation in all four classes (erratic indicative) and has lower bias than TSB and SES in
+   the intermittent and lumpy classes.
+2. **CI time with trial 21:** the search job's limit goes from 60 to 90 minutes (56 minutes measured); the backtest test's
+   ablation budget from 15 to 25 minutes (16.0 minutes on one run), the job's 45 minutes still holding (26 minutes measured).
+   The next small PR runs the five ablation feature sets in parallel (each training single-threaded and seeded, the recorded
+   results reproducing exactly, the 25 minutes kept as headroom); if memory or reproducibility fails, it is reverted.
+3. **Azure plan accepted with conditions:** the pipeline's identity gets Contributor on `rg-smartspare-prod` only (created by
+   the owner) and Role Based Access Control Administrator there, constrained to the roles the Bicep assigns and to service
+   principals; anything at subscription scope (resource providers) the owner does. PostgreSQL keeps public access with the
+   "Allow Azure services" rule (no fixed outbound IP exists on this environment type without a virtual network): TLS required,
+   per-service logins only, the admin login never used by the apps, passwords in Key Vault; the trade-off and the upgrade path
+   (private access in a virtual network, about €24 a month more) go into ADR 0009 and the README. The €35 budget stays; the
+   teardown after the review deletes `rg-smartspare-prod`. Cold start is measured after deployment (first page and sign-in);
+   over about 10 seconds, `minReplicas` = 1 for the gateway (and Identity if needed) is proposed with its cost. The non-secret
+   GitHub variables may be set by the agent; the owner sets `BUDGET_EMAIL` and confirms the currency.
+

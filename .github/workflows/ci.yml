@@ -257,7 +257,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.forecasting == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 56 minutes with trial 21 (ADR 0034 amendment 8); 90 leaves room for a slower runner (owner, STAGE_8_PLAN 15.30).
+    timeout-minutes: 90
 
     # The seeded random search of STAGE_8_PLAN 15.1 (PR 8f2b1): 24 trials scored on the validation origins only, and the
     # learning curve of the chosen set, on the same database as the backtest. Its own job, in parallel with the others; the
