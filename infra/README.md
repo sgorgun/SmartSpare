@@ -64,78 +64,50 @@ line); the apps read them as Key Vault references with their own identities.
 Steps marked **owner** run in the owner's terminal (`az`, `gh`) or the portal; the others are workflow runs. Placeholders in
 `<angle brackets>`; never paste a secret into a chat or an issue.
 
-In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first: Git Bash converts arguments that start with `/` (the resource
-IDs passed to `--scope`) into Windows paths.
+In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first for any `az` command typed by hand: Git Bash converts
+arguments that start with `/` (the resource IDs passed to `--scope`) into Windows paths. The two scripts handle it themselves.
 
-1. **Owner: subscription, providers, resource group.**
+1. **Owner: providers, resource group, the pipeline's identity and GitHub, in one run** (`tools/azure-bootstrap.sh`, Git
+   Bash, from the repository folder):
 
    ```bash
    az login
-   az account set --subscription <subscription-id>
-   for p in Microsoft.App Microsoft.ContainerRegistry Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage \
-            Microsoft.ManagedIdentity Microsoft.Consumption Microsoft.OperationalInsights; do
-     az provider register --namespace "$p" --wait
-   done
-   az group create --name rg-smartspare-prod --location northeurope --tags application=smartspare environment=prod
+   gh auth login        # as sgorgun, if not signed in yet
+   tools/azure-bootstrap.sh "<subscription name>"
    ```
 
-2. **Owner: the pipeline's identity (OIDC, no secret), least privilege on the resource group.**
+   It prints the az account, the subscription and the gh account by name and stops unless az is on the named subscription
+   and gh is signed in as sgorgun. Then it registers the resource providers and creates `rg-smartspare-prod` in North Europe
+   with its tags; creates the app registration `smartspare-github-deploy`, its service principal and the federated
+   credential for `repo:sgorgun/SmartSpare:environment:production`, and assigns Contributor and the constrained Role Based
+   Access Control Administrator (the four roles the templates assign, service principals only) on the group; and
+   creates the GitHub environment `production`, the variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
+   `RESOURCE_GROUP` and `BUDGET_EMAIL` (asked at a prompt) and the secret `POSTGRES_ADMIN_PASSWORD` (hidden input; keep it,
+   `tools/azure-secrets.sh` asks for it again). It ends with a checklist and fails if any item is missing. Safe to
+   run again: what exists and is right is kept, what is wrong is fixed; another role held by the identity, or the group in
+   another region, is reported for the owner to remove. It sets `MSYS_NO_PATHCONV=1` itself and prints no ID or secret.
 
-   ```bash
-   APP_ID=$(az ad app create --display-name smartspare-github-deploy --query appId --output tsv)
-   az ad sp create --id "$APP_ID"
-   cat > federated.json <<'JSON'
-   {"name": "github-production", "issuer": "https://token.actions.githubusercontent.com",
-    "subject": "repo:sgorgun/SmartSpare:environment:production", "audiences": ["api://AzureADTokenExchange"]}
-   JSON
-   az ad app federated-credential create --id "$APP_ID" --parameters federated.json
-   rm federated.json
-   SP=$(az ad sp show --id "$APP_ID" --query id --output tsv)
-   RG=$(az group show --name rg-smartspare-prod --query id --output tsv)
-   az role assignment create --assignee-object-id "$SP" --assignee-principal-type ServicePrincipal \
-     --role Contributor --scope "$RG"
-   # The four roles the templates assign (AcrPull, Key Vault Secrets User, Key Vault Crypto Service Encryption User,
-   # Storage Blob Data Contributor), to service principals only.
-   ROLES='7f951dda-4ed3-4680-a7ca-43fe172d538d, 4633458b-17de-408a-b874-0445c86b69e6, e147488a-f6f5-4113-8e2d-b22465e65bf6, ba92f5b4-2d11-453d-a403-e96b0029c9fe'
-   CONDITION="((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$ROLES} AND @Request[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'})) AND ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$ROLES} AND @Resource[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'}))"
-   az role assignment create --assignee-object-id "$SP" --assignee-principal-type ServicePrincipal \
-     --role "Role Based Access Control Administrator" --scope "$RG" \
-     --condition-version 2.0 --condition "$CONDITION"
-   ```
-
-3. **Owner: GitHub.** The environment `production`, the sign-in variables, the budget address and the admin password (typed at
-   the prompt; keep it, `tools/azure-secrets.sh` asks for it again).
-
-   ```bash
-   gh api --method PUT repos/sgorgun/SmartSpare/environments/production
-   gh variable set AZURE_CLIENT_ID --body "$APP_ID"
-   gh variable set AZURE_TENANT_ID --body "$(az account show --query tenantId --output tsv)"
-   gh variable set AZURE_SUBSCRIPTION_ID --body "<subscription-id>"
-   gh variable set RESOURCE_GROUP --body rg-smartspare-prod
-   gh variable set BUDGET_EMAIL --body "<budget e-mail address>"
-   gh secret set POSTGRES_ADMIN_PASSWORD   # 8-128 characters, letters, digits and symbols
-   ```
-
-4. **Phase 1, the platform:** `gh workflow run infra.yml -f mode=deploy -f phase=platform`. Then set `ACR_NAME`
+2. **Phase 1, the platform:** `gh workflow run infra.yml -f mode=deploy -f phase=platform`. Then set `ACR_NAME`
    (`acrsmartspareprod`) and `ACR_LOGIN_SERVER` (`acrsmartspareprod.azurecr.io`).
 
-5. **Owner: the secrets.**
+3. **Owner: the secrets.**
 
    ```bash
-   VAULT=$(az keyvault show --name kv-smartspare-prod --query id --output tsv)
-   az role assignment create --assignee "$(az ad signed-in-user show --query id --output tsv)" \
+   export MSYS_NO_PATHCONV=1   # az on Windows also ends its output with CR, hence tr
+   VAULT=$(az keyvault show --name kv-smartspare-prod --query id --output tsv | tr -d '\r')
+   az role assignment create --assignee "$(az ad signed-in-user show --query id --output tsv | tr -d '\r')" \
      --assignee-principal-type User --role "Key Vault Secrets Officer" --scope "$VAULT"
    tools/azure-secrets.sh rg-smartspare-prod
    ```
 
-6. **The images:** `gh workflow run images.yml` (every image at the commit).
-7. **Phase 2, the apps and jobs:** `gh workflow run infra.yml -f mode=deploy -f phase=apps` (same commit as step 6). Set
+4. **The images:** `gh workflow run images.yml` (every image at the commit).
+5. **Phase 2, the apps and jobs:** `gh workflow run infra.yml -f mode=deploy -f phase=apps` (same commit as step 4). Set
    `GATEWAY_URL` from the deployment's output.
-8. **The database:** `gh workflow run deploy-migrations.yml` (the first run bootstraps the logins and migrates every module).
-9. **The services:** each `deploy-<service>.yml` (build, migrate the module, roll out, smoke test through `/warmup`).
-10. **Demo data and the first forecast:** `run-job.yml` with `demo-refresh`, then `forecasting-train`, then
+6. **The database:** `gh workflow run deploy-migrations.yml` (the first run bootstraps the logins and migrates every module).
+7. **The services:** each `deploy-<service>.yml` (build, migrate the module, roll out, smoke test through `/warmup`).
+8. **Demo data and the first forecast:** `run-job.yml` with `demo-refresh`, then `forecasting-train`, then
     `forecasting-forecast-run`.
-11. **Check:** the gateway URL answers, sign-in works, every module's page opens, a forecast run succeeds, and every cron job
+9. **Check:** the gateway URL answers, sign-in works, every module's page opens, a forecast run succeeds, and every cron job
     has a successful execution.
 
 `DEPLOY_ON_PUSH=true` then deploys every push to `main`; `DB_SCHEDULE_ENABLED` stays off (the database must stay reachable).
