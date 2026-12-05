@@ -5,8 +5,8 @@
 #   tools/load-test.sh <resource-group> <gateway-url> [seconds] [concurrency]
 #
 # Sends `concurrency` parallel streams of anonymous GET / (the sign-in page; no rate limit, no database) for `seconds`
-# (default 180 s, 60 streams), while sampling the gateway's replica count every 10 s, and keeps sampling for 6 minutes after
-# the load so the scale-in shows too. The rule adds a replica per 10 concurrent requests, up to 3. Prints the samples, the
+# (default 180 s, 60 streams), while sampling the gateway's replica count every 10 s, and keeps sampling for 15 minutes after
+# the load so the scale-in after the cool-down (300 s) shows too. The rule adds a replica per 10 concurrent requests, up to 3. Prints the samples, the
 # load tool's summary, the highest replica count and the vCPU-seconds the replicas used (0.25 vCPU each), against the
 # monthly free grant of 180,000 vCPU-seconds. Exits 1 when the gateway did not scale out beyond one replica.
 # =============================================================================
@@ -21,7 +21,7 @@ URL="${2%/}/"
 SECONDS_LOAD="${3:-180}"
 CONCURRENCY="${4:-60}"
 INTERVAL=10
-COOLDOWN=360
+COOLDOWN=900
 command -v hey >/dev/null || { echo "missing: hey" >&2; exit 2; }
 
 samples="$(mktemp)"
