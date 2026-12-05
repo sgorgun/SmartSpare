@@ -1,0 +1,6 @@
+# The days on which the gateway and Identity keep one replica running (ADR 0009 amendment 3): no cold start on the first
+# page or at sign-in. One window per line, "<first day> <last day>" in UTC, both inclusive. Read by tools/always-on.sh, which
+# the daily always-on.yml run and every phase-2 deployment (infra.yml) use; outside the windows both scale to zero.
+2026-12-10 2026-12-23   # expert reviews, full review after the freeze, thesis
+2027-01-03 2027-01-03   # pre-defence
+2027-02-16 2027-02-16   # defence

@@ -28,8 +28,8 @@ param postgresAdminPassword string
 @description('Addresses that get the budget alerts (NFR07: at most EUR 35 a month).')
 param budgetContactEmails array
 
-@description('Monthly budget in the subscription currency.')
-param monthlyBudget int = 35
+@description('Monthly budget in the subscription currency (ADR 0009 amendment 3: EUR 40, so the always-on windows do not set off the 80 % alert).')
+param monthlyBudget int = 40
 
 @description('First day of the budget period (yyyy-MM-01); the month of the first deployment, so the alerts cover it.')
 param budgetStartDate string = '2026-12-01'
@@ -39,6 +39,9 @@ param deployApps bool = true
 
 @description('Deploy the broker metrics cron job (STAGE_4_PLAN 6.2).')
 param deployBrokerMetricsJob bool = false
+
+@description('Keep one replica of the gateway and Identity running (ADR 0009 amendment 3); the workflow sets it from infra/always-on-windows.txt.')
+param alwaysOn bool = false
 
 var name = 'smartspare-${environmentName}'
 
@@ -62,6 +65,7 @@ module apps 'modules/apps.bicep' = if (deployApps) {
     dataProtectionBlobUri: platform.outputs.dataProtectionBlobUri
     dataProtectionKeyId: platform.outputs.dataProtectionKeyId
     deployBrokerMetricsJob: deployBrokerMetricsJob
+    alwaysOn: alwaysOn
   }
 }
 

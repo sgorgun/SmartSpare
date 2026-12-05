@@ -1,5 +1,6 @@
-// NFR07: at most EUR 35 a month (ADR 0009 amendment). Alerts at 50 %, 80 % and 100 % of actual cost and at 100 % of
-// the forecast, by e-mail to the product owner.
+// NFR07: at most EUR 35 a month in normal use (ADR 0009 amendment); the budget is EUR 40 so the always-on windows
+// (amendment 3) do not set off the 80 % alert. Alerts at 50 %, 80 % and 100 % of actual cost and at 100 % of the
+// forecast, by e-mail to the product owner.
 
 param name string
 param amount int

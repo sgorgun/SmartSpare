@@ -69,6 +69,10 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # The always-on windows (ADR 0009 amendment 3): a deployment on such a day keeps the gateway and Identity running.
+      - name: Always-on schedule
+        run: echo "ALWAYS_ON=$(tools/always-on.sh)" >> "$GITHUB_ENV"
+
       - name: What-if
         if: inputs.mode != 'deploy'
         run: >-

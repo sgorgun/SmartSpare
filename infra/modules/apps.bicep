@@ -23,6 +23,8 @@ param identityList array
 param dataProtectionBlobUri string
 param dataProtectionKeyId string
 param deployBrokerMetricsJob bool
+@description('One replica of the gateway and Identity always runs: no cold start on the first page or at sign-in (ADR 0009 amendment 3).')
+param alwaysOn bool
 
 var identities = toObject(identityList, entry => entry.name)
 
@@ -139,7 +141,7 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = {
       // The gateway scales out on HTTP load (ADR 0009 amendment 2, item 6): it holds no database connection and its key ring
       // is shared in Blob Storage, so any replica serves any cookie. The services stay at 0-1 (B1ms's 35 connections).
       scale: {
-        minReplicas: 0
+        minReplicas: alwaysOn ? 1 : 0
         maxReplicas: 3
         rules: [
           {
@@ -195,7 +197,8 @@ resource service 'Microsoft.App/containerApps@2024-03-01' = [for name in service
         }
       ]
       scale: {
-        minReplicas: 0
+        // Identity answers the sign-in; it stays up with the gateway in the always-on windows.
+        minReplicas: alwaysOn && name == 'identity' ? 1 : 0
         maxReplicas: 1
         rules: concat([
           {

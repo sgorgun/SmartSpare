@@ -127,3 +127,35 @@ The product owner's conditions for the first deployment (STAGE_8_PLAN 15.29, 15.
    database and holds across replicas. A load test far above the demo's traffic stays inside the monthly free grant
    (0.25 vCPU per replica: ten minutes at three replicas is 450 vCPU-seconds of the 180,000 free).
 
+
+## Amendment 3 (2026-12-05): always on in the review and defence windows, budget EUR 40
+
+**Measured cold start** (first deployment, North Europe, every app at 0.25 vCPU / 0.5 GiB, after about 40 minutes without
+traffic, so every app was at zero):
+
+| Step | Cold | Warm |
+|---|---|---|
+| First page (`GET /`, the gateway starting from zero) | 26.4 s | 0.2 s |
+| Sign-in (`POST /bff/login`, gateway warm, Identity starting from zero) | 29.2 s | 2.1 s |
+| `GET /warmup` (gateway and all six services from zero, in parallel) | 47 s | 0.2 s |
+
+Both user-facing steps are well above the 10 s the product owner accepts for a first visit. One always-running gateway alone
+would fix only the first page: the sign-in would still wait for Identity.
+
+**Decision (product owner, 5 December 2026):**
+- On the review and defence days the **gateway and Identity keep one replica running** (`minReplicas: 1`); the other five
+  services still scale to zero and wake on their first request or queue message. The days are listed in
+  `infra/always-on-windows.txt`: 10–23 December 2026 (expert reviews, the review after the freeze, the thesis), 3 January 2027
+  (pre-defence) and 16 February 2027 (defence), in UTC.
+- Outside those days everything scales to zero, and `warm-up.yml` wakes the apps before a demo, as before.
+- **It is a parameter, not a code change:** the Bicep parameter `alwaysOn`, which `infra.yml` sets from the windows file
+  (`tools/always-on.sh`) on every phase-2 deployment, and the workflow `always-on.yml`, which applies the schedule daily at
+  00:05 UTC and can be run by hand with `on` or `off`. A manual switch holds until the next daily run.
+- **The budget is EUR 40** (it was 35), so the 80 % alert (EUR 32) does not fire on normal usage plus a window. NFR07's EUR 35
+  a month still holds for a month without a window.
+
+**Cost of the windows** (estimate from Microsoft's published Consumption rates of USD 0.000003 per idle vCPU-second and per idle
+GiB-second; the Retail Prices API lists only the free tier of these meters for North Europe): an idle 0.25 vCPU / 0.5 GiB
+replica costs about USD 0.19 a day, two of them about EUR 0.36 a day before the free grant (180,000 vCPU-s and 360,000 GiB-s a
+month). The December window (14 days) costs about EUR 4–5, each single day under EUR 0.50; a whole month always on would cost
+about EUR 11. December's total stays near EUR 28, under the 80 % alert.
