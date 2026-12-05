@@ -29,6 +29,9 @@ ADMIN_LOGIN=smartspareadmin
 for tool in az openssl base64; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 2; }
 done
+# az on Windows ends every output line with CR; strip it, or comparisons fail and built strings carry it. pipefail keeps
+# az's exit status.
+az() { command az "$@" | tr -d '\r'; }
 
 HOST="$(az postgres flexible-server show --resource-group "$GROUP" --name "$SERVER" --query fullyQualifiedDomainName --output tsv)"
 echo "== vault $VAULT, PostgreSQL $HOST"
@@ -36,6 +39,9 @@ echo "== vault $VAULT, PostgreSQL $HOST"
 WORK="$(mktemp -d)"
 chmod 700 "$WORK"
 trap 'rm -rf "$WORK"' EXIT
+
+# az is a Windows program there: give it a Windows path, also when MSYS_NO_PATHCONV=1 (infra/README) turns conversion off.
+native_path() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 
 exists() {
   az keyvault secret show --vault-name "$VAULT" --name "$1" --query id --output tsv >/dev/null 2>&1
@@ -50,7 +56,7 @@ put() {
   fi
   local file="$WORK/value"
   ( umask 077; printf '%s' "$value" > "$file" )
-  az keyvault secret set --vault-name "$VAULT" --name "$name" --file "$file" --encoding utf-8 --output none
+  az keyvault secret set --vault-name "$VAULT" --name "$name" --file "$(native_path "$file")" --encoding utf-8 --output none
   rm -f "$file"
   echo "   written $name"
 }
@@ -62,6 +68,16 @@ ask() {
   echo
   [ -n "$value" ] || { echo "empty value" >&2; exit 2; }
   REPLY="$value"
+}
+
+# typed <name> <prompt>: asks for the value only when the secret is missing (or --force is given).
+typed() {
+  if [ "$FORCE" != "--force" ] && exists "$1"; then
+    echo "   kept    $1"
+  else
+    ask "$2"
+    put "$1" "$REPLY"
+  fi
 }
 
 password() {
@@ -121,15 +137,15 @@ else
 fi
 
 echo "== CloudAMQP (ADR 0017)"
-exists messaging && [ "$FORCE" != "--force" ] && echo "   kept    messaging" || { ask "CloudAMQP AMQPS URL"; put messaging "$REPLY"; }
-exists rabbitmq-management && [ "$FORCE" != "--force" ] && echo "   kept    rabbitmq-management" || { ask "CloudAMQP management URL with the vhost"; put rabbitmq-management "$REPLY"; }
+typed messaging "CloudAMQP AMQPS URL"
+typed rabbitmq-management "CloudAMQP management URL with the vhost"
 
 echo "== Grafana Cloud (ADR 0018)"
-exists otlp-endpoint && [ "$FORCE" != "--force" ] && echo "   kept    otlp-endpoint" || { ask "Grafana Cloud OTLP endpoint"; put otlp-endpoint "$REPLY"; }
-exists otlp-headers && [ "$FORCE" != "--force" ] && echo "   kept    otlp-headers" || { ask "Grafana Cloud OTLP headers (Authorization=Basic ...)"; put otlp-headers "$REPLY"; }
+typed otlp-endpoint "Grafana Cloud OTLP endpoint"
+typed otlp-headers "Grafana Cloud OTLP headers (Authorization=Basic ...)"
 
 echo "== demo users (ADR 0032)"
-exists demo-user-password && [ "$FORCE" != "--force" ] && echo "   kept    demo-user-password" || { ask "Demo user password"; put demo-user-password "$REPLY"; }
-exists superadmin-password && [ "$FORCE" != "--force" ] && echo "   kept    superadmin-password" || { ask "Superadministrator password"; put superadmin-password "$REPLY"; }
+typed demo-user-password "Demo user password"
+typed superadmin-password "Superadministrator password"
 
 echo "== done: every secret the apps and jobs reference is in $VAULT"

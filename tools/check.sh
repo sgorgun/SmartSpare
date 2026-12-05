@@ -11,6 +11,7 @@
 #
 # Steps: stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all integration database
 # schema-diff upgrade demo-dates coverage-combined; optional: e2e topology (they need a build first, e.g. tools/check.sh restore build e2e topology)
+# and shellcheck (needs shellcheck; CI workflow "Shell scripts")
 # Everything runs in the Release configuration, like CI. Test results and coverage (XPlat Code Coverage, as in CI) go
 # to TestResults/: the unit tests' to TestResults/<run>/, the integration tests' to TestResults/integration/<run>/.
 #
@@ -56,6 +57,9 @@ run_tests() {
 }
 
 step_stale_terms() { "$PYTHON" tools/check_stale_terms.py; }
+
+# The owner's Azure scripts, run against the real subscription and Key Vault (infra/README.md "First deployment, from zero").
+step_shellcheck() { shellcheck tools/azure-bootstrap.sh tools/azure-secrets.sh; }
 
 # The deploy workflows' path filters are generated from the project references (STAGE_4_PLAN 8.3); fails if they are stale.
 step_deploy_paths() { "$PYTHON" tools/generate_deploy_workflows.py --check; }
@@ -248,7 +252,7 @@ report_containers() {
 
 FAST=(stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all)
 ALL=("${FAST[@]}" integration database schema-diff upgrade demo-dates coverage-combined)
-OPTIONAL=(e2e topology)
+OPTIONAL=(e2e topology shellcheck)
 
 if [ $# -eq 0 ]; then
   STEPS=("${ALL[@]}")

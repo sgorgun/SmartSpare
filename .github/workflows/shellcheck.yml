@@ -1,0 +1,27 @@
+name: Shell scripts
+
+# The owner's Azure scripts (tools/azure-bootstrap.sh, tools/azure-secrets.sh) run once against the real subscription and
+# Key Vault, where a quoting slip costs a broken deployment; shellcheck lints them on every pull request and push to main
+# (tools/check.sh shellcheck, the same step locally). Kept out of ci.yml so a script change does not start the
+# hyperparameter search, whose path filter includes ci.yml.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # shellcheck is preinstalled on the GitHub-hosted Ubuntu runners.
+      - name: Shellcheck
+        run: tools/check.sh shellcheck
