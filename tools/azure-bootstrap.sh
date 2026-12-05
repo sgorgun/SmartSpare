@@ -30,7 +30,6 @@ LOCATION=northeurope
 APP_NAME=smartspare-github-deploy
 CREDENTIAL=github-production
 ISSUER=https://token.actions.githubusercontent.com
-SUBJECT="repo:$REPO:environment:production"
 AUDIENCE=api://AzureADTokenExchange
 PROVIDERS=(Microsoft.App Microsoft.ContainerRegistry Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Storage
   Microsoft.ManagedIdentity Microsoft.Consumption Microsoft.OperationalInsights)
@@ -73,6 +72,13 @@ say "gh account:      $GH_LOGIN"
 [ "$GH_LOGIN" = "$GH_USER" ] || die "gh is signed in as $GH_LOGIN, not $GH_USER: run gh auth switch --user $GH_USER (or gh auth login)"
 [ "$(gh api "repos/$REPO" --jq .permissions.admin)" = "true" ] || die "$GH_USER has no admin rights on $REPO"
 say "repository:      $REPO (admin)"
+
+# The subject GitHub puts into the OIDC token of a job in the environment production. This repository uses GitHub's
+# immutable format (repo:<owner>@<owner id>/<repo>@<repo id>), which a deleted and re-created repository of the same name
+# cannot match; the prefix is read from the repository's OIDC setting, so the credential matches whichever format it uses.
+prefix="$(gh api "repos/$REPO/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null)" || prefix=""
+SUBJECT="${prefix:-repo:$REPO}:environment:production"
+say "OIDC subject:    $SUBJECT"
 
 SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
 TENANT_ID="$(az account show --query tenantId --output tsv)"
@@ -189,7 +195,15 @@ echo "== step 3: GitHub"
 gh api --method PUT "repos/$REPO/environments/production" --silent
 say "environment production exists"
 
-variable() { gh api "repos/$REPO/actions/variables/$1" --jq .value 2>/dev/null || true; }
+# variable <name>: the value, or nothing when the variable does not exist. gh api writes GitHub's error body (404 JSON) to
+# standard output, so only a successful call's output counts.
+variable() {
+  local value
+  if value="$(gh api "repos/$REPO/actions/variables/$1" --jq .value 2>/dev/null)"; then
+    printf '%s' "$value"
+  fi
+}
+is_email() { [[ "$1" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; }
 set_variable() {
   if [ "$(variable "$1")" = "$2" ]; then
     say "variable $1 is correct"
@@ -205,6 +219,7 @@ set_variable AZURE_SUBSCRIPTION_ID "$SUBSCRIPTION_ID"
 set_variable RESOURCE_GROUP "$GROUP"
 
 budget="$(variable BUDGET_EMAIL)"
+is_email "$budget" || budget=""   # a missing or malformed value offers no default
 while :; do
   if [ -n "$budget" ]; then
     read -r -p "   Budget alert e-mail [Enter keeps $budget]: " answer
@@ -212,10 +227,10 @@ while :; do
   else
     read -r -p "   Budget alert e-mail: " answer
   fi
-  case "$answer" in
-    *@*.*) break ;;
-    *) say "not an e-mail address, try again" ;;
-  esac
+  if is_email "$answer"; then
+    break
+  fi
+  say "not an e-mail address, try again"
 done
 set_variable BUDGET_EMAIL "$answer"
 
@@ -277,9 +292,11 @@ check "$(yes_no test -z "$others")" "no other role for the identity${others:+ (f
 subject="$(az ad app federated-credential list --id "$APP_ID" --query "[?name=='$CREDENTIAL'] | [0].subject" --output tsv)"
 check "$(yes_no test "$subject" = "$SUBJECT")" "federated credential subject: ${subject:-missing}"
 check "$(yes_no gh api "repos/$REPO/environments/production" --silent)" "GitHub environment production"
-for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID RESOURCE_GROUP BUDGET_EMAIL; do
-  check "$(yes_no test -n "$(variable "$name")")" "variable $name"
-done
+check "$(yes_no test "$(variable AZURE_CLIENT_ID)" = "$APP_ID")" "variable AZURE_CLIENT_ID (the app registration)"
+check "$(yes_no test "$(variable AZURE_TENANT_ID)" = "$TENANT_ID")" "variable AZURE_TENANT_ID (this tenant)"
+check "$(yes_no test "$(variable AZURE_SUBSCRIPTION_ID)" = "$SUBSCRIPTION_ID")" "variable AZURE_SUBSCRIPTION_ID (this subscription)"
+check "$(yes_no test "$(variable RESOURCE_GROUP)" = "$GROUP")" "variable RESOURCE_GROUP = $GROUP"
+check "$(yes_no is_email "$(variable BUDGET_EMAIL)")" "variable BUDGET_EMAIL looks like an e-mail address"
 check "$(yes_no secret_exists POSTGRES_ADMIN_PASSWORD)" "secret POSTGRES_ADMIN_PASSWORD"
 
 if [ "$failed" -ne 0 ]; then
