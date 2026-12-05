@@ -25,6 +25,7 @@ on:
       - 'tools/check.sh'
       - 'tools/build-images.sh'
       - 'tools/run-migration-job.sh'
+      - 'tools/update-jobs.sh'
       - '.github/workflows/deploy-migrations.yml'
   workflow_dispatch:
 
@@ -74,3 +75,7 @@ jobs:
       # Every context in catalogue order (ADR 0020 §3): the first deployment, and changes to the runner or the Platform.
       - name: Migrate everything
         run: tools/run-migration-job.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ github.sha }}"
+
+      # The migrations and demo-refresh jobs keep this image for their next executions (#423; demo-refresh embeds the dataset).
+      - name: Move the jobs to the new image
+        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" migrations "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ github.sha }}"
