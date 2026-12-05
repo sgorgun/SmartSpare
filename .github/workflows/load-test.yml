@@ -1,0 +1,56 @@
+name: Load test
+
+# README "Cloud (Azure)", scaling: loads the gateway's sign-in page and records its replica count (tools/load-test.sh), to
+# show the HTTP scale rule (0-3 replicas, ADR 0009 amendment 2 item 6) and the scale-in afterwards. Manual only; a run of
+# the defaults uses a few hundred vCPU-seconds of the monthly free grant of 180,000.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Length of the load in seconds
+        default: '180'
+      concurrency:
+        description: Parallel request streams
+        default: '60'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: Load the gateway and record its replicas
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install the load tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq hey
+
+      # shell: bash sets pipefail, so tee does not hide the script's exit status.
+      - name: Load test
+        shell: bash
+        run: bash tools/load-test.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.GATEWAY_URL }}" "${{ inputs.seconds }}" "${{ inputs.concurrency }}" | tee load-test.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### Load test'
+            echo '```'
+            cat load-test.txt 2>/dev/null || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
