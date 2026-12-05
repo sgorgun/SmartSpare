@@ -7,6 +7,11 @@
 //   messaging, rabbitmq-management    CloudAMQP's AMQPS URL and management URL (ADR 0017, KEDA http mode)
 //   internal-token-signing-key        PEM of the gateway's ES256 key; internal-token-jwks its public JWKS (ADR 0016)
 //   otlp-endpoint, otlp-headers       Grafana Cloud's OTLP gateway and its Authorization header (ADR 0018)
+//   db-admin, pwd-<login>             the server admin's connection and every login's password, read only by the migrations
+//                                     job to bootstrap the logins (ADR 0020); no app reads them
+//   demo-user-password, superadmin-password   the demo users' passwords, read only by the demo-refresh job (ADR 0032)
+//
+// Every secret is written by the owner with tools/azure-secrets.sh; nothing here or in the pipeline holds a value.
 
 param location string
 param imageTag string
@@ -29,6 +34,28 @@ var resources = {
   cpu: json('0.25')
   memory: '0.5Gi'
 }
+
+// The logins the bootstrap creates (MigrationRunner BootstrapPasswords; db/bootstrap/000_bootstrap_cluster.sql).
+var logins = ['Migrator', 'Api', 'Jobs', 'Reporting', 'Identity', 'Inventory', 'Fleet', 'Procurement', 'Forecasting']
+var passwordSecrets = [for login in logins: secret(keyVaultUri, 'pwd-${toLower(login)}', identities.migrations.id)]
+var passwordEnv = [for login in logins: { name: 'Migrations__Passwords__${login}', secretRef: 'pwd-${toLower(login)}' }]
+
+// The production cron jobs (#85; never cut): each runs `--job <name>` in its owning service's image with that service's
+// identity, login and secrets (ADR 0024: jobs act as the system user). Schedules in UTC.
+var scheduledJobs = [
+  { name: 'inventory-reservation-expiry', service: 'inventory', job: 'inventory.reservation-expiry', cron: '*/15 * * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'inventory-demand-publish', service: 'inventory', job: 'inventory.demand-publish', cron: '5-59/15 * * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'outbox-retention-identity', service: 'identity', job: 'outbox-retention', cron: '30 3 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'outbox-retention-inventory', service: 'inventory', job: 'outbox-retention', cron: '31 3 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'outbox-retention-fleet', service: 'fleet', job: 'outbox-retention', cron: '32 3 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'outbox-retention-procurement', service: 'procurement', job: 'outbox-retention', cron: '33 3 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'outbox-retention-forecasting', service: 'forecasting', job: 'outbox-retention', cron: '34 3 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'reporting-audit-purge', service: 'reporting', job: 'reporting.audit-purge', cron: '0 4 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  { name: 'procurement-lead-time-publish', service: 'procurement', job: 'procurement.lead-time-publish', cron: '45 2 * * *', cpu: '0.25', memory: '0.5Gi', timeout: 600 }
+  // The weekly training: the full backtest on 2,000 SKUs takes minutes on several cores (#85: at least 45 minutes' timeout).
+  { name: 'forecasting-train', service: 'forecasting', job: 'forecasting.train', cron: '0 3 * * 0', cpu: '2.0', memory: '4Gi', timeout: 7200 }
+  { name: 'forecasting-forecast-run', service: 'forecasting', job: 'forecasting.forecast-run', cron: '0 5 * * 1', cpu: '1.0', memory: '2Gi', timeout: 1800 }
+]
 
 func secret(vaultUri string, name string, identityId string) object => {
   name: name
@@ -212,11 +239,12 @@ resource migrations 'Microsoft.App/jobs@2024-03-01' = {
         replicaCompletionCount: 1
       }
       registries: [{ server: registryServer, identity: identities.migrations.id }]
-      secrets: [
+      secrets: concat([
         secret(keyVaultUri, 'db-migrator', identities.migrations.id)
+        secret(keyVaultUri, 'db-admin', identities.migrations.id)
         secret(keyVaultUri, 'otlp-endpoint', identities.migrations.id)
         secret(keyVaultUri, 'otlp-headers', identities.migrations.id)
-      ]
+      ], passwordSecrets)
     }
     template: {
       containers: [
@@ -228,8 +256,113 @@ resource migrations 'Microsoft.App/jobs@2024-03-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
+          // The admin connection only lets the first run create the database and the logins; it skips once they exist.
           env: concat(telemetry('migrations', imageTag), [
             { name: 'Migrations__ConnectionString', secretRef: 'db-migrator' }
+            { name: 'Migrations__AdminConnectionString', secretRef: 'db-admin' }
+          ], passwordEnv)
+        }
+      ]
+    }
+  }
+}
+
+resource scheduled 'Microsoft.App/jobs@2024-03-01' = [for job in scheduledJobs: {
+  name: job.name
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${identities[job.service].id}': {} }
+  }
+  properties: {
+    environmentId: environmentId
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Schedule'
+      replicaTimeout: job.timeout
+      replicaRetryLimit: 0
+      scheduleTriggerConfig: {
+        cronExpression: job.cron
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      registries: [{ server: registryServer, identity: identities[job.service].id }]
+      secrets: [
+        secret(keyVaultUri, 'db-${job.service}', identities[job.service].id)
+        secret(keyVaultUri, 'messaging', identities[job.service].id)
+        secret(keyVaultUri, 'internal-token-jwks', identities[job.service].id)
+        secret(keyVaultUri, 'otlp-endpoint', identities[job.service].id)
+        secret(keyVaultUri, 'otlp-headers', identities[job.service].id)
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: job.name
+          image: '${registryServer}/smartspare/${job.service}:${imageTag}'
+          args: ['--job', job.job]
+          resources: {
+            cpu: json(job.cpu)
+            memory: job.memory
+          }
+          env: concat(telemetry(job.name, imageTag), [
+            { name: 'AZURE_CLIENT_ID', value: identities[job.service].clientId }
+            { name: 'ConnectionStrings__smartspare', secretRef: 'db-${job.service}' }
+            { name: 'ConnectionStrings__messaging', secretRef: 'messaging' }
+            { name: 'InternalTokens__Jwks', secretRef: 'internal-token-jwks' }
+          ])
+        }
+      ]
+    }
+  }
+}]
+
+// ADR 0032 (#85): the demo refresh, started by hand only (`az containerapp job start --name demo-refresh`). The demo flag is set on
+// this job alone; without it the runner refuses. It connects as smartspare_migrator and purges the broker's queues.
+resource demoRefresh 'Microsoft.App/jobs@2024-03-01' = {
+  name: 'demo-refresh'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${identities.migrations.id}': {} }
+  }
+  properties: {
+    environmentId: environmentId
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Manual'
+      replicaTimeout: 3600
+      replicaRetryLimit: 0
+      manualTriggerConfig: {
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      registries: [{ server: registryServer, identity: identities.migrations.id }]
+      secrets: [
+        secret(keyVaultUri, 'db-migrator', identities.migrations.id)
+        secret(keyVaultUri, 'messaging', identities.migrations.id)
+        secret(keyVaultUri, 'demo-user-password', identities.migrations.id)
+        secret(keyVaultUri, 'superadmin-password', identities.migrations.id)
+        secret(keyVaultUri, 'otlp-endpoint', identities.migrations.id)
+        secret(keyVaultUri, 'otlp-headers', identities.migrations.id)
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'demo-refresh'
+          image: '${registryServer}/smartspare/migrations:${imageTag}'
+          args: ['refresh-demo-data', '--parts', '2000', '--confirm']
+          resources: {
+            cpu: json('1.0')
+            memory: '2Gi'
+          }
+          env: concat(telemetry('demo-refresh', imageTag), [
+            { name: 'Migrations__ConnectionString', secretRef: 'db-migrator' }
+            { name: 'ConnectionStrings__messaging', secretRef: 'messaging' }
+            { name: 'SMARTSPARE_DEMO_ENVIRONMENT', value: 'true' }
+            { name: 'SMARTSPARE_DEMO_USER_PASSWORD', secretRef: 'demo-user-password' }
+            { name: 'SMARTSPARE_SUPERADMIN_PASSWORD', secretRef: 'superadmin-password' }
           ])
         }
       ]

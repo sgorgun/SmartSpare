@@ -1,6 +1,6 @@
 # ADR 0009: Azure hosting and delivery
 
-- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0017](0017-rabbitmq-integration-event-transport.md) and [ADR 0018](0018-observability-with-the-grafana-stack.md) (2026-11-24), by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25), and by [ADR 0022](0022-azure-region-north-europe.md) (region North Europe, 2026-11-25)
+- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0017](0017-rabbitmq-integration-event-transport.md) and [ADR 0018](0018-observability-with-the-grafana-stack.md) (2026-11-24), by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25), and by [ADR 0022](0022-azure-region-north-europe.md) (region North Europe, 2026-11-25); amendment 2 (2026-12-05): least privilege, the database's network, the first deployment
 - Date: 2026-11-16
 
 ## Context
@@ -90,3 +90,34 @@ Above the grant, an active 0.25 vCPU / 0.5 GiB replica costs about $0.03 per hou
 ## Amendment (2026-11-25): migrations
 
 [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) replaces "EF migration bundle as a pipeline step" with the MigrationRunner image run as a manual Container Apps job before each service's new revision: one tested program for bootstrap, catalogue order and migrations, a `--module` filter for per-service deployments, and no database access from GitHub runners. The comparison is in [STAGE_4_PLAN.md](../stage-4/STAGE_4_PLAN.md), section 8.4.
+
+## Amendment 2 (2026-12-05): least privilege, the database's network, the first deployment
+
+The product owner's conditions for the first deployment (STAGE_8_PLAN 15.29, 15.30):
+
+1. **Least privilege for the pipeline.** The owner creates the resource group `rg-smartspare-prod` and registers the resource
+   providers; the templates deploy into that group (`targetScope = 'resourceGroup'`). The pipeline's identity (OIDC, no secret)
+   holds **Contributor on that group only**, plus **Role Based Access Control Administrator on that group**, constrained by a
+   condition to the four roles the templates assign (AcrPull, Key Vault Secrets User, Key Vault Crypto Service Encryption User,
+   Storage Blob Data Contributor) and to service principals. Nothing in the pipeline holds a subscription-wide role; the budget
+   is scoped to the resource group. The owner takes the Key Vault Secrets Officer role on the vault and writes every secret with
+   `tools/azure-secrets.sh`, which prints no value.
+2. **The database's network: public access with the "Allow Azure services" rule (0.0.0.0).** A Container Apps environment
+   without its own virtual network has no fixed outbound address (Microsoft: outbound IPs "might change over time"), so an IP
+   allow-list cannot be kept. The rule admits connections from the services of any Azure subscription, not only ours. In front
+   of the data stand: TLS required by the server (`require_secure_transport`) and verified by the clients (`SSL Mode=VerifyFull`),
+   one login per service with its own generated password in Key Vault, and no app using the admin login (only the migrations
+   job's bootstrap reads it). **Upgrade path:** private access, with the environment in a virtual network and the server in a
+   delegated subnet without a public endpoint, about EUR 24 a month more (the environment's load balancer and its two public
+   IPs). Rejected for now on cost, against the EUR 35 budget; a NAT gateway with a fixed outbound IP (about EUR 58 more) too.
+   Key Vault stays reachable publicly, protected by RBAC: only the apps' managed identities read secrets.
+3. **Two phases.** The first deployment creates the platform and the budget (`deployApps = false`), then the owner writes the
+   secrets and `images.yml` pushes every image, then the apps and jobs follow (`deployApps = true`): an app cannot start
+   without its image and its Key Vault references.
+4. **The production cron jobs ship with it** (#85): reservation expiry and the demand publication every 15 minutes, outbox
+   retention per service daily, the audit purge and the lead-time publication daily, the training and the forecast run weekly;
+   and the manual demo-refresh job (ADR 0032), the only one with the demo flag.
+5. **The budget covers the month of the deployment** (start 2026-12-01; it had been set to 2027-01-01, so no alert would have
+   fired in December). EUR 35 a month, alerts at 50, 80 and 100 % and at a 100 % forecast. After the review, deleting
+   `rg-smartspare-prod` removes every paid resource.
+

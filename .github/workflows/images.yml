@@ -1,0 +1,49 @@
+name: Images
+
+# The first deployment (stage 10, #85; ADR 0009 amendment 2): pushes every image (the gateway, the six services and the
+# MigrationRunner) at this commit to the registry, so the infrastructure's phase "apps" (infra.yml) can create the apps and
+# jobs with images that exist. After that, each deploy-<service>.yml builds and rolls out its own image. Manual only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  images:
+    name: Build and push every image
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same gates as every pull request (#63, #64): nothing is pushed that fails them.
+      - uses: ./.github/actions/gates
+
+      # OIDC with a federated credential: no long-lived secret in the repository (ADR 0009).
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to the registry
+        run: az acr login --name "${{ vars.ACR_NAME }}"
+
+      - name: Build and push the images
+        env:
+          TAG: ${{ github.sha }}
+          REGISTRY: ${{ vars.ACR_LOGIN_SERVER }}
+        run: tools/build-images.sh

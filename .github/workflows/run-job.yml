@@ -1,0 +1,61 @@
+name: Run a job
+
+# Starts one execution of a Container Apps job in Azure and waits for its result (ADR 0009 amendment 2, ADR 0032): the demo
+# refresh, the first training and forecast run after a deployment, or any scheduled job out of its schedule. The pipeline's
+# identity starts it (Contributor on the resource group); the job runs with its own identity, login and secrets. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: The Container Apps job to start
+        type: choice
+        options:
+          - demo-refresh
+          - forecasting-train
+          - forecasting-forecast-run
+          - inventory-demand-publish
+          - inventory-reservation-expiry
+          - procurement-lead-time-publish
+          - reporting-audit-purge
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: run-job-${{ inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Run ${{ inputs.job }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 130
+
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Start and wait
+        env:
+          GROUP: ${{ vars.RESOURCE_GROUP }}
+          JOB: ${{ inputs.job }}
+        run: |
+          set -euo pipefail
+          EXECUTION="$(az containerapp job start --name "$JOB" --resource-group "$GROUP" --query name --output tsv)"
+          echo "== started $JOB execution $EXECUTION"
+          for _ in $(seq 1 250); do
+            STATUS="$(az containerapp job execution show --name "$JOB" --resource-group "$GROUP" --job-execution-name "$EXECUTION" \
+              --query properties.status --output tsv)"
+            case "$STATUS" in
+              Succeeded) echo "== $JOB $EXECUTION succeeded"; exit 0 ;;
+              Failed|Stopped|Degraded) echo "== $JOB $EXECUTION ended: $STATUS" >&2; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "== $JOB $EXECUTION did not finish in time" >&2
+          exit 1

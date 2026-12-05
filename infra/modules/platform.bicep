@@ -159,7 +159,33 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   }
 }
 
-// Only Azure services reach the server (the Container Apps environment has no fixed outbound address on Consumption).
+// TLS only: the server refuses unencrypted connections; the apps connect with SSL Mode=VerifyFull (tools/azure-secrets.sh).
+resource requireTls 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
+  parent: postgres
+  name: 'require_secure_transport'
+  properties: {
+    value: 'ON'
+    source: 'user-override'
+  }
+}
+
+// The extensions the schema uses (db/ddl/smartspare_schema.sql); Azure Database for PostgreSQL creates only allow-listed ones.
+resource extensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
+  parent: postgres
+  name: 'azure.extensions'
+  properties: {
+    value: 'BTREE_GIST,CITEXT,PG_TRGM,PGCRYPTO'
+    source: 'user-override'
+  }
+  dependsOn: [requireTls]
+}
+
+// The "Allow Azure services" rule (0.0.0.0): owner's decision, ADR 0009 amendment 2. A Container Apps environment without its
+// own virtual network has no fixed outbound address (Microsoft: outbound IPs "might change over time"), so an IP allow-list
+// cannot be kept. The rule admits connections from any Azure subscription's services, not only ours; what stands in front of
+// the data is TLS, one login per service with its own password in Key Vault, and no app using the admin login. The upgrade
+// path is private access: the environment in a virtual network and the server in a delegated subnet, without a public
+// endpoint (about EUR 24 a month more for the environment's load balancer and public IPs).
 resource allowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2024-08-01' = {
   parent: postgres
   name: 'AllowAzureServices'
@@ -188,6 +214,8 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
 
 output environmentId string = environment.id
 output registryServer string = registry.properties.loginServer
+output registryName string = registry.name
+output keyVaultName string = vault.name
 output keyVaultUri string = vault.properties.vaultUri
 output dataProtectionBlobUri string = '${storage.properties.primaryEndpoints.blob}${keyRing.name}/keys.xml'
 output dataProtectionKeyId string = dataProtectionKey.properties.keyUri
