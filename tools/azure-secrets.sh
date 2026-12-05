@@ -61,21 +61,34 @@ put() {
   echo "   written $name"
 }
 
-# ask <prompt>: reads a value without echo into the variable REPLY.
+# ask <prompt> [<pattern> <hint>]: reads a value without echo into REPLY and asks again until it is non-empty, has no
+# control character and matches the pattern (an extended regular expression), if one is given. Hidden input has no line
+# editing, so an arrow key would land in the value as an escape sequence; such a value is refused, never stored, because
+# it would break the connection string or URL it ends up in.
 ask() {
   local value
-  read -r -s -p "$1: " value
-  echo
-  [ -n "$value" ] || { echo "empty value" >&2; exit 2; }
-  REPLY="$value"
+  while :; do
+    read -r -s -p "   $1: " value
+    echo
+    if [ -z "$value" ]; then
+      echo "   empty value; type it again"
+    elif [[ "$value" =~ [[:cntrl:]] ]]; then
+      echo "   the value contains control characters (arrow keys do not edit hidden input); type it again"
+    elif [ -n "${2:-}" ] && ! [[ "$value" =~ $2 ]]; then
+      echo "   expected $3; type it again"
+    else
+      REPLY="$value"
+      return
+    fi
+  done
 }
 
-# typed <name> <prompt>: asks for the value only when the secret is missing (or --force is given).
+# typed <name> <prompt> [<pattern> <hint>]: asks for the value only when the secret is missing (or --force is given).
 typed() {
   if [ "$FORCE" != "--force" ] && exists "$1"; then
     echo "   kept    $1"
   else
-    ask "$2"
+    ask "$2" "${3:-}" "${4:-}"
     put "$1" "$REPLY"
   fi
 }
@@ -94,8 +107,9 @@ declare -A LOGIN=(
   [identity]=smartspare_identity [inventory]=smartspare_inventory [fleet]=smartspare_fleet
   [procurement]=smartspare_procurement [forecasting]=smartspare_forecasting
 )
+# The password is quoted (an inner " doubled), so a typed one with ; or = cannot end the value early.
 connection() {
-  printf 'Host=%s;Port=5432;Database=%s;Username=%s;Password=%s;SSL Mode=VerifyFull' "$HOST" "$1" "$2" "$3"
+  printf 'Host=%s;Port=5432;Database=%s;Username=%s;Password="%s";SSL Mode=VerifyFull' "$HOST" "$1" "$2" "${3//\"/\"\"}"
 }
 
 echo "== logins"
@@ -137,12 +151,13 @@ else
 fi
 
 echo "== CloudAMQP (ADR 0017)"
-typed messaging "CloudAMQP AMQPS URL"
-typed rabbitmq-management "CloudAMQP management URL with the vhost"
+typed messaging "CloudAMQP AMQPS URL" '^amqps://[^[:space:]]+$' "amqps://user:password@host/vhost, no spaces"
+typed rabbitmq-management "CloudAMQP management URL with the vhost" '^https://[^[:space:]]+$' "https://..., no spaces"
 
 echo "== Grafana Cloud (ADR 0018)"
-typed otlp-endpoint "Grafana Cloud OTLP endpoint"
-typed otlp-headers "Grafana Cloud OTLP headers (Authorization=Basic ...)"
+typed otlp-endpoint "Grafana Cloud OTLP endpoint" '^https://[^[:space:]]+$' "https://..., no spaces"
+typed otlp-headers "Grafana Cloud OTLP headers (Authorization=Basic ...)" '^Authorization=Basic( |%20)[^[:space:]]+$' \
+  "Authorization=Basic <token>"
 
 echo "== demo users (ADR 0032)"
 typed demo-user-password "Demo user password"

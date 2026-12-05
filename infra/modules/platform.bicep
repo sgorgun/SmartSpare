@@ -195,7 +195,8 @@ resource allowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@202
   }
 }
 
-// Workload profiles environment, Consumption only; no Log Analytics: logs go to Grafana Cloud over OTLP (ADR 0018).
+// Workload profiles environment, Consumption only; no Log Analytics: logs go to Grafana Cloud over OTLP (ADR 0018). No
+// appLogsConfiguration at all means no log destination: Azure refuses destination 'none' in preflight validation.
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: 'cae-${name}'
   location: location
@@ -206,9 +207,6 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
         workloadProfileType: 'Consumption'
       }
     ]
-    appLogsConfiguration: {
-      destination: 'none'
-    }
   }
 }
 
