@@ -2,7 +2,8 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412) and 8g2q3 (#411, F12 and trial 21). **Next: the Azure first deployment (15.29 item 4), then 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21) and the Azure first deployment (#413, #415–#422, #424;
+the application is live, 15.32–15.33). **Next: the cloud documentation and evidence (15.33 items 2–5), then 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -52,6 +53,36 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
   explicitly: on E1 no series is served by the model, so force it in the measurement only, never in the gate. Then 15.8:
   structured input and output logs per training and run; invalid input logged with a code and listed in `forecast.run_issue`;
   a missing or corrupt model file falls back to the baselines and is recorded on the run.
+
+**Status on 5 December, evening (handoff; details on #329):**
+- *Azure:* the services topology runs in Azure (15.32): the platform, the secrets, all images, the apps and 11 cron jobs, the
+  migrations, every service deployed through its workflow, the demo data, a training and a forecast run. Public URL in the
+  README. Merged: #413, #415–#422, #424; the README "Cloud (Azure)" section and the always-on windows are in review.
+- *Findings (12.1):* F13–F19, all from the deployment; two were real defects of the services topology that no test could see
+  locally (F17: a job never delivered its events; F18: a service's deploy left its jobs on the old image).
+- *Cold start measured:* first page 26.4 s, sign-in 29.2 s (warm 0.2 s and 2.1 s); decision in 15.33.
+- *Remaining (about 10.25 PR-days):*
+
+  | Item | PR-days |
+  |---|---:|
+  | Cloud: the README section and always-on (in review), the fault-tolerance workflow and its results, the load test, the uptime check, the evidence, #423 (in review) | 1.5 |
+  | 8g2c (#392) | 0.5 |
+  | 8g2d (#393) | 0.5 |
+  | 8h (#306) | 1 |
+  | 8i (#14) | 1.25 |
+  | 8j (#337) | 1.5 |
+  | 8k (#338) | 1 |
+  | 8l1 (#339) | 0.75 |
+  | 8l2 (#356) | 1 |
+  | 8m (#340) | 0.25 |
+  | Stage docs and v0.8.0 | 0.5 |
+  | Redeploy from zero before the pre-defence (15.32 item 5f; stage 11 window) | 0.5 |
+
+- *8 December checkpoint forecast:* 8g2c and 8g2d (1 PR-day) follow the cloud items on 7 December, so 8g2 is merged by the
+  evening of 8 December if the expert reviews leave half of each day; the checkpoint holds with no margin. The stage as a whole
+  needs about 9.75 PR-days before v0.8.0 against 6 working days to 11 December, so **11 December is at risk by about one day**
+  at the stage-7 pace. The cut order is the owner's of 15.32 item 6: stage 9 further first, then the stage 10 extras (#16
+  per-module roles, key rotation) to `future`; the stage 8 items of 13.2 only after those, and never the cron jobs.
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
@@ -636,6 +667,13 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F12 | 4 Dec, 8g2q2's learning-curve evidence (15.27 item 2) | **A numerical defect, fixed in 8g2q3 (15.28).** Evidence (`tree-stop.md`, E1 origin 6): at round 132 one row's score is −901.8, so exp((1 − p)·s) = exp(748) overflows, its label is 0 and its gradient 0 · ∞ = NaN; the root gain is NaN and FastTree grows no tree, and every later round sees the same scores (ML.NET: "19 of the boosting iterations failed to grow a tree"). Not convergence: without that row the best root split at round 132 still gains 39.7. Cause: FastTreeTweedie sets a zero-only leaf to log(0) = −∞, clamped to −MaximumTreeOutput (ML.NET's default 100), so such rows fell by 100 a round (−702, −802, −902 at rounds 125–132). Origins 1–4 trained 86, 103, 119 and 115 trees; origins 5, 7, 8 and the final model 150. Before the F11 fix the curve kept improving to 600 trees, consistent with the leaked class feature giving the model extra signal to fit. First recorded: On E1 after the F11 fix, origin 6's FastTree model trains exactly 25, 50 and 100 trees when asked, but **131 trees for every setting from 150 to 600**; the 131st tree has 24 leaves and a positive summed split gain (1,907), and no `EarlyStoppingRule` is set. So `NumberOfTrees` reaches the trainer, and the boosting ends by itself before the setting; the chosen set (150 trees) trains 131 at origin 6. Before the F11 fix the curve kept improving to 600 trees. Neither case of 15.27 item 2 fits (the count follows the setting up to 100 and stops at 131), so the work stopped for the owner before 8g2c. | `MaximumTreeOutput` = 1 (`FastTreeModel`): a score moves at most one unit a tree, so trees × 1 × max(abs(1 − p), abs(2 − p)) stays below exp's overflow (709.8) for every set of the search (at most 540), and training refuses a set that could overflow; a unit test reproduces the stop with ML.NET's default and passes with the fix. The E1 results, the curve and the search are re-recorded in 8g2q3. |
 
 ---
+| F13 | 5 Dec, phase 1 of the first deployment | Azure refused the pipeline's sign-in (AADSTS700213): the federated credential named the subject `repo:sgorgun/SmartSpare:environment:production`, but this repository's OIDC tokens use GitHub's immutable format `repo:<owner>@<owner id>/<repo>@<repo id>:…`. | #417: `tools/azure-bootstrap.sh` reads the repository's subject prefix (`actions/oidc/customization/sub`) and writes the credential for whichever format it uses. |
+| F14 | 5 Dec, the owner's bootstrap runs | Two input defects in the owner's scripts: a missing GitHub variable's 404 JSON was offered as the prompt default (gh writes the error body to stdout), and arrow keys typed into a plain `read` stored their escape sequences in `BUDGET_EMAIL`, which the checklist's loose e-mail check accepted. az on Windows also ends its output lines with CR. | #417, #418: only a successful call's output counts; visible prompts use `read -e`; any value with a control character is refused and asked again; a strict e-mail pattern; the same rule and shape checks for every value in `tools/azure-secrets.sh`; CR stripped from az output. |
+| F15 | 5 Dec, phase 1 | Azure's preflight refused the environment's `appLogsConfiguration.destination: 'none'`. | #418: the setting is omitted (no destination); telemetry goes to Grafana Cloud as before. |
+| F16 | 5 Dec, the owner's secrets step | Git Bash's az and openssl are native Windows programs: `az role assignment create --assignee … --assignee-principal-type` is a usage error (the type needs `--assignee-object-id`), and openssl could not open a POSIX temp path once `MSYS_NO_PATHCONV=1` was set, failing silently with its stderr discarded. | #419: the README's command uses `--assignee-object-id`. #420: every openssl call reads stdin and writes stdout, errors are shown, a self-test runs first; works with the variable set or unset. |
+| F17 | 5 Dec, the first training and forecast run in Azure | **A job never delivered its events.** A `--job` run in a service image never starts the host, so the outbox dispatcher (a hosted service) never ran: `inventory.demand-publish`'s demand weeks waited in Inventory's outbox until the inventory app woke (an outbox row does not wake an app at zero), and the first `forecasting.train` found no demand; the forecast run's planning-snapshot request never left, and the run timed out after 10 minutes. The single host and every test run the dispatcher, so no test saw it. | #422: job mode runs the dispatcher for the job's whole duration and drains the rest before exiting (`OutboxDispatcher.DrainAsync`, `OutboxDrainTests`). The forecast run then succeeded in 63 s without a warm-up. |
+| F18 | 5 Dec, deploying #422 | `deploy-<service>.yml` updated only the app; the service's cron and manual jobs kept the image of the last phase-2 deployment, so a fix in a service image did not reach its jobs. | #427 (#423): `tools/update-jobs.sh` moves every job that runs the service's image to the new tag after the new revision; `deploy-migrations.yml` does the same for the migrations and demo-refresh jobs. |
+| F19 | 5 Dec, the seven first service deploys | Deploy fleet and Deploy inventory failed their smoke test with HTTP 429: seven deploys called `/warmup` (two calls a minute in total) in the same minute. The revisions were fine. The old step also could not catch a broken service, because `/warmup` answers 200 and lists each service's readiness in its body. | #421: `tools/smoke-test.sh` waits for the revision, retries through cold starts and 429 within 10 minutes, and requires the app's own 200 and a Healthy revision. Both reruns green. |
 
 ## 13. Schedule, cut order and exit criteria
 
@@ -1164,3 +1202,43 @@ small PR (the parallel ablation) also checks the search's parallelism and report
 24 trials and the curve's seven points already run in parallel on the runner's cores, each training single-threaded and
 seeded. If memory or reproducibility fails, that PR is reverted.
 
+### 15.32 The first deployment and the cloud criteria (product owner, 5 December 2026)
+
+1. **The owner's steps 1–3 in one script:** `tools/azure-bootstrap.sh "<subscription name>"` (providers, resource group, app
+   registration and federated credential, the two constrained roles, the GitHub environment, variables and the admin password
+   secret); `set -euo pipefail`, names printed but never IDs or secrets, stops on the wrong subscription or GitHub account,
+   idempotent, a checklist at the end, shellcheck in CI. `tools/azure-secrets.sh` stays the step after phase 1.
+2. **Git Bash:** `export MSYS_NO_PATHCONV=1` before hand-typed az commands (resource IDs in `--scope` would become Windows
+   paths); the scripts work with it set or unset (F16).
+3. **The agent sets the non-secret GitHub variables** ACR_NAME, ACR_LOGIN_SERVER, RESOURCE_GROUP and GATEWAY_URL; the owner
+   sets every secret and `BUDGET_EMAIL`.
+4. **Cloud criteria added to the deployment work** (the university's Cloud rubric):
+   a. a scripted, repeatable fault-tolerance test against the deployed environment with its results in the README: revision
+      restarts of the gateway and a service, a replica restarted by a failing liveness probe, RabbitMQ unreachable for a few
+      minutes with the outbox delivering afterwards, a redeploy with sign-in and data intact;
+   b. auto-scaling: the gateway 0–3 on HTTP concurrency (#415), a short load test with the scale-out recorded, inside the free
+      grant;
+   c. availability: the measured cold start, an external uptime check with an alert to the owner (Grafana Cloud Synthetic
+      Monitoring, free tier), `warm-up.yml` covering the gateway;
+   d. monitoring: logs, metrics and traces to Grafana Cloud over OTLP, why Log Analytics is off (cost), the Azure Monitor
+      metrics;
+   e. redacted screenshots under `docs/cloud/images`, taken by the owner from the agent's shot list;
+   f. teardown after the review and a redeploy from zero before the pre-defence as proof of reproducibility (about 1.5–2
+      hours);
+   and a README table: every rubric item → where it is implemented → how to check, without dates except where a step needs one.
+5. **Effort:** item 4 adds about 2.0 PR-days to the stage 8 window.
+6. **Cut order if short:** stage 9 further first, then the stage 10 extras (#16 per-module roles, key rotation) to `future`;
+   the stage 8 items and the cron jobs stay. The owner is told when the 8 December checkpoint is at risk.
+
+### 15.33 Cold start, always-on windows and the cloud priorities (product owner, 5 December 2026)
+
+1. **Measured cold start** (ADR 0009 amendment 3): first page 26.4 s, sign-in 29.2 s, `/warmup` 47 s; warm 0.2 s, 2.1 s,
+   0.2 s. **Decision:** the gateway and Identity keep one replica (`minReplicas` 1) on the review and defence days, 10–23
+   December 2026, 3 January and 16 February 2027; otherwise everything scales to zero and `warm-up.yml` runs before a demo.
+   A parameter, not a code change: Bicep `alwaysOn` from `infra/always-on-windows.txt`, and `always-on.yml` (daily, or by hand
+   `on`/`off`/`auto`). About €0.36 a day for both replicas.
+2. **Budget €40**, so the 80 % alert does not fire on normal usage plus a window; NFR07's €35 holds for a month without a window.
+3. **Priorities** (the Cloud reviewer was told the README would be complete after this weekend): (1) azure/login v3 (#424) and
+   a sign-in check with one harmless job; (2) the README "Cloud (Azure)" section by Sunday evening, results not yet produced
+   marked "added after the tests run"; (3) the fault-tolerance workflow and its results, the load test, the uptime check and the
+   screenshot shot list; (4) #423; (5) these decisions and the findings. Then 8g2c.
