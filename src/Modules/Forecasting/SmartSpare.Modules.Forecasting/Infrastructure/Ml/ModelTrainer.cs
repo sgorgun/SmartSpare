@@ -199,19 +199,22 @@ internal sealed partial class ModelTrainer(
         var originNumber = validation.Origins.Select((o, n) => (o, n)).ToDictionary(x => x.o, x => x.n);
         IReadOnlyList<ForecastMethodKind> model = [ForecastMethodKind.FastTree];
 
-        var scores = new List<AblationScore>();
-        foreach (var features in sets)
+        // The feature sets are independent: each runs on its own core (STAGE_8_PLAN 15.30). Every training inside stays
+        // single-threaded and seeded (ADR 0034 amendment 4), so the scores do not depend on the parallelism, and they are
+        // returned in the order of the sets.
+        var perSet = new List<AblationScore>[sets.Count];
+        Parallel.For(0, sets.Count, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount, CancellationToken = cancellationToken }, k =>
         {
+            var features = sets[k];
             List<SeriesContext> ContextsAt(int origin) =>
                 Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, features);
             var (predictions, _, _) = BacktestPredictions(values, ContextsAt, validation.Origins, validation, settings with { Features = features });
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
                 RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)), classesByOrigin[i])).ToList();
-            scores.AddRange(BacktestSummary.ByClass(results, model)
-                .Select(s => new AblationScore(features, s.Class, s.SeriesCount, s.Rmsse, s.Mase)));
-        }
+            perSet[k] = [.. BacktestSummary.ByClass(results, model).Select(s => new AblationScore(features, s.Class, s.SeriesCount, s.Rmsse, s.Mase))];
+        });
 
-        return scores;
+        return [.. perSet.SelectMany(s => s)];
     }
 
     /// <summary>
