@@ -79,7 +79,8 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
    It prints the az account, the subscription and the gh account by name and stops unless az is on the named subscription
    and gh is signed in as sgorgun. Then it registers the resource providers and creates `rg-smartspare-prod` in North Europe
    with its tags; creates the app registration `smartspare-github-deploy`, its service principal and the federated
-   credential for `repo:sgorgun/SmartSpare:environment:production`, and assigns Contributor and the constrained Role Based
+   credential for the environment `production` (subject in GitHub's immutable format,
+   `repo:sgorgun@<owner id>/SmartSpare@<repo id>:environment:production`, read from the repository's OIDC setting), and assigns Contributor and the constrained Role Based
    Access Control Administrator (the four roles the templates assign, service principals only) on the group; and
    creates the GitHub environment `production`, the variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
    `RESOURCE_GROUP` and `BUDGET_EMAIL` (asked at a prompt) and the secret `POSTGRES_ADMIN_PASSWORD` (hidden input; keep it,
