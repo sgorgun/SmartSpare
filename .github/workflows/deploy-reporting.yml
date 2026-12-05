@@ -30,6 +30,7 @@ on:
       - 'tools/build-images.sh'
       - 'db/sql/reporting/**'
       - 'tools/run-migration-job.sh'
+      - 'tools/smoke-test.sh'
       - '.github/workflows/deploy-reporting.yml'
   workflow_dispatch:
 
@@ -85,6 +86,7 @@ jobs:
           az containerapp update --name reporting --resource-group "${{ vars.RESOURCE_GROUP }}"
           --image "${{ vars.ACR_LOGIN_SERVER }}/smartspare/reporting:${{ github.sha }}"
 
-      # Through the gateway, as a user would reach it: every service's readiness, waking it from zero (8.7).
+      # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
+      # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
       - name: Smoke test
-        run: curl --fail --silent --show-error --max-time 120 "${{ vars.GATEWAY_URL }}/warmup"
+        run: tools/smoke-test.sh "${{ vars.RESOURCE_GROUP }}" reporting "${{ vars.GATEWAY_URL }}"

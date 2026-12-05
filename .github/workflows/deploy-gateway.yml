@@ -26,6 +26,7 @@ on:
       - '.github/actions/gates/**'
       - 'tools/check.sh'
       - 'tools/build-images.sh'
+      - 'tools/smoke-test.sh'
       - '.github/workflows/deploy-gateway.yml'
   workflow_dispatch:
 
@@ -77,6 +78,7 @@ jobs:
           az containerapp update --name gateway --resource-group "${{ vars.RESOURCE_GROUP }}"
           --image "${{ vars.ACR_LOGIN_SERVER }}/smartspare/gateway:${{ github.sha }}"
 
-      # Through the gateway, as a user would reach it: every service's readiness, waking it from zero (8.7).
+      # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
+      # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
       - name: Smoke test
-        run: curl --fail --silent --show-error --max-time 120 "${{ vars.GATEWAY_URL }}/warmup"
+        run: tools/smoke-test.sh "${{ vars.RESOURCE_GROUP }}" gateway "${{ vars.GATEWAY_URL }}"

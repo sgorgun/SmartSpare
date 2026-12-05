@@ -155,9 +155,10 @@ def service_body(name: str, module: str | None) -> str:
           az containerapp update --name {name} --resource-group "${{{{ vars.RESOURCE_GROUP }}}}"
           --image "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ github.sha }}}}"
 
-      # Through the gateway, as a user would reach it: every service's readiness, waking it from zero (8.7).
+      # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
+      # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
       - name: Smoke test
-        run: curl --fail --silent --show-error --max-time 120 "${{{{ vars.GATEWAY_URL }}}}/warmup"
+        run: tools/smoke-test.sh "${{{{ vars.RESOURCE_GROUP }}}}" {name} "${{{{ vars.GATEWAY_URL }}}}"
 """
 
 
@@ -179,7 +180,7 @@ def main() -> int:
     outputs: dict[pathlib.Path, str] = {}
     for name, (project, module) in SERVICES.items():
         extra = [f"db/sql/{module}/**", "tools/run-migration-job.sh"] if module else []
-        extra.append(f".github/workflows/deploy-{name}.yml")
+        extra += ["tools/smoke-test.sh", f".github/workflows/deploy-{name}.yml"]
         outputs[WORKFLOWS / f"deploy-{name}.yml"] = render(name, f"Deploy {name}", paths_for(project, extra), service_body(name, module))
     outputs[WORKFLOWS / "deploy-migrations.yml"] = render(
         "migrations", "Deploy migrations",

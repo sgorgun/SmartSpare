@@ -33,6 +33,7 @@ on:
       - 'tools/build-images.sh'
       - 'db/sql/forecasting/**'
       - 'tools/run-migration-job.sh'
+      - 'tools/smoke-test.sh'
       - '.github/workflows/deploy-forecasting.yml'
   workflow_dispatch:
 
@@ -88,6 +89,7 @@ jobs:
           az containerapp update --name forecasting --resource-group "${{ vars.RESOURCE_GROUP }}"
           --image "${{ vars.ACR_LOGIN_SERVER }}/smartspare/forecasting:${{ github.sha }}"
 
-      # Through the gateway, as a user would reach it: every service's readiness, waking it from zero (8.7).
+      # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
+      # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
       - name: Smoke test
-        run: curl --fail --silent --show-error --max-time 120 "${{ vars.GATEWAY_URL }}/warmup"
+        run: tools/smoke-test.sh "${{ vars.RESOURCE_GROUP }}" forecasting "${{ vars.GATEWAY_URL }}"
