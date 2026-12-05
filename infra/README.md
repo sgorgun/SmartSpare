@@ -8,7 +8,7 @@ that group only (ADR 0009 amendment 2).
 |---|---|
 | `main.bicep` | Resource-group scope: the platform, the apps and jobs (phase 2, `deployApps`) and the budget |
 | `modules/platform.bicep` | One managed identity per app and job; ACR Basic; Key Vault (RBAC) with the gateway's Data Protection key; storage for the gateway's key ring; PostgreSQL 17 B1ms (TLS required, four allow-listed extensions); the Container Apps environment (Consumption, no Log Analytics) |
-| `modules/apps.bicep` | The gateway (external ingress) and six services (internal ingress), 0.25 vCPU / 0.5 GiB, 0–1 replicas; the KEDA queue rule for consumers; the `migrations` job; the production cron jobs; the manual `demo-refresh` job; the `broker-metrics` job (off) |
+| `modules/apps.bicep` | The gateway (external ingress, 0–3 replicas on HTTP concurrency) and six services (internal ingress, 0–1 replicas), 0.25 vCPU / 0.5 GiB; the KEDA queue rule for consumers; the `migrations` job; the production cron jobs; the manual `demo-refresh` job; the `broker-metrics` job (off) |
 | `modules/budget.bicep` | The €35 monthly budget with alerts at 50, 80 and 100 % and at a 100 % forecast |
 | `main.prod.bicepparam` | Production parameters; the image tag, the admin password, the budget address and the phase come from the environment |
 | `observability/` | Dashboards, alert rules and the local Grafana stack (its own README) |
@@ -63,6 +63,9 @@ line); the apps read them as Key Vault references with their own identities.
 
 Steps marked **owner** run in the owner's terminal (`az`, `gh`) or the portal; the others are workflow runs. Placeholders in
 `<angle brackets>`; never paste a secret into a chat or an issue.
+
+In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first: Git Bash converts arguments that start with `/` (the resource
+IDs passed to `--scope`) into Windows paths.
 
 1. **Owner: subscription, providers, resource group.**
 

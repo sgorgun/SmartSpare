@@ -136,9 +136,17 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = {
           ])
         }
       ]
+      // The gateway scales out on HTTP load (ADR 0009 amendment 2, item 6): it holds no database connection and its key ring
+      // is shared in Blob Storage, so any replica serves any cookie. The services stay at 0-1 (B1ms's 35 connections).
       scale: {
         minReplicas: 0
-        maxReplicas: 1
+        maxReplicas: 3
+        rules: [
+          {
+            name: 'http'
+            http: { metadata: { concurrentRequests: '10' } }
+          }
+        ]
       }
     }
   }
