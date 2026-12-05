@@ -71,7 +71,7 @@ jobs:
 
       # The always-on windows (ADR 0009 amendment 3): a deployment on such a day keeps the gateway and Identity running.
       - name: Always-on schedule
-        run: echo "ALWAYS_ON=$(tools/always-on.sh)" >> "$GITHUB_ENV"
+        run: echo "ALWAYS_ON=$(bash tools/always-on.sh)" >> "$GITHUB_ENV"
 
       - name: What-if
         if: inputs.mode != 'deploy'

@@ -50,7 +50,7 @@ jobs:
           case "$MODE" in
             on) want=true ;;
             off) want=false ;;
-            *) want="$(tools/always-on.sh)" ;;
+            *) want="$(bash tools/always-on.sh)" ;;
           esac
           if [ "$want" = true ]; then replicas=1; else replicas=0; fi
           echo "== mode $MODE: minReplicas $replicas for the gateway and identity"
