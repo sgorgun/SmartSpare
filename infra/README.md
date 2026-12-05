@@ -9,7 +9,8 @@ that group only (ADR 0009 amendment 2).
 | `main.bicep` | Resource-group scope: the platform, the apps and jobs (phase 2, `deployApps`) and the budget |
 | `modules/platform.bicep` | One managed identity per app and job; ACR Basic; Key Vault (RBAC) with the gateway's Data Protection key; storage for the gateway's key ring; PostgreSQL 17 B1ms (TLS required, four allow-listed extensions); the Container Apps environment (Consumption, no Log Analytics) |
 | `modules/apps.bicep` | The gateway (external ingress, 0–3 replicas on HTTP concurrency) and six services (internal ingress, 0–1 replicas), 0.25 vCPU / 0.5 GiB; the KEDA queue rule for consumers; the `migrations` job; the production cron jobs; the manual `demo-refresh` job; the `broker-metrics` job (off) |
-| `modules/budget.bicep` | The €35 monthly budget with alerts at 50, 80 and 100 % and at a 100 % forecast |
+| `modules/budget.bicep` | The €40 monthly budget with alerts at 50, 80 and 100 % and at a 100 % forecast |
+| `always-on-windows.txt` | The days on which the gateway and Identity keep one replica running (ADR 0009 amendment 3) |
 | `main.prod.bicepparam` | Production parameters; the image tag, the admin password, the budget address and the phase come from the environment |
 | `observability/` | Dashboards, alert rules and the local Grafana stack (its own README) |
 
@@ -113,9 +114,27 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
 
 `DEPLOY_ON_PUSH=true` then deploys every push to `main`; `DB_SCHEDULE_ENABLED` stays off (the database must stay reachable).
 
+## Cold start and the always-on windows
+
+Every app scales to zero. Measured on the first deployment, after about 40 minutes without traffic (ADR 0009 amendment 3):
+
+| Step | Cold | Warm |
+|---|---|---|
+| First page (gateway from zero) | 26.4 s | 0.2 s |
+| Sign-in (Identity from zero) | 29.2 s | 2.1 s |
+| `/warmup` (all seven apps from zero) | 47 s | 0.2 s |
+
+On the days in `always-on-windows.txt` (10–23 December 2026, 3 January and 16 February 2027) the gateway and Identity keep one
+replica (`minReplicas: 1`, about €0.36 a day); on other days run `warm-up.yml` before a demo.
+
+- **Schedule:** `always-on.yml` applies the windows daily at 00:05 UTC; every phase-2 deployment applies them too (`alwaysOn`).
+- **Switch by hand:** `gh workflow run always-on.yml -f mode=on` (or `off`); it holds until the next daily run, which applies the
+  windows again. `-f mode=auto` applies the windows at once.
+
 ## Cost control and teardown
 
-The €35 budget alerts the owner at 50, 80 and 100 % and at a 100 % forecast. To remove every paid resource after the review:
+The €40 budget alerts the owner at 50, 80 and 100 % and at a 100 % forecast (NFR07's €35 holds for a month without an
+always-on window). To remove every paid resource after the review:
 
 ```bash
 az group delete --name rg-smartspare-prod --yes
