@@ -65,3 +65,17 @@ The product owner prefers the runner (25 November 2026).
 - **Why.** Stage 7's cross-module data migration has three steps: Identity `Organisation`, then Reporting `LegacyAccessToAssignments`, then Identity `DropLegacyAccess`. Module by module, a database from v0.6.0 ran Identity's third step before Reporting's second, and the drift guard refused it. Development databases never showed this, because they applied the steps PR by PR.
 - **What stays the same.** The declarations are partial classes beside the migrations, so no applied migration changed. A run with `--module` is unaffected, and on a fresh database the order is exactly the catalogue order.
 - **Upgrade test.** `tools/upgrade_test.sh`, run as check step `upgrade` in CI, builds the v0.6.0 database with that release's own runner and demo data, then applies the working tree's migrations. It requires brand ids and the data that points at brands, users, parts, machines and stock to be unchanged.
+
+## Amendment 2 (7 December 2026): a module's run waits for earlier modules
+
+- **What happened.** After #446 four of the seven service deployments failed at their migration step. One push carried an
+  Identity migration, and the Inventory, Fleet, Procurement and Reporting deployments started their `--module` runs in
+  parallel with Identity's own, before it had applied that migration, so decision 3 refused them (STAGE_8_PLAN 12.1 F26).
+  Nothing was out of order and production kept serving the previous revisions; re-running the four deployments passed.
+- **Change to decision 3.** A run with `--module` that finds an earlier module's migrations pending **waits** for them,
+  checking every 15 seconds, for at most 10 minutes (`Migrations:EarlierModulesTimeout`; zero restores the immediate
+  refusal), and **then fails** as before. An earlier module's migration lives in that module's project, so the push that
+  carries it also starts that module's deployment (its path filter), which applies it; waiting removes the race without
+  ever applying anything out of order.
+- **What stays the same.** The order guarantee, the failure when an earlier module stays behind, and runs without
+  `--module`. The deployment's own limit (`tools/run-migration-job.sh`, 20 minutes) covers the wait.

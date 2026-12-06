@@ -31,6 +31,13 @@ public sealed class MigrationRunnerOptions
     public string? Module { get; set; }
 
     /// <summary>
+    /// With <see cref="Module"/>: how long to wait for an earlier module's pending migrations, which that module's own deployment
+    /// applies in parallel after the same push, before refusing the run (ADR 0020 amendment, STAGE_8_PLAN 12.1 F26). Zero
+    /// refuses at once.
+    /// </summary>
+    public TimeSpan EarlierModulesTimeout { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
     /// Connection used to apply migrations: the migrator login with the session role set at start-up
     /// (<c>Options=-c role=smartspare_owner</c>), so every object and history table is owned by the
     /// owner role, as if the migrator had run <c>SET ROLE smartspare_owner</c> (MODULE_MAPPING 5.5).
