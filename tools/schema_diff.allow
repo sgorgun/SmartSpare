@@ -1170,3 +1170,4 @@
 -\bforecast\.fn_stock_position\b
 +^GET DIAGNOSTICS v_(expired|cleared) = ROW_COUNT;$
 +^RETURN v_(expired|cleared);$
++^BEGIN DELETE FROM forecast\.recommendation WHERE forecast_run_id = p_run_id AND status = 'open';$
