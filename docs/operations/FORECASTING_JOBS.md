@@ -31,6 +31,10 @@ the asynchronous request-reply of ADR 0035:
   lease expires and the next trigger or the Monday job resumes the run from scratch; a run interrupted 3 times fails.
 - **Typical failures:** no training yet ("run the training first"); Inventory or Fleet not answering the snapshot within 10
   minutes; anything unexpected ("see the service's log"). Start the run again once the cause is fixed.
+- **Timing** (NFR02, 15.4): on E1 at 2,000 SKUs a run takes 2.05 s with no series served by the model (read 1.02 s, plan
+  0.06 s, write 0.97 s; budget 6 s, the CI backtest asserts 15 s). With the model on every series, the features take 43 ms (115
+  ms when built per horizon) and the batched inference 628 ms (1,209 ms with a `PredictionEngine` row by row). Figures from the
+  CI job "Forecast backtest at 2,000 SKUs", run 47675588038; the method is in ML_REPORT section 4, "Inference".
 - **Run issues** (STAGE_8_PLAN 15.8): a series whose input is invalid or unknown to Forecasting's copies is skipped, never
   forecast, and listed in `forecast.run_issue` with a code; the run still succeeds with every other series. The codes:
 

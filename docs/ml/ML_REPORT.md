@@ -9,12 +9,12 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 1. Task | written (8e) |
 | 2. Datasets | the synthetic generator as built and what it can teach a model (2.2); E1 (2.1); Car Parts follows in 8l2 |
 | 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December); the gate on the served policy (3.2, 4 December); open finding F11 (3.3) |
-| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2) and grouped importance (8g1b3) written |
+| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2), grouped importance (8g1b3) and inference measured before and after (8g2c) written |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
 | 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
-| 9. Usage guide | 9.1 operating on real data written (4 December); the screens and the API follow in 8g2d and 8j |
+| 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); the screens and the API follow in 8g2d and 8j |
 | 10. Future improvements | follows in 8l1 |
 
 ## 1. Task
@@ -473,6 +473,22 @@ size). It is computed by every training and listed in the CI summary next to the
 (`importance-groups.csv`); a group whose features score low one by one but high together carries information the model can
 take from either of them.
 
+**Inference** (STAGE_8_PLAN 15.4; `FeatureBuilder.ForecastRows`, `FastTreeModel.Predict`). A forecast run builds the model's
+rows for the series it serves and scores them in one batch. Two choices were measured before and after on E1 in the CI job
+"Forecast backtest at 2,000 SKUs" (`InferenceBenchmark`, run 47675588038), with the model forced on all 7,219 series
+(86,628 rows, 12 horizons each). Forcing the model is part of the measurement only: the gate decides what a run serves, and on
+E1 no class serves the model. Each figure is the median of three runs after a warm-up:
+
+| Step | Before | After | Speed-up |
+|---|---:|---:|---:|
+| Features: every rolling window computed for each horizon → the history features once per series, only the target period's season features per horizon | 115 ms | 43 ms | 2.7× |
+| Inference: a `PredictionEngine` called row by row, series after series → one batched `Transform` over an `IDataView` of all rows | 1,209 ms | 628 ms | 1.9× |
+
+The rows are identical field for field (a unit test, and the job compares all 86,628), and the two inference paths give the same
+forecasts (largest difference 0), so every recorded figure reproduces. The run uses the faster path of each step, and the job
+fails if either stops being the faster one. For NFR02 this means that a run with the model on every series would add about
+0.7 s to the 2.05 s the run takes on E1 today (read 1.02 s, plan 0.06 s, write 0.97 s), within the 6 s budget at 2,000 SKUs.
+
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
 A group is pooled only where pooling wins on validation (`Pooling`).
@@ -532,7 +548,21 @@ The pipeline needs no code change when a dealer's real data replace the demo dat
   the validation origins), but the training uses `FastTreeSettings.Chosen` from the code, so adopting a different set needs
   a code change today: #379 proposes an approved set in the database. An alert when a new version degrades against the
   previous one is #380; 8m (#340) alerts on a failed or missing weekly run.
+- **Invalid input and a broken model file** (STAGE_8_PLAN 15.8, section 9.2) never stop a run: the series is skipped and
+  listed with a code, and the model's series take their best baseline.
 - **Censored sales (known limitation, not built).** Real sales are censored when a part is out of stock: a week with no stock
   records what could be sold, not what was demanded (the demo's live sales after go-live show the same effect, section 3.3; the demo generator is fixed in #406).
   Retraining on real data should flag stock-out weeks (from the stock ledger) and exclude them from training and scoring; this
   is not built (#406).
+
+### 9.2 Invalid input, the model fallback and the log records
+
+A forecast run checks its input before it forecasts (`RunInputCheck`, 8g2c). A series is skipped and listed in
+`forecast.run_issue` with a code when one of these holds: a week is negative (`NEGATIVE_QUANTITY`) or not a number
+(`MISSING_QUANTITY`); the series has no demand in the window (`EMPTY_SERIES`); its hub is not in Forecasting's warehouse copy
+(`UNKNOWN_HUB`); a part with demand in it is not in the part copy (`UNKNOWN_PART`); or its demand key points to a part the copy
+does not know (`UNKNOWN_KEY_PART`). The check runs on the run's side only, so the training data never change. A model file that
+is missing or fails its hash check is never loaded. Each series the model would serve takes its stored best baseline, with
+that policy's σ and interval, and the run records `MODEL_UNAVAILABLE` per class. Each training and each run writes one
+structured log record of its inputs and one of its outputs. Codes, records and what to do:
+[FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md#forecast-runs).
