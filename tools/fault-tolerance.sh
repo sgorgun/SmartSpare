@@ -20,6 +20,8 @@
 # scenario restores what it changed, also when it fails. It disturbs the apps it touches for a few minutes: run it outside
 # a review session.
 # =============================================================================
+# The wait checks are passed to wait_until by name and the undo commands run through eval, which shellcheck cannot follow.
+# shellcheck disable=SC2329
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
@@ -180,7 +182,10 @@ scenario_redeploy() {
 
 for scenario in "${SCENARIOS[@]}"; do
   case "$scenario" in
-    restart | liveness | broker | redeploy) "scenario_$scenario" ;;
+    restart) scenario_restart ;;
+    liveness) scenario_liveness ;;
+    broker) scenario_broker ;;
+    redeploy) scenario_redeploy ;;
     *) echo "unknown scenario: $scenario" >&2; exit 2 ;;
   esac
 done
