@@ -32,6 +32,11 @@ run "dashboards_and_rules_of_infra_observability" {
     condition     = length(grafana_contact_point.smartspare.telegram) == 0 && length(grafana_rule_group.test) == 0
     error_message = "Without a bot token: e-mail only, and no test alert unless asked for."
   }
+
+  assert {
+    condition     = length(grafana_synthetic_monitoring_check.gateway) == 0 && length(grafana_rule_group.uptime) == 0
+    error_message = "No uptime check unless uptime_url is set."
+  }
 }
 
 run "telegram_and_test_alert_when_asked_for" {
@@ -46,5 +51,28 @@ run "telegram_and_test_alert_when_asked_for" {
   assert {
     condition     = length(grafana_contact_point.smartspare.telegram) == 1 && length(grafana_rule_group.test) == 1
     error_message = "A bot token adds Telegram; test_alert adds the always-firing rule."
+  }
+}
+
+run "uptime_check_when_a_url_is_given" {
+  command = plan
+
+  variables {
+    uptime_url = "https://gateway.example.azurecontainerapps.io/"
+  }
+
+  override_data {
+    target = data.grafana_synthetic_monitoring_probes.public[0]
+    values = { probes = { Frankfurt = 7 } }
+  }
+
+  assert {
+    condition     = length(grafana_synthetic_monitoring_check.gateway) == 1 && grafana_synthetic_monitoring_check.gateway[0].frequency == 3600000 && contains(grafana_synthetic_monitoring_check.gateway[0].probes, 7)
+    error_message = "One hourly HTTP check of the URL from the Frankfurt probe."
+  }
+
+  assert {
+    condition     = length(grafana_rule_group.uptime) == 1 && grafana_rule_group.uptime[0].rule[0].no_data_state == "Alerting"
+    error_message = "The uptime rule alerts on a failed check and when results stop."
   }
 }

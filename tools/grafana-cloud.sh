@@ -13,6 +13,7 @@
 #   GRAFANA_AUTH        service account token of the stack (role Admin, README §1)
 #   TF_VAR_alert_email  where alerts go
 #   TF_VAR_telegram_bot_token, TF_VAR_telegram_chat_id   optional
+#   TF_VAR_uptime_url, GRAFANA_SM_ACCESS_TOKEN, GRAFANA_SM_URL   optional: the hourly uptime check (uptime.tf)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,7 +30,7 @@ terraform() {
   # Git Bash on Windows would rewrite the container paths; MSYS_NO_PATHCONV keeps them.
   MSYS_NO_PATHCONV=1 docker run --rm -i \
     -e GRAFANA_URL -e GRAFANA_AUTH \
-    -e TF_VAR_alert_email -e TF_VAR_telegram_bot_token -e TF_VAR_telegram_chat_id \
+    -e TF_VAR_alert_email -e TF_VAR_telegram_bot_token -e TF_VAR_telegram_chat_id     -e TF_VAR_uptime_url -e GRAFANA_SM_ACCESS_TOKEN -e GRAFANA_SM_URL \
     -e TF_IN_AUTOMATION=1 \
     -v "$ROOT:/repo" -w /repo/infra/grafana "$IMAGE" "$@"
 }
