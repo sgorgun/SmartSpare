@@ -236,9 +236,23 @@ A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the fir
 - **Manual:** `infra.yml` (the Bicep templates; phase 2 needs the images of the same commit), `images.yml`, the first
   migrations run that bootstraps the logins, `run-job.yml`, `always-on.yml` by hand, `load-test.yml`, `cold-start.yml` and
   `fault-tolerance.yml`.
-- **A revision that fails:** Container Apps runs one revision at a time and moves the traffic only when the new revision is
-  ready, so a revision whose startup or readiness probe fails never serves a request; the previous revision keeps serving.
-  The smoke test then fails the workflow run, and the jobs stay on the previous image.
+- **A revision that fails to start:** Container Apps runs one revision at a time and moves the traffic only when the new
+  revision is ready, so a revision whose startup or readiness probe fails never serves a request; the previous revision
+  keeps serving. The smoke test then fails the workflow run, and the jobs stay on the previous image.
+- **A revision that starts but fails the smoke test** (ready, yet the page or its readiness through the gateway is wrong)
+  **already has the traffic**: single revision mode switched to it when it became ready. The workflow run fails and the
+  jobs stay on the previous image, but the app serves the new revision until it is rolled back by hand:
+  `az containerapp update --name <app> --resource-group rg-smartspare-prod --image <registry>/smartspare/<app>:<previous
+  commit>` (the previous tag is in the app's revision list, `az containerapp revision list`). Blue-green with revision
+  labels or an automatic rollback is planned after v0.8.0 (STAGE_8_PLAN 15.36).
+- **Two pushes in a row:** each deploy workflow has its own concurrency group with `cancel-in-progress: false`, so a second
+  run waits until the first has finished; a run is never cancelled mid-migration. GitHub keeps one waiting run per group:
+  a third push replaces the waiting one (which never started), and the newest commit deploys everything before it. Two
+  migration runs of the same module (a service's deploy and `deploy-migrations.yml` after one push) wait for each other on
+  the module's history table lock (EF Core's migration lock, `LOCK TABLE` in Npgsql).
+- **Only `main` deploys:** the `production` environment, which holds the Azure OIDC login and the production secrets,
+  accepts only the `main` branch (a deployment branch policy); `tools/check_docs.py` fails if a workflow that uses it can
+  cancel a run or runs it for a pull request.
 
 ### Scaling, cold start and availability
 
@@ -362,7 +376,7 @@ to be run are marked as such.
 |---|---|---|---|
 | 1 | Full stack in containers or orchestration, with CI/CD for automated, reliable delivery | one container image per service (chiseled Ubuntu, non-root) on Azure Container Apps; [ci.yml](.github/workflows/ci.yml) gates every change, `images.yml`, a generated `deploy-<service>.yml` per service (gates, image, module migrations, new revision, its jobs, smoke test) and `deploy-migrations.yml` | the Actions runs: a deploy run's steps and its smoke test |
 | 2 | At least two different managed cloud services in a multi-service architecture | PostgreSQL Flexible Server (data), Key Vault (secrets), Container Registry (images), Blob Storage (the gateway's key ring), CloudAMQP (events between the services), Grafana Cloud (telemetry) | [Architecture](#architecture): a forecast run sends its planning snapshot as events between three services through CloudAMQP and stores the result in PostgreSQL |
-| 3 | Infrastructure as Code, reproducible | Bicep: [main.bicep](infra/main.bicep), [platform](infra/modules/platform.bicep), [apps](infra/modules/apps.bicep), [budget](infra/modules/budget.bicep), built, linted and checked with what-if on every infrastructure PR; Grafana Cloud by Terraform ([infra/grafana](infra/grafana)) | `infra.yml` runs; `az bicep build --file infra/main.bicep` |
+| 3 | Infrastructure as Code, reproducible | Bicep: [main.bicep](infra/main.bicep), [platform](infra/modules/platform.bicep), [apps](infra/modules/apps.bicep), [budget](infra/modules/budget.bicep), built and linted on every infrastructure PR and checked with what-if from `main` before a deploy; Grafana Cloud by Terraform ([infra/grafana](infra/grafana)) | `infra.yml` runs; `az bicep build --file infra/main.bicep` |
 | 4 | Cloud-native monitoring and logging; automated restarts or auto-scaling; basic fault-tolerance testing | OpenTelemetry to Grafana Cloud, Azure Monitor metrics ([Monitoring and logging](#monitoring-and-logging)); liveness, readiness and startup probes with automatic restarts; scale to zero, the gateway 0–3 on HTTP load (load test: 1 → 3 replicas), consumers on queue length; the fault-tolerance test passes four scenarios (revision restarts, a failing liveness probe, a broker outage during a forecast run, a redeploy) | the load-test result and the fault-tolerance table in [Scaling](#scaling-cold-start-and-availability); `fault-tolerance.yml` |
 | 5 | IAM roles and least privilege, minimal cost, documented security measures | the pipeline holds Contributor and a condition-limited RBAC Administrator on one resource group only; one managed identity per app with only AcrPull, Key Vault Secrets User and (gateway) Blob and key roles; per-service database logins; cost in [Cost control and teardown](#cost-control-and-teardown); security in [Secrets](#secrets) and [Network](#network) ([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)) | the bootstrap script's checklist; the resource group's role assignments |
 | 6 | Evidence through screenshots with sensitive information redacted | [`docs/cloud/images`](docs/cloud/images) with the redaction rules and the shot list: *screenshots added after they are taken* | the images folder |
