@@ -1154,3 +1154,4 @@
 +\bprediction_try_id_seq\b
 +^GET DIAGNOSTICS v_removed = ROW_COUNT;$
 +^RETURN v_removed;$
++^v_id bigint;$
