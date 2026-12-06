@@ -1,0 +1,52 @@
+name: Fault tolerance
+
+# README "Cloud (Azure)", maximum requirement 4: a scripted, repeatable fault-tolerance test against the deployed
+# environment (tools/fault-tolerance.sh): revision restarts, a failing liveness probe, an unreachable broker, a redeploy,
+# each checked for the session, the data or the outcome, and each undone afterwards. It disturbs the apps it touches for a
+# few minutes, so it runs by hand only, outside a review session. Signs in as the inventory planner with the production
+# environment's DEMO_USER_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Scenarios to run (space-separated)
+        default: restart liveness broker redeploy
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: fault-tolerance
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Fault-tolerance test
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # shell: bash sets pipefail, so tee does not hide the script's exit status.
+      - name: Run the scenarios
+        shell: bash
+        env:
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          read -r -a chosen <<< "$SCENARIOS"
+          bash tools/fault-tolerance.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.GATEWAY_URL }}" "${chosen[@]}" | tee fault-tolerance.md
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### Fault-tolerance test'; cat fault-tolerance.md 2>/dev/null || echo "no output"; } >> "$GITHUB_STEP_SUMMARY"
