@@ -299,7 +299,8 @@ hypotheses H1 and H2 do not change.
 2. **H2a's reference** is the mean's E1 validation bias per class **as re-recorded by 8g2q1**, frozen in ML_REPORT 3.1 in the
    8g2q1 pull request, before 8l1: **−0.139 intermittent, +0.010 lumpy** (validation, classes as of origin 1,
    `db/evaluation/E1/results/FullBacktest/backtest.csv`). The values written on 2 December (−0.022 intermittent, −0.171 lumpy, demo data) and on
-   4 December (−0.095, −0.187, E1 before F11) stay visible with their labels.
+   4 December (−0.095, −0.187, E1 before F11) stay visible with their labels. *Frozen again by amendment 8 on the final
+   configuration (trial 21): −0.259 intermittent, −0.018 lumpy (ML_REPORT 3.1); the values above are kept for the record.*
 3. **Weeks 102–103 are not scored** (PR 8g2q2). They are stock-capped sales after go-live, drawn without the seasonal weight:
    censored demand from a different generator, and the evaluation is of demand. They are left out of scoring at every origin
    and for every method (the model, the TSB + model mean, every baseline and the BA benchmarks): origin 7 is scored in full,
