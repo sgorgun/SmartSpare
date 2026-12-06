@@ -47,6 +47,31 @@ public sealed class MlModelTests
     }
 
     [Fact]
+    public void Forecast_rows_built_once_per_series_equal_the_rows_built_per_horizon_value_for_value()
+    {
+        // STAGE_8_PLAN 15.4: the history features are computed once per series; every recorded E1 figure depends on the rows
+        // being exactly the same, so every field of every horizon is compared, with the calendar and peer groups on.
+        var calendar = new AgroCalendar([
+            .. Enumerable.Range(1, 26).Select(w => new AgroCalendarWeek(w, "WINTER_REPAIR", 0.7)),
+            .. Enumerable.Range(27, 6).Select(w => new AgroCalendarWeek(w, AgroCalendar.HarvestPhase, 1.8)),
+            .. Enumerable.Range(33, 21).Select(w => new AgroCalendarWeek(w, "AUTUMN_TILLAGE", 0.9)),
+        ]);
+        var series = SyntheticSlice(6, 104);
+        foreach (var (values, s) in series.Select((v, s) => (v, s)))
+        {
+            var context = Context with { FirstSeasonPosition = 11 * s, Calendar = calendar, Peers = series[(s + 1) % series.Count] };
+            foreach (var origin in new[] { 13, 64, 92, 104 })
+            {
+                var shared = FeatureBuilder.ForecastRows(s, values, context, origin, 12, 52);
+
+                shared.ShouldBe([.. Enumerable.Range(1, 12).Select(h => FeatureBuilder.Row(s, values, context, origin, h, 52, 0))]);
+            }
+        }
+
+        FeatureBuilder.ForecastRows(0, series[0], Context, 64, 0, 52).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Training_rows_only_have_targets_before_the_origin_and_the_same_seed_draws_the_same_horizons()
     {
         var series = SyntheticSlice(5, 60);

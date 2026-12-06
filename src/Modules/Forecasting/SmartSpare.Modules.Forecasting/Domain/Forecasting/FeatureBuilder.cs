@@ -90,13 +90,31 @@ internal static class FeatureBuilder
         return rows;
     }
 
-    /// <summary>The rows that forecast the <paramref name="horizon"/> periods from <paramref name="origin"/> of one series.</summary>
+    /// <summary>
+    /// The rows that forecast the <paramref name="horizon"/> periods from <paramref name="origin"/> of one series. The history
+    /// features (lags, rolling means, rates, peers) depend on the origin only, so they are computed once and each horizon sets
+    /// only what depends on its target period (STAGE_8_PLAN 15.4): the same rows, value for value, as <see cref="Row"/> per
+    /// horizon.
+    /// </summary>
     public static List<FeatureVector> ForecastRows(
         int seriesIndex, IReadOnlyList<double> values, SeriesContext context, int origin, int horizon, int seasonalPeriod)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(context);
-        return [.. Enumerable.Range(1, horizon).Select(h => Row(seriesIndex, values, context, origin, h, seasonalPeriod, 0))];
+        var rows = new List<FeatureVector>(Math.Max(0, horizon));
+        if (horizon < 1)
+        {
+            return rows;
+        }
+
+        var first = Row(seriesIndex, values, context, origin, 1, seasonalPeriod, 0);
+        rows.Add(first);
+        for (var h = 2; h <= horizon; h++)
+        {
+            rows.Add(AtHorizon(first, context, h, seasonalPeriod));
+        }
+
+        return rows;
     }
 
     /// <summary>The features at time <paramref name="t"/> for horizon <paramref name="h"/>, from periods before t only.</summary>
@@ -104,21 +122,34 @@ internal static class FeatureBuilder
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(context);
-        var position = (context.FirstSeasonPosition + t + h - 1) % seasonalPeriod;
-        var angle = 2 * Math.PI * position / seasonalPeriod;
-        return new FeatureVector(
-            seriesIndex, t, h,
+        var history = new FeatureVector(
+            seriesIndex, t, 0,
             Lag(values, t, 1), Lag(values, t, 2), Lag(values, t, 4), Lag(values, t, 13), Lag(values, t, seasonalPeriod),
             Mean(values, t, 4), Mean(values, t, 13), Mean(values, t, seasonalPeriod),
             NonZeroRate(values, t, 13), NonZeroRate(values, t, seasonalPeriod),
             PeriodsSinceDemand(values, t), MeanDemandSize(values, t),
-            (float)Math.Sin(angle), (float)Math.Cos(angle),
-            context.Calendar is { } calendar ? (float)calendar.WeightAt(position) : 0f,
-            context.Calendar?.WeeksToHarvestAt(position) ?? 0,
+            0f, 0f, 0f, 0f,
             context.Peers is { } peers ? Mean(peers, t, 13) : 0f,
-            context.Calendar?.PhaseAt(position) ?? "NONE",
+            "NONE",
             context.Hub, context.Category, context.Brand, context.Class is { } c ? DemandClassifier.Code(c) : "NONE",
             label);
+        return AtHorizon(history, context, h, seasonalPeriod);
+    }
+
+    /// <summary><paramref name="row"/> for horizon <paramref name="h"/>: the features of its target period's place in the season.</summary>
+    private static FeatureVector AtHorizon(FeatureVector row, SeriesContext context, int h, int seasonalPeriod)
+    {
+        var position = (context.FirstSeasonPosition + row.Time + h - 1) % seasonalPeriod;
+        var angle = 2 * Math.PI * position / seasonalPeriod;
+        return row with
+        {
+            Horizon = h,
+            SeasonSin = (float)Math.Sin(angle),
+            SeasonCos = (float)Math.Cos(angle),
+            SeasonWeight = context.Calendar is { } calendar ? (float)calendar.WeightAt(position) : 0f,
+            WeeksToHarvest = context.Calendar?.WeeksToHarvestAt(position) ?? 0,
+            SeasonPhase = context.Calendar?.PhaseAt(position) ?? "NONE",
+        };
     }
 
     private static float Lag(IReadOnlyList<double> values, int t, int k) => t - k >= 0 ? (float)values[t - k] : 0f;
