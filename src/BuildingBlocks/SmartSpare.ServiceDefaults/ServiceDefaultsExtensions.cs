@@ -54,7 +54,7 @@ public static class ServiceDefaultsExtensions
         builder.Services.AddServiceDiscovery();
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            http.AddStandardResilienceHandler();
+            http.AddStandardResilienceHandler(ColdStartTolerance.Configure);
             http.AddServiceDiscovery();
         });
 
