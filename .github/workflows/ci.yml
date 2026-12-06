@@ -39,12 +39,38 @@ jobs:
     # feature groups), this workflow, its script and the package versions (an ML.NET bump can change training). A schedule or
     # a manual run always counts. Otherwise the search is skipped, which counts as passed; the search is seeded, so on the same
     # code and data it repeats its choice, and the Forecast backtest at 2,000 SKUs still runs on every PR.
+    #
+    # It also decides every other heavy job (owner, 6 December 2026; tools/ci_changes.py): a job whose inputs this pull
+    # request does not touch is skipped, which counts as passed for the required check. Shared files, a push to main, the
+    # schedule and a manual run start every job. It fails if any tracked path maps to no job, so nothing escapes all checks.
     outputs:
       forecasting: ${{ steps.diff.outputs.forecasting }}
+      build: ${{ steps.jobs.outputs.build }}
+      integration: ${{ steps.jobs.outputs.integration }}
+      database: ${{ steps.jobs.outputs.database }}
+      demo: ${{ steps.jobs.outputs.demo }}
+      backtest: ${{ steps.jobs.outputs.backtest }}
+      ablation: ${{ steps.jobs.outputs.ablation }}
+      e2e: ${{ steps.jobs.outputs.e2e }}
+      topology: ${{ steps.jobs.outputs.topology }}
+      images: ${{ steps.jobs.outputs.images }}
+      images_list: ${{ steps.jobs.outputs.images_list }}
+      docs: ${{ steps.jobs.outputs.docs }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Every tracked path maps to a job
+        run: python3 tools/ci_changes.py --check
+
+      - name: Jobs this change needs
+        id: jobs
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 tools/ci_changes.py --event "$EVENT" --base "$BASE" | tee -a "$GITHUB_OUTPUT"
 
       - name: Changed paths
         id: diff
@@ -70,6 +96,8 @@ jobs:
 
   build:
     name: Build and test
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -98,6 +126,8 @@ jobs:
 
   integration:
     name: Integration tests
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -130,6 +160,8 @@ jobs:
 
   database:
     name: Database checks
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -193,6 +225,8 @@ jobs:
   # A required check in the main ruleset; it only reads the two jobs' Cobertura files.
   demo-dates:
     name: Demo dataset at full size on key dates
+    needs: changes
+    if: needs.changes.outputs.demo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -216,6 +250,8 @@ jobs:
 
   ml-backtest:
     name: Forecast backtest at 2,000 SKUs
+    needs: changes
+    if: needs.changes.outputs.backtest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -233,7 +269,12 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
+      # The ablation and the tree-stop diagnostics run only when the features or the preprocessing change, on every push to
+      # main, weekly and on demand (owner, 6 December 2026); the training, the baselines, the gate and the exact reproduction
+      # of every other recorded figure run on every forecasting pull request.
       - name: Backtest on the evaluation dataset E1
+        env:
+          ABLATION: ${{ needs.changes.outputs.ablation }}
         run: tools/ml_backtest.sh 2000
 
       - name: Smoke check on today's demo data
@@ -291,7 +332,10 @@ jobs:
   coverage:
     name: Coverage report
     needs: [build, integration]
-    if: always() && needs.build.result != 'cancelled' && needs.integration.result != 'cancelled'
+    # Both test jobs must have run (a change they both skip, e.g. docs only, skips the report too).
+    if: >-
+      always() && needs.build.result != 'cancelled' && needs.integration.result != 'cancelled'
+      && needs.build.result != 'skipped' && needs.integration.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -325,6 +369,8 @@ jobs:
 
   e2e:
     name: End-to-end smoke test
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -363,6 +409,8 @@ jobs:
 
   topology:
     name: Topology test
+    needs: changes
+    if: needs.changes.outputs.topology == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -398,6 +446,8 @@ jobs:
 
   images:
     name: Container images
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -412,14 +462,44 @@ jobs:
 
       # STAGE_4_PLAN 8.1 and 4h: every deployable image builds (SDK container publishing, chiseled "extra" base), into the
       # runner's Docker only. The deploy workflows push the same images to ACR from stage 10 on (#85).
+      # Only the images of the services this change touches ("all" for shared files and on push; tools/ci_changes.py).
       - name: Build the images
-        run: tools/build-images.sh
+        env:
+          IMAGES: ${{ needs.changes.outputs.images_list }}
+        run: |
+          if [ "$IMAGES" = all ]; then tools/build-images.sh; else read -r -a names <<< "$IMAGES"; tools/build-images.sh "${names[@]}"; fi
 
       # The migration job's image starts and lists the catalogue (ADR 0020); the gateway image answers its liveness probe.
       - name: Smoke-test two images
         run: |
-          docker run --rm smartspare/migrations:dev list
+          if docker image inspect smartspare/migrations:dev >/dev/null 2>&1; then docker run --rm smartspare/migrations:dev list; fi
+          if ! docker image inspect smartspare/gateway:dev >/dev/null 2>&1; then exit 0; fi
           docker run -d --name gateway-smoke -p 8080:8080 smartspare/gateway:dev
           for _ in $(seq 1 30); do curl -fsS http://localhost:8080/health/live && exit 0; sleep 1; done
           docker logs gateway-smoke
           exit 1
+
+  docs:
+    name: Docs and repository checks
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    # The checks a documentation change needs, in about half a minute (owner, 6 December 2026): stale terms, relative links,
+    # YAML, the always-on windows, and the SQL slips of tools/quick_checks.py against the pull request's base.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Stale terms, links, YAML, windows
+        run: |
+          python3 -m pip install --quiet pyyaml
+          tools/check.sh stale-terms docs
+
+      - name: SQL allowlist entries and the pinned assertion count
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then python3 tools/quick_checks.py "$BASE"; fi

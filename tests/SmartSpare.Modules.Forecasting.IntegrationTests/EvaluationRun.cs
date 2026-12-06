@@ -9,6 +9,13 @@ namespace SmartSpare.Modules.Forecasting;
 /// </summary>
 internal static class EvaluationRun
 {
+    /// <summary>
+    /// Whether the ablation runs (FULL_BACKTEST_ABLATION, set by tools/ml_backtest.sh from CI's changes job): on push to main,
+    /// weekly, on demand and on a PR that changes the features or the preprocessing; on other PRs the training, the baselines,
+    /// the gate and the exact reproduction of every other recorded figure still run (owner, 6 December 2026).
+    /// </summary>
+    public static bool WithAblation => !string.Equals(Environment.GetEnvironmentVariable("FULL_BACKTEST_ABLATION"), "false", StringComparison.Ordinal);
+
     /// <summary>The band every class's model validation RMSSE must fall in on the demo data (amendment 5 item 4).</summary>
     public const double SmokeMin = 0.3;
 

@@ -18,6 +18,9 @@ PORT="${PORT:-55437}"
 CATEGORY="${CATEGORY:-FullBacktest}"   # FullBacktest (training, backtest, ablation) or HyperparameterSearch (8f2b1)
 OUTPUT="${OUTPUT:-$ROOT/TestResults/ml-backtest}"
 DATASET="${DATASET:-E1}"
+# ABLATION=false (a PR without feature or preprocessing changes, CI's changes job) skips the ablation and the tree-stop
+# diagnostics; training, baselines, the gate and the exact reproduction of every other recorded figure still run.
+ABLATION="${ABLATION:-true}"
 PY="$(command -v python3 || command -v python)"
 
 if [[ "$DATASET" != demo ]]; then
@@ -102,8 +105,10 @@ psql_as smartspare_migrator -tA -c "SELECT 'demand copy: ' || count(*) || ' rows
 echo "== the $CATEGORY test"
 mkdir -p "$OUTPUT"
 FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
-FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" \
-  dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "Category=$CATEGORY" \
+FILTER="Category=$CATEGORY"
+[[ "$ABLATION" == false ]] && FILTER="$FILTER&FullyQualifiedName!~TreeStopDiagnosticsTests"
+FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" FULL_BACKTEST_ABLATION="$ABLATION" \
+  dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "$FILTER" \
     --logger "console;verbosity=normal"
 echo "== results in $OUTPUT"
 
@@ -111,7 +116,9 @@ echo "== results in $OUTPUT"
 
 # Every figure the report quotes reproduces exactly (ADR 0034 amendment 5): compare with the recorded results.
 case "$CATEGORY" in
-  FullBacktest) files="backtest.csv choices.csv ablation.csv importance.csv importance-groups.csv policy.csv data.sha256" ;;
+  FullBacktest)
+    files="backtest.csv choices.csv importance.csv importance-groups.csv policy.csv data.sha256"
+    [[ "$ABLATION" == false ]] || files="$files ablation.csv" ;;
   HyperparameterSearch) files="trials.csv curve.csv" ;;
   *) echo "== no recorded results for $CATEGORY"; exit 0 ;;
 esac

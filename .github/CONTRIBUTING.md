@@ -53,6 +53,9 @@ Before pushing, run the same checks as CI. CI calls `tools/check.sh` step by ste
 tools/check.sh              # all steps, needs Docker: stale terms, deploy path filters, locked restore, vulnerable packages,
                             # build, format, check-model, tests, architecture tests in Debug, coverage gate,
                             # integration tests, database, schema diff against the V016 baseline
+tools/check.sh quick        # about a minute, before every push: stale terms, generated workflows, the CI path map,
+                            # links, whitespace format of changed C# files, schema_diff.allow entries for new SQL,
+                            # the pinned SQL assertion count, shellcheck of changed scripts
 tools/check.sh fast         # the steps without Docker (the CI "Build and test" job)
 tools/check.sh build test   # selected steps
 tools/check.sh e2e topology # optional, after a build: the Playwright smoke test and the services topology
@@ -60,6 +63,13 @@ tools/check.sh e2e topology # optional, after a build: the Playwright smoke test
 ```
 
 Stage new files (`git add`) first: the stale-terms check scans tracked files only. On Windows, run the script in Git Bash.
+
+**What CI runs on a pull request** depends on what it changes (`tools/ci_changes.py`): a documentation change runs the
+docs job only; a code change runs the build, the unit and integration tests and the jobs whose inputs it touches (the
+backtest for Forecasting, the end-to-end and topology tests for the scenario modules, the database checks for SQL and
+migrations, the images of the changed services). A skipped job counts as passed. Shared files (the CI workflow and its
+actions, `tools/check.sh`, the build props, `global.json`) start every job, and so do a push to `main`, the weekly schedule
+and a manual run. Every tracked path must map to a job: add a rule to `tools/ci_changes.py` for a new kind of file.
 
 **Coverage.** Two figures, both of business logic (#63): the **unit-test** coverage is the gate (`tools/check.sh coverage`, at least 70 %); **unit + integration** (`tools/check.sh coverage-combined`, after the integration step) is reported, not gated. CI shows both in the summary of the "Coverage report" job. A pull request that lowers the unit-test figure by more than 2 points explains why in its description, for example a handler that can only be tested against PostgreSQL.
 

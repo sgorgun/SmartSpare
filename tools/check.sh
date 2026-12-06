@@ -4,6 +4,9 @@
 # step by step), so a green local run means a green CI run.
 #
 #   tools/check.sh                 # every step, in CI order (needs Docker for the last two)
+#   tools/check.sh quick           # about a minute, before every push: stale terms, generated workflows, the CI path
+#                                  # map, docs links, whitespace format of the changed C# files, schema_diff.allow entries
+#                                  # for new SQL objects and the pinned SQL assertion count, shellcheck of changed scripts
 #   tools/check.sh fast            # every step that needs no Docker (the CI "Build and test" job)
 #   tools/check.sh <step> ...      # selected steps, e.g. tools/check.sh build test
 #   tools/check.sh e2e             # optional: the Playwright smoke test (Docker and Chromium; CI job "End-to-end")
@@ -57,6 +60,31 @@ run_tests() {
 }
 
 step_stale_terms() { "$PYTHON" tools/check_stale_terms.py; }
+
+# Every tracked path maps to a CI job or workflow (tools/ci_changes.py; CI job "Forecasting changes").
+step_ci_paths() { "$PYTHON" tools/ci_changes.py --check; }
+
+# The docs job of CI: links, YAML, the always-on windows (tools/check_docs.py).
+step_docs() { "$PYTHON" tools/check_docs.py; }
+
+# The fast local mode (owner, 6 December 2026): the slips that cost the most CI rounds, in about a minute, no Docker.
+step_quick() {
+  local base changed_cs changed_sh
+  base="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD~1)"
+  step_stale_terms
+  step_deploy_paths
+  step_ci_paths
+  step_docs
+  "$PYTHON" tools/quick_checks.py "$base"
+  mapfile -t changed_cs < <(git diff --name-only --diff-filter=AM "$base" -- '*.cs'; git ls-files --others --exclude-standard -- '*.cs')
+  if [ ${#changed_cs[@]} -gt 0 ]; then
+    dotnet format whitespace "$SOLUTION" --verify-no-changes --include "${changed_cs[@]}"
+  fi
+  mapfile -t changed_sh < <(git diff --name-only --diff-filter=AM "$base" -- 'tools/*.sh')
+  if [ ${#changed_sh[@]} -gt 0 ]; then
+    if command -v shellcheck >/dev/null; then shellcheck "${changed_sh[@]}"; else echo "shellcheck not installed: skipped (CI runs it)"; fi
+  fi
+}
 
 # The owner's Azure scripts, run against the real subscription and Key Vault (infra/README.md "First deployment, from zero").
 step_shellcheck() { shellcheck tools/azure-bootstrap.sh tools/azure-secrets.sh tools/smoke-test.sh tools/always-on.sh tools/load-test.sh tools/cold-start.sh tools/registry-cleanup.sh tools/fault-tolerance.sh; }
@@ -252,12 +280,14 @@ report_containers() {
 
 FAST=(stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all)
 ALL=("${FAST[@]}" integration database schema-diff upgrade demo-dates coverage-combined)
-OPTIONAL=(e2e topology shellcheck)
+OPTIONAL=(e2e topology shellcheck ci-paths docs quick)
 
 if [ $# -eq 0 ]; then
   STEPS=("${ALL[@]}")
 elif [ "$1" = "fast" ]; then
   STEPS=("${FAST[@]}")
+elif [ "$1" = "quick" ]; then
+  STEPS=(quick)
 else
   STEPS=("$@")
 fi
