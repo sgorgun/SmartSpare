@@ -46,6 +46,13 @@ internal sealed class ForecastRunStore(ForecastingDbContext db)
             "DELETE FROM forecast.demand_forecast WHERE forecast_run_id = @id; DELETE FROM forecast.series_plan WHERE forecast_run_id = @id; DELETE FROM forecast.run_issue WHERE forecast_run_id = @id;",
             [new NpgsqlParameter<long>("id", runId)], cancellationToken).ConfigureAwait(false);
 
+    /// <summary>
+    /// Deletes the records of "try a series" calls older than 90 days (8g2d, STAGE_8_PLAN 15.36); every run applies it, so the
+    /// weekly run keeps a record at most 97 days. Returns how many were deleted.
+    /// </summary>
+    public Task<int> PurgePredictionTriesAsync(CancellationToken cancellationToken) =>
+        ScalarAsync<int>("SELECT forecast.purge_prediction_tries(90) AS \"Value\"", cancellationToken);
+
     /// <summary>The heartbeat, on its own connection (the run's context is busy computing); false when the lease was lost.</summary>
     public static async Task<bool> RenewAsync(string connectionString, long runId, string owner, CancellationToken cancellationToken)
     {

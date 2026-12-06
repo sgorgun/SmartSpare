@@ -69,11 +69,11 @@ public sealed class RunPlannerTests
         double[] history = [0, 2, 0, 2, 0, 2, 0, 2];
         double[] model = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
 
-        ForecastComputation.Forecast(ForecastMethodKind.FastTree, history, 4, model).ShouldBe([5, 5, 5, 5]);
+        ForecastMethods.Served(ForecastMethodKind.FastTree, history, 4, model).ShouldBe([5, 5, 5, 5]);
         var tsb = ForecastMethods.Forecast(ForecastMethodKind.Tsb, history, 4, BacktestDesign.Weekly.SeasonalPeriod);
-        ForecastComputation.Forecast(ForecastMethodKind.TsbFastTree, history, 4, model).ShouldBe(ForecastMethods.Combine(tsb, [5, 5, 5, 5]));
-        ForecastComputation.Forecast(ForecastMethodKind.FastTree, history, 4, null).ShouldBe(tsb, "never a model forecast without the model");
-        ForecastComputation.Forecast(ForecastMethodKind.Naive, history, 3, null).ShouldBe([2, 2, 2]);
+        ForecastMethods.Served(ForecastMethodKind.TsbFastTree, history, 4, model).ShouldBe(ForecastMethods.Combine(tsb, [5, 5, 5, 5]));
+        ForecastMethods.Served(ForecastMethodKind.FastTree, history, 4, null).ShouldBe(tsb, "never a model forecast without the model");
+        ForecastMethods.Served(ForecastMethodKind.Naive, history, 3, null).ShouldBe([2, 2, 2]);
     }
 
     [Fact]

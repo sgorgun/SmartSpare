@@ -83,6 +83,10 @@ internal sealed partial class ForecastRunExecutor(
         {
             LogLeaseLost(runId);
         }
+
+        // The retention of the try-a-series records (8g2d): 90 days, applied by every run.
+        var purged = await runs.PurgePredictionTriesAsync(cancellationToken).ConfigureAwait(false);
+        LogTriesPurged(purged);
     }
 
     private async Task HeartbeatAsync(string connectionString, long runId, string owner, CancellationTokenSource lost, CancellationToken stop)
@@ -110,6 +114,9 @@ internal sealed partial class ForecastRunExecutor(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Forecast run {RunId}: the lease was lost (another worker claimed the run after an interruption); this worker stops.")]
     private partial void LogLeaseLost(long runId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Try-a-series records older than 90 days deleted: {Removed}.")]
+    private partial void LogTriesPurged(int removed);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Forecast run {RunId} failed unexpectedly.")]
     private partial void LogFailed(Exception exception, long runId);

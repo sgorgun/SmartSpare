@@ -911,6 +911,21 @@ SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Forecasting.Run.Start') AND EXISTS (SELECT 1 FROM forecast.planning_policy WHERE id = 1),
     $$SELECT forecast.start_forecast_run('all')$$,
     'SS301', 'ADR 0035: requesting a forecast run needs Forecasting.Run.Start, in the database too');
+-- PR 8g2d (STAGE_8_PLAN 15.11, 15.36): a try-a-series call is recorded only through record_prediction_try, which needs
+-- Forecasting.Prediction.Try in the database too; only a forecast run (app_ml) purges the records.
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.prediction_try (user_id, weeks, demand_class_code, method, model_compared) VALUES (gen_random_uuid(), 3, 'LUMPY', 'tsb', true)$$,
+                             'STAGE_8_PLAN 15.36: the API records a try only through record_prediction_try');
+SELECT pg_temp.expect_denied($$SELECT forecast.purge_prediction_tries(90)$$,
+                             'STAGE_8_PLAN 15.36: only the forecast run (app_ml) purges the try records');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Forecasting.Prediction.Try'),
+    $$SELECT forecast.record_prediction_try(3, 'LUMPY', 'tsb', true)$$,
+    'SS301', 'STAGE_8_PLAN 15.11: trying a series needs Forecasting.Prediction.Try, in the database too');
+SELECT pg_temp.act_as('ignas.zukauskas');                -- a planner tries series
+SELECT forecast.record_prediction_try(3, 'LUMPY', 'tsb', true);
+SELECT pg_temp.ok(pg_temp.holds('Forecasting.Prediction.Try')
+                  AND EXISTS (SELECT 1 FROM forecast.prediction_try WHERE user_id = util.current_app_user() AND weeks = 3 AND method = 'tsb'),
+                  'STAGE_8_PLAN 15.36: a planner''s try is recorded for the planner, without the series');
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(
