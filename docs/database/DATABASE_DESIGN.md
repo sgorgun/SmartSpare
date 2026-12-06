@@ -239,7 +239,7 @@ Unstructured JSON is avoided. Exactly two columns use `jsonb`, both with a CHECK
 | `forecast.promote_policy` | function | the gate (KPI-02, ADR 0034 amendment 6): a class version becomes active only if its served per-series policy, scored nested on validation origins 5–6, is ≥ 10 % better than the best of the 5 benchmarks |
 | `forecast.promote_model` | function | the standalone model's gate (≥ 10 % better than the best of 5 benchmarks); since amendment 6 its verdict is recorded for information (`policy_gate.model_passed`) |
 | `forecast.trg_model_status_guard` | trigger | activation only through the owner's promote functions (`promote_policy`, `promote_model`) |
-| `forecast.fn_stock_position` | function | UC01 step 5 net position and NFR08 decomposition |
+| `forecast.expire_superseded_recommendations`, `forecast.clear_run_recommendations` | functions | a forecast run expires the open proposals it supersedes and clears its own on a re-run (8h; the net position and NFR08 decomposition are computed by the C# recommendation engine, which replaced `fn_stock_position`) |
 | `forecast.decide_recommendation` | function | accept / override with reason / reject; creates transfer or consolidated PO (KPI-04) |
 | `staging.validate_*`, `load_*`, `process_batch` | functions | import pipeline with quality gate |
 | `audit.trg_row_audit` | trigger | US18 audit trail without personal data |
@@ -271,7 +271,7 @@ Unstructured JSON is avoided. Exactly two columns use `jsonb`, both with a CHECK
 | `fleet.v_machine_maintenance_status` | view | machine card (WF03): hours, next OEM service, overdue flag; module-local since stage 6 (home hub id instead of the code) |
 | `fleet.v_service_kit_shortage` | view | kits that could not be fully reserved, from Fleet's copy of the held quantity and of the part (`fleet.part_snapshot`); module-local since stage 6 |
 | `procurement.v_purchase_order_overview` | view | WF04 PO list with approval state |
-| `forecast.v_recommendation_explained` | view | NFR08 / WF02 "Explain calculation" |
+| `forecast.v_recommendation_explained` | view | NFR08 / WF02 "Explain calculation", from Forecasting's own copies since 8h |
 | `iam.v_app_user_masked`, `audit.v_audit_log_masked` | views | personal data masked (§8.5) |
 | `mart.mv_weekly_demand` | **materialised** | weekly demand per hub/SKU, exceptional demand excluded |
 | `mart.mv_demand_profile` | **materialised** | ADI, CV², demand class per series |
@@ -317,7 +317,7 @@ Measured with `db/tests/perf_benchmark.sql` on a database loaded with `-v parts=
 | Soft reservations to expire (job) | **0.03 ms** | — | partial index |
 | Audit history of one record | **2.6 ms** | 35.0 ms | partitioned index |
 | Forecast of one SKU over all runs | **0.02 ms** | 37.1 ms | composite index |
-| UC01 net position of one SKU (`fn_stock_position`) | **1.5 ms** | — | several indexes |
+| UC01 net position of one SKU (`fn_stock_position`, removed in 8h; measured before) | **1.5 ms** | — | several indexes |
 | KPI-05 dead stock, all hubs + network (`ROLLUP`) | 2.65 s | — | report query over all 74k series |
 
 All interactive operations are far below the NFR01 limit (p95 ≤ 2 s). The KPI-05 report scans every series and is meant for the nightly dashboard; should it be needed interactively, it would become a third materialised view in the `mart` layer. Refreshing the data marts at this scale takes 16.2 s (`mv_weekly_demand`, 1.84 M rows) + 2.9 s (`mv_demand_profile`, 70k series) without blocking readers; the complete 20k-SKU dataset, including the import of 1.82 M demand-history rows through raw → staging → core, loads in about 5 minutes.

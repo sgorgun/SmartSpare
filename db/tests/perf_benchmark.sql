@@ -27,7 +27,7 @@ SELECT pg_temp.measure('Demand history of a SKU at a hub, 12 months (1.9 M ledge
 SELECT pg_temp.measure('Soft reservations to expire (job)', 'partial index', $q$SELECT * FROM inventory.stock_reservation WHERE status = 'soft' AND expires_at < now()$q$);
 SELECT pg_temp.measure('Audit history of one record (248k audit rows)', 'partitioned index', $q$SELECT * FROM audit.audit_log WHERE table_name = 'catalog.part' AND record_id = '12345' ORDER BY occurred_at DESC$q$);
 SELECT pg_temp.measure('Audit history of one record (248k audit rows)', 'no index', $q$SELECT * FROM audit.audit_log WHERE table_name = 'catalog.part' AND record_id = '12345' ORDER BY occurred_at DESC$q$, true);
-SELECT pg_temp.measure('UC01 net position of one SKU at one hub (fn_stock_position)', 'indexes', $q$SELECT * FROM forecast.fn_stock_position(1::smallint, 12345, (SELECT max(id) FROM forecast.forecast_run), 1)$q$);
+SELECT pg_temp.measure('NFR08 explanation of one recommendation (local view, PR 8h)', 'indexes', $q$SELECT * FROM forecast.v_recommendation_explained WHERE id = (SELECT max(id) FROM forecast.recommendation)$q$);
 SELECT pg_temp.measure('Forecast of one SKU, all runs (1.1 M rows)', 'composite index', $q$SELECT * FROM forecast.demand_forecast WHERE part_id = 12345 AND warehouse_id = 1$q$);
 SELECT pg_temp.measure('Forecast of one SKU, all runs (1.1 M rows)', 'no index', $q$SELECT * FROM forecast.demand_forecast WHERE part_id = 12345 AND warehouse_id = 1$q$, true);
 SELECT pg_temp.measure('KPI-05 dead stock per hub + network (ROLLUP)', 'indexes', $q$SELECT * FROM mart.v_kpi_dead_stock$q$);
