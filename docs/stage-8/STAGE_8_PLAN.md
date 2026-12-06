@@ -2,8 +2,10 @@
 
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
-**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21) and the Azure first deployment (#413, #415–#422, #424;
-the application is live, 15.32–15.33). **Next: the cloud documentation and evidence (15.33 items 2–5), then 8g2c (#392)**, then 8g2d (#393), 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
+**Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
+the cloud documentation and evidence (#425–#440, 15.33–15.34) and the first CI speed-up PR (#441, 15.35). **Next: 8g2c
+(#392)**, then the CI items of 15.35 (2b–2d, 3, 4, 8) between the stage 8 PRs, 8g2d (#393), 8h (#306), 8i (#14), 8j (#337),
+8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -83,6 +85,81 @@ the application is live, 15.32–15.33). **Next: the cloud documentation and evi
   needs about 9.75 PR-days before v0.8.0 against 6 working days to 11 December, so **11 December is at risk by about one day**
   at the stage-7 pace. The cut order is the owner's of 15.32 item 6: stage 9 further first, then the stage 10 extras (#16
   per-module roles, key rotation) to `future`; the stage 8 items of 13.2 only after those, and never the cron jobs.
+
+**Status on 6 December, afternoon (handoff; details on #329):**
+- *Merged since the last handoff* (main green after every merge, each post-merge run watched to the end):
+  - *ML:* F11, the go-live weeks left out of scoring (#410, 15.25); F12 and trial 21 (#411, ADR 0034 amendment 8, 15.28–15.30;
+    every E1 result re-recorded and reproduced exactly); the search's budget at 80 minutes (15.31); ML_SUMMARY and
+    ML_CRITERIA for reviewers (#412).
+  - *Azure first deployment* (15.32): the infrastructure with least privilege (#413), the gateway's HTTP scale-out (#415), the
+    owner's bootstrap and secrets scripts and their fixes (#416–#420), the deploy smoke test with retries (#421), jobs that
+    deliver their events (#422), azure/login v3 (#424). The services topology, 11 cron jobs, the demo data, a training and a
+    forecast run are live.
+  - *Cloud documentation and evidence* (15.33–15.34): always-on windows for the gateway and Identity (#425), the README
+    "Cloud (Azure)" section keyed to the course's criteria (#426, #431), jobs follow their service's image (#427), the
+    decisions and findings (#428), the load test and its scale-out (#429, #430), module cold starts measured and A + B + D
+    built (#432, #433), the weekly registry cleanup and `DEPLOY_ON_PUSH=true` (#434), the fault-tolerance workflow and its
+    fixes (#435, #436, #437, #438) with the results in the README (#439), the hourly uptime check (#440).
+  - *CI speed-up, first PR* (#441, 15.35): change-based skipping from one path map (`tools/ci_changes.py`), the ablation only
+    when features or preprocessing change, `tools/check.sh quick`.
+- *Decisions recorded since:* 15.25 (the go-live weeks), 15.26 (the class rule, H2a, the validation–test overlap), 15.27
+  (after 8g2q1), 15.28 (F12 option A), 15.29 (trial 21), 15.30 (after amendment 8), 15.31 (the search's budget), 15.32 (the
+  first deployment), 15.33 (cold start and always-on windows), 15.34 (module cold starts **A + B + D**: background wake-up
+  of every service, a 45-minute cool-down in the windows, the wait message; automatic deployment), 15.35 (the CI speed-up).
+- *Findings (12.1):* F13–F21. F13 the immutable OIDC subject; F14 the scripts' input defects; F15 the log destination;
+  F16 native az and openssl under Git Bash; F17 a job never delivered its events; F18 a deploy left the jobs on the old
+  image; F19 429 from simultaneous warm-ups; **F20** a cold Identity turned the first sign-in into 503; **F21** a forecast run
+  interrupted by a rolling update stayed Running. All fixed.
+- *Fault tolerance* (`fault-tolerance.yml`, README "Cloud (Azure)"): all four scenarios pass (revision restart, failed liveness
+  probe restarted after 92 s, a 3-minute broker cut during a forecast run (Succeeded 61 s after the broker returned), a
+  redeploy of Identity and the gateway with the session kept). The first runs found F20 and F21.
+- *Cold start of the module pages, before → after A + B + D:* Parts 19.6 → 11.1 s, Purchase orders 25.4 → 26.2 s (every
+  service still starts at once on the first sign-in; 15.35 item 8 starts the wake-up when the sign-in page opens), Service
+  orders 25.8 → 3.0 s, Forecasting 26.1 → 2.5 s.
+- *Figures:* coverage 76.5 % (unchanged; no business logic changed since the last handoff); SQL assertions 387. Registry
+  0.47 → 0.39 GiB after the first cleanup.
+- *Remaining (about 9.25 PR-days before v0.8.0, plus the redeploy in the stage 11 window):*
+
+  | Item | PR-days |
+  |---|---:|
+  | 8g2c (#392) | 0.5 |
+  | 8g2d (#393) | 0.5 |
+  | 8h (#306) | 1 |
+  | 8i (#14) | 1.25 |
+  | 8j (#337) | 1.5 |
+  | 8k (#338) | 1 |
+  | 8l1 (#339) | 0.75 |
+  | 8l2 (#356) | 1 |
+  | 8m (#340) | 0.25 |
+  | Stage docs and v0.8.0 | 0.5 |
+  | CI items 2b–2d (backtest origins in parallel, shared windows if the profile shows they matter, caches) | 0.5 |
+  | CI item 3 (#375: profile, shard the integration tests, build once, coverage in parallel) and item 4 (demo dates as a matrix, caches) | 1 |
+  | CI item 8 (wake-up when the sign-in page opens, the uptime check's path, Purchase orders re-measured) | 0.25 |
+  | Redeploy from zero before the pre-defence (15.32 item 5f; stage 11 window) | 0.5 |
+
+- *8 December checkpoint forecast:* 8g2c on 7 December, 8g2d on 8 December, so 8g2 is merged by the evening of 8 December
+  if the CI items wait beside them (only what fits while a stage 8 PR is in CI goes in before the checkpoint; the rest right
+  after it, as 15.35 allows). The stage needs about 9.25 PR-days against 5 working days to 11 December, so **11 December is
+  at risk by about two days at the stage-7 pace**, less as the CI speed-up shortens each round. The cut order stays 15.34
+  item 5: stage 9 further first, then #16 and key rotation to `future`; reported at the checkpoint.
+- *Next, exactly: 8g2c (#392)* on the prepared branch `feature/8g2c-inference`, rebased onto main first:
+  1. inference timed with the model forced on every series, batched against per-series prediction, in the CI backtest only
+     (never in the gate; on E1 no series is served by the model);
+  2. each series' horizon-independent forecast features computed once instead of once per horizon (exact, so every
+     recorded E1 figure still reproduces);
+  3. structured input and output logs per training and per run;
+  4. `forecast.run_issue` with codes (`NEGATIVE_QUANTITY`, `UNKNOWN_HUB`, `UNKNOWN_PART`, `EMPTY_SERIES`,
+     `UNKNOWN_KEY_PART`, `MODEL_UNAVAILABLE`), validated on the run's side only, never in the loader shared with training
+     (that would change the training data);
+  5. a missing or corrupt model file falls back to each class's best baseline and is recorded on the run.
+
+  Then the CI items of 15.35 in order: 2b–2d, 3 (#375), 4, and 8 folded into a later PR; one open PR at a time.
+- *Waiting on the owner:*
+  - applying the hourly uptime check (a Synthetic Monitoring token, then `tools/grafana-cloud.sh`; infra/grafana README
+    section 4);
+  - the 24 screenshots of the shot list (`docs/cloud/images/README.md`);
+  - turning on secret scanning and push protection in the repository settings;
+  - switching the main checkout back to `main` (work goes on in the separate worktree meanwhile).
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
@@ -1263,3 +1340,24 @@ seeded. If memory or reproducibility fails, that PR is reverted.
 5. **Schedule:** if 11 December slips, stage 9 further first, then #16 and key rotation to `future`; reported at the
    8 December checkpoint.
 
+### 15.35 CI speed-up (product owner, 6 December 2026)
+
+The full suite (about 26 minutes, the backtest the longest job) ran on every pull request, most of which changed docs,
+scripts or infrastructure. In this order, one PR at a time:
+
+1. **First PR (#441):** every heavy job is skipped when its inputs did not change (one path map, `tools/ci_changes.py`,
+   checked by the required "Forecasting changes" job; a skipped job satisfies its required check; push, schedule and manual
+   runs start everything); the ablation and the tree-stop diagnostics run only when features or preprocessing change and on
+   every push to main (item 2a); `tools/check.sh quick` before every push (item 5); docs folded into the code PR and the next
+   item prepared while CI runs (items 6 and 7).
+2. **Then 8g2c**, then interleaved with the stage 8 PRs, before 8 December if they fit, otherwise right after the checkpoint:
+   2b the backtest origins trained in parallel, single-threaded and seeded, reproducing exactly; 2c shared rolling windows if
+   the profile shows they matter; 2d caches, and no container the backtest does not need; 3 #375 (the 20 slowest tests per
+   job, fixed delays and slow polling, sharded integration tests with aggregating jobs that keep the required names, build
+   once, coverage in its own job, no job above about 5 minutes; never mocks for PostgreSQL, never skipped tests, the coverage
+   gate kept); 4a demo dates as a matrix; 4b caches for NuGet, Playwright and Docker images.
+3. **Item 8, in a later PR:** the background wake-up starts when the sign-in page opens; the hourly uptime check hits `/`,
+   which redirects to `/login`, so it moves to a gateway-only path or is excluded; Purchase orders re-measured with
+   `cold-start.yml`.
+4. **Report:** the backtest and test-job profiles before, and the wall clock of a docs-only, a non-forecasting code and a
+   forecasting PR before and after. No self-hosted runners (public repository).
