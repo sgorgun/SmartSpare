@@ -161,7 +161,7 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
         foreach (var week in new[] { 100, 101, 102 })
         {
             await database.ExecuteAsync(
-                "SELECT forecast.apply_demand_week(93, @week, 1, ARRAY[-9005]::bigint[], ARRAY[2]::numeric[], ARRAY[0]::numeric[], ARRAY[0]::numeric[])",
+                "SELECT forecast.apply_demand_week(93::smallint, @week, 1, ARRAY[-9005]::bigint[], ARRAY[2]::numeric[], ARRAY[0]::numeric[], ARRAY[0]::numeric[])",
                 ("week", window.WeekStart(week)));
         }
 
