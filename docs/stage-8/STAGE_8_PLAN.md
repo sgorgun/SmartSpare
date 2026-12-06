@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8) and the workflow hardening (15.36 items f, i, j). **Next: 8g2d (#393)**, decided in 15.36, then 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36). **Next: 8h (#306)**, then 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -758,6 +758,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F22 | 6 Dec, the owner's workflow review (15.36 f) | **A pull request's branch could reach production's credentials.** `infra.yml` ran its Azure what-if on every infrastructure PR in the `production` environment, with the OIDC login and `POSTGRES_ADMIN_PASSWORD`, and the environment accepted any branch, so any branch's workflow could obtain the Azure token. | The what-if runs only by hand from `main`; the environment accepts only `main` (deployment branch policy, set by the owner); `tools/check_docs.py` fails on a production job that runs for pull requests. |
 | F23 | 6 Dec, the same check | `db-schedule.yml` had no concurrency group, so a manual start and the evening stop could overlap. | A `db-schedule` group with `cancel-in-progress: false`; the check requires it of every workflow that uses `production`. |
 | F24 | 6 Dec, the owner's workflow review (15.36 g) | The README said a failed revision never serves, but that holds only for a revision that fails its startup or readiness probe: one that becomes ready and then fails the smoke test already has the traffic (single revision mode). | README corrected, with the rollback command; blue-green or an automatic rollback after v0.8.0 (#444). |
+| F25 | 6 Dec, writing 8g2d | ML_CRITERIA still marked Min 6 (structured logs, runtime errors) "partly met" and Max 5 (inference before and after) "planned" after 8g2c had built both, and CHANGELOG had no entry for #443. | 8g2d: both rows "met" with their evidence, Min 5 "met" with "try a series", and the 8g2c entry added to CHANGELOG `[Unreleased]`. |
 
 ## 13. Schedule, cut order and exit criteria
 
@@ -976,6 +977,20 @@ references "15.14 item 6" to "item 15" mean items 1 to 10 here.
     sends each series the model would serve to its stored best baseline with that policy's σ and interval, one
     `MODEL_UNAVAILABLE` row per class; before 8g2c such a series silently took TSB. The structured records carry event ids
     (training 8001/8002, run 8101/8102) so Loki can select them; the alerts on them are 8m (#340).
+12. **8g2d as built** (6 December, 15.36): `POST /api/v1/forecasting/predictions` with the pure `SeriesTrial` (Domain), which
+    uses the run's own arithmetic: the served forecast (`ForecastMethods.Served`, moved from the run's computation into Domain
+    so both share one rule) and `RunPlanner` for one part. A typed-in series is served by `RunServing.ForTypedSeries`. Where
+    its class failed the gate, that is the class's most common best baseline, which is also what a run gives a series it has
+    never seen (`Unseen`). Where the class passed, it is the class's most common choice. A run keeps the baseline for a series
+    it has never seen even in a passed class, because it has no backtest of that series; the owner's decision covers the typed-in
+    series only. The model scores every typed-in series, with the given hub and category, brand `UNKNOWN` (as training
+    stores a part without one), no peer demand and the season position of its weeks. Its forecast and the TSB + model mean
+    come back under `Comparison`; when the model file is unavailable, the series takes its class's baseline without a
+    comparison (8204). The retention is applied by every forecast run (`purge_prediction_tries`, at least 90 days), not by
+    Reporting's audit-purge job, which would reach into Forecasting's schema across the module boundary. The rate limit is a
+    per-user fixed window like the imports', 10 calls a minute (the imports allow 5), since the form is interactive.
+    `EndpointSmokeTests` calls GET endpoints only, so the POST is covered by `TrySeriesApiTests` instead. The test host does
+    not enforce request size limits, so the 64 KB limit is checked on the endpoint's metadata.
 
 ### 15.15 After the first backtest (product owner, 2 December 2026)
 
