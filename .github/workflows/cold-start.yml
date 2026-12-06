@@ -1,0 +1,46 @@
+name: Cold start
+
+# README "Cloud (Azure)", ADR 0009 amendment 3: measures the first page, the sign-in and the first visit of each module page
+# after the apps have been idle (tools/cold-start.sh), as a reviewer would meet them. Refuses to measure unless every
+# service is at zero replicas. Manual only; signs in as a demo user with the production environment's DEMO_USER_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      pause:
+        description: Seconds between the sign-in and the first module page
+        default: '10'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cold-start
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Measure the cold start
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # shell: bash sets pipefail, so tee does not hide the script's exit status.
+      - name: Measure
+        shell: bash
+        env:
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+        run: bash tools/cold-start.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.GATEWAY_URL }}" tomas.radzevicius "${{ inputs.pause }}" | tee cold-start.md
+
+      - name: Summary
+        if: always()
+        run: cat cold-start.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
