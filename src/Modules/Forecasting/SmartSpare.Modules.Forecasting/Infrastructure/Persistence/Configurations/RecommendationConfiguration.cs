@@ -16,7 +16,9 @@ internal sealed class RecommendationConfiguration : IEntityTypeConfiguration<Rec
             t.HasCheckConstraint("ck_recommendation_decided", "((status = ANY (ARRAY['open'::forecast.recommendation_status, 'expired'::forecast.recommendation_status])) = (decided_at IS NULL))");
             t.HasCheckConstraint("ck_recommendation_drivers", "((base_demand_qty >= (0)::numeric) AND (maintenance_demand_qty >= (0)::numeric) AND (lead_time_buffer_qty >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (available_qty >= (0)::numeric) AND (in_transit_qty >= (0)::numeric))");
             t.HasCheckConstraint("ck_recommendation_final_qty", "((status <> ALL (ARRAY['accepted'::forecast.recommendation_status, 'overridden'::forecast.recommendation_status])) OR ((final_qty > (0)::numeric) AND (decided_by IS NOT NULL)))");
-            t.HasCheckConstraint("ck_recommendation_kind_purchase", "((kind <> 'purchase'::forecast.recommendation_kind) OR ((supplier_id IS NOT NULL) AND (donor_warehouse_id IS NULL)))");
+            // 8h (STAGE_8_PLAN 5.3): a purchase names its supplier, or is flagged "no supplier" and kept.
+            t.HasCheckConstraint("ck_recommendation_kind_purchase", "((kind <> 'purchase'::forecast.recommendation_kind) OR (((supplier_id IS NOT NULL) <> no_supplier) AND (donor_warehouse_id IS NULL)))");
+            t.HasCheckConstraint("ck_recommendation_no_supplier", "((NOT no_supplier) OR (kind = 'purchase'::forecast.recommendation_kind))");
             t.HasCheckConstraint("ck_recommendation_kind_transfer", "((kind <> 'transfer'::forecast.recommendation_kind) OR ((donor_warehouse_id IS NOT NULL) AND (supplier_id IS NULL) AND (donor_warehouse_id <> warehouse_id)))");
             t.HasCheckConstraint("ck_recommendation_net_position", "(net_position_qty = ((available_qty + in_transit_qty) - (((base_demand_qty + maintenance_demand_qty) + lead_time_buffer_qty) + safety_stock_qty)))");
             t.HasCheckConstraint("ck_recommendation_override", "((status <> ALL (ARRAY['overridden'::forecast.recommendation_status, 'rejected'::forecast.recommendation_status])) OR (decision_reason IS NOT NULL))");
@@ -41,7 +43,8 @@ internal sealed class RecommendationConfiguration : IEntityTypeConfiguration<Rec
         builder.Property(x => x.InTransitQty).HasColumnName("in_transit_qty").HasColumnOrder(12).HasColumnType("numeric(12,3)");
         builder.Property(x => x.NetPositionQty).HasColumnName("net_position_qty").HasColumnOrder(13).HasColumnType("numeric(12,3)").HasComment("Available + in transit - (a + b + c + d); negative = shortage.");
         builder.Property(x => x.RecommendedQty).HasColumnName("recommended_qty").HasColumnOrder(14).HasColumnType("numeric(12,3)");
-        builder.Property(x => x.EstimatedCostEur).HasColumnName("estimated_cost_eur").HasColumnOrder(15).HasColumnType("numeric(12,2)");
+        builder.Property(x => x.EstimatedCostEur).HasColumnName("estimated_cost_eur").HasColumnOrder(15).HasColumnType("numeric(12,2)")
+            .HasComment("Cost of the proposal: the route's transport cost, or quantity x the supplier's EUR price; NULL when the price is unknown (8h).");
         builder.Property(x => x.AlternativeCostEur).HasColumnName("alternative_cost_eur").HasColumnOrder(16).HasColumnType("numeric(12,2)").HasComment("Cost of the alternative (e.g. emergency supplier order EUR 280 vs. transfer EUR 45, UC01 step 9).");
         builder.Property(x => x.Status).HasColumnName("status").HasColumnOrder(17).HasDefaultValueSql("'open'::forecast.recommendation_status").HasComment("Workflow status (state machine guarded by trigger).").ValueGeneratedNever();
         builder.Property(x => x.FinalQty).HasColumnName("final_qty").HasColumnOrder(18).HasColumnType("numeric(12,3)").HasComment("Quantity decided by the user (KPI-04: accepted when equal to recommended_qty).");
@@ -51,6 +54,18 @@ internal sealed class RecommendationConfiguration : IEntityTypeConfiguration<Rec
         builder.Property(x => x.TransferOrderId).HasColumnName("transfer_order_id").HasColumnOrder(22).HasColumnType("bigint").HasComment("Reference to inventory.transfer_order.");
         builder.Property(x => x.PurchaseOrderId).HasColumnName("purchase_order_id").HasColumnOrder(23).HasColumnType("bigint").HasComment("Reference to procurement.purchase_order.");
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnOrder(24).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()").HasComment("Time the record was created.");
+        builder.Property(x => x.ShortageQty).HasColumnName("shortage_qty").HasColumnOrder(25).HasColumnType("numeric(12,3)")
+            .HasComment("The hub's shortage, ceil(-net), that the proposal covers in whole or part (8h, STAGE_8_PLAN 5.3); NULL for proposals before 8h.");
+        builder.Property(x => x.TransitHours).HasColumnName("transit_hours").HasColumnOrder(26).HasColumnType("numeric(6,2)")
+            .HasComment("A transfer's route transit time as of the run (at most 24 h, US10).");
+        builder.Property(x => x.Moq).HasColumnName("moq").HasColumnOrder(27).HasColumnType("numeric(12,3)")
+            .HasComment("A purchase's minimum order quantity from the primary supplier's terms as of the run.");
+        builder.Property(x => x.PackSize).HasColumnName("pack_size").HasColumnOrder(28).HasColumnType("numeric(12,3)")
+            .HasComment("A purchase's pack size: the quantity is rounded up to whole packs.");
+        builder.Property(x => x.UnitPriceEur).HasColumnName("unit_price_eur").HasColumnOrder(29).HasColumnType("numeric(12,4)")
+            .HasComment("The primary supplier's unit price in EUR as of the run; NULL when unknown or in another currency.");
+        builder.Property(x => x.NoSupplier).HasColumnName("no_supplier").HasColumnOrder(30).HasDefaultValue(false)
+            .HasComment("A purchase with no primary supplier for the part: flagged and kept (STAGE_8_PLAN 5.3).");
         // fk_recommendation_decided_by -> iam.app_user removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
         // fk_recommendation_donor -> inventory.warehouse removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
         // fk_recommendation_po -> procurement.purchase_order removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).

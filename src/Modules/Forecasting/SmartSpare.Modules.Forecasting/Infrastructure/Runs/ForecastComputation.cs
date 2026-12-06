@@ -24,7 +24,9 @@ internal sealed record RunTimings(double ReadMs, double FeaturesMs, double Infer
 /// What a run produced: the series forecast, the hub x part rows written, the series the model served, the series skipped and
 /// the issues recorded (STAGE_8_PLAN 15.8), whether the model file was unavailable, and the timings.
 /// </summary>
-internal sealed record ComputationResult(int SeriesCount, int PartCount, int ModelServed, RunTimings Timings, int Skipped = 0, int Issues = 0, bool ModelUnavailable = false);
+internal sealed record ComputationResult(
+    int SeriesCount, int PartCount, int ModelServed, RunTimings Timings, int Skipped = 0, int Issues = 0, bool ModelUnavailable = false,
+    RecommendationCounts? Recommendations = null);
 
 /// <summary>
 /// The computation of a forecast run (STAGE_8_PLAN 5.1-5.2, ADR 0034 decision 7 and amendment 6), timed per phase:
@@ -148,6 +150,11 @@ internal sealed partial class ForecastComputation(
         var planMs = Lap(phase);
         await WriteAsync(runId, firstWeek, planned, policy, cancellationToken).ConfigureAwait(false);
         await WriteIssuesAsync(runId, issues, cancellationToken).ConfigureAwait(false);
+
+        // The recommendations (STAGE_8_PLAN 5.3, 8h) need the run's stock positions: only a run with a planning snapshot has them.
+        var recommendations = snapshotId is { } stockSnapshot
+            ? await new RecommendationWriter(db).WriteAsync(runId, stockSnapshot, cancellationToken).ConfigureAwait(false)
+            : RecommendationCounts.None;
         var writeMs = Lap(phase);
         var timings = new RunTimings(readMs, featuresMs, inferenceMs, planMs, writeMs);
         var forecastCount = data.Count - findings.Skipped.Count;
@@ -172,7 +179,8 @@ internal sealed partial class ForecastComputation(
         var weeklyForecasts = planned.Sum(p => p.Part.Weeks.Count);
         LogOutputs(runId, forecastCount, planned.Count, weeklyForecasts, modelServed, findings.Skipped.Count, issues.Count, modelUnavailable,
             timings.ReadMs, timings.FeaturesMs, timings.InferenceMs, timings.PlanMs, timings.WriteMs, timings.TotalMs);
-        return new ComputationResult(forecastCount, planned.Count, modelServed, timings, findings.Skipped.Count, issues.Count, modelUnavailable);
+        LogRecommendations(runId, recommendations.Transfers, recommendations.Purchases, recommendations.NoSupplier, recommendations.Expired);
+        return new ComputationResult(forecastCount, planned.Count, modelServed, timings, findings.Skipped.Count, issues.Count, modelUnavailable, recommendations);
     }
 
     /// <summary>The model file of the training, or null when it is missing or fails its hash check (logged; the run falls back).</summary>
@@ -401,6 +409,10 @@ internal sealed partial class ForecastComputation(
     [LoggerMessage(EventId = 8103, Level = LogLevel.Warning,
         Message = "Forecast run {RunId} issue {Code} at hub {WarehouseId}, part {PartId}, demand key {GroupId}: {Detail}")]
     private partial void LogIssue(long runId, string code, short? warehouseId, long? partId, long? groupId, string detail);
+
+    [LoggerMessage(EventId = 8105, Level = LogLevel.Information,
+        Message = "Forecast run {RunId} recommendations: {Transfers} transfers, {Purchases} purchases, {NoSupplier} without a supplier; {Expired} open proposals of earlier runs expired.")]
+    private partial void LogRecommendations(long runId, int transfers, int purchases, int noSupplier, int expired);
 
     [LoggerMessage(EventId = 8104, Level = LogLevel.Error,
         Message = "The model file of training version {ModelVersionId} is unavailable; the series it would serve take their best baseline.")]

@@ -43,7 +43,7 @@ internal sealed class ForecastRunStore(ForecastingDbContext db)
     /// <summary>Removes what an interrupted attempt of the run wrote, so the run is computed again from scratch.</summary>
     public async Task ClearOutputsAsync(long runId, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlRawAsync(
-            "DELETE FROM forecast.demand_forecast WHERE forecast_run_id = @id; DELETE FROM forecast.series_plan WHERE forecast_run_id = @id; DELETE FROM forecast.run_issue WHERE forecast_run_id = @id;",
+            "DELETE FROM forecast.demand_forecast WHERE forecast_run_id = @id; DELETE FROM forecast.series_plan WHERE forecast_run_id = @id; DELETE FROM forecast.run_issue WHERE forecast_run_id = @id; SELECT forecast.clear_run_recommendations(@id);",
             [new NpgsqlParameter<long>("id", runId)], cancellationToken).ConfigureAwait(false);
 
     /// <summary>
