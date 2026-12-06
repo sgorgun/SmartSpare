@@ -78,6 +78,10 @@ public sealed class FullBacktestTests
         var computed = await computation.ComputeAsync(run, null, EvaluationRun.Clock().GetUtcNow(), ct);
         await WriteRunAsync(output, computed, ct);
 
+        // 15.4: inference with the model forced on every series, before and after, in this job only (never in the gate).
+        var inference = await InferenceBenchmark.RunAsync(context, ids[0], EvaluationRun.Clock().GetUtcNow(), ct);
+        await WriteInferenceAsync(output, inference, ct);
+
         // The hashes the reproduction check compares (ADR 0034 amendment 5): the data exactly, the model file for information.
         await File.WriteAllTextAsync(Path.Combine(output, "data.sha256"), outcome.DataSha256 + "\n", ct);
         await File.WriteAllTextAsync(Path.Combine(output, "model.sha256"), outcome.ModelSha256 + "\n", ct);
@@ -91,7 +95,10 @@ public sealed class FullBacktestTests
 
         outcome.Duration.ShouldBeLessThan(Budget, "the full backtest stays within its time budget");
         TimeSpan.FromMilliseconds(computed.Timings.TotalMs).ShouldBeLessThan(RunBudget, "NFR02: a forecast run at 2,000 SKUs within 15 s in CI (budget 6 s)");
-        computed.SeriesCount.ShouldBe(outcome.SeriesCount, "the run forecasts every series the training saw");
+        (computed.SeriesCount + computed.Skipped).ShouldBe(outcome.SeriesCount, "the run forecasts every series the training saw that passes its input check");
+        computed.ModelUnavailable.ShouldBeFalse();
+        inference.SharedFeaturesMs.ShouldBeLessThan(inference.PerHorizonFeaturesMs, "the shared features are the faster path, which the run uses");
+        inference.BatchedMs.ShouldBeLessThan(inference.PerSeriesEngineMs, "the batched Transform is the faster path, which the run uses");
         ablationTime.ShouldBeLessThan(AblationBudget, "the ablation stays within its time budget");
         outcome.SeriesCount.ShouldBeGreaterThan(1000);
         rows.Select(r => r.Method).Distinct().Count().ShouldBe(10);
@@ -272,11 +279,27 @@ public sealed class FullBacktestTests
     {
         var t = run.Timings;
         var md = new StringBuilder("\n### Forecast run (NFR02)\n\n");
-        md.Append(CultureInfo.InvariantCulture, $"{run.SeriesCount} series, {run.PartCount} hub x part plans, {run.ModelServed} served by the model; budget 6 s at 2,000 SKUs (CI asserts 15 s).\n\n");
+        md.Append(CultureInfo.InvariantCulture, $"{run.SeriesCount} series, {run.PartCount} hub x part plans, {run.ModelServed} served by the model, {run.Skipped} skipped by the input check ({run.Issues} issues); budget 6 s at 2,000 SKUs (CI asserts 15 s).\n\n");
         md.Append("| Read | Features | Inference | Plan | Write | Total |\n|---:|---:|---:|---:|---:|---:|\n");
         md.Append(CultureInfo.InvariantCulture, $"| {t.ReadMs:0} ms | {t.FeaturesMs:0} ms | {t.InferenceMs:0} ms | {t.PlanMs:0} ms | {t.WriteMs:0} ms | **{t.TotalMs / 1000:0.00} s** |\n");
         await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "run-timings.json"), System.Text.Json.JsonSerializer.Serialize(t), ct);
+    }
+
+    /// <summary>The inference optimisation (15.4) in the job summary and as a file; a measurement, never a recorded figure.</summary>
+    private static async Task WriteInferenceAsync(string output, InferenceTimings t, CancellationToken ct)
+    {
+        var md = new StringBuilder("\n### Inference before and after (STAGE_8_PLAN 15.4)\n\n");
+        md.Append(CultureInfo.InvariantCulture,
+            $"The model forced on all {t.Series} series ({t.Rows} rows, 12 horizons each), a measurement only: the gate decides what a run serves. Median of {InferenceBenchmark.Repeats} runs after a warm-up; the run uses the faster path of each step.\n\n");
+        md.Append("| Step | Before | After | Speed-up |\n|---|---:|---:|---:|\n");
+        md.Append(CultureInfo.InvariantCulture,
+            $"| Features: per horizon → history once per series | {t.PerHorizonFeaturesMs:0} ms | {t.SharedFeaturesMs:0} ms | {t.PerHorizonFeaturesMs / t.SharedFeaturesMs:0.0}× |\n");
+        md.Append(CultureInfo.InvariantCulture,
+            $"| Inference: PredictionEngine per series → one batched Transform | {t.PerSeriesEngineMs:0} ms | {t.BatchedMs:0} ms | {t.PerSeriesEngineMs / t.BatchedMs:0.0}× |\n");
+        md.Append(CultureInfo.InvariantCulture, $"\nThe features are identical row for row; the largest difference between the two inference paths is {t.LargestDifference:G3}.\n");
+        await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "inference.json"), System.Text.Json.JsonSerializer.Serialize(t), ct);
     }
 
     private static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();

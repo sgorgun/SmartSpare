@@ -1136,3 +1136,10 @@
 +^RETURN v_id;$
 +^UPDATE forecast\.forecast_run r SET status = 'running', lease_owner = p_owner, lease_expires_at = now\(\) \+ make_interval\(secs => p_lease_seconds\), attempts = r\.attempts \+ 1, started_at = coalesce\(r\.started_at, now\(\)\) WHERE r\.id = \(SELECT c\.id FROM forecast\.forecast_run c WHERE c\.status = 'pending' OR \(c\.status = 'running' AND c\.lease_expires_at < now\(\)\) ORDER BY c\.id LIMIT 1 FOR UPDATE SKIP LOCKED\) RETURNING r\.id INTO v_id;$
 +^COMMENT ON COLUMN forecast\.forecast_run\.(attempts|lease_expires_at|lease_owner|requested_at|started_at|scope) IS 
+
+# PR 8g2c (STAGE_8_PLAN 15.8): the forecast run's issues. run_issue per run: the series skipped for invalid or unknown input
+# and the fallback from a missing or corrupt model file, each with a code; written by the run (app_ml) only.
++\bforecast\.run_issue\b
++\bpk_run_issue\b
++\bfk_run_issue_run\b
++\bck_run_issue_(code|no)\b

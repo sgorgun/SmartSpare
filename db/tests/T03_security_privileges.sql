@@ -897,6 +897,8 @@ SELECT pg_temp.expect_denied($$INSERT INTO forecast.series_plan (forecast_run_id
                              'STAGE_8_PLAN 5.1: only the forecast run (app_ml) writes a hub x part plan');
 SELECT pg_temp.expect_denied($$INSERT INTO forecast.interval_calibration (model_version_id, policy, band, lower_error, upper_error) VALUES (-1, 'choice', 1, 0, 0)$$,
                              'STAGE_8_PLAN 5.1: only the training job (app_ml) stores the interval calibration');
+SELECT pg_temp.expect_denied($$INSERT INTO forecast.run_issue (forecast_run_id, issue_no, code, detail) VALUES (-1, 1, 'EMPTY_SERIES', 'x')$$,
+                             'STAGE_8_PLAN 15.8: only the forecast run (app_ml) records a run issue');
 
 SELECT pg_temp.expect_denied($$SELECT forecast.claim_forecast_run('api', 120, 3)$$,
                              'ADR 0035: only a job (app_ml) claims a forecast run');
