@@ -159,3 +159,40 @@ GiB-second; the Retail Prices API lists only the free tier of these meters for N
 replica costs about USD 0.19 a day, two of them about EUR 0.36 a day before the free grant (180,000 vCPU-s and 360,000 GiB-s a
 month). The December window (14 days) costs about EUR 4–5, each single day under EUR 0.50; a whole month always on would cost
 about EUR 11. December's total stays near EUR 28, under the 80 % alert.
+
+## Amendment 4 (2026-12-06): module cold starts
+
+**Problem.** Every service scales to zero on its own, so after the sign-in each module's first page waited for its service
+to start: 20–26 seconds per module, measured with `cold-start.yml` after every app had been idle (all seven at zero
+replicas; signed in as a demo user, the module pages opened 10 seconds after the sign-in, in a reviewer's order). Once warm,
+every page answers in 0.3–0.5 s.
+
+| Page (first visit after sign-in) | Before | After |
+|---|---|---|
+| Parts | 19.6 s | *measured after deployment* |
+| Stock (same service as Parts) | 0.4 s | *measured after deployment* |
+| Purchase orders | 25.4 s | *measured after deployment* |
+| Service orders | 25.8 s | *measured after deployment* |
+| Forecasting | 26.1 s | *measured after deployment* |
+
+**Decision (product owner, 6 December 2026): A + B + D.**
+- **A, wake on sign-in.** When a browser session becomes active (a successful sign-in, or the web app loading with a valid
+  session through `GET /bff/me`), the gateway wakes every service in the background with the `/warmup` fan-out (each
+  service's `/health/ready` over internal ingress). It never delays the sign-in answer and runs at most once a minute
+  however many sessions start (`ServiceWakeUp`, an `IBffSessionObserver` of the BFF; the single host registers none).
+- **B, a longer warm period in the always-on windows.** On the days of `infra/always-on-windows.txt` each service waits 45
+  minutes after its last request before scaling to zero (`scale.cooldownPeriod` 2,700 s, Container Apps API 2025-07-01;
+  the default is 300 s). The cool-down only delays the step from one replica to zero, so a service costs nothing while it is
+  at zero; after real use it stays up at most 45 minutes, at the idle rate (about EUR 0.01 per service per hour). Applied
+  by the same `alwaysOn` mechanism: the Bicep parameter on every phase-2 deployment and `always-on.yml` daily (a merge patch
+  of the scale block, checked to change nothing else). Outside the windows the default 300 s stays.
+- **D, a clear waiting state.** In the web client, a request that has waited three seconds shows "Starting the service,
+  this can take up to 30 seconds." above the page (`SlowRequestHandler`, `ServiceWaitBanner`, a polite status region) until
+  the answer arrives, instead of an empty table or a silent spinner. bUnit tests cover the threshold, the clearing after an
+  answer or a failure, and the banner.
+
+**Fallback, documented and not built: every service always on** (`minReplicas` 1 for all seven apps). The five further
+services would cost about EUR 0.90 a day at the idle rate: about EUR 13 for the December window, about EUR 27 a month
+outside it, which the EUR 40 budget does not allow all year. It stays available as a one-line change of the Bicep
+condition if A + B + D prove insufficient.
+

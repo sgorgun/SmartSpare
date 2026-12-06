@@ -248,6 +248,21 @@ independently. A redeploy from zero takes about 1.5–2 hours, mostly the image 
   first page nor the sign-in waits; the days are in [`infra/always-on-windows.txt`](infra/always-on-windows.txt), applied daily
   by `always-on.yml` and switchable by hand with one workflow run (`mode=on|off|auto`). On other days `warm-up.yml` wakes every
   app before a demo (and weekly).
+- **Module cold starts:** each service scales to zero on its own, so before ADR 0009 amendment 4 every module's first page
+  waited for its own service. Now a sign-in (or the app loading with a session) wakes every service in the background, in
+  the always-on windows each service stays up 45 minutes after its last request, and a request waiting longer than three
+  seconds shows "Starting the service, this can take up to 30 seconds." Measured with `cold-start.yml` after every app had
+  been idle:
+
+  | Page (first visit after sign-in) | Before | After |
+  |---|---|---|
+  | Parts | 19.6 s | *measured after deployment* |
+  | Stock (same service as Parts) | 0.4 s | *measured after deployment* |
+  | Purchase orders | 25.4 s | *measured after deployment* |
+  | Service orders | 25.8 s | *measured after deployment* |
+  | Forecasting | 26.1 s | *measured after deployment* |
+
+  Keeping every service always on would cost about €27 a month more (documented in ADR 0009 amendment 4, not built).
 - **Health:** every app has startup, liveness and readiness probes on `/health/live` and `/health/ready` (database, broker,
   outbox state); Container Apps restarts a replica whose liveness probe fails.
 - **Fault tolerance:** events are written to the outbox in the same transaction as the data and delivered with retries and
