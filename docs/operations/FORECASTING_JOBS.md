@@ -57,6 +57,13 @@ the asynchronous request-reply of ADR 0035:
     outputs: series forecast, plans, weekly forecasts, series served by the model, skipped series, issues, whether the model
     was unavailable, and the timing of each phase (read, features, inference, plan, write). Each issue is also logged as a
     warning (8103), a missing or corrupt model file as an error (8104).
+  - "try a series" (`POST /api/v1/forecasting/predictions`, 8g2d): inputs (8201: the number of weeks and of weeks with
+    demand, the hub, the category, the lead time; never the values), outputs (8202: the class, the method served, whether
+    the gate promoted it, whether the model was compared, the 12-week total); a model file it cannot load is a warning
+    (8204), and the series is served by its class's baseline without a comparison.
+- **Try-a-series records** (15.36): each call is recorded in `forecast.prediction_try` (who, when, weeks, class, method; never
+  the series). Every forecast run deletes the records older than 90 days (`forecast.purge_prediction_tries`, logged as
+  "Try-a-series records older than 90 days deleted"), so with the weekly run a record lives at most 97 days.
 
 ## Running a job again
 

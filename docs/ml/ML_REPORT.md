@@ -14,7 +14,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 6. Preprocessing and its measured impact | follows in 8l1 |
 | 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
 | 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
-| 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); the screens and the API follow in 8g2d and 8j |
+| 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); 9.3 trying a series through the API (8g2d); the screens follow in 8j |
 | 10. Future improvements | follows in 8l1 |
 
 ## 1. Task
@@ -565,4 +565,36 @@ does not know (`UNKNOWN_KEY_PART`). The check runs on the run's side only, so th
 is missing or fails its hash check is never loaded. Each series the model would serve takes its stored best baseline, with
 that policy's σ and interval, and the run records `MODEL_UNAVAILABLE` per class. Each training and each run writes one
 structured log record of its inputs and one of its outputs. Codes, records and what to do:
+[FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md#forecast-runs).
+
+### 9.3 Trying a series: the interface for new input
+
+`POST /api/v1/forecasting/predictions` (8g2d, STAGE_8_PLAN 15.11 and 15.36) forecasts a weekly demand history a planner sends,
+with what is known about it: the hub, the category and the lead time. The series takes the same steps as a series in a
+forecast run (`SeriesTrial`, with the run's own `ForecastMethods.Served` and `RunPlanner`):
+
+1. it is classified (SBC; a series with too little demand to classify counts as intermittent, as in a run);
+2. it is forecast 12 weeks ahead by the method its class serves, with that serving policy's 80 % interval;
+3. with a lead time, the safety stock and reorder point of the planning policy are added.
+
+What serves it follows the gate (ADR 0034 amendment 6): the class's most common best baseline, or the class's most common
+choice where the class's served policy passed the gate. The model scores every typed-in series anyway, and the answer shows
+its forecast and the TSB + model mean beside the served one, labelled "not promoted by the gate — for comparison". So the
+model visibly takes new input, and the interface does not bypass the gate. On E1 and on the demo data no class passes, so
+today the baseline serves and the model is shown for comparison.
+
+**Limitations**, stated in every answer:
+
+- **No peer demand.** The model sees no peer demand for a typed-in series: the demand of the other parts of its hub and
+  category is unknown.
+- **Unknown brand, hub and category.** The model treats the brand as unknown, and also the hub and the category when they
+  are not given.
+- **A run's new series differs.** A run serves a series it has never seen by its class's best baseline even where the class
+  passed, because it has no backtest of that series. A typed-in series in such a class takes the class's choice, as the
+  owner decided (15.36).
+
+Nothing of the series is stored. Each call is recorded in `forecast.prediction_try` (who, when, the number of weeks, the
+class, the method served) through `forecast.record_prediction_try`, which checks `Forecasting.Prediction.Try` again in the
+database, and is kept 90 days. The request, the answer, the limits and the error codes are in
+[API_DOCUMENTATION](../architecture/API_DOCUMENTATION.md); the operation (retention, log records) in
 [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md#forecast-runs).
