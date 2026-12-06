@@ -293,28 +293,46 @@ secret names, budget, Grafana dashboards, workflow runs, fault-tolerance and sca
 
 ### Cloud criteria
 
-| Criterion | Where it is implemented | How to check |
+Each item of the course's cloud requirements, where it is implemented and how to check it. Results that come from tests still
+to be run are marked as such.
+
+**Minimum requirements**
+
+| # | Requirement | Where it is implemented | How to check |
+|---|---|---|---|
+| 1 | Deploy, configure and operate an application in a cloud environment | Azure (North Europe): Container Apps, PostgreSQL Flexible Server, Key Vault, Container Registry, Storage; operated through GitHub Actions ([Deployment from zero](#deployment-from-zero)) | the resource group `rg-smartspare-prod`; the Actions runs of `infra.yml`, the deploy workflows and `run-job.yml` |
+| 2 | At least one component deployed and reachable through a public URL | the full stack (gateway with the web client, six services, jobs); the gateway's external ingress | open the [public URL](#cloud-azure) and sign in as a [demo user](#sign-in-as-a-demo-user) |
+| 3 | Documentation of every deployment step and configuration, enough to reproduce the environment | [Deployment from zero](#deployment-from-zero) and [infra/README.md](infra/README.md) (commands, secrets, jobs, network, cold start, teardown) | follow the eight steps; each names its script or workflow |
+| 4 | At least one managed cloud service | Azure Database for PostgreSQL Flexible Server, Azure Container Registry, Key Vault, Blob Storage, Container Apps (managed runtime); CloudAMQP (managed RabbitMQ) | [Deployed resources](#deployed-resources) |
+| 5 | Sensitive configuration stored with cloud-native mechanisms; no credentials in the repository | Key Vault references read by managed identities; OIDC federated sign-in for the pipeline (no client secret); [`tools/azure-secrets.sh`](tools/azure-secrets.sh) writes the secrets without printing them; a gitleaks scan of the whole history with its reviewed false positives in [`.gitleaksignore`](.gitleaksignore) ([Secrets](#secrets)) | Key Vault shows secret names only; `gitleaks git` over the repository reports nothing beyond `.gitleaksignore` |
+| 6 | Git repository with visible history; documentation of the cloud architecture and every deployed resource | this repository (GitHub Flow, one PR per change, rebase-merged); [Architecture](#architecture) and [Deployed resources](#deployed-resources) | the commit history and closed pull requests |
+| 7 | Consistently reachable during evaluation; network settings for secure availability | external ingress for the gateway only (443, HTTP redirected), internal ingress for the services, the PostgreSQL firewall rule with TLS required ([Network](#network)); always-on windows for the review days, warm-up and smoke tests ([Scaling, cold start and availability](#scaling-cold-start-and-availability)) | the public URL on a review day; the services have no public URL; PostgreSQL refuses non-TLS connections |
+| 8 | No unnecessary paid resources running during or after evaluation | every app scales to zero outside the always-on windows; no Log Analytics workspace, NAT gateway or virtual network; the broker-metrics job off; budget alerts; teardown deletes the one resource group ([Cost control and teardown](#cost-control-and-teardown)) | the cost table and the budget in Cost Management; replica counts at zero when idle |
+
+**Maximum requirements**
+
+| # | Requirement | Where it is implemented | How to check |
+|---|---|---|---|
+| 1 | Full stack in containers or orchestration, with CI/CD for automated, reliable delivery | one container image per service (chiseled Ubuntu, non-root) on Azure Container Apps; [ci.yml](.github/workflows/ci.yml) gates every change, `images.yml`, a generated `deploy-<service>.yml` per service (gates, image, module migrations, new revision, its jobs, smoke test) and `deploy-migrations.yml` | the Actions runs: a deploy run's steps and its smoke test |
+| 2 | At least two different managed cloud services in a multi-service architecture | PostgreSQL Flexible Server (data), Key Vault (secrets), Container Registry (images), Blob Storage (the gateway's key ring), CloudAMQP (events between the services), Grafana Cloud (telemetry) | [Architecture](#architecture): a forecast run sends its planning snapshot as events between three services through CloudAMQP and stores the result in PostgreSQL |
+| 3 | Infrastructure as Code, reproducible | Bicep: [main.bicep](infra/main.bicep), [platform](infra/modules/platform.bicep), [apps](infra/modules/apps.bicep), [budget](infra/modules/budget.bicep), built, linted and checked with what-if on every infrastructure PR; Grafana Cloud by Terraform ([infra/grafana](infra/grafana)) | `infra.yml` runs; `az bicep build --file infra/main.bicep` |
+| 4 | Cloud-native monitoring and logging; automated restarts or auto-scaling; basic fault-tolerance testing | OpenTelemetry to Grafana Cloud, Azure Monitor metrics ([Monitoring and logging](#monitoring-and-logging)); liveness, readiness and startup probes with automatic restarts; scale to zero, the gateway 0–3 on HTTP load (load test: 1 → 3 replicas), consumers on queue length; fault-tolerance test results: *added after the tests run* | the load-test result in [Scaling](#scaling-cold-start-and-availability); the fault-tolerance workflow's run |
+| 5 | IAM roles and least privilege, minimal cost, documented security measures | the pipeline holds Contributor and a condition-limited RBAC Administrator on one resource group only; one managed identity per app with only AcrPull, Key Vault Secrets User and (gateway) Blob and key roles; per-service database logins; cost in [Cost control and teardown](#cost-control-and-teardown); security in [Secrets](#secrets) and [Network](#network) ([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)) | the bootstrap script's checklist; the resource group's role assignments |
+| 6 | Evidence through screenshots with sensitive information redacted | [`docs/cloud/images`](docs/cloud/images) with the redaction rules and the shot list: *screenshots added after they are taken* | the images folder |
+| 7 | Scripts or configurations for full reproducibility | [`tools/azure-bootstrap.sh`](tools/azure-bootstrap.sh), [`tools/azure-secrets.sh`](tools/azure-secrets.sh), the Bicep templates and the workflows deploy the environment from zero; a redeploy from zero before the pre-defence proves it | [Deployment from zero](#deployment-from-zero) |
+
+**Penalties and how they are avoided**
+
+| Penalty | How it is avoided | How to check |
 |---|---|---|
-| Application deployed to a public cloud and reachable | Azure Container Apps, North Europe; [infra/](infra) | open the public URL above and sign in |
-| Infrastructure as code | Bicep: [main.bicep](infra/main.bicep), [platform](infra/modules/platform.bicep), [apps](infra/modules/apps.bicep), [budget](infra/modules/budget.bicep); built, linted and what-if on every infrastructure PR | `infra.yml` runs; `az bicep build --file infra/main.bicep` |
-| CI/CD pipeline | [ci.yml](.github/workflows/ci.yml) (gates), `images.yml`, `infra.yml`, `deploy-<service>.yml` (generated per service), `deploy-migrations.yml`, `run-job.yml` | Actions tab: the deploy runs with their smoke tests |
-| Containers and a registry | one image per service (SDK container publishing, chiseled Ubuntu, non-root), Azure Container Registry | `images.yml` run; the registry's repositories |
-| Microservices, independently deployable | gateway + six services, one Container App each; one deploy workflow per service ([ADR 0015](docs/adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)) | run one `deploy-<service>.yml`: only that app gets a new revision |
-| Managed database | PostgreSQL 17 Flexible Server, schema per module, login per service, migrations as a job ([ADR 0020](docs/adr/0020-database-migrations-through-the-migration-runner-job.md)) | `deploy-migrations.yml` run; the server in the resource group |
-| Managed messaging | RabbitMQ on CloudAMQP, outbox and inbox ([ADR 0017](docs/adr/0017-rabbitmq-integration-event-transport.md)) | a forecast run: its planning snapshot travels as events between Forecasting, Inventory and Fleet |
-| Secrets management | Key Vault references, managed identities, OIDC sign-in; [Secrets](#secrets) | Key Vault shows secret names only; no secret in the repository (gitleaks in CI) |
-| Network security | external ingress for the gateway only, internal for the services, TLS everywhere; [Network](#network) | the services have no public URL; `/internal/...` through the gateway gets the sign-in redirect of any unknown page, never a service |
-| Least privilege | the pipeline: Contributor and a condition-limited RBAC Administrator on one resource group; each app its own identity and roles ([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)) | the bootstrap script's checklist; the group's role assignments |
-| Auto-scaling | scale to zero for all apps; the gateway 0–3 on HTTP concurrency; consumers on queue length (KEDA) | `load-test.yml`: 1 → 3 replicas within about 12 s ([Scaling](#scaling-cold-start-and-availability)) |
-| Fault tolerance | probes and restarts, outbox retries, idempotent consumers, stateless gateway | the fault-tolerance test results (*added after the tests run*) |
-| Availability during review | measured cold start, always-on windows, warm-up workflow, smoke tests, uptime check | the cold-start table above; `always-on.yml` and `warm-up.yml` runs |
-| Monitoring and logging | OpenTelemetry to Grafana Cloud, dashboards, alerts; Azure Monitor metrics | Grafana dashboards; the apps' Metrics blade |
-| Scheduled jobs in the cloud | 11 Container Apps cron jobs and the manual jobs | each job's execution history; `run-job.yml` |
-| Cost control | budget with alerts, scale to zero, free tiers, cost table above | the budget in Cost Management |
-| Teardown and reproducible redeploy | one resource group; the two scripts and the workflows deploy from zero | [Deployment from zero](#deployment-from-zero); the redeploy before the pre-defence |
-| Evidence | screenshots in `docs/cloud/images` | *added after they are taken* |
-| Penalty: application fails after a restart or a deployment | sessions survive (key ring in Blob Storage, data in PostgreSQL); smoke test after every deploy | the fault-tolerance test's redeploy step (*added after the tests run*) |
-| Penalty: application unavailable during review | always-on windows, warm-up, uptime check with an alert | the public URL on a review day |
+| Application not reachable via cloud URL (−2) | public external ingress; always-on windows on the review days; warm-up; smoke test after every deploy; external uptime check with an alert (*added after it is set up*) | the public URL |
+| No use of any managed cloud service (−1) | six managed services (minimum 4, maximum 2) | [Deployed resources](#deployed-resources) |
+| Missing cloud setup description (−1) | this section and [infra/README.md](infra/README.md) | this section |
+| Credentials exposed in repository (−2) | Key Vault, managed identities, OIDC; a gitleaks scan of the whole history (`.gitleaksignore`) | `gitleaks git` over the repository |
+| Legacy or unsupported cloud services (−1) | current services only: Container Apps (Consumption workload profile), PostgreSQL 17 Flexible Server, Key Vault with RBAC authorization, .NET 10 LTS, azure/login v3 on Node.js 24 | [Deployed resources](#deployed-resources); the API versions in the Bicep templates |
+| Application fails after restart or deployment (−1) | sessions survive a restart or a new revision (Data Protection key ring in Blob Storage, data in PostgreSQL); the smoke test fails a deploy whose revision is not ready; fault-tolerance test (*results added after the tests run*) | the fault-tolerance workflow's restart and redeploy steps |
+| Hardcoded local paths, no environment variables (−1) | all configuration comes from environment variables and Key Vault references set in [apps.bicep](infra/modules/apps.bicep) (connection strings, broker, telemetry, keys); no local path in the images | the `env` blocks in apps.bicep; an app's Environment variables in the portal |
+| Running unnecessary resources leading to waste (−1) | scale to zero, budget alerts, no idle paid add-ons, teardown of the one resource group | minimum requirement 8 |
 
 ## Quick start (application)
 
