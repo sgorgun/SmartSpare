@@ -224,8 +224,21 @@ deployment. Commands and details: [infra/README.md, First deployment](infra/READ
    that waits for the revision and requires the service's own readiness through the gateway.
 8. **Data:** `run-job.yml` with `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`.
 
-A deploy workflow runs for each changed service on every push to `main` once `DEPLOY_ON_PUSH` is set; each service deploys
-independently. A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the first migration and the training.
+A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the first migration and the training.
+
+**Automatic deployment.** With the repository variable `DEPLOY_ON_PUSH=true`, every push to `main` deploys what it changed:
+
+- **On push, per service:** each `deploy-<service>.yml` has a path filter generated from that service's project references
+  (`tools/generate_deploy_workflows.py`; CI fails if a filter is stale), so a change deploys only the services built from
+  it. Each run: the quality gates, the image, the module's migrations, a new revision, the smoke test through the gateway,
+  then the service's cron and manual jobs move to the new image. `deploy-migrations.yml` runs when the migration runner, the
+  Platform's SQL or the demo dataset change.
+- **Manual:** `infra.yml` (the Bicep templates; phase 2 needs the images of the same commit), `images.yml`, the first
+  migrations run that bootstraps the logins, `run-job.yml`, `always-on.yml` by hand, `load-test.yml`, `cold-start.yml` and
+  `fault-tolerance.yml`.
+- **A revision that fails:** Container Apps runs one revision at a time and moves the traffic only when the new revision is
+  ready, so a revision whose startup or readiness probe fails never serves a request; the previous revision keeps serving.
+  The smoke test then fails the workflow run, and the jobs stay on the previous image.
 
 ### Scaling, cold start and availability
 
@@ -294,10 +307,15 @@ independently. A redeploy from zero takes about 1.5–2 hours, mostly the image 
 | CloudAMQP, Grafana Cloud | €0 (free plans) |
 | **Total** | **about €22–23** in a month without a window, about €28 in December |
 
+**Registry size.** Every deploy pushes new images, so `registry-cleanup.yml` (weekly, Sundays 05:00 UTC, and by hand as a
+dry run) keeps per repository every image an app or job uses plus the newest five tags, deletes the rest, untagged
+manifests included, and prints the registry's size before and after (Basic includes 10 GiB).
+
 The budget (€40) alerts the owner by e-mail at 50, 80 and 100 % of actual cost and at a 100 % forecast. The pipeline's
 identity cannot create anything outside `rg-smartspare-prod`. **Teardown** after the review removes every paid resource:
-`az group delete --name rg-smartspare-prod --yes` (Key Vault keeps the vault soft-deleted for 7 days, so its name is reserved
-until then). Before the pre-defence the environment is deployed again from zero with the same scripts and workflows, as
+first `gh variable set DEPLOY_ON_PUSH -R sgorgun/SmartSpare --body false`, so no push tries to deploy into a deleted group,
+then `az group delete --name rg-smartspare-prod --yes` (Key Vault keeps the vault soft-deleted for 7 days, so its name is
+reserved until then). Before the pre-defence the environment is deployed again from zero with the same scripts and workflows, as
 proof that the deployment is reproducible.
 
 ### Evidence
