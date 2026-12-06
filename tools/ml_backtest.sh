@@ -104,9 +104,9 @@ psql_as smartspare_migrator -tA -c "SELECT 'demand copy: ' || count(*) || ' rows
 
 echo "== the $CATEGORY test"
 mkdir -p "$OUTPUT"
-FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
 FILTER="Category=$CATEGORY"
-[[ "$ABLATION" == false ]] && FILTER="$FILTER&FullyQualifiedName!~TreeStopDiagnosticsTests"
+if [[ "$ABLATION" == false ]]; then FILTER="$FILTER&FullyQualifiedName!~TreeStopDiagnosticsTests"; fi
+FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
 FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" FULL_BACKTEST_ABLATION="$ABLATION" \
   dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "$FILTER" \
     --logger "console;verbosity=normal"
