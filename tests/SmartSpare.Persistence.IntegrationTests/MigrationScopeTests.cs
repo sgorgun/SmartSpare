@@ -43,6 +43,32 @@ public sealed class MigrationScopeTests
     }
 
     [Fact]
+    public async Task A_run_waits_for_an_earlier_module_s_migrations_that_its_own_deployment_applies_meanwhile()
+    {
+        // After one push the Identity and Fleet deployments migrate in parallel: Identity's step lands after Fleet's second check.
+        var checks = 0;
+        var waits = new List<string>();
+        Task<IReadOnlyList<string>> PendingUntilApplied(IModuleDatabase database) =>
+            Task.FromResult<IReadOnlyList<string>>(database.Name == "identity" && ++checks <= 2 ? ["m"] : []);
+
+        var scope = await MigrationScope.SelectAsync(Catalogue, "fleet", PendingUntilApplied, TimeSpan.FromMinutes(10), _ => Task.CompletedTask, waits.Add);
+
+        scope.Select(d => d.Name).ShouldBe(["platform", "fleet"]);
+        waits.ShouldBe(["identity (1 pending)", "identity (1 pending)"]);
+    }
+
+    [Fact]
+    public async Task A_run_refuses_once_the_earlier_module_is_still_behind_at_the_timeout()
+    {
+        var waited = TimeSpan.Zero;
+        var error = await Should.ThrowAsync<InvalidOperationException>(() => MigrationScope.SelectAsync(
+            Catalogue, "fleet", Pending(("identity", 1)), TimeSpan.FromMinutes(1), poll => { waited += poll; return Task.CompletedTask; }));
+
+        error.Message.ShouldContain("after waiting 1 minutes: identity (1 pending)");
+        waited.ShouldBe(TimeSpan.FromMinutes(1), "four checks 15 s apart, then the refusal");
+    }
+
+    [Fact]
     public async Task An_unknown_module_is_refused()
     {
         var error = await Should.ThrowAsync<InvalidOperationException>(() => MigrationScope.SelectAsync(Catalogue, "billing", Pending()));

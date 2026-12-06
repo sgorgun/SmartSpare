@@ -26,7 +26,8 @@ public sealed partial class DatabaseMigrator(
 
         var connectionString = options.BuildMigratorConnectionString();
         var scope = await MigrationScope.SelectAsync(
-            databases, options.Module, d => d.GetPendingMigrationsAsync(connectionString, cancellationToken)).ConfigureAwait(false);
+            databases, options.Module, d => d.GetPendingMigrationsAsync(connectionString, cancellationToken), options.EarlierModulesTimeout,
+            poll => Task.Delay(poll, cancellationToken), LogWaiting).ConfigureAwait(false);
         var pending = new Dictionary<IModuleDatabase, List<string>>();
         foreach (var database in scope)
         {
@@ -184,6 +185,9 @@ public sealed partial class DatabaseMigrator(
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Migration failed.")]
     public partial void LogFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Waiting for earlier modules' migrations, applied by their own deployments: {Behind}.")]
+    private partial void LogWaiting(string behind);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap skipped: roles and database already exist.")]
     private partial void LogBootstrapSkipped();
