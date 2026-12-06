@@ -1,0 +1,55 @@
+name: Registry cleanup
+
+# README "Cloud (Azure)", cost control: every deploy pushes new images, so the registry would only grow. Weekly, and by
+# hand, tools/registry-cleanup.sh keeps per repository every image an app or job references plus the newest five tags and
+# deletes the rest, untagged manifests included; it prints the registry's usage before and after. A manual run is a dry
+# run unless "delete" is chosen.
+on:
+  schedule:
+    - cron: '0 5 * * 0'   # Sundays 05:00 UTC, after the weekly training
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run (list only) or delete
+        type: choice
+        options: [dry-run, delete]
+        default: dry-run
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: registry-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Clean up the registry
+    if: vars.ACR_NAME != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # shell: bash sets pipefail, so tee does not hide the script's exit status.
+      - name: Clean up
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode || 'delete' }}
+        run: |
+          flag=""
+          [ "$MODE" = delete ] || flag="--dry-run"
+          bash tools/registry-cleanup.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.ACR_NAME }}" $flag | tee cleanup.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### Registry cleanup'; echo '```'; cat cleanup.txt 2>/dev/null || echo "no output"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
