@@ -759,6 +759,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F23 | 6 Dec, the same check | `db-schedule.yml` had no concurrency group, so a manual start and the evening stop could overlap. | A `db-schedule` group with `cancel-in-progress: false`; the check requires it of every workflow that uses `production`. |
 | F24 | 6 Dec, the owner's workflow review (15.36 g) | The README said a failed revision never serves, but that holds only for a revision that fails its startup or readiness probe: one that becomes ready and then fails the smoke test already has the traffic (single revision mode). | README corrected, with the rollback command; blue-green or an automatic rollback after v0.8.0 (#444). |
 | F25 | 6 Dec, writing 8g2d | ML_CRITERIA still marked Min 6 (structured logs, runtime errors) "partly met" and Max 5 (inference before and after) "planned" after 8g2c had built both, and CHANGELOG had no entry for #443. | 8g2d: both rows "met" with their evidence, Min 5 "met" with "try a series", and the 8g2c entry added to CHANGELOG `[Unreleased]`. |
+| F26 | 7 Dec, the deployments after #446 | **Four service deployments failed at their migration step.** #446 carried an Identity migration; the Inventory, Fleet, Procurement and Reporting deployments started their `--module` runs in parallel with Identity's and were refused because an earlier module still had a pending migration (ADR 0020 decision 3). Nothing ran out of order, and production kept the previous revisions (an older service ignores permission bits it does not know). | The four runs re-run once Identity's had applied it. The runner now waits up to 10 minutes for earlier modules' migrations, checking every 15 s, then refuses as before (ADR 0020 amendment 2; `MigrationScopeTests`). |
 
 ## 13. Schedule, cut order and exit criteria
 
@@ -1433,6 +1434,12 @@ against the previous main commit, the ablation when features change), with the f
 once, deploy the images CI tested by digest; g. blue-green with revision labels, or at least an automatic rollback on a
 failed smoke test; h. migrations confirmed and documented as backward compatible with the previous release (expand and
 contract), since a code rollback does not revert the schema.
+
+**7 December (product owner):** the branch policy is set (`production` deploys only from `main`). The retention through the
+forecast run and the correction about a run's unseen series are agreed. ML_CRITERIA is what the ML reviewer reads from 11
+December: Max 1 (live on Azure since 5 December, the public URL, the always-on windows) is fixed in 8h; from now on every PR
+that changes a criterion's status updates ML_CRITERIA in the same PR, and one pass before 11 December makes every row match
+`main`.
 
 **8g2d decisions** (answers to the two questions after 8g2c):
 
