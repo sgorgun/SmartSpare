@@ -1242,3 +1242,22 @@ seeded. If memory or reproducibility fails, that PR is reverted.
    a sign-in check with one harmless job; (2) the README "Cloud (Azure)" section by Sunday evening, results not yet produced
    marked "added after the tests run"; (3) the fault-tolerance workflow and its results, the load test, the uptime check and the
    screenshot shot list; (4) #423; (5) these decisions and the findings. Then 8g2c.
+
+### 15.34 Module cold starts, the cloud criteria and automatic deployment (product owner, 6 December 2026)
+
+1. **The cloud criteria table** is keyed to the course's items (minimum 1–8, maximum 1–7, eight penalties), one row each (#431).
+2. **Module cold starts: A + B (45 minutes) + D** (ADR 0009 amendment 4): the gateway wakes every service in the background
+   when a session becomes active; in the always-on windows the services' cool-down is 45 minutes instead of 300 s, applied by
+   the `alwaysOn` mechanism; the web client shows "Starting the service, this can take up to 30 seconds." while a request
+   waits. Measured before and after with `cold-start.yml` (#432) and recorded in the README and ADR 0009. "All services
+   always on" stays a documented fallback with its cost, not built.
+3. **Automatic deployment:** first a weekly registry cleanup that keeps every image in use plus the newest tags and reports
+   the registry size before and after; then `DEPLOY_ON_PUSH=true`, confirmed on the next real merge (only the affected
+   service deploys, its jobs follow, the smoke test passes); the README documents what deploys on push and what stays manual,
+   what a failed revision does, the cleanup, and `DEPLOY_ON_PUSH=false` before the teardown.
+4. **Order, one PR at a time:** the rubric table → module cold starts → registry cleanup and `DEPLOY_ON_PUSH` → the
+   fault-tolerance workflow (run before 10 December, outside the windows; `DEMO_USER_PASSWORD` set by the owner) → the
+   hourly uptime check (Grafana Synthetic Monitoring, applied by the owner) → 8g2c. No new PR while one is open.
+5. **Schedule:** if 11 December slips, stage 9 further first, then #16 and key rotation to `future`; reported at the
+   8 December checkpoint.
+
