@@ -3,8 +3,8 @@
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
-the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35) and 8g2c (#443,
-15.4, 15.8). **Next: 8g2d (#393)**, then 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
+15.4, 15.8) and the workflow hardening (15.36 items f, i, j). **Next: 8g2d (#393)**, decided in 15.36, then 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -714,7 +714,7 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8g2q1** | F11 (1), 15.25: the demand class at each origin from the weeks before it (feature, gate grouping, class-best fallback); ADR 0034 amendment 7; the recorded E1 results re-recorded and every moved figure of ML_REPORT updated (the guard trigger's stale message is #408, stage 11, to keep this PR free of SQL) | M (0.5) | 8g2b | a test that changes the weeks after an origin and shows the class, the features and the choice do not move; the moved figures reported to the owner |
 | **8g2q2** | F11 (2), 15.25: weeks 102–103 excluded from scoring at every origin for every method (the scored horizon of origin 8 is its first 10 weeks); the 8l1 sensitivity pre-registered (ML_REPORT 3.1, 15.17) | S (0.25) | 8g2q1 | validation figures unchanged by this PR (it touches only test origin 8); a scoring test with excluded weeks |
 | **8g2c** | 15.4 inference optimisation (measured before and after) and 15.8 structured model I/O logging, `forecast.run_issue` and the fallback for a missing or corrupt model file (#392) | M | 8g2b | both timings in ML_REPORT and FORECASTING_JOBS; invalid-input and corrupt-file tests |
-| **8g2d** | 15.11 "try a series": `POST /api/v1/forecasting/predictions` with `Forecasting.Prediction.Try`, limits, rate limiting, plain-language validation, docs and smoke sample (#393) | M | 8g2b | API, DB twin and limit tests |
+| **8g2d** | 15.11 "try a series": `POST /api/v1/forecasting/predictions` with `Forecasting.Prediction.Try`, limits, rate limiting, plain-language validation, docs and smoke sample (#393); each call recorded in `forecast.prediction_try` with a 90-day retention, the model's forecast shown for comparison (15.36) | M | 8g2b | API, DB twin and limit tests |
 | **8h** | Recommendation engine and explanation: transfers (≤ 24 h, cheapest, donor surplus), purchases (MOQ/pack, no-supplier flag), local `v_recommendation_explained`, `GET …/explanation`; `fn_stock_position` removed | L | 8g2 | UC01 and edge cases unit-tested; every proposal satisfies the NFR08 CHECK |
 | **8i** | Decisions as events (#14): decide endpoints with brand scope and DB twin; `TransferRequested` and the three transfer events written by Inventory; `PurchaseRequested` → `PurchaseRequestAnswered` in Procurement; consumers in Forecasting; `decide_recommendation` removed; topology round trip | L+ (1.25) | 8h | #14's acceptance list ticked; brand-scope T03 set; compensation test |
 | **8j** | Screens of section 9 (except #104, done in 8d), bUnit, layout-check entries, E2E scenario D | L+ (1.5) | 8i | bUnit incl. the four-driver assertion; scenario D green at three widths |
@@ -755,6 +755,9 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F19 | 5 Dec, the seven first service deploys | Deploy fleet and Deploy inventory failed their smoke test with HTTP 429: seven deploys called `/warmup` (two calls a minute in total) in the same minute. The revisions were fine. The old step also could not catch a broken service, because `/warmup` answers 200 and lists each service's readiness in its body. | #421: `tools/smoke-test.sh` waits for the revision, retries through cold starts and 429 within 10 minutes, and requires the app's own 200 and a Healthy revision. Both reruns green. |
 | F20 | 6 Dec, the fault-tolerance rerun | **The first sign-in after an idle period could fail with 503.** With every app at zero, the gateway's credential check waited for Identity's cold start, and the standard resilience handler of ServiceDefaults gave up after 10 s per attempt and 30 s in total; earlier cold sign-ins took 21–30 s, right at the limit. | #437: `ColdStartTolerance` allows every app-to-app call 60 s per attempt and 90 s in total (one service starts in about 21 s, several together in up to 45 s); `ColdStartToleranceTests`. |
 | F21 | 6 Dec, the fault-tolerance rerun | **A forecast run interrupted by a rolling update stayed Running.** A new Forecasting revision (a redeploy, a restart, a configuration change) stopped the replica mid-run; the new replica's start-up pass skipped the run because the old worker's two-minute lease was still valid, and nothing passed again until a new request or Monday's cron job; a second request meanwhile returned the stuck run. | #438: `ForecastRunTrigger` passes once more when such a lease has run out; `RunTriggerTests`. The broker scenario then passed: Running during the outage, Succeeded 61 s after it. |
+| F22 | 6 Dec, the owner's workflow review (15.36 f) | **A pull request's branch could reach production's credentials.** `infra.yml` ran its Azure what-if on every infrastructure PR in the `production` environment, with the OIDC login and `POSTGRES_ADMIN_PASSWORD`, and the environment accepted any branch, so any branch's workflow could obtain the Azure token. | The what-if runs only by hand from `main`; the environment accepts only `main` (deployment branch policy, set by the owner); `tools/check_docs.py` fails on a production job that runs for pull requests. |
+| F23 | 6 Dec, the same check | `db-schedule.yml` had no concurrency group, so a manual start and the evening stop could overlap. | A `db-schedule` group with `cancel-in-progress: false`; the check requires it of every workflow that uses `production`. |
+| F24 | 6 Dec, the owner's workflow review (15.36 g) | The README said a failed revision never serves, but that holds only for a revision that fails its startup or readiness probe: one that becomes ready and then fails the smoke test already has the traffic (single revision mode). | README corrected, with the rollback command; blue-green or an automatic rollback after v0.8.0 (#444). |
 
 ## 13. Schedule, cut order and exit criteria
 
@@ -1384,3 +1387,45 @@ scripts or infrastructure. In this order, one PR at a time:
    changes the reasoning of ADR 0009 amendment 4 ("not done"), so that PR adds an amendment of ADR 0009. Without the CI items,
    about 7.75 PR-days remain before v0.8.0 after 8g2c (8g2d 0.5, 8h 1, 8i 1.25, 8j 1.5, 8k 1, 8l1 0.75, 8l2 1, 8m 0.25, stage
    docs and the release 0.5) against 4 working days to 11 December; the real margin is reported at the 8 December checkpoint.
+
+### 15.36 Workflow review and the 8g2d decisions (product owner, 6 December 2026, night)
+
+**Now, in one small PR before 8g2d:**
+
+- **f. Only `main` deploys.** The `production` environment (the Azure OIDC login, the production secrets) gets a deployment
+  branch policy that accepts only `main`, so no other branch's workflow can obtain the Azure token. Setting it needs the
+  repository admin, so the owner runs it. `infra.yml` ran its what-if for pull requests in that environment (12.1 F22): the
+  Azure job is now manual only, and a pull request builds and lints. `tools/check_docs.py` (docs job, `check.sh quick`) fails
+  on a production job that runs for pull requests.
+- **i. Deploys queue, never cancel.** Every deploy workflow already had its own group with `cancel-in-progress: false`.
+  Verified: a second run waits; GitHub keeps one waiting run per group, so a third push replaces the waiting run that never
+  started, and the newest commit deploys everything before it. Two migration runs of one module after the same push (a
+  service's deploy and `deploy-migrations.yml`) wait on the module's history table lock (EF Core's migration lock, `LOCK
+  TABLE` in Npgsql). `db-schedule.yml` had no group (12.1 F23). The check requires `cancel-in-progress: false` of every
+  workflow that uses `production`.
+- **j. Scheduled workflows before the key dates.** GitHub disables a public repository's scheduled workflows after 60 days
+  without activity; `infra/README.md` (Cost control and teardown) lists the check with `gh workflow list --all` before 3
+  January and 16 February, and after a teardown or a redeploy.
+- **g, the README part.** The README now distinguishes a revision that fails to start (no traffic) from one that starts and
+  fails the smoke test (it keeps the traffic until rolled back by hand), with the rollback command (12.1 F24).
+- **Working rule (b, part 1):** the next PR is not blocked on main's post-merge run; it is watched, and if it turns red,
+  that is fixed first.
+
+**After v0.8.0** (#444, with #375): a. deploys wait for this commit's CI result on `main` instead of re-running the gates
+(#437 ran them seven times in parallel, about 10 minutes per rollout); b. push to `main` uses the change-based map (diff
+against the previous main commit, the ablation when features change), with the full suite nightly instead of weekly; c.
+"Shell scripts" only when scripts change; d. the vulnerable-packages check only in CI and `vulnerabilities.yml`; e. build
+once, deploy the images CI tested by digest; g. blue-green with revision labels, or at least an automatic rollback on a
+failed smoke test; h. migrations confirmed and documented as backward compatible with the previous release (expand and
+contract), since a code rollback does not revert the schema.
+
+**8g2d decisions** (answers to the two questions after 8g2c):
+
+1. **The database twin** is `forecast.prediction_try`, one row per call: who, when, the number of weeks and the method
+   served, never the series itself. It is written by a SECURITY DEFINER function that checks `Forecasting.Prediction.Try`
+   (T03 assertions). Rows older than 90 days are purged by the existing audit-purge job; the rule is documented.
+2. **What serves a typed-in series:** exactly what a run gives a series it has never seen. That is the class's best
+   baseline, or the model only in a class that passed the gate, with the given hub and category and no peer demand (a stated
+   limitation). The response and the "Try a series" form also show the ML model's forecast and the TSB + model mean, labelled
+   "not promoted by the gate — for comparison". So the model visibly accepts new input (assessment minimum 5) without
+   bypassing the gate. Documented in API_DOCUMENTATION and ML_REPORT.
