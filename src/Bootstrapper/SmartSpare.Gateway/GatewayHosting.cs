@@ -140,7 +140,7 @@ public static class WarmupEndpoint
             .RequireRateLimiting(RateLimitPolicy)
             .ExcludeFromDescription();
 
-    private static async Task<WarmupResult> PingAsync(HttpClient client, string module, CancellationToken cancellationToken)
+    internal static async Task<WarmupResult> PingAsync(HttpClient client, string module, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         try

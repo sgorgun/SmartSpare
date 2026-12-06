@@ -1,0 +1,21 @@
+@using SmartSpare.Web.Client.Http
+@implements IDisposable
+@inject ServiceWaitState Wait
+@inject IStringLocalizer<SharedResource> Text
+
+@* ADR 0009 amendment 4: a request waiting on a service that is starting from zero says so, instead of an empty page. *@
+@if (Wait.IsWaiting)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4" Icon="@Icons.Material.Filled.HourglassTop"
+              role="status" aria-live="polite" data-testid="service-wait">
+        @Text["Wait.ServiceStarting"]
+    </MudAlert>
+}
+
+@code {
+    protected override void OnInitialized() => Wait.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Wait.Changed -= OnChanged;
+}

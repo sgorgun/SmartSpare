@@ -22,6 +22,9 @@ public sealed class GatewayFactory(IdentityServiceFactory identity) : WebApplica
 {
     public RecordingService Recorder { get; } = new();
 
+    /// <summary>The services as the session wake-up (<see cref="ServiceWakeUp"/>) reaches them, kept apart from <see cref="Recorder"/>.</summary>
+    public RecordingService WakeUpRecorder { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -33,11 +36,18 @@ public sealed class GatewayFactory(IdentityServiceFactory identity) : WebApplica
             services.AddSingleton<IForwarderHttpClientFactory>(new TestForwarderFactory(destinations));
             services.AddHttpClient(GatewayClients.Identity).ConfigurePrimaryHttpMessageHandler(() => destinations);
             services.AddHttpClient(WarmupEndpoint.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => destinations);
+            services.AddHttpClient(ServiceWakeUp.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(WakeUpRecorder));
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, TestClientIp>();
         });
     }
 
     internal Browser NewBrowser() => Browser.Over(Server.CreateHandler(), TestClientIp.Unique());
+
+    private sealed class RecordingHandler(RecordingService recorder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            recorder.HandleAsync(request);
+    }
 
     private sealed class TestForwarderFactory(HttpMessageHandler destinations) : IForwarderHttpClientFactory
     {

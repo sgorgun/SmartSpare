@@ -30,6 +30,7 @@ public static class ClientServices
         services.AddPermissionAuthorization();
         services.AddCascadingAuthenticationState();
         services.AddScoped<ProblemMessages>();
+        services.AddScoped<ServiceWaitState>();
         services.TryAddSingleton(TimeProvider.System);
 
         // One typed client per module. The handler chain is composed per DI scope instead of through IHttpClientFactory:
@@ -43,17 +44,23 @@ public static class ClientServices
         return services;
     }
 
-    /// <summary>Same-origin <see cref="HttpClient"/> with the antiforgery and session handlers (STAGE_3_PLAN 8.5).</summary>
+    /// <summary>
+    /// Same-origin <see cref="HttpClient"/> with the slow-request, antiforgery and session handlers (STAGE_3_PLAN 8.5, ADR 0009
+    /// amendment 4).
+    /// </summary>
     public static HttpClient CreateHttpClient(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
         var navigation = services.GetRequiredService<NavigationManager>();
 #pragma warning disable CA2000 // The handlers are disposed with the HttpClient, which the typed client owns.
-        var handler = new AntiforgeryHandler(services.GetRequiredService<AntiforgeryStateProvider>())
+        var handler = new SlowRequestHandler(services.GetRequiredService<ServiceWaitState>(), services.GetRequiredService<TimeProvider>())
         {
-            InnerHandler = new UnauthorizedHandler(navigation, services.GetRequiredService<ISnackbar>(), services.GetRequiredService<ProblemMessages>())
+            InnerHandler = new AntiforgeryHandler(services.GetRequiredService<AntiforgeryStateProvider>())
             {
-                InnerHandler = new HttpClientHandler(),
+                InnerHandler = new UnauthorizedHandler(navigation, services.GetRequiredService<ISnackbar>(), services.GetRequiredService<ProblemMessages>())
+                {
+                    InnerHandler = new HttpClientHandler(),
+                },
             },
         };
 #pragma warning restore CA2000
