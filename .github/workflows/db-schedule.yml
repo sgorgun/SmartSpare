@@ -18,6 +18,11 @@ permissions:
   contents: read
   id-token: write
 
+# A start and a stop never overlap; a run waits for the one before it.
+concurrency:
+  group: db-schedule
+  cancel-in-progress: false
+
 jobs:
   server:
     name: ${{ github.event_name == 'schedule' && 'stop' || inputs.action }} PostgreSQL

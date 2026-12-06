@@ -147,4 +147,17 @@ az group delete --name rg-smartspare-prod --yes
 Key Vault has purge protection: the deleted vault stays soft-deleted for 7 days at no charge and is then removed; its name
 cannot be reused until then.
 
+**Scheduled workflows before the key dates.** GitHub disables a public repository's scheduled workflows after 60 days
+without activity in the repository. Before the pre-defence (3 January 2027) and the defence (16 February 2027), after a
+teardown or a redeploy too, check that `always-on.yml` (the always-on windows of those days), `registry-cleanup.yml`, `CI`
+(its weekly full run) and `db-schedule.yml` are enabled, and re-enable any that is not:
+
+```bash
+gh workflow list -R sgorgun/SmartSpare --all          # the state column must say "active"
+gh workflow enable always-on.yml -R sgorgun/SmartSpare   # likewise registry-cleanup.yml, ci.yml, db-schedule.yml
+```
+
+`always-on.yml` must have run on the morning of each window (its run list); `gh workflow run always-on.yml -f mode=auto`
+applies the windows at once if it did not.
+
 Validate the templates locally with `az bicep build --file infra/main.bicep` and `az bicep lint --file infra/main.bicep`.

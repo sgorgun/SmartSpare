@@ -49,10 +49,13 @@ jobs:
           az bicep build-params --file infra/main.prod.bicepparam --stdout > /dev/null
           az bicep lint --file infra/main.bicep
 
+  # Manual only (STAGE_8_PLAN 15.36): the production environment accepts only main, so a pull request's branch never gets
+  # the Azure OIDC token or the database admin password. A pull request builds and lints; run the what-if from main with
+  # `gh workflow run infra.yml -f mode=what-if` before deploying.
   azure:
     name: Azure what-if or deploy
     needs: validate
-    if: github.event_name == 'workflow_dispatch' || vars.AZURE_CLIENT_ID != ''
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: production
     env:
