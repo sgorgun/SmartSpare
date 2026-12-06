@@ -52,9 +52,14 @@ public sealed class FullBacktestTests
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
             new NullExperimentTracker(), EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance);
         var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct, EvaluationRun.UnscoredWeeks());
-        var ablationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
-        var ablation = await trainer.AblateAsync(FastTreeSettings.Chosen, ModelTrainer.AblationSets, ct);
-        var ablationTime = System.Diagnostics.Stopwatch.GetElapsedTime(ablationStarted);
+        IReadOnlyList<AblationScore> ablation = [];
+        var ablationTime = TimeSpan.Zero;
+        if (EvaluationRun.WithAblation)
+        {
+            var ablationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            ablation = await trainer.AblateAsync(FastTreeSettings.Chosen, ModelTrainer.AblationSets, ct);
+            ablationTime = System.Diagnostics.Stopwatch.GetElapsedTime(ablationStarted);
+        }
 
         var ids = outcome.Classes.Select(c => c.ModelVersionId).ToList();
         var rows = await context.Set<BenchmarkResult>().AsNoTracking().Where(b => ids.Contains(b.ModelVersionId) && b.OriginSet == "validation")
@@ -91,7 +96,10 @@ public sealed class FullBacktestTests
         outcome.SeriesCount.ShouldBeGreaterThan(1000);
         rows.Select(r => r.Method).Distinct().Count().ShouldBe(10);
         choices.Count.ShouldBe(series.Count);
-        ablation.Select(a => a.Features).Distinct().Count().ShouldBe(ModelTrainer.AblationSets.Count);
+        if (EvaluationRun.WithAblation)
+        {
+            ablation.Select(a => a.Features).Distinct().Count().ShouldBe(ModelTrainer.AblationSets.Count);
+        }
     }
 
     private static async Task WriteAsync(
@@ -188,6 +196,15 @@ public sealed class FullBacktestTests
 
         await File.WriteAllTextAsync(Path.Combine(output, "importance-groups.csv"), groupsCsv.ToString(), ct);
 
+        await File.WriteAllTextAsync(Path.Combine(output, "choices.csv"), choicesCsv.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "backtest.csv"), csv.ToString(), ct);
+        if (ablation.Count == 0)
+        {
+            md.Append("\n### Ablation\n\nNot run on this pull request: no feature or preprocessing change. It runs on every push to main, weekly and on demand.\n");
+            await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+            return;
+        }
+
         var all = ablation.Where(a => a.Features == FeatureGroups.All).ToDictionary(a => a.Class);
         var ablationCsv = new StringBuilder("features,demand_class,series,rmsse,mase,rmsse_change_vs_all\n");
         md.Append(CultureInfo.InvariantCulture, $"\n### Ablation (validation origins 1-6, {ablationTime.TotalMinutes:0.0} min)\n\n");
@@ -202,8 +219,6 @@ public sealed class FullBacktestTests
         }
 
         await File.WriteAllTextAsync(Path.Combine(output, "ablation.csv"), ablationCsv.ToString(), ct);
-        await File.WriteAllTextAsync(Path.Combine(output, "choices.csv"), choicesCsv.ToString(), ct);
-        await File.WriteAllTextAsync(Path.Combine(output, "backtest.csv"), csv.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }
 
