@@ -92,6 +92,23 @@ internal sealed class RunServing
                 : new SeriesServing(ModelTrainer.Kind(fallback), false, (double)(row.SigmaFallback ?? 0), quantiles);
         }
 
+        return Unseen(demandClass);
+    }
+
+    /// <summary>
+    /// The series' best baseline with its σ and the fallback calibration, as a class that failed the gate serves it: what a series
+    /// the model would serve takes when the model file is missing or corrupt (STAGE_8_PLAN 15.8, ADR 0034 amendment 4).
+    /// </summary>
+    public SeriesServing Fallback(short warehouseId, long groupId, DemandClass demandClass)
+    {
+        var quantiles = _quantiles.GetValueOrDefault(IntervalCalibrationRow.Fallback) ?? [];
+        return _series.TryGetValue((warehouseId, groupId), out var row) && row.FallbackMethod is { } fallback
+            ? new SeriesServing(ModelTrainer.Kind(fallback), false, (double)(row.SigmaFallback ?? 0), quantiles)
+            : Unseen(demandClass);
+    }
+
+    private SeriesServing Unseen(DemandClass demandClass)
+    {
         var (method, sigma) = _unseen.GetValueOrDefault(demandClass, (ForecastMethodKind.Ses, 0));
         return new SeriesServing(method, false, sigma, _quantiles.GetValueOrDefault(IntervalCalibrationRow.Fallback) ?? []);
     }

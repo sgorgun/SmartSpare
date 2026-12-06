@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,8 +20,11 @@ internal sealed record RunTimings(double ReadMs, double FeaturesMs, double Infer
     public double TotalMs => ReadMs + FeaturesMs + InferenceMs + PlanMs + WriteMs;
 }
 
-/// <summary>What a run produced: the series served, the hub x part rows written and the timings.</summary>
-internal sealed record ComputationResult(int SeriesCount, int PartCount, int ModelServed, RunTimings Timings);
+/// <summary>
+/// What a run produced: the series forecast, the hub x part rows written, the series the model served, the series skipped and
+/// the issues recorded (STAGE_8_PLAN 15.8), whether the model file was unavailable, and the timings.
+/// </summary>
+internal sealed record ComputationResult(int SeriesCount, int PartCount, int ModelServed, RunTimings Timings, int Skipped = 0, int Issues = 0, bool ModelUnavailable = false);
 
 /// <summary>
 /// The computation of a forecast run (STAGE_8_PLAN 5.1-5.2, ADR 0034 decision 7 and amendment 6), timed per phase:
@@ -28,8 +32,12 @@ internal sealed record ComputationResult(int SeriesCount, int PartCount, int Mod
 /// <item><b>read</b>: the series of the 104 weeks before the run's week from Forecasting's copies, the latest training's serving
 /// decisions, the parts of each series with their 52-week shares, the planning snapshot's maintenance and planner levels, the
 /// lead times and the planning policy;</item>
+/// <item><b>check</b>, part of read: a series with invalid or unknown input is skipped and listed in <c>forecast.run_issue</c>
+/// with a code (<see cref="RunInputCheck"/>, STAGE_8_PLAN 15.8);</item>
 /// <item><b>features</b> and <b>inference</b>: the model forecasts the series it serves in one batch (only in classes whose served
-/// policy passed the gate); every other series is forecast by its served baseline;</item>
+/// policy passed the gate), the history features built once per series (15.4); every other series is forecast by its served
+/// baseline. A missing or corrupt model file never stops the run: the series it would serve take their best baseline, and the
+/// run records it (MODEL_UNAVAILABLE);</item>
 /// <item><b>plan</b>: <see cref="RunPlanner"/> splits each series to its parts and computes the interval, safety stock and reorder
 /// point;</item>
 /// <item><b>write</b>: <c>demand_forecast</c> and <c>series_plan</c> by binary COPY, and the run's timings.</item>
@@ -60,24 +68,51 @@ internal sealed partial class ForecastComputation(
         var partIds = members.Values.SelectMany(m => m.Select(x => x.PartId)).Concat(maintenance.Keys.Select(k => k.PartId)).Distinct().ToList();
         var leads = await leadTimes.ForPartsAsync(partIds, cancellationToken).ConfigureAwait(false);
         var served = data.Select((s, i) => serving.For(s.WarehouseId, s.GroupId, classes[i])).ToList();
+
+        // The input check (15.8): a series with invalid or unknown input is skipped and listed, never forecast.
+        var seriesInputs = data.Select(s => new RunSeriesInput(s.WarehouseId, s.GroupId, s.Weekly,
+            (members.GetValueOrDefault((s.WarehouseId, s.GroupId)) ?? []).Select(m => m.PartId).ToList())).ToList();
+        var knownParts = await CopyState.PartsAsync(db, [.. seriesInputs.SelectMany(s => s.Members.Append(s.GroupId)).Distinct()], cancellationToken).ConfigureAwait(false);
+        var findings = RunInputCheck.Check(seriesInputs, await CopyState.HubsAsync(db, cancellationToken).ConfigureAwait(false), knownParts);
+        var issues = findings.Issues.ToList();
+        var revisions = await CopyState.RevisionsAsync(db, cancellationToken).ConfigureAwait(false);
+        var hubCount = data.Select(s => s.WarehouseId).Distinct().Count();
+        LogInputs(runId, window.FirstWeek, window.Weeks, data.Count, hubCount, partIds.Count, snapshotId,
+            serving.TrainingVersionId, revisions.DemandKeyRevision, revisions.DemandWeeksAppliedAt, findings.Skipped.Count);
         var readMs = Lap(phase);
 
         // The model forecasts every series it serves in one batch; its features need every series (peer demand).
-        var modelIndexes = served.Select((s, i) => (s, i)).Where(x => MethodChoices.UsesModel(x.s.Method)).Select(x => x.i).ToList();
+        var modelIndexes = served.Select((s, i) => (s, i)).Where(x => MethodChoices.UsesModel(x.s.Method) && !findings.Skipped.Contains(x.i)).Select(x => x.i).ToList();
         var model = new Dictionary<int, double[]>();
         double featuresMs = 0, inferenceMs = 0;
+        var modelUnavailable = false;
         if (modelIndexes.Count > 0)
         {
             var settings = await ModelSettingsAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
             var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
             var contexts = ModelTrainer.Contexts(data, values, [.. classes.Select(c => (DemandClass?)c)], window, calendar, settings.Features);
             var rows = modelIndexes.SelectMany(i => FeatureBuilder.ForecastRows(i, values[i], contexts[i], window.Weeks, ModelHorizon, BacktestDesign.Weekly.SeasonalPeriod)).ToList();
-            var content = await store.LoadAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
             featuresMs = Lap(phase);
-            var predictions = FastTreeModel.Predict(content, rows);
-            for (var k = 0; k < modelIndexes.Count; k++)
+            if (await LoadModelAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false) is { } content)
             {
-                model[modelIndexes[k]] = [.. predictions.Skip(k * ModelHorizon).Take(ModelHorizon).Select(p => Math.Max(0, (double)p))];
+                var predictions = FastTreeModel.Predict(content, rows);
+                for (var k = 0; k < modelIndexes.Count; k++)
+                {
+                    model[modelIndexes[k]] = [.. predictions.Skip(k * ModelHorizon).Take(ModelHorizon).Select(p => Math.Max(0, (double)p))];
+                }
+            }
+            else
+            {
+                // A missing or corrupt model file (15.8): each series the model would serve takes its best baseline.
+                modelUnavailable = true;
+                foreach (var i in modelIndexes)
+                {
+                    served[i] = serving.Fallback(data[i].WarehouseId, data[i].GroupId, classes[i]);
+                }
+
+                issues.AddRange(modelIndexes.GroupBy(i => classes[i]).OrderBy(g => g.Key).Select(g => new RunIssue(RunIssueCode.ModelUnavailable, null, null, null,
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"The model file of version {serving.TrainingVersionId} is missing or fails its hash check: {g.Count()} {DemandClassifier.Code(g.Key).ToLowerInvariant()} series took their best baseline. Run the training again."))));
             }
 
             inferenceMs = Lap(phase);
@@ -87,6 +122,11 @@ internal sealed partial class ForecastComputation(
         var covered = new HashSet<(short, long)>();
         for (var i = 0; i < data.Count; i++)
         {
+            if (findings.Skipped.Contains(i))
+            {
+                continue;
+            }
+
             var forecast = Forecast(served[i].Method, values[i], horizon, model.GetValueOrDefault(i));
             var parts = members.GetValueOrDefault((data[i].WarehouseId, data[i].GroupId)) ?? [];
             var inputs = parts.Select(p => Inputs(data[i].WarehouseId, p.PartId, p.Share, maintenance, plannerLevels, leads, horizon)).ToList();
@@ -107,13 +147,16 @@ internal sealed partial class ForecastComputation(
 
         var planMs = Lap(phase);
         await WriteAsync(runId, firstWeek, planned, policy, cancellationToken).ConfigureAwait(false);
+        await WriteIssuesAsync(runId, issues, cancellationToken).ConfigureAwait(false);
         var writeMs = Lap(phase);
         var timings = new RunTimings(readMs, featuresMs, inferenceMs, planMs, writeMs);
+        var forecastCount = data.Count - findings.Skipped.Count;
+        var modelServed = modelUnavailable ? 0 : modelIndexes.Count;
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE forecast.forecast_run SET timings = @timings::jsonb, series_count = @series, planning_snapshot_id = @snapshot, first_week = @first, model_version_id = @version WHERE id = @id",
             [
                 new NpgsqlParameter<string>("timings", JsonSerializer.Serialize(timings)),
-                new NpgsqlParameter<int>("series", data.Count),
+                new NpgsqlParameter<int>("series", forecastCount),
                 new NpgsqlParameter("snapshot", (object?)snapshotId ?? DBNull.Value),
                 new NpgsqlParameter<DateOnly>("first", firstWeek),
                 new NpgsqlParameter<int>("version", serving.TrainingVersionId),
@@ -121,8 +164,49 @@ internal sealed partial class ForecastComputation(
             ],
             cancellationToken).ConfigureAwait(false);
         metrics.Record(timings);
-        LogComputed(runId, data.Count, planned.Count, modelIndexes.Count, timings.TotalMs);
-        return new ComputationResult(data.Count, planned.Count, modelIndexes.Count, timings);
+        foreach (var issue in issues)
+        {
+            LogIssue(runId, RunInputCheck.Code(issue.Code), issue.WarehouseId, issue.PartId, issue.GroupId, issue.Detail);
+        }
+
+        var weeklyForecasts = planned.Sum(p => p.Part.Weeks.Count);
+        LogOutputs(runId, forecastCount, planned.Count, weeklyForecasts, modelServed, findings.Skipped.Count, issues.Count, modelUnavailable,
+            timings.ReadMs, timings.FeaturesMs, timings.InferenceMs, timings.PlanMs, timings.WriteMs, timings.TotalMs);
+        return new ComputationResult(forecastCount, planned.Count, modelServed, timings, findings.Skipped.Count, issues.Count, modelUnavailable);
+    }
+
+    /// <summary>The model file of the training, or null when it is missing or fails its hash check (logged; the run falls back).</summary>
+    private async Task<byte[]?> LoadModelAsync(int versionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await store.LoadAsync(versionId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ModelArtifactException unavailable)
+        {
+            LogModelUnavailable(unavailable, versionId);
+            return null;
+        }
+    }
+
+    private async Task WriteIssuesAsync(long runId, List<RunIssue> issues, CancellationToken cancellationToken)
+    {
+        if (issues.Count == 0)
+        {
+            return;
+        }
+
+        db.AddRange(issues.Select((issue, k) => new RunIssueRow
+        {
+            ForecastRunId = runId,
+            IssueNo = k + 1,
+            Code = RunInputCheck.Code(issue.Code),
+            WarehouseId = issue.WarehouseId,
+            PartId = issue.PartId,
+            GroupId = issue.GroupId,
+            Detail = issue.Detail.Length <= 500 ? issue.Detail : issue.Detail[..500],
+        }));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The served method's weekly forecast over the horizon; the model's from the batch, the mean with TSB for the combination.</summary>
@@ -310,8 +394,24 @@ internal sealed partial class ForecastComputation(
         return Math.Round(ms, 1);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Forecast run {RunId} computed: {Series} series, {Parts} hub x part plans, {ModelServed} served by the model, {TotalMs:0} ms.")]
-    private partial void LogComputed(long runId, int series, int parts, int modelServed, double totalMs);
+    // The structured records of 15.8: one for the run's inputs and one for its outputs; the properties are the record.
+    [LoggerMessage(EventId = 8101, Level = LogLevel.Information,
+        Message = "Forecast run {RunId} inputs: {Weeks} weeks from {FirstWeek}, {Series} series at {Hubs} hubs, {Parts} parts, snapshot {SnapshotId}, training version {ModelVersionId}, demand-key revision {DemandKeyRevision}, demand weeks applied until {DemandWeeksAppliedAt}, {Skipped} series skipped by the input check.")]
+    private partial void LogInputs(long runId, DateOnly firstWeek, int weeks, int series, int hubs, int parts, long? snapshotId, int modelVersionId,
+        long demandKeyRevision, DateTimeOffset? demandWeeksAppliedAt, int skipped);
+
+    [LoggerMessage(EventId = 8102, Level = LogLevel.Information,
+        Message = "Forecast run {RunId} outputs: {Series} series forecast, {Plans} hub x part plans, {Forecasts} weekly forecasts, {ModelServed} served by the model, {Skipped} skipped, {Issues} issues, model unavailable {ModelUnavailable}; read {ReadMs} ms, features {FeaturesMs} ms, inference {InferenceMs} ms, plan {PlanMs} ms, write {WriteMs} ms, total {TotalMs} ms.")]
+    private partial void LogOutputs(long runId, int series, int plans, int forecasts, int modelServed, int skipped, int issues, bool modelUnavailable,
+        double readMs, double featuresMs, double inferenceMs, double planMs, double writeMs, double totalMs);
+
+    [LoggerMessage(EventId = 8103, Level = LogLevel.Warning,
+        Message = "Forecast run {RunId} issue {Code} at hub {WarehouseId}, part {PartId}, demand key {GroupId}: {Detail}")]
+    private partial void LogIssue(long runId, string code, short? warehouseId, long? partId, long? groupId, string detail);
+
+    [LoggerMessage(EventId = 8104, Level = LogLevel.Error,
+        Message = "The model file of training version {ModelVersionId} is unavailable; the series it would serve take their best baseline.")]
+    private partial void LogModelUnavailable(Exception exception, int modelVersionId);
 
     internal sealed record MemberRow(short WarehouseId, long PartId, long GroupId, double Recent);
 }

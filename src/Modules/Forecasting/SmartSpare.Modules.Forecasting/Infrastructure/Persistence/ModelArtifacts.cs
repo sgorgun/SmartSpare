@@ -71,7 +71,16 @@ internal sealed class DatabaseModelStore(ForecastingDbContext db) : IModelStore
     {
         var artifact = await db.Set<MlModelArtifact>().AsNoTracking().SingleOrDefaultAsync(a => a.ModelVersionId == modelVersionId, cancellationToken)
             .ConfigureAwait(false) ?? throw new ModelArtifactException($"Model version {modelVersionId} has no stored model.");
-        var actual = FastTreeModel.Hash(artifact.Content);
+        string actual;
+        try
+        {
+            actual = FastTreeModel.Hash(artifact.Content);
+        }
+        catch (InvalidDataException notAZip)
+        {
+            throw new ModelArtifactException($"The model of version {modelVersionId} is not a readable model file ({notAZip.Message}).");
+        }
+
         return actual == artifact.Sha256.Trim()
             ? artifact.Content
             : throw new ModelArtifactException($"The model of version {modelVersionId} fails its hash check (stored {artifact.Sha256.Trim()}, actual {actual}).");

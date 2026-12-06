@@ -1991,6 +1991,73 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.RunIssueRow", b =>
+                {
+                    b.Property<long>("ForecastRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("forecast_run_id")
+                        .HasColumnOrder(0)
+                        .HasComment("The forecast run.");
+
+                    b.Property<int>("IssueNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("issue_no")
+                        .HasColumnOrder(1)
+                        .HasComment("Number of the issue within its run, from 1.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code")
+                        .HasColumnOrder(2)
+                        .HasComment("NEGATIVE_QUANTITY, MISSING_QUANTITY, EMPTY_SERIES, UNKNOWN_HUB, UNKNOWN_PART and UNKNOWN_KEY_PART skip a series; MODEL_UNAVAILABLE: the series the model would serve took their best baseline.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(7)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time the issue was recorded.");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detail")
+                        .HasColumnOrder(6)
+                        .HasComment("What was found and what the run did, in plain language.");
+
+                    b.Property<long?>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id")
+                        .HasColumnOrder(5)
+                        .HasComment("Demand key of the series; no cross-module FK.");
+
+                    b.Property<long?>("PartId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("part_id")
+                        .HasColumnOrder(4)
+                        .HasComment("The unknown part (UNKNOWN_PART, UNKNOWN_KEY_PART); no cross-module FK.");
+
+                    b.Property<short?>("WarehouseId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("warehouse_id")
+                        .HasColumnOrder(3)
+                        .HasComment("Inventory hub id of the series; no cross-module FK; NULL for MODEL_UNAVAILABLE.");
+
+                    b.HasKey("ForecastRunId", "IssueNo")
+                        .HasName("pk_run_issue");
+
+                    b.ToTable("run_issue", "forecast", t =>
+                        {
+                            t.HasComment("Per forecast run: the series it skipped because of invalid or unknown input, and a fallback from a missing or corrupt model file, each with a code (STAGE_8_PLAN 15.8). Written only by the run (app_ml).");
+
+                            t.HasCheckConstraint("ck_run_issue_code", "((code)::text = ANY (ARRAY['NEGATIVE_QUANTITY'::text, 'MISSING_QUANTITY'::text, 'EMPTY_SERIES'::text, 'UNKNOWN_HUB'::text, 'UNKNOWN_PART'::text, 'UNKNOWN_KEY_PART'::text, 'MODEL_UNAVAILABLE'::text]))");
+
+                            t.HasCheckConstraint("ck_run_issue_no", "(issue_no >= 1)");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SeriesPlanRow", b =>
                 {
                     b.Property<long>("ForecastRunId")
@@ -2537,6 +2604,16 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_recommendation_run");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.RunIssueRow", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.ForecastRun", null)
+                        .WithMany()
+                        .HasForeignKey("ForecastRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_run_issue_run");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Forecasting.Infrastructure.Persistence.SeriesPlanRow", b =>

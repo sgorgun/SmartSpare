@@ -31,6 +31,28 @@ the asynchronous request-reply of ADR 0035:
   lease expires and the next trigger or the Monday job resumes the run from scratch; a run interrupted 3 times fails.
 - **Typical failures:** no training yet ("run the training first"); Inventory or Fleet not answering the snapshot within 10
   minutes; anything unexpected ("see the service's log"). Start the run again once the cause is fixed.
+- **Run issues** (STAGE_8_PLAN 15.8): a series whose input is invalid or unknown to Forecasting's copies is skipped, never
+  forecast, and listed in `forecast.run_issue` with a code; the run still succeeds with every other series. The codes:
+
+  | Code | Found | What to do |
+  |---|---|---|
+  | `NEGATIVE_QUANTITY`, `MISSING_QUANTITY` | a week of the series is negative or not a number | nothing reaches the copy this way today (its CHECK refuses it); the check guards the run against a future loader or source |
+  | `EMPTY_SERIES` | the series has no demand in the 104 weeks | nothing: it has no statistical forecast until demand arrives |
+  | `UNKNOWN_HUB` | the hub is not in `forecast.warehouse_copy` | wait for `WarehouseCatalogChanged`, or run `inventory.warehouse-catalog-publish` |
+  | `UNKNOWN_PART` | a part with demand is not in `forecast.part_snapshot` | wait for `PartCatalogChanged`, or run `inventory.part-catalog-publish` |
+  | `UNKNOWN_KEY_PART` | the series' demand key points to a part not in `forecast.part_snapshot` | as `UNKNOWN_PART`, for the part the key names |
+  | `MODEL_UNAVAILABLE` | the model file is missing or fails its hash check | one row per class: its series that would use the model took their best baseline; run the training again |
+
+  The checks run on the run's side only; the training reads the same copies unchecked, so the training data never change.
+- **Structured log records** (15.8): every training and every run writes one record of its inputs and one of its outputs, with
+  their values as properties (Grafana, Loki: `EventId` 8001/8002 for the training, 8101/8102 for a run):
+  - training inputs: window, series, hubs, weeks with demand, the demand-key revision, when the newest demand week was
+    applied, the seed; outputs: the model and data hashes, training rows, trees, class versions, promotions, the series
+    whose chosen method uses the model, removed files, the duration;
+  - run inputs: window, series, hubs, parts, the snapshot, the training version, the copy revisions, the series skipped;
+    outputs: series forecast, plans, weekly forecasts, series served by the model, skipped series, issues, whether the model
+    was unavailable, and the timing of each phase (read, features, inference, plan, write). Each issue is also logged as a
+    warning (8103), a missing or corrupt model file as an error (8104).
 
 ## Running a job again
 
@@ -74,7 +96,7 @@ reproducibility record of 15.7), so production on Azure runs without MLflow and 
 | `forecasting.train` finds no demand in the training window | the job fails with "nothing to train on"; no version is written | check that `inventory.demand-publish` runs and Forecasting's demand copy has weeks (`forecast.demand_week_copy`) |
 | `forecasting.planning-snapshot` times out | the snapshot is `timed_out` with the hubs that did not answer in `missing`; a late answer is left out | check that the Inventory and Fleet services consume `inventory.planning-snapshot` and `fleet.planning-snapshot` (queue length, dead letters; `missing` names the source) and that the hub is active in Inventory, Fleet's and Forecasting's warehouse copies; run the job again |
 | `forecasting.train` fails part-way | the versions of a training are written in one transaction, so nothing partial is kept; the previous active models keep serving | read the job's log (Grafana, `job:forecasting.train`), fix, run again |
-| A stored model fails its hash check | it is never loaded (`ModelArtifactException`); the run falls back to the class's best baseline (8g2) | retrain; investigate how the file changed |
+| A stored model is missing or fails its hash check | it is never loaded (`ModelArtifactException`); each series the model would serve takes its best baseline, and the run records `MODEL_UNAVAILABLE` per class and still succeeds (8g2c) | retrain; investigate how the file changed |
 | A publisher fails | the changes stay marked (dirty) and the next run publishes them | nothing, unless it keeps failing |
 
 ## Operating on real data
