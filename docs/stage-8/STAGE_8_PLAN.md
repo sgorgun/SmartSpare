@@ -3,9 +3,10 @@
 Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, section 14.1). Stage 8 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)), tracked in #329. Release target: **v0.8.0**, window 7–11 December 2026, starting early.
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
-the cloud documentation and evidence (#425–#440, 15.33–15.34) and the first CI speed-up PR (#441, 15.35). **Next: 8g2c
-(#392)**, then the CI items of 15.35 (2b–2d, 3, 4, 8) between the stage 8 PRs, 8g2d (#393), 8h (#306), 8i (#14), 8j (#337),
-8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage docs and v0.8.0.
+the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35) and 8g2c (#443,
+15.4, 15.8). **Next: 8g2d (#393)**, then 8h (#306), 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
+stage 8 PR (15.35 item 5).
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -154,6 +155,7 @@ the cloud documentation and evidence (#425–#440, 15.33–15.34) and the first 
   5. a missing or corrupt model file falls back to each class's best baseline and is recorded on the run.
 
   Then the CI items of 15.35 in order: 2b–2d, 3 (#375), 4, and 8 folded into a later PR; one open PR at a time.
+  *Superseded the same evening (15.35 item 5): the CI items wait until v0.8.0 is released.*
 - *Waiting on the owner:*
   - applying the hourly uptime check (a Synthetic Monitoring token, then `tools/grafana-cloud.sh`; infra/grafana README
     section 4);
@@ -874,7 +876,7 @@ The owner checked this plan against the university's assessment criteria for the
 | 15.1 | Hyperparameter optimisation | Seeded **random search**, 24 trials, over trees (100–600), leaves (8–64), minimum examples per leaf (5–50), learning rate (0.02–0.2, log scale) and Tweedie power (1.1–1.9), scored by mean RMSSE on the **validation origins 1–6**. Trial 0 is ADR 0034's set. Every trial is stored (`forecast.hyperparameter_trial`); the chosen set is the lowest validation RMSSE, ties to fewer trees, and the report justifies it with the trial table and the gain over trial 0. Random search over AutoML: a fixed, reproducible budget that CI can run at 300 SKUs, no extra package, and every trial visible. | 8f2 | 0.5 |
 | 15.2 | Experiment tracking | **MLflow** 3.x (3.18.0, see 15.22 D1) as a container in the AppHost. .NET has no official client, but MLflow's REST API is small and stable: `runs/create`, `runs/log-batch` (parameters, metrics with a step per origin and a key per class), `runs/set-tag` (model version, git commit, data hash), artefacts through the tracking server's proxied artefact endpoint. `IExperimentTracker` with an MLflow implementation and a no-op one where no URL is configured (production on Azure: the database record in 15.7 stays the source of truth, MLflow would cost a hosted service). Workable from .NET, so no substitute is proposed. | 8f3 | 0.5 |
 | 15.3 | Explainability and ethics | ML.NET **Permutation Feature Importance** on the validation rows (seeded, 3 permutations, RMSE change per feature), stored (`forecast.feature_importance`) and drawn as a bar chart (report, model screen). **Bias and ethical-use note** in ML_REPORT.md and on the model screen: the data are synthetic (and Car Parts is one US retailer); brand and hub skew of the demo; seasonality learned from two years only; the forecast supports planners and never decides alone (decisions stay brand-scoped human acts); it must not be used to judge staff or customers, to set prices, or outside the parts and hubs it was trained on. | 8f2 (PFI), 8l1 (note) | 0.5 |
-| 15.4 | Inference optimisation | Measured on the 2,000-SKU run: a `PredictionEngine` per series against one batched `Transform` over an `IDataView` of all rows, plus feature building with shared rolling windows. Before and after timings in ML_REPORT.md and FORECASTING.md; the faster path is the one used. | 8g2 | 0.25 |
+| 15.4 | Inference optimisation | Measured on the 2,000-SKU run: a `PredictionEngine` per series against one batched `Transform` over an `IDataView` of all rows, plus feature building with shared rolling windows. Before and after timings in ML_REPORT.md and FORECASTING_JOBS.md (FORECASTING.md is not a separate document, 15.14a item 2); the faster path is the one used. | 8g2 | 0.25 |
 | 15.5 | Metrics in the app | A **model comparison** screen: per demand class and method, RMSSE, MASE and bias on validation and on test; the promotion decision per class; the chosen method per series (searchable); the PFI chart and the reproducibility record. | 8j | 0.5 |
 | 15.6 | Visualisations | **Learning curve** of the FastTree model: validation RMSSE against the number of trees, computed from the trained ensemble's first k trees at k = 25, 50, … (no retraining). **Forecast vs actual** for the showcase series and **residuals** (histogram, residual against forecast). Drawn as SVG by a small report tool from the evaluation endpoint's CSV into `docs/ml/figures`; forecast vs actual also on the model screen. | 8l1 | 0.5 |
 | 15.7 | Reproducibility | Each trained model records the **git commit** (stamped at build), the **data-snapshot hash** (SHA-256 over the ordered training rows and the demand-key revision) and the **seed**, on `ml_model_version`, in `GET /api/v1/forecasting/models/{id}` and on the model screen. Retraining with the same commit, hash and seed gives the same file hash (a test). | 8f2 | 0.25 |
@@ -956,6 +958,21 @@ references "15.14 item 6" to "item 15" mean items 1 to 10 here.
 8. **8g1b split and 8g1b1 as built** (3 December): 8g1b becomes the projection (8g1b1), its backtest (8g1b2) and the installed base with grouped importance and the final table (8g1b3); same effort in all. The projection runs as of the snapshot's moment (readings, orders and completions from before it), so 8g1b2's backtest snapshots need no other code. One visit serves both intervals: an overdue service is visited at the snapshot, and a visit within 50 h of the engine-hour threshold serves it too (the drafting horizon of US05), so a plan with both intervals is not counted twice (MAINTENANCE_PLANNING.md section 5). The due events of the attach rate are the thresholds crossed by the readings or the calendar intervals ended in the 52 weeks, whichever are more. An open order's unheld kit is the part of its kit lines the plan prescribes, less what is already held. Subscriptions after 8g1b1: 37 of 45.
 9. **8g1b2 as built** (3 December): the job `forecasting.maintenance-backtest` (on demand) requests the 8 backtest snapshots at the weekly design's origins (as-of the origin's Monday) and scores each origin and hub, both variants, with the base's measures; a series is a part with a planned kit or a projection in the horizon, scaled by its planned kits before the origin (one without any is left out of the means). The results belong to a backtest run (`forecast.maintenance_backtest_run`), not to a model version as section 4.4 first said: the projection does not depend on the model. Rows are stored for every origin, hub and variant even with nothing scored, so both figures always exist.
 10. **8g1b3 as built** (3 December): grouped importance shuffles five groups (calendar, category, peer demand, seasonal history, recent history) with one permutation each, computed by every training and listed in the CI summary (`importance-groups.csv`), not stored: nothing reads it back. The final configuration is `FastTreeSettings.Chosen` with `FeatureGroups.All`; its model versions are pinned with `POST /api/v1/forecasting/models/{id}/pin` on the database the thesis figures come from (the CI database is discarded after each run, so the CI summary records the configuration and the model hash; the pin on the deployed database is a step of #85). The copy-leak guard runs in the shared host database's teardown (`CopyLeakGuard`) and finds the copies in the catalogue: every `*_snapshot` or `*_copy` table keyed by a warehouse, part, brand or employee id, and every outbox's undelivered catalogue events.
+
+11. **8g2c as built** (6 December): the inference path (15.4) is measured in the CI backtest job on E1 with the model forced
+    on every series (a measurement only; the gate decides what a run serves, and on E1 no class serves the model), median of
+    three runs after a warm-up: the history features (lags, rolling windows, rates, peers) are built once per series instead of
+    once per horizon, identical row for row (a unit test compares every field; every recorded E1 figure reproduces), and one
+    batched `Transform` is compared with a `PredictionEngine` called row by row; the job fails if the path the run uses is not
+    the faster one. The run's input check (15.8) is pure Domain code (`RunInputCheck`), run on the run's side only, so the
+    training data never change; it adds `MISSING_QUANTITY` to the codes of the handoff, so 15.8's "negative or missing
+    quantities" have one code each. Neither can reach the copy today (its CHECK and NOT NULL refuse them): they guard the run
+    against a future source, and 8g2d's "try a series" validates its input in plain language at the API. A series with a
+    member part or a demand key's part missing from `forecast.part_snapshot` is skipped, which the run's integration test
+    shows with a hub, a part and a key the copies do not know. A missing or corrupt model file (hash mismatch, or not a zip)
+    sends each series the model would serve to its stored best baseline with that policy's σ and interval, one
+    `MODEL_UNAVAILABLE` row per class; before 8g2c such a series silently took TSB. The structured records carry event ids
+    (training 8001/8002, run 8101/8102) so Loki can select them; the alerts on them are 8m (#340).
 
 ### 15.15 After the first backtest (product owner, 2 December 2026)
 
@@ -1361,3 +1378,9 @@ scripts or infrastructure. In this order, one PR at a time:
    `cold-start.yml`.
 4. **Report:** the backtest and test-job profiles before, and the wall clock of a docs-only, a non-forecasting code and a
    forecasting PR before and after. No self-hosted runners (public repository).
+5. **The rest waits until stage 8 is released** (product owner, 6 December 2026, evening): items 2b–2d, 3 (#375) and 4 are done
+   after v0.8.0; #441 already gave the main gain (a docs-only PR no longer runs the heavy jobs). Item 8 (the wake-up when the
+   sign-in page opens, the uptime check's path, Purchase orders re-measured) may be folded into any suitable stage 8 PR; it
+   changes the reasoning of ADR 0009 amendment 4 ("not done"), so that PR adds an amendment of ADR 0009. Without the CI items,
+   about 7.75 PR-days remain before v0.8.0 after 8g2c (8g2d 0.5, 8h 1, 8i 1.25, 8j 1.5, 8k 1, 8l1 0.75, 8l2 1, 8m 0.25, stage
+   docs and the release 0.5) against 4 working days to 11 December; the real margin is reported at the 8 December checkpoint.

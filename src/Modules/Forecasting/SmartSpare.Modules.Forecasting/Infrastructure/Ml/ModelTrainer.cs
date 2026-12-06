@@ -87,7 +87,10 @@ internal sealed partial class ModelTrainer(
         var data = await TrainingData.LoadAsync(db, window, cancellationToken).ConfigureAwait(false);
         var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
         var nonZeroWeeks = data.Sum(s => s.Weekly.Count(x => x > 0));
-        LogInputs(window.FirstWeek, window.Weeks, data.Count, nonZeroWeeks);
+        var revisions = await CopyState.RevisionsAsync(db, cancellationToken).ConfigureAwait(false);
+        var hubCount = data.Select(s => s.WarehouseId).Distinct().Count();
+        LogInputs(window.FirstWeek, window.Weeks, data.Count, hubCount, nonZeroWeeks,
+            revisions.DemandKeyRevision, revisions.DemandWeeksAppliedAt, settings.Seed);
         if (data.Count == 0)
         {
             throw new InvalidOperationException("No demand in Forecasting's copy for the training window: nothing to train on.");
@@ -150,7 +153,8 @@ internal sealed partial class ModelTrainer(
         var removed = await ApplyRetentionAsync(cancellationToken).ConfigureAwait(false);
         var duration = Stopwatch.GetElapsedTime(started);
         var promotedCount = outcome.Count(c => c.Promoted);
-        LogOutputs(final.Sha256, outcome.Count, promotedCount, removed, duration.TotalSeconds);
+        var modelChosen = results.Count(r => r.Backtest.Selected is { } m && MethodChoices.UsesModel(m));
+        LogOutputs(final.Sha256, dataSha256, final.TrainingRows, final.Ensemble.Trees, outcome.Count, promotedCount, modelChosen, removed, duration.TotalSeconds);
 
         var choices = results.Where(r => r.Backtest.Selected is not null)
             .Select(r => new MethodChoice(r.Class, r.Backtest.Selected!.Value, r.Backtest.SelectedByClassFallback)).ToList();
@@ -443,9 +447,12 @@ internal sealed partial class ModelTrainer(
 
     private static decimal? Round(double? value) => value is { } v ? Round(v) : null;
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Training inputs: {Weeks} weeks from {FirstWeek}, {Series} series, {NonZeroWeeks} weeks with demand.")]
-    private partial void LogInputs(DateOnly firstWeek, int weeks, int series, int nonZeroWeeks);
+    // The structured records of STAGE_8_PLAN 15.8: one for the training's inputs and one for its outputs.
+    [LoggerMessage(EventId = 8001, Level = LogLevel.Information,
+        Message = "Training inputs: {Weeks} weeks from {FirstWeek}, {Series} series at {Hubs} hubs, {NonZeroWeeks} weeks with demand, demand-key revision {DemandKeyRevision}, demand weeks applied until {DemandWeeksAppliedAt}, seed {Seed}.")]
+    private partial void LogInputs(DateOnly firstWeek, int weeks, int series, int hubs, int nonZeroWeeks, long demandKeyRevision, DateTimeOffset? demandWeeksAppliedAt, int seed);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Training done: model {Sha256}, {Classes} class versions, {Promoted} promoted, {Removed} old model files removed, {Seconds:0.0} s.")]
-    private partial void LogOutputs(string sha256, int classes, int promoted, int removed, double seconds);
+    [LoggerMessage(EventId = 8002, Level = LogLevel.Information,
+        Message = "Training outputs: model {Sha256} on data {DataSha256}, {TrainingRows} training rows, {Trees} trees, {Classes} class versions, {Promoted} promoted, {ModelChosen} series chose a method that uses the model, {Removed} old model files removed, {Seconds:0.0} s.")]
+    private partial void LogOutputs(string sha256, string dataSha256, int trainingRows, int trees, int classes, int promoted, int modelChosen, int removed, double seconds);
 }
