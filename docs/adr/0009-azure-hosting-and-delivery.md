@@ -169,11 +169,19 @@ every page answers in 0.3–0.5 s.
 
 | Page (first visit after sign-in) | Before | After |
 |---|---|---|
-| Parts | 19.6 s | *measured after deployment* |
-| Stock (same service as Parts) | 0.4 s | *measured after deployment* |
-| Purchase orders | 25.4 s | *measured after deployment* |
-| Service orders | 25.8 s | *measured after deployment* |
-| Forecasting | 26.1 s | *measured after deployment* |
+| Parts | 19.6 s | 11.1 s |
+| Stock (same service as Parts) | 0.4 s | 0.4 s |
+| Purchase orders | 25.4 s | 26.2 s |
+| Service orders | 25.8 s | 3.0 s |
+| Forecasting | 26.1 s | 2.5 s |
+
+**After** (`cold-start.yml`, all seven apps at zero again, the same order and pause): Parts, Service orders and Forecasting
+improved; Purchase orders did not. Started together, the six services take about 45 seconds until all are ready (one
+alone about 21 s), and Purchase orders was opened 21 seconds after the sign-in, while Procurement was still starting; the
+pages opened later were ready. The banner covers the remaining waits. In the always-on windows the gateway and Identity
+are already running and a service woken once stays up 45 minutes, so the wait occurs only after a pause of that length.
+Waking the services on the anonymous sign-in page would gain another 20–30 seconds but would wake all six for every
+visitor and every uptime probe, so it is not done.
 
 **Decision (product owner, 6 December 2026): A + B + D.**
 - **A, wake on sign-in.** When a browser session becomes active (a successful sign-in, or the web app loading with a valid
