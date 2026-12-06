@@ -68,6 +68,7 @@ public static class DefaultRoles
             Permissions.Procurement.ApprovalThreshold.Edit,   // PR 7o1a, plan 14.12
             Permissions.Forecasting.Model.View, Permissions.Forecasting.Model.Manage,   // PR 8f1c, ADR 0034 amendment 4
             Permissions.Forecasting.Forecast.View, Permissions.Forecasting.Run.Start, Permissions.Forecasting.Policy.Edit,   // PR 8g2a
+            Permissions.Forecasting.Prediction.Try,   // PR 8g2d
             .. MaintainFleetData, Permissions.Fleet.Customer.Anonymise,   // PR 7l1b, plan 14.5
         ]),
         [AppRoles.BrandManager] = Set(
@@ -101,6 +102,7 @@ public static class DefaultRoles
             Permissions.Procurement.Supplier.ViewPersonalData,   // PR 7l1c: buyers contact suppliers (plan 14.7)
             Permissions.Forecasting.Model.View, Permissions.Forecasting.Model.Manage,   // PR 8f1c: planners run forecasting
             Permissions.Forecasting.Forecast.View, Permissions.Forecasting.Run.Start,   // PR 8g2a
+            Permissions.Forecasting.Prediction.Try,   // PR 8g2d
         ]),
         [AppRoles.WarehouseKeeper] = Set(
         [

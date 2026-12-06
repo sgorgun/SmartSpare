@@ -1143,3 +1143,14 @@
 +\bpk_run_issue\b
 +\bfk_run_issue_run\b
 +\bck_run_issue_(code|no)\b
+
+# PR 8g2d (STAGE_8_PLAN 15.11, 15.36): try a series. prediction_try records each call (who, when, weeks, class, method),
+# written only by record_prediction_try (checks Forecasting.Prediction.Try), purged after 90 days by purge_prediction_tries.
++\bforecast\.prediction_try\b
++\bpk_prediction_try\b
++\bix_prediction_try_tried_at\b
++\bck_prediction_try_(weeks|class)\b
++\bforecast\.(record_prediction_try|purge_prediction_tries)\b
++\bprediction_try_id_seq\b
++^GET DIAGNOSTICS v_removed = ROW_COUNT;$
++^RETURN v_removed;$

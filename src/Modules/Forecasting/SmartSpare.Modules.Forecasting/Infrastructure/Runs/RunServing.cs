@@ -20,6 +20,7 @@ internal sealed class RunServing
     private readonly Dictionary<(short, long), BacktestSeries> _series;
     private readonly Dictionary<string, Dictionary<(DemandClass, HorizonBand), ErrorQuantiles>> _quantiles;
     private readonly Dictionary<DemandClass, (ForecastMethodKind Method, double Sigma)> _unseen;
+    private readonly Dictionary<DemandClass, (ForecastMethodKind Method, double Sigma)> _unseenChoice;
 
     private RunServing(
         int trainingVersionId,
@@ -36,6 +37,10 @@ internal sealed class RunServing
             g => (ModelTrainer.Kind(g.Where(s => s.FallbackMethod is not null).GroupBy(s => s.FallbackMethod!.Value).OrderByDescending(m => m.Count()).ThenBy(m => m.Key)
                      .Select(m => m.Key).FirstOrDefault(ForecastMethod.Ses)),
                   ForecastUncertainty.Median([.. g.Where(s => s.SigmaFallback is not null).Select(s => (double)s.SigmaFallback!.Value)])));
+        _unseenChoice = series.Values.GroupBy(s => DemandClassifier.Parse(s.DemandClassCode)).ToDictionary(
+            g => g.Key,
+            g => (ModelTrainer.Kind(g.GroupBy(s => s.SelectedMethod).OrderByDescending(m => m.Count()).ThenBy(m => m.Key).First().Key),
+                  ForecastUncertainty.Median([.. g.Where(s => s.SigmaChoice is not null).Select(s => (double)s.SigmaChoice!.Value)])));
     }
 
     /// <summary>A version of the latest training: every class version shares its model file.</summary>
@@ -107,7 +112,18 @@ internal sealed class RunServing
             : Unseen(demandClass);
     }
 
-    private SeriesServing Unseen(DemandClass demandClass)
+    /// <summary>
+    /// How a series typed in by a planner is served ("try a series", 8g2d, STAGE_8_PLAN 15.36): as its class serves. In a class
+    /// whose served policy passed the gate, the class's most common choice with the class-median σ of the choice and the choice's
+    /// calibration; otherwise what a run gives a series the training has not seen: the class's most common best baseline.
+    /// </summary>
+    public SeriesServing ForTypedSeries(DemandClass demandClass) =>
+        Passed(demandClass) && _unseenChoice.TryGetValue(demandClass, out var choice)
+            ? new SeriesServing(choice.Method, true, choice.Sigma, _quantiles.GetValueOrDefault(IntervalCalibrationRow.Choice) ?? [])
+            : Unseen(demandClass);
+
+    /// <summary>The class's most common best baseline, as for a series the training has not seen.</summary>
+    public SeriesServing Unseen(DemandClass demandClass)
     {
         var (method, sigma) = _unseen.GetValueOrDefault(demandClass, (ForecastMethodKind.Ses, 0));
         return new SeriesServing(method, false, sigma, _quantiles.GetValueOrDefault(IntervalCalibrationRow.Fallback) ?? []);

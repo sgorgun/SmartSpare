@@ -88,7 +88,7 @@ internal sealed partial class ForecastComputation(
         var modelUnavailable = false;
         if (modelIndexes.Count > 0)
         {
-            var settings = await ModelSettingsAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
+            var settings = await ModelSettingsAsync(db, serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
             var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
             var contexts = ModelTrainer.Contexts(data, values, [.. classes.Select(c => (DemandClass?)c)], window, calendar, settings.Features);
             var rows = modelIndexes.SelectMany(i => FeatureBuilder.ForecastRows(i, values[i], contexts[i], window.Weeks, ModelHorizon, BacktestDesign.Weekly.SeasonalPeriod)).ToList();
@@ -127,7 +127,7 @@ internal sealed partial class ForecastComputation(
                 continue;
             }
 
-            var forecast = Forecast(served[i].Method, values[i], horizon, model.GetValueOrDefault(i));
+            var forecast = ForecastMethods.Served(served[i].Method, values[i], horizon, model.GetValueOrDefault(i));
             var parts = members.GetValueOrDefault((data[i].WarehouseId, data[i].GroupId)) ?? [];
             var inputs = parts.Select(p => Inputs(data[i].WarehouseId, p.PartId, p.Share, maintenance, plannerLevels, leads, horizon)).ToList();
             var series = new ServedSeries(data[i].WarehouseId, data[i].GroupId, classes[i], served[i].Method, parts.Count > 1 || parts.Any(p => p.PartId != data[i].GroupId),
@@ -208,15 +208,6 @@ internal sealed partial class ForecastComputation(
         }));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
-
-    /// <summary>The served method's weekly forecast over the horizon; the model's from the batch, the mean with TSB for the combination.</summary>
-    internal static double[] Forecast(ForecastMethodKind method, IReadOnlyList<double> history, int horizon, double[]? model) => method switch
-    {
-        ForecastMethodKind.FastTree when model is not null => [.. model.Take(horizon)],
-        ForecastMethodKind.TsbFastTree when model is not null =>
-            ForecastMethods.Combine(ForecastMethods.Forecast(ForecastMethodKind.Tsb, history, horizon, BacktestDesign.Weekly.SeasonalPeriod), [.. model.Take(horizon)]),
-        _ => ForecastMethods.Forecast(MethodChoices.UsesModel(method) ? ForecastMethodKind.Tsb : method, history, horizon, BacktestDesign.Weekly.SeasonalPeriod),
-    };
 
     private static PartInputs Inputs(
         short warehouseId, long partId, double share, Dictionary<(short WarehouseId, long PartId), double[]> maintenance,
@@ -300,7 +291,8 @@ internal sealed partial class ForecastComputation(
         await db.Set<SnapshotStockInput>().AsNoTracking().Where(s => s.SnapshotId == snapshotId && s.LevelsSetByPlanner)
             .ToDictionaryAsync(s => (s.WarehouseId, s.PartId), s => (double)s.SafetyStockQty, cancellationToken).ConfigureAwait(false);
 
-    private async Task<FastTreeSettings> ModelSettingsAsync(int versionId, CancellationToken cancellationToken)
+    /// <summary>The hyperparameters and feature groups the training's model was trained with.</summary>
+    internal static async Task<FastTreeSettings> ModelSettingsAsync(ForecastingDbContext db, int versionId, CancellationToken cancellationToken)
     {
         var json = await db.Set<MlModelVersion>().AsNoTracking().Where(v => v.Id == versionId).Select(v => v.Hyperparameters).SingleAsync(cancellationToken).ConfigureAwait(false);
         return (json is null ? null : JsonSerializer.Deserialize<FastTreeSettings>(json)) ?? FastTreeSettings.Chosen;
@@ -385,7 +377,8 @@ internal sealed partial class ForecastComputation(
 
     private static decimal Qty(double value) => Math.Round((decimal)Math.Max(0, value), 3);
 
-    private static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();
+    /// <summary>The stored name of a method (<c>forecast.forecast_method</c>).</summary>
+    internal static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();
 
     private static double Lap(Stopwatch watch)
     {

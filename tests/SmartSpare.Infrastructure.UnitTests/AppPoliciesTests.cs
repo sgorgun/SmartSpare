@@ -90,6 +90,7 @@ public sealed class AppPoliciesTests
         ("8g2a: see forecasts and the planning policy", [AppRoles.Administrator, AppRoles.BrandManager, AppRoles.InventoryPlanner, AppRoles.Sponsor], [Permissions.Forecasting.Forecast.View]),
         ("8g2a: start a forecast run", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Forecasting.Run.Start]),
         ("8g2a: edit the planning policy", [AppRoles.Administrator], [Permissions.Forecasting.Policy.Edit]),
+        ("8g2d: try a series", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Forecasting.Prediction.Try]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

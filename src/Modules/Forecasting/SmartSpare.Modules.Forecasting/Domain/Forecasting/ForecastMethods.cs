@@ -76,6 +76,19 @@ internal static class ForecastMethods
         return [.. Enumerable.Repeat(Math.Max(0, level), horizon)];
     }
 
+    /// <summary>
+    /// The served method's forecast over the horizon (a forecast run, and a typed-in series, 8g2d): the model's own forecast, its
+    /// mean with TSB for the combination, or a baseline. Without the model's forecast a method that uses it falls back to TSB, so
+    /// nothing is ever served as the model that the model did not forecast.
+    /// </summary>
+    public static double[] Served(ForecastMethodKind method, IReadOnlyList<double> history, int horizon, IReadOnlyList<double>? model) => method switch
+    {
+        ForecastMethodKind.FastTree when model is not null => [.. model.Take(horizon)],
+        ForecastMethodKind.TsbFastTree when model is not null =>
+            Combine(Forecast(ForecastMethodKind.Tsb, history, horizon, BacktestDesign.Weekly.SeasonalPeriod), [.. model.Take(horizon)]),
+        _ => Forecast(MethodChoices.UsesModel(method) ? ForecastMethodKind.Tsb : method, history, horizon, BacktestDesign.Weekly.SeasonalPeriod),
+    };
+
     /// <summary>The combination of two forecasts of the same horizon: their mean per period (STAGE_8_PLAN 15.15).</summary>
     public static double[] Combine(IReadOnlyList<double> first, IReadOnlyList<double> second)
     {

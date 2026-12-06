@@ -2,8 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Domain.Forecasting;
+using SmartSpare.Modules.Forecasting.Features.Predictions;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
@@ -75,6 +78,7 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
     public async ValueTask DisposeAsync() =>
         await database.ExecuteAsync(
             """
+            DELETE FROM forecast.prediction_try;
             DELETE FROM forecast.forecast_run; DELETE FROM forecast.planning_snapshot WHERE id IN (SELECT id FROM forecast.planning_snapshot WHERE horizon_weeks = 11);
             DELETE FROM forecast.ml_model_version;
             DELETE FROM forecast.demand_week_copy; DELETE FROM forecast.demand_week_revision;
@@ -211,6 +215,94 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
             VALUES ('running', 12, DATE '2026-12-07', 'scheduler', now(), 'test', now() + interval '1 hour', 1, @scope) RETURNING id
             """,
             ("scope", "test-" + Guid.NewGuid().ToString("N")[..8]));
+
+    [Fact]
+    public async Task A_typed_in_series_is_served_by_its_class_baseline_with_the_model_beside_it_and_the_call_is_recorded()
+    {
+        double[] weeks = [0, 2, 0, 0, 3, 0, 1, 0, 0, 4, 0, 2, 0, 0, 1, 0, 0, 3, 0, 1];
+        var request = new PredictionRequest([.. weeks.Select(w => (decimal)w)], "ta", null, 2);
+        await using (var before = database.CreateContext())
+        {
+            var refused = await HandlerFor(before, "Forecasting.Prediction.Try").Handle(new TrySeriesCommand(request), Ct);
+            refused.Error.ShouldBe(TrySeriesHandler.NoTraining, "no model and no class baseline before the first training");
+        }
+
+        await TrainAsync();
+        await database.ExecuteAsync("UPDATE forecast.policy_gate SET passed = false");   // no class promoted: the baseline serves
+        await using var context = database.CreateContext();
+        var result = (await HandlerFor(context, "Forecasting.Prediction.Try").Handle(new TrySeriesCommand(request), Ct)).Value;
+
+        result.DemandClass.ShouldBe(SeriesTrial.Classify(weeks).ToString());
+        var expected = (await RunServing.LoadAsync(context, Ct))!.Unseen(SeriesTrial.Classify(weeks)).Method;
+        result.Method.ShouldBe(ForecastComputation.Name(ModelTrainer.ToStored(expected)), "the class's most common best baseline, as for a series a run has not seen");
+        MethodChoices.UsesModel(expected).ShouldBeFalse();
+        result.Weeks.Select(w => w.Week).ShouldBe([.. Enumerable.Range(1, 12)]);
+        result.Weeks[0].WeekStart.ShouldBe(new DateOnly(2026, 12, 7), "week 1 is the current week, after the last complete week sent");
+        result.Weeks.ShouldAllBe(w => w.Lower <= w.Forecast && w.Forecast <= w.Upper);
+        result.Plan.ShouldNotBeNull().LeadTimeWeeks.ShouldBe(2m);
+        result.Plan.ReorderPoint.ShouldBeGreaterThanOrEqualTo(result.Plan.SafetyStock);
+
+        var comparison = result.Comparison.ShouldNotBeNull("the model scores every typed-in series, for comparison");
+        (comparison.Label, comparison.Promoted).ShouldBe((TrySeriesHandler.NotPromoted, false));
+        comparison.Model.Count.ShouldBe(12);
+        var tsb = ForecastMethods.Forecast(ForecastMethodKind.Tsb, weeks, 12, BacktestDesign.Weekly.SeasonalPeriod);
+        comparison.TsbModelMean.Select((m, h) => Math.Abs((double)m - ((tsb[h] + (double)comparison.Model[h]) / 2))).Max().ShouldBeLessThan(0.002, "the mean of TSB and the model");
+        result.Limitations.ShouldContain(l => l.Contains("peer demand", StringComparison.Ordinal));
+
+        // The call is recorded for the user (the DB twin), never the series.
+        var recorded = await context.Set<PredictionTryRow>().AsNoTracking().SingleAsync(Ct);
+        (recorded.UserId, recorded.Weeks, recorded.DemandClassCode, recorded.Method, recorded.ModelCompared)
+            .ShouldBe((User, (short)weeks.Length, DemandClassifier.Code(SeriesTrial.Classify(weeks)), ModelTrainer.ToStored(expected), true));
+
+        // Where the gate promoted the class, its choice serves: here the model itself, which the comparison then equals.
+        await database.ExecuteAsync("UPDATE forecast.policy_gate SET passed = true; UPDATE forecast.backtest_series SET selected_method = 'fasttree';");
+        await using var promotedContext = database.CreateContext();
+        var promoted = (await HandlerFor(promotedContext, "Forecasting.Prediction.Try").Handle(new TrySeriesCommand(request with { LeadTimeWeeks = null }), Ct)).Value;
+        (promoted.Method, promoted.Comparison!.Label, promoted.Plan).ShouldBe(("fasttree", TrySeriesHandler.PromotedLabel, (PredictionPlan?)null));
+        promoted.Weeks.Select(w => w.Forecast).ShouldBe(promoted.Comparison.Model);
+    }
+
+    [Fact]
+    public async Task Try_a_series_refuses_an_unknown_hub_in_plain_language_needs_its_permission_in_the_database_and_keeps_records_90_days()
+    {
+        await TrainAsync();
+        await using var context = database.CreateContext();
+        var unknown = await HandlerFor(context, "Forecasting.Prediction.Try").Handle(new TrySeriesCommand(new PredictionRequest([1, 0, 2], "XYZ")), Ct);
+        unknown.Error.Code.ShouldBe("Forecasting.UnknownHub");
+        unknown.Error.Description.ShouldContain("does not know a hub with the code 'XYZ'");
+        var unknownCategory = await HandlerFor(context, "Forecasting.Prediction.Try").Handle(new TrySeriesCommand(new PredictionRequest([1, 0, 2], null, "NOPE")), Ct);
+        unknownCategory.Error.Code.ShouldBe("Forecasting.UnknownCategory");
+
+        // The API checks the permission; the database checks it again when the call is recorded (SS301).
+        await using var withoutPermission = database.CreateContext();
+        var refused = await Should.ThrowAsync<PostgresException>(() =>
+            HandlerFor(withoutPermission, "Forecasting.Run.Start").Handle(new TrySeriesCommand(new PredictionRequest([1, 0, 2])), Ct));
+        refused.SqlState.ShouldBe("SS301");
+        (await database.ScalarAsync<long>("SELECT count(*) FROM forecast.prediction_try")).ShouldBe(0L, "nothing is recorded without the permission");
+
+        // The retention: never less than 90 days, whatever the caller asks.
+        await database.ExecuteAsync(
+            """
+            INSERT INTO forecast.prediction_try (user_id, tried_at, weeks, demand_class_code, method, model_compared)
+            VALUES (gen_random_uuid(), now() - interval '91 days', 3, 'LUMPY', 'tsb', true),
+                   (gen_random_uuid(), now() - interval '60 days', 3, 'LUMPY', 'tsb', true);
+            """);
+        (await database.ScalarAsync<int>("SELECT forecast.purge_prediction_tries(30)")).ShouldBe(1);
+        (await database.ScalarAsync<long>("SELECT count(*) FROM forecast.prediction_try")).ShouldBe(1L, "the call of 60 days ago is kept");
+    }
+
+    private static readonly Guid User = new("00000000-0000-0000-0000-00000000f8d2");
+
+    /// <summary>The handler on a context whose session carries the user and one permission, as the EF interceptor sets them.</summary>
+    private static TrySeriesHandler HandlerFor(ForecastingDbContext context, string permission)
+    {
+        context.Database.OpenConnection();
+        context.Database.ExecuteSqlRaw(
+            "SELECT set_config('app.user_id', {0}, false), set_config('app.user_permissions', {1}, false)", User.ToString(), permission);
+        return new TrySeriesHandler(
+            new PredictionTryStore(context, new DatabaseModelStore(context), NullLogger<PredictionTryStore>.Instance),
+            new FakeTimeProvider(Now), NullLogger<TrySeriesHandler>.Instance);
+    }
 
     private async Task TrainAsync()
     {

@@ -109,6 +109,7 @@ public sealed class PermissionBitsetTests
         [95] = "Forecasting.Forecast.View",
         [96] = "Forecasting.Run.Start",
         [97] = "Forecasting.Policy.Edit",
+        [98] = "Forecasting.Prediction.Try",
     };
 
     [Fact]

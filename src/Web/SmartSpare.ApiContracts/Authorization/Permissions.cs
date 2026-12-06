@@ -237,6 +237,12 @@ public static class Permissions
             public const string Edit = "Forecasting.Policy.Edit";
         }
 
+        /// <summary>"Try a series" (PR 8g2d, STAGE_8_PLAN 15.11): forecast a weekly history typed in by the user.</summary>
+        public static class Prediction
+        {
+            public const string Try = "Forecasting.Prediction.Try";
+        }
+
         public static class Model
         {
             public const string View = "Forecasting.Model.View";
@@ -358,6 +364,7 @@ public static class Permissions
         P(Forecasting.Forecast.View, 95, "See forecast runs, forecasts and the planning policy."),
         P(Forecasting.Run.Start, 96, "Start a forecast run."),
         P(Forecasting.Policy.Edit, 97, "Change the planning policy: service level, review period and horizon (audited)."),
+        P(Forecasting.Prediction.Try, 98, "Forecast a weekly demand history typed in by the user (try a series)."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>
