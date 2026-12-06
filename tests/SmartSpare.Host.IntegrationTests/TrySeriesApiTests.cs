@@ -103,10 +103,12 @@ public sealed class TrySeriesApiTests(IdentityDatabaseFixture database) : IAsync
             .Single(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "TrySeries");
         endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>().ShouldNotBeNull().MaxRequestBodySize.ShouldBe(64 * 1024);
 
+        // One client: in the single host the limiter runs before authentication, so it partitions by client address.
+        using var browser = _host.NewBrowser();
         var statuses = new List<HttpStatusCode>();
         for (var call = 0; call < PredictionLimits.PermitsPerMinute + 1; call++)
         {
-            using var response = await PostAsync(Busy, new PredictionRequest([1, 0, 2]));
+            using var response = await SendAsync(Busy, JsonContent.Create(new PredictionRequest([1, 0, 2])), browser);
             statuses.Add(response.StatusCode);
         }
 
@@ -117,9 +119,10 @@ public sealed class TrySeriesApiTests(IdentityDatabaseFixture database) : IAsync
     private Task<HttpResponseMessage> PostAsync(TestUser? user, PredictionRequest body) =>
         SendAsync(user, JsonContent.Create(body));
 
-    private async Task<HttpResponseMessage> SendAsync(TestUser? user, HttpContent content)
+    private async Task<HttpResponseMessage> SendAsync(TestUser? user, HttpContent content, Browser? shared = null)
     {
-        using var browser = _host.NewBrowser();
+        using var own = shared is null ? _host.NewBrowser() : null;
+        var browser = shared ?? own!;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Path, UriKind.Relative)) { Content = content };
         if (user is not null)
         {
