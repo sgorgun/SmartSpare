@@ -958,15 +958,55 @@ WHERE r.id = :run_now AND w.code = 'PNV' AND p.oem_part_number = 'CP-4821'
 -- ---------------------------------------------------------------------------
 -- 12. Recommendations (simplified SQL version of the C# rebalancing engine)
 -- ---------------------------------------------------------------------------
+-- The decomposed stock position of one part at one hub, as the transitional forecast.fn_stock_position computed it before
+-- the recommendation engine replaced it (PR 8h): the demo loads every module, so it may read them all; the application never
+-- does.
+CREATE FUNCTION pg_temp.t001_stock_position(p_warehouse_id smallint, p_part_id bigint, p_forecast_run_id bigint,
+                                            p_lead_time_days numeric DEFAULT NULL)
+RETURNS TABLE (available_qty numeric, in_transit_qty numeric, base_demand_qty numeric, maintenance_demand_qty numeric,
+               lead_time_buffer_qty numeric, safety_stock_qty numeric, net_position_qty numeric)
+LANGUAGE sql STABLE AS $$
+    WITH f AS (
+        SELECT coalesce(sum(df.forecast_qty), 0) AS total, coalesce(avg(df.forecast_qty), 0) AS weekly
+        FROM forecast.demand_forecast df
+        WHERE df.forecast_run_id = p_forecast_run_id AND df.warehouse_id = p_warehouse_id AND df.part_id = p_part_id
+    ), maint AS (
+        SELECT coalesce(sum(greatest(l.qty_required - l.qty_issued - coalesce(r.held, 0), 0)), 0) AS qty
+        FROM fleet.service_order_line l
+        JOIN fleet.service_order s ON s.id = l.service_order_id
+        LEFT JOIN LATERAL (SELECT sum(sr.quantity) AS held FROM inventory.stock_reservation sr
+                           WHERE sr.service_order_line_id = l.id AND sr.status IN ('soft', 'firm')) r ON true
+        WHERE s.warehouse_id = p_warehouse_id AND l.part_id = p_part_id
+          AND s.status IN ('draft', 'parts_reserved', 'in_progress')
+    ), lt AS (
+        SELECT coalesce(p_lead_time_days,
+                        (SELECT coalesce(min(sp.lead_time_days) FILTER (WHERE sp.is_preferred), min(sp.lead_time_days))
+                         FROM procurement.supplier_part sp WHERE sp.part_id = p_part_id), 0) AS days
+    ), pos AS (
+        SELECT coalesce((SELECT b.available_qty FROM inventory.stock_balance b
+                         WHERE b.warehouse_id = p_warehouse_id AND b.part_id = p_part_id), 0)            AS available,
+               inventory.fn_in_transit_qty(p_warehouse_id, p_part_id)                                    AS in_transit,
+               round(f.total, 3)                                                                         AS base,
+               round(maint.qty, 3)                                                                       AS maintenance,
+               round(f.weekly * lt.days / 7.0, 3)                                                        AS lead_time_buffer,
+               coalesce((SELECT wp.safety_stock_qty FROM inventory.warehouse_part wp
+                         WHERE wp.warehouse_id = p_warehouse_id AND wp.part_id = p_part_id), 0)          AS safety
+        FROM f, maint, lt
+    )
+    SELECT available, in_transit, base, maintenance, lead_time_buffer, safety,
+           available + in_transit - (base + maintenance + lead_time_buffer + safety)
+    FROM pos
+$$;
+
 CREATE TEMP TABLE tmp_pos AS
 SELECT wp.warehouse_id, wp.part_id, sp.*
 FROM inventory.warehouse_part wp
 JOIN mart.mv_demand_profile pr ON pr.warehouse_id = wp.warehouse_id AND pr.part_id = wp.part_id
-CROSS JOIN LATERAL forecast.fn_stock_position(wp.warehouse_id, wp.part_id, :run_now, 1) sp
+CROSS JOIN LATERAL pg_temp.t001_stock_position(wp.warehouse_id, wp.part_id, :run_now, 1) sp
 UNION
 SELECT wp.warehouse_id, wp.part_id, sp.*
 FROM inventory.warehouse_part wp JOIN catalog.part p ON p.id = wp.part_id,
-     LATERAL forecast.fn_stock_position(wp.warehouse_id, wp.part_id, :run_now, 1) sp
+     LATERAL pg_temp.t001_stock_position(wp.warehouse_id, wp.part_id, :run_now, 1) sp
 WHERE p.oem_part_number = 'CP-4821';
 
 -- Transfers: deficit at a hub, donor with surplus above safety + own forecast, cheapest route.
@@ -999,7 +1039,7 @@ SELECT :run_now, 'purchase', x.warehouse_id, x.part_id, sp.supplier_id,
        x.net_position_qty, q.qty, round(q.qty * pr.unit_price, 2)
 FROM (SELECT d.warehouse_id, d.part_id, s.*
       FROM tmp_pos d
-      CROSS JOIN LATERAL forecast.fn_stock_position(d.warehouse_id, d.part_id, :run_now, NULL) s
+      CROSS JOIN LATERAL pg_temp.t001_stock_position(d.warehouse_id, d.part_id, :run_now, NULL) s
       WHERE d.net_position_qty < 0
         AND NOT EXISTS (SELECT 1 FROM forecast.recommendation r
                         WHERE r.forecast_run_id = :run_now AND r.warehouse_id = d.warehouse_id AND r.part_id = d.part_id)) x
