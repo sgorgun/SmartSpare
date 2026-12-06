@@ -76,3 +76,27 @@ The test alert travels the same notification policy and contact point as the rea
 whole path, not just the contact point's settings.
 
 **Done on 26 November 2026:** the plan created 11 resources (folder, 5 dashboards, 3 rule groups with 7 rules, the contact point and the policy), and the test alert arrived by e-mail. It first landed in the spam folder; mark Grafana's sender as not spam so real alerts are seen.
+
+## 4. The hourly uptime check of the public URL
+
+`uptime.tf` adds a Synthetic Monitoring HTTP check of the gateway's public URL (once an hour from the Frankfurt probe, about
+720 executions a month, inside the free tier) and the rule "SmartSpare public URL unreachable", which alerts through the
+same contact point when the check fails or stops reporting for 90 minutes. Nothing is created unless `TF_VAR_uptime_url` is
+set.
+
+1. In the stack, open **Testing & synthetics → Synthetics → Config** (initialise Synthetic Monitoring there if the page asks;
+   the free tier needs no payment details), choose **Generate access token** and copy it. The same page shows the stack's
+   Synthetic Monitoring API URL (for example `https://synthetic-monitoring-api-eu-west-2.grafana.net`).
+2. In Git Bash, with the variables of section 3 set as well:
+
+   ```bash
+   export TF_VAR_uptime_url="https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io/"
+   export GRAFANA_SM_URL="<the Synthetic Monitoring API URL from step 1>"
+   read -rsp "Synthetic Monitoring access token: " GRAFANA_SM_ACCESS_TOKEN && export GRAFANA_SM_ACCESS_TOKEN && echo
+
+   tools/grafana-cloud.sh plan    # adds the check and the rule group smartspare-uptime
+   tools/grafana-cloud.sh apply
+   ```
+
+3. In **Synthetics → Checks**, `smartspare-gateway` shows its first result within the hour. Outside the always-on windows each
+   check wakes the gateway for a few minutes (inside the Container Apps free grant).

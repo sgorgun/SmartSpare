@@ -294,7 +294,9 @@ A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the fir
   The first runs found two real defects, fixed before this result: a cold Identity turned the sign-in into 503 because
   app-to-app calls gave up after 30 s (now 60 s per attempt, 90 s in total), and a forecast run interrupted by a rolling
   update stayed Running until the next request (the run trigger now passes again once the old worker's lease has run out).
-- **External uptime check:** *added after it is set up* (Grafana Cloud Synthetic Monitoring, alert to the owner).
+- **External uptime check:** Grafana Cloud Synthetic Monitoring checks the public URL once an hour from Frankfurt and alerts
+  the owner by e-mail when it fails or stops reporting ([`infra/grafana/uptime.tf`](infra/grafana/uptime.tf), applied with
+  `tools/grafana-cloud.sh`; [setup](infra/grafana/README.md#4-the-hourly-uptime-check-of-the-public-url)).
 
 ### Monitoring and logging
 
@@ -370,7 +372,7 @@ to be run are marked as such.
 
 | Penalty | How it is avoided | How to check |
 |---|---|---|
-| Application not reachable via cloud URL (−2) | public external ingress; always-on windows on the review days; warm-up; smoke test after every deploy; external uptime check with an alert (*added after it is set up*) | the public URL |
+| Application not reachable via cloud URL (−2) | public external ingress; always-on windows on the review days; warm-up; smoke test after every deploy; external uptime check with an alert (Synthetic Monitoring, hourly) | the public URL; the check `smartspare-gateway` in Grafana Cloud |
 | No use of any managed cloud service (−1) | six managed services (minimum 4, maximum 2) | [Deployed resources](#deployed-resources) |
 | Missing cloud setup description (−1) | this section and [infra/README.md](infra/README.md) | this section |
 | Credentials exposed in repository (−2) | Key Vault, managed identities, OIDC; a gitleaks scan of the whole history (`.gitleaksignore`) | `gitleaks git` over the repository |
