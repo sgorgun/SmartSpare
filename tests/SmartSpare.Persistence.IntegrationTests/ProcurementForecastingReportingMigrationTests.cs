@@ -97,7 +97,11 @@ public sealed class ReportingMigrationTests(MigratedDatabaseFixture db) : Module
                 'inventory.v_in_transit', 'inventory.v_stock_overview', 'fleet.v_machine_maintenance_status', 'fleet.v_service_kit_shortage',
                 'procurement.v_purchase_order_overview', 'forecast.v_recommendation_explained')
             """)).ShouldBe(12);     // iam.v_app_user_masked moved to Identity in PR 3c (X18)
-        await FunctionsShouldExistAsync("inventory.fn_in_transit_qty", "forecast.fn_stock_position", "mart.refresh_all");
+        await FunctionsShouldExistAsync("inventory.fn_in_transit_qty", "mart.refresh_all");
+        // PR 8h (X15, X17): the recommendation engine replaced fn_stock_position, and v_recommendation_explained above is now
+        // Forecasting's local view.
+        (await Db.ScalarAsync<long>("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'forecast' AND p.proname = 'fn_stock_position'"))
+            .ShouldBe(0, "forecasting/0024 drops the transitional function");
         // InitialReporting, TransitionalCrossModuleObjects and DataQualityParkedOutboxEvents (#31).
         (await Db.ScalarAsync<long>("SELECT count(*) FROM mart.__ef_migrations_history")).ShouldBe(10, "InitialReporting, the transitional objects, the data-quality outbox view, the one-time legacy access copy (STAGE_7_PLAN 1.6), the audit actor from the employee, the drop of the account's personal columns, the part archive in the data-quality view (PR 7i1), the personal-data privilege check, the TRUNCATE privilege check (ADR 0032) and the stage 7 catalogue checks of the data-quality view (#317)");
     }
