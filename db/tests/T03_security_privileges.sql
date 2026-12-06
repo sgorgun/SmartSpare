@@ -188,8 +188,8 @@ SELECT pg_temp.ok((SELECT count(*) = 0 FROM pg_proc p JOIN pg_namespace n ON n.o
                   'ADR 0028: no business function checks a role code any more');
 -- Only Identity and Reporting SQL reads iam (MODULE_MAPPING 3.6, STAGE_3_PLAN exit criterion 4): no function outside
 -- iam names it (the suite's own pg_temp helpers aside), and the only views on it are Reporting's masked audit view,
--- Reporting's data-quality view (it counts parked events in iam.outbox_message, #31) and one TRANSITIONAL view (#14);
--- Procurement's overview became module-local in PR 7o2 (X14).
+-- Reporting's data-quality view (it counts parked events in iam.outbox_message, #31); Procurement's overview became
+-- module-local in PR 7o2 (X14), the recommendation explanation in PR 8h (X17).
 SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                      SELECT n.nspname || '.' || p.proname
                        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -200,8 +200,8 @@ SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                        JOIN pg_class v ON v.oid = r.ev_class JOIN pg_namespace vn ON vn.oid = v.relnamespace
                        JOIN pg_class t ON t.oid = d.refobjid JOIN pg_namespace tn ON tn.oid = t.relnamespace
                       WHERE tn.nspname = 'iam' AND vn.nspname <> 'iam') s(obj))
-                  = ARRAY['audit.v_audit_log_masked', 'forecast.v_recommendation_explained', 'mart.v_data_quality'],
-                  'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit view and one TRANSITIONAL view');
+                  = ARRAY['audit.v_audit_log_masked', 'mart.v_data_quality'],
+                  'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit and data-quality views');
 
 -- PR 7q2 (MODULE_MAPPING X12, ADR 0031 decision 8): no Procurement function writes another module's schema; the goods
 -- receipt reaches Inventory's stock only through GoodsReceiptPosted.
