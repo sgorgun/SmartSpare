@@ -136,6 +136,7 @@ public static class BffEndpoints
 
         await http.SignInAsync(BffDefaults.CookieScheme, BffCookieEvents.CreatePrincipal(result.Value.Claims), properties)
             .ConfigureAwait(false);
+        http.RequestServices.GetService<IBffSessionObserver>()?.SessionActive();
         return TypedResults.NoContent();
     }
 
@@ -146,13 +147,15 @@ public static class BffEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>The current user from the claims, without a database call.</summary>
-    internal static Ok<CurrentUserResponse> Me(ClaimsPrincipal user)
+    /// <summary>The current user from the claims, without a database call; a signed-in caller marks the session active.</summary>
+    internal static Ok<CurrentUserResponse> Me(ClaimsPrincipal user, HttpContext http)
     {
         if (user.Identity?.IsAuthenticated != true)
         {
             return TypedResults.Ok(CurrentUserResponse.Anonymous);
         }
+
+        http.RequestServices.GetService<IBffSessionObserver>()?.SessionActive();
 
         return TypedResults.Ok(new CurrentUserResponse(
             IsAuthenticated: true,

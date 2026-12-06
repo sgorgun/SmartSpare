@@ -29,6 +29,11 @@ builder.Services.AddGatewayProxy();
 builder.Services.AddBffDocument();
 builder.Services.AddWarmup();
 
+// A signed-in session wakes every service in the background, so module pages don't each wait for a cold start (ADR 0009
+// amendment 4).
+builder.Services.AddHttpClient(ServiceWakeUp.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(90));
+builder.Services.AddSingleton<IBffSessionObserver, ServiceWakeUp>();
+
 builder.Services.AddRazorComponents()
     .AddInteractiveWebAssemblyComponents()
     .AddAuthenticationStateSerialization(ClientAuthenticationState.Configure);

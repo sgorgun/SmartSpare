@@ -154,7 +154,8 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = {
   }
 }
 
-resource service 'Microsoft.App/containerApps@2024-03-01' = [for name in services: {
+// 2025-07-01 (GA) for scale.cooldownPeriod (ADR 0009 amendment 4); the jobs keep 2024-03-01.
+resource service 'Microsoft.App/containerApps@2025-07-01' = [for name in services: {
   name: name
   location: location
   identity: {
@@ -200,6 +201,9 @@ resource service 'Microsoft.App/containerApps@2024-03-01' = [for name in service
         // Identity answers the sign-in; it stays up with the gateway in the always-on windows.
         minReplicas: alwaysOn && name == 'identity' ? 1 : 0
         maxReplicas: 1
+        // In the always-on windows a service woken by a session stays up 45 minutes after its last request instead of 5
+        // (ADR 0009 amendment 4); the cool-down only delays the step from one replica to zero.
+        cooldownPeriod: alwaysOn ? 2700 : 300
         rules: concat([
           {
             name: 'http'

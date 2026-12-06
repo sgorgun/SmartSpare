@@ -1,6 +1,7 @@
 name: Always on
 
-# ADR 0009 amendment 3: the gateway and Identity keep one replica running (minReplicas 1) on the days listed in
+# ADR 0009 amendments 3 and 4: the gateway and Identity keep one replica running (minReplicas 1), and the services stay up
+# 45 minutes after their last request (cool-down 2,700 s instead of 300), on the days listed in
 # infra/always-on-windows.txt, so the first page and the sign-in never wait for a cold start; otherwise they scale to zero
 # and warm-up.yml wakes the apps before a demo. Runs daily after midnight UTC and applies the schedule; a manual run with
 # "on" or "off" switches both apps at once and holds until the next daily run, which applies the schedule again. Changing
@@ -52,8 +53,8 @@ jobs:
             off) want=false ;;
             *) want="$(bash tools/always-on.sh)" ;;
           esac
-          if [ "$want" = true ]; then replicas=1; else replicas=0; fi
-          echo "== mode $MODE: minReplicas $replicas for the gateway and identity"
+          if [ "$want" = true ]; then replicas=1; cooldown=2700; else replicas=0; cooldown=300; fi
+          echo "== mode $MODE: minReplicas $replicas for the gateway and identity, cool-down ${cooldown}s for the services"
           for app in gateway identity; do
             current="$(az containerapp show --name "$app" --resource-group "$GROUP" --query properties.template.scale.minReplicas --output tsv)"
             if [ "${current:-0}" = "$replicas" ]; then
@@ -61,5 +62,23 @@ jobs:
             else
               az containerapp update --name "$app" --resource-group "$GROUP" --min-replicas "$replicas" --output none
               echo "== $app: minReplicas ${current:-0} -> $replicas"
+            fi
+          done
+          # The services' cool-down (ADR 0009 amendment 4): az containerapp update has no flag for it, so a merge patch of
+          # the scale block (API 2025-07-01) sets it; an app whose value is already right is left alone.
+          sub="$(az account show --query id --output tsv)"
+          for app in identity inventory fleet procurement forecasting reporting; do
+            url="https://management.azure.com/subscriptions/$sub/resourceGroups/$GROUP/providers/Microsoft.App/containerApps/$app?api-version=2025-07-01"
+            shape='[properties.template.containers[0].image, length(properties.template.scale.rules), properties.template.scale.minReplicas]'
+            current="$(az rest --method get --url "$url" --query properties.template.scale.cooldownPeriod --output tsv)"
+            if [ "${current:-300}" = "$cooldown" ]; then
+              echo "== $app: cool-down ${cooldown}s, unchanged"
+            else
+              before="$(az rest --method get --url "$url" --query "$shape" --output tsv | tr '\n' ' ')"
+              az rest --method patch --url "$url" --body "{\"properties\":{\"template\":{\"scale\":{\"cooldownPeriod\":$cooldown}}}}" --output none
+              after="$(az rest --method get --url "$url" --query "$shape" --output tsv | tr '\n' ' ')"
+              # The merge patch must change nothing but the cool-down: same image, scale rules and minimum.
+              [ "$before" = "$after" ] || { echo "== $app: the patch changed more than the cool-down ($before -> $after)" >&2; exit 1; }
+              echo "== $app: cool-down ${current:-300}s -> ${cooldown}s"
             fi
           done

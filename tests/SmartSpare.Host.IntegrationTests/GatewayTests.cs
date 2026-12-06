@@ -150,6 +150,31 @@ public sealed class GatewayTests(IdentityDatabaseFixture database) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_sign_in_wakes_every_service_in_the_background_once_a_minute()
+    {
+        await database.CreateUserAsync("gw.wakeup", [AppRoles.InventoryPlanner], []);
+        var wakeUp = (ServiceWakeUp)_gateway.Services.GetRequiredService<IBffSessionObserver>();
+
+        using var browser = await SignInAsync("gw.wakeup");
+        await wakeUp.LastWakeUp.WaitAsync(Ct);
+
+        // Every service's readiness, as /warmup asks for it; the sign-in itself did not wait for them.
+        _gateway.WakeUpRecorder.Received.Select(r => r.Service).ShouldBe(GatewayRoutes.Modules, ignoreOrder: true);
+        _gateway.WakeUpRecorder.Received.ShouldAllBe(r => r.Path == "/health/ready");
+
+        // The app shell loading with the session (GET /bff/me) and a second sign-in within the minute wake nothing more.
+        await browser.MeAsync();
+        using var again = await SignInAsync("gw.wakeup");
+        await wakeUp.LastWakeUp.WaitAsync(Ct);
+        _gateway.WakeUpRecorder.Received.Count.ShouldBe(GatewayRoutes.Modules.Count);
+
+        // An anonymous visitor never wakes anything.
+        using var anonymous = _gateway.NewBrowser();
+        (await anonymous.MeAsync()).IsAuthenticated.ShouldBeFalse();
+        _gateway.WakeUpRecorder.Received.Count.ShouldBe(GatewayRoutes.Modules.Count);
+    }
+
+    [Fact]
     public void The_route_table_has_two_literal_routes_per_module_and_none_can_match_internal()
     {
         var routes = _gateway.Services.GetRequiredService<IProxyStateLookup>().GetRoutes().Select(r => r.Config).ToList();
