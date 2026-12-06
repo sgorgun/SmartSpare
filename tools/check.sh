@@ -59,7 +59,7 @@ run_tests() {
 step_stale_terms() { "$PYTHON" tools/check_stale_terms.py; }
 
 # The owner's Azure scripts, run against the real subscription and Key Vault (infra/README.md "First deployment, from zero").
-step_shellcheck() { shellcheck tools/azure-bootstrap.sh tools/azure-secrets.sh tools/smoke-test.sh tools/always-on.sh tools/load-test.sh tools/cold-start.sh; }
+step_shellcheck() { shellcheck tools/azure-bootstrap.sh tools/azure-secrets.sh tools/smoke-test.sh tools/always-on.sh tools/load-test.sh tools/cold-start.sh tools/registry-cleanup.sh; }
 
 # The deploy workflows' path filters are generated from the project references (STAGE_4_PLAN 8.3); fails if they are stale.
 step_deploy_paths() { "$PYTHON" tools/generate_deploy_workflows.py --check; }

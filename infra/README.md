@@ -136,9 +136,11 @@ replica (`minReplicas: 1`, about €0.36 a day); on other days run `warm-up.yml`
 ## Cost control and teardown
 
 The €40 budget alerts the owner at 50, 80 and 100 % and at a 100 % forecast (NFR07's €35 holds for a month without an
-always-on window). To remove every paid resource after the review:
+always-on window). `registry-cleanup.yml` keeps the registry small (weekly; every image in use plus the newest five tags).
+To remove every paid resource after the review, stop the deploys on push first:
 
 ```bash
+gh variable set DEPLOY_ON_PUSH -R sgorgun/SmartSpare --body false
 az group delete --name rg-smartspare-prod --yes
 ```
 
