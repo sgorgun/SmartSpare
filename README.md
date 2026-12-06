@@ -269,19 +269,31 @@ A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the fir
 
   | Page (first visit after sign-in) | Before | After |
   |---|---|---|
-  | Parts | 19.6 s | *measured after deployment* |
-  | Stock (same service as Parts) | 0.4 s | *measured after deployment* |
-  | Purchase orders | 25.4 s | *measured after deployment* |
-  | Service orders | 25.8 s | *measured after deployment* |
-  | Forecasting | 26.1 s | *measured after deployment* |
+  | Parts | 19.6 s | 11.1 s |
+  | Stock (same service as Parts) | 0.4 s | 0.4 s |
+  | Purchase orders | 25.4 s | 26.2 s |
+  | Service orders | 25.8 s | 3.0 s |
+  | Forecasting | 26.1 s | 2.5 s |
 
-  Keeping every service always on would cost about €27 a month more (documented in ADR 0009 amendment 4, not built).
+  Started together, the six services need about 45 seconds until all are ready, so a page opened sooner (here Purchase
+  orders, 21 s after the sign-in) still waits for the rest of its start, with the banner shown. Keeping every service always
+  on would cost about €27 a month more (documented in ADR 0009 amendment 4, not built).
 - **Health:** every app has startup, liveness and readiness probes on `/health/live` and `/health/ready` (database, broker,
   outbox state); Container Apps restarts a replica whose liveness probe fails.
 - **Fault tolerance:** events are written to the outbox in the same transaction as the data and delivered with retries and
-  back-off, so a broker outage delays events but loses none; consumers are idempotent (inbox). Results of the scripted
-  fault-tolerance test (revision restarts, a killed replica, a broker outage, a redeploy with sign-in and data intact): *added
-  after the tests run.*
+  back-off, so a broker outage delays events but loses none; consumers are idempotent (inbox). `fault-tolerance.yml`
+  (`tools/fault-tolerance.sh`) runs four scenarios against the deployment, checks each and undoes every change:
+
+  | Scenario | Result |
+  |---|---|
+  | 1. Restart the gateway's and Inventory's active revisions | passed: new replicas after 3 s; the session signed in before and the data answered at once |
+  | 2. Point Reporting's liveness probe at a missing path | passed: Container Apps restarted the container after 92 s (restart count 0 → 1); configuration restored |
+  | 3. Cut Forecasting off the broker for 3 minutes during a forecast run | passed: the run stayed Running during the outage, its events waiting in the outbox, and Succeeded 61 s after the broker returned |
+  | 4. Redeploy Identity and the gateway (new revisions) | passed: both ready; the session signed in before still works and the data is unchanged |
+
+  The first runs found two real defects, fixed before this result: a cold Identity turned the sign-in into 503 because
+  app-to-app calls gave up after 30 s (now 60 s per attempt, 90 s in total), and a forecast run interrupted by a rolling
+  update stayed Running until the next request (the run trigger now passes again once the old worker's lease has run out).
 - **External uptime check:** *added after it is set up* (Grafana Cloud Synthetic Monitoring, alert to the owner).
 
 ### Monitoring and logging
@@ -349,7 +361,7 @@ to be run are marked as such.
 | 1 | Full stack in containers or orchestration, with CI/CD for automated, reliable delivery | one container image per service (chiseled Ubuntu, non-root) on Azure Container Apps; [ci.yml](.github/workflows/ci.yml) gates every change, `images.yml`, a generated `deploy-<service>.yml` per service (gates, image, module migrations, new revision, its jobs, smoke test) and `deploy-migrations.yml` | the Actions runs: a deploy run's steps and its smoke test |
 | 2 | At least two different managed cloud services in a multi-service architecture | PostgreSQL Flexible Server (data), Key Vault (secrets), Container Registry (images), Blob Storage (the gateway's key ring), CloudAMQP (events between the services), Grafana Cloud (telemetry) | [Architecture](#architecture): a forecast run sends its planning snapshot as events between three services through CloudAMQP and stores the result in PostgreSQL |
 | 3 | Infrastructure as Code, reproducible | Bicep: [main.bicep](infra/main.bicep), [platform](infra/modules/platform.bicep), [apps](infra/modules/apps.bicep), [budget](infra/modules/budget.bicep), built, linted and checked with what-if on every infrastructure PR; Grafana Cloud by Terraform ([infra/grafana](infra/grafana)) | `infra.yml` runs; `az bicep build --file infra/main.bicep` |
-| 4 | Cloud-native monitoring and logging; automated restarts or auto-scaling; basic fault-tolerance testing | OpenTelemetry to Grafana Cloud, Azure Monitor metrics ([Monitoring and logging](#monitoring-and-logging)); liveness, readiness and startup probes with automatic restarts; scale to zero, the gateway 0–3 on HTTP load (load test: 1 → 3 replicas), consumers on queue length; fault-tolerance test results: *added after the tests run* | the load-test result in [Scaling](#scaling-cold-start-and-availability); the fault-tolerance workflow's run |
+| 4 | Cloud-native monitoring and logging; automated restarts or auto-scaling; basic fault-tolerance testing | OpenTelemetry to Grafana Cloud, Azure Monitor metrics ([Monitoring and logging](#monitoring-and-logging)); liveness, readiness and startup probes with automatic restarts; scale to zero, the gateway 0–3 on HTTP load (load test: 1 → 3 replicas), consumers on queue length; the fault-tolerance test passes four scenarios (revision restarts, a failing liveness probe, a broker outage during a forecast run, a redeploy) | the load-test result and the fault-tolerance table in [Scaling](#scaling-cold-start-and-availability); `fault-tolerance.yml` |
 | 5 | IAM roles and least privilege, minimal cost, documented security measures | the pipeline holds Contributor and a condition-limited RBAC Administrator on one resource group only; one managed identity per app with only AcrPull, Key Vault Secrets User and (gateway) Blob and key roles; per-service database logins; cost in [Cost control and teardown](#cost-control-and-teardown); security in [Secrets](#secrets) and [Network](#network) ([ADR 0009 amendment 2](docs/adr/0009-azure-hosting-and-delivery.md)) | the bootstrap script's checklist; the resource group's role assignments |
 | 6 | Evidence through screenshots with sensitive information redacted | [`docs/cloud/images`](docs/cloud/images) with the redaction rules and the shot list: *screenshots added after they are taken* | the images folder |
 | 7 | Scripts or configurations for full reproducibility | [`tools/azure-bootstrap.sh`](tools/azure-bootstrap.sh), [`tools/azure-secrets.sh`](tools/azure-secrets.sh), the Bicep templates and the workflows deploy the environment from zero; a redeploy from zero before the pre-defence proves it | [Deployment from zero](#deployment-from-zero) |
@@ -363,7 +375,7 @@ to be run are marked as such.
 | Missing cloud setup description (−1) | this section and [infra/README.md](infra/README.md) | this section |
 | Credentials exposed in repository (−2) | Key Vault, managed identities, OIDC; a gitleaks scan of the whole history (`.gitleaksignore`) | `gitleaks git` over the repository |
 | Legacy or unsupported cloud services (−1) | current services only: Container Apps (Consumption workload profile), PostgreSQL 17 Flexible Server, Key Vault with RBAC authorization, .NET 10 LTS, azure/login v3 on Node.js 24 | [Deployed resources](#deployed-resources); the API versions in the Bicep templates |
-| Application fails after restart or deployment (−1) | sessions survive a restart or a new revision (Data Protection key ring in Blob Storage, data in PostgreSQL); the smoke test fails a deploy whose revision is not ready; fault-tolerance test (*results added after the tests run*) | the fault-tolerance workflow's restart and redeploy steps |
+| Application fails after restart or deployment (−1) | sessions survive a restart or a new revision (Data Protection key ring in Blob Storage, data in PostgreSQL); the smoke test fails a deploy whose revision is not ready; app-to-app calls wait for a cold start; an interrupted forecast run resumes; the fault-tolerance test's restart and redeploy scenarios pass | `fault-tolerance.yml` scenarios 1 and 4 |
 | Hardcoded local paths, no environment variables (−1) | all configuration comes from environment variables and Key Vault references set in [apps.bicep](infra/modules/apps.bicep) (connection strings, broker, telemetry, keys); no local path in the images | the `env` blocks in apps.bicep; an app's Environment variables in the portal |
 | Running unnecessary resources leading to waste (−1) | scale to zero, budget alerts, no idle paid add-ons, teardown of the one resource group | minimum requirement 8 |
 
