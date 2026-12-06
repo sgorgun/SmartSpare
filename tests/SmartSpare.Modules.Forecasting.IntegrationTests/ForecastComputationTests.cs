@@ -83,6 +83,8 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
             DELETE FROM forecast.ml_model_version;
             DELETE FROM forecast.demand_week_copy; DELETE FROM forecast.demand_week_revision;
             DELETE FROM forecast.demand_key_copy; DELETE FROM forecast.demand_key_revision;
+            DELETE FROM forecast.route_copy WHERE from_warehouse_id IN (91, 92);
+            DELETE FROM forecast.primary_supplier_copy WHERE part_id BETWEEN -9008 AND -9001;
             DELETE FROM forecast.warehouse_copy WHERE warehouse_id IN (91, 92);
             DELETE FROM forecast.part_snapshot WHERE part_id BETWEEN -9008 AND -9001;
             """);
@@ -289,6 +291,70 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
             """);
         (await database.ScalarAsync<int>("SELECT forecast.purge_prediction_tries(30)")).ShouldBe(1);
         (await database.ScalarAsync<long>("SELECT count(*) FROM forecast.prediction_try")).ShouldBe(1L, "the call of 60 days ago is kept");
+    }
+
+    [Fact]
+    public async Task A_run_with_a_snapshot_proposes_transfers_and_purchases_expires_older_proposals_and_explains_each()
+    {
+        await TrainAsync();
+        await database.ExecuteAsync(
+            """
+            INSERT INTO forecast.route_copy (from_warehouse_id, to_warehouse_id, distance_km, transit_hours, transport_cost_eur)
+            VALUES (91, 92, 120, 8, 30), (92, 91, 120, 30, 30);
+            INSERT INTO forecast.primary_supplier_copy (part_id, supplier_id, lead_time_days, source_occurred_at, moq, pack_size, unit_price, currency_code)
+            VALUES (-9003, 77, 14, now(), 10, 5, 2.50, 'EUR');
+            """);
+        var snapshot = await database.ScalarAsync<long>(
+            """
+            INSERT INTO forecast.planning_snapshot (as_of, horizon_weeks, is_backtest, expected_hubs, status, requested_at, finished_at)
+            VALUES (@now, 11, false, ARRAY[91, 92]::smallint[], 'complete', @now, @now) RETURNING id
+            """,
+            ("now", Now));
+        // Hub TA holds plenty of -9005 and TB none: a transfer over the 8-hour route. -9003 has stock nowhere: a purchase from
+        // supplier 77 (MOQ 10, packs of 5); -9004 has no supplier: flagged.
+        await database.ExecuteAsync(
+            """
+            INSERT INTO forecast.snapshot_stock_input (snapshot_id, warehouse_id, part_id, available_qty, in_transit_qty, safety_stock_qty, levels_set_by_planner)
+            VALUES (@s, 91, -9005, 200, 0, 0, false), (@s, 92, -9005, 0, 0, 0, false);
+            """,
+            ("s", snapshot));
+
+        var first = await NewRunAsync();
+        var result = await ComputeAsync(first, snapshot);
+
+        await using var context = database.CreateContext();
+        var proposals = await context.Set<Recommendation>().AsNoTracking().Where(r => r.ForecastRunId == first).ToListAsync(Ct);
+        var counts = result.Recommendations.ShouldNotBeNull();
+        (counts.Transfers + counts.Purchases + counts.NoSupplier).ShouldBe(proposals.Count);
+        var transfer = proposals.Single(r => r.WarehouseId == 92 && r.PartId == -9005);
+        (transfer.Kind, transfer.DonorWarehouseId, transfer.TransitHours, transfer.EstimatedCostEur).ShouldBe((RecommendationKind.Transfer, (short?)91, (decimal?)8m, (decimal?)30m));
+        transfer.RecommendedQty.ShouldBe(transfer.ShortageQty!.Value, "TA's surplus covers the whole shortage");
+        var purchase = proposals.Single(r => r.WarehouseId == 91 && r.PartId == -9003);
+        (purchase.Kind, purchase.SupplierId, purchase.NoSupplier, purchase.UnitPriceEur).ShouldBe((RecommendationKind.Purchase, (int?)77, false, (decimal?)2.5m));
+        (purchase.RecommendedQty >= 10 && purchase.RecommendedQty % 5 == 0).ShouldBeTrue("at least the MOQ, in whole packs");
+        purchase.EstimatedCostEur.ShouldBe(purchase.RecommendedQty * 2.5m);
+        var flagged = proposals.Single(r => r.WarehouseId == 91 && r.PartId == -9004);
+        (flagged.NoSupplier, flagged.SupplierId).ShouldBe((true, (int?)null));
+        proposals.ShouldAllBe(r => r.Status == RecommendationStatus.Open && r.NetPositionQty < 0);
+
+        // The explanation, from Forecasting's own tables.
+        var explanation = (await new RecommendationExplanationQueryHandler(context).Handle(new GetRecommendationExplanationQuery(transfer.Id), Ct)).Value;
+        explanation.Drivers.Select(d => d.Code).ShouldBe(["a", "b", "c", "d"]);
+        explanation.NetPosition.ShouldBe(explanation.Available + explanation.InTransit - explanation.TotalRequirement);
+        (explanation.Kind, explanation.Hub, explanation.Source.DonorHub, explanation.Source.TransitHours).ShouldBe(("Transfer", "TB", "TA", (decimal?)8m));
+        explanation.Forecast.Count.ShouldBe(await database.ScalarAsync<short>("SELECT horizon_weeks FROM forecast.planning_policy"));
+        explanation.Policy.ShouldNotBeNull().LeadTimeSource.ShouldNotBeNullOrEmpty();
+        explanation.Method.Method.ShouldNotBeNull();
+        explanation.History.ShouldNotBeEmpty();
+        (await new RecommendationExplanationQueryHandler(context).Handle(new GetRecommendationExplanationQuery(-1), Ct)).Error
+            .ShouldBe(RecommendationExplanationQueryHandler.NotFound);
+
+        // A newer run covering the same hubs and parts expires the open proposals of the first.
+        var second = await NewRunAsync();
+        var again = await ComputeAsync(second, snapshot);
+        again.Recommendations!.Expired.ShouldBe(proposals.Count);
+        (await database.ScalarAsync<long>("SELECT count(*) FROM forecast.recommendation WHERE forecast_run_id = @r AND status = 'expired'", ("r", first)))
+            .ShouldBe(proposals.Count);
     }
 
     private static readonly Guid User = new("00000000-0000-0000-0000-00000000f8d2");

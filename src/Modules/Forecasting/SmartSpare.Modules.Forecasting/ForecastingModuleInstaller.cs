@@ -83,5 +83,6 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         Features.Policy.PlanningPolicyEndpoints.Map(v1);
         Features.Runs.RunEndpoints.Map(v1);
         Features.Predictions.TrySeriesEndpoint.Map(v1);
+        Features.Recommendations.RecommendationEndpoints.Map(v1);
     }
 }

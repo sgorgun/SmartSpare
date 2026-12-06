@@ -230,7 +230,7 @@ internal sealed class Recommendation
 
     public decimal RecommendedQty { get; set; }
 
-    public decimal EstimatedCostEur { get; set; }
+    public decimal? EstimatedCostEur { get; set; }
 
     public decimal? AlternativeCostEur { get; set; }
 
@@ -249,6 +249,18 @@ internal sealed class Recommendation
     public long? PurchaseOrderId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public decimal? ShortageQty { get; set; }
+
+    public decimal? TransitHours { get; set; }
+
+    public decimal? Moq { get; set; }
+
+    public decimal? PackSize { get; set; }
+
+    public decimal? UnitPriceEur { get; set; }
+
+    public bool NoSupplier { get; set; }
 }
 
 /// <summary>Platform reference table <c>ref.demand_class</c>, mapped read-only as the principal of this module's FKs.</summary>

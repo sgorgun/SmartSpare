@@ -1848,10 +1848,11 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(5)
                         .HasComment("Reference to inventory.warehouse.");
 
-                    b.Property<decimal>("EstimatedCostEur")
+                    b.Property<decimal?>("EstimatedCostEur")
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("estimated_cost_eur")
-                        .HasColumnOrder(15);
+                        .HasColumnOrder(15)
+                        .HasComment("Cost of the proposal: the route's transport cost, or quantity x the supplier's EUR price; NULL when the price is unknown (8h).");
 
                     b.Property<decimal?>("FinalQty")
                         .HasColumnType("numeric(12,3)")
@@ -1887,11 +1888,31 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(8)
                         .HasComment("NFR08 (b): planned maintenance demand not yet reserved.");
 
+                    b.Property<decimal?>("Moq")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("moq")
+                        .HasColumnOrder(27)
+                        .HasComment("A purchase's minimum order quantity from the primary supplier's terms as of the run.");
+
                     b.Property<decimal>("NetPositionQty")
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("net_position_qty")
                         .HasColumnOrder(13)
                         .HasComment("Available + in transit - (a + b + c + d); negative = shortage.");
+
+                    b.Property<bool>("NoSupplier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("no_supplier")
+                        .HasColumnOrder(30)
+                        .HasComment("A purchase with no primary supplier for the part: flagged and kept (STAGE_8_PLAN 5.3).");
+
+                    b.Property<decimal?>("PackSize")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("pack_size")
+                        .HasColumnOrder(28)
+                        .HasComment("A purchase's pack size: the quantity is rounded up to whole packs.");
 
                     b.Property<long>("PartId")
                         .HasColumnType("bigint")
@@ -1916,6 +1937,12 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(10)
                         .HasComment("NFR08 (d): safety stock of the hub.");
 
+                    b.Property<decimal?>("ShortageQty")
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("shortage_qty")
+                        .HasColumnOrder(25)
+                        .HasComment("The hub's shortage, ceil(-net), that the proposal covers in whole or part (8h, STAGE_8_PLAN 5.3); NULL for proposals before 8h.");
+
                     b.Property<RecommendationStatus>("Status")
                         .HasColumnType("forecast.recommendation_status")
                         .HasColumnName("status")
@@ -1934,6 +1961,18 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnName("transfer_order_id")
                         .HasColumnOrder(22)
                         .HasComment("Reference to inventory.transfer_order.");
+
+                    b.Property<decimal?>("TransitHours")
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("transit_hours")
+                        .HasColumnOrder(26)
+                        .HasComment("A transfer's route transit time as of the run (at most 24 h, US10).");
+
+                    b.Property<decimal?>("UnitPriceEur")
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("unit_price_eur")
+                        .HasColumnOrder(29)
+                        .HasComment("The primary supplier's unit price in EUR as of the run; NULL when unknown or in another currency.");
 
                     b.Property<short>("WarehouseId")
                         .HasColumnType("smallint")
@@ -1987,11 +2026,13 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_recommendation_final_qty", "((status <> ALL (ARRAY['accepted'::forecast.recommendation_status, 'overridden'::forecast.recommendation_status])) OR ((final_qty > (0)::numeric) AND (decided_by IS NOT NULL)))");
 
-                            t.HasCheckConstraint("ck_recommendation_kind_purchase", "((kind <> 'purchase'::forecast.recommendation_kind) OR ((supplier_id IS NOT NULL) AND (donor_warehouse_id IS NULL)))");
+                            t.HasCheckConstraint("ck_recommendation_kind_purchase", "((kind <> 'purchase'::forecast.recommendation_kind) OR (((supplier_id IS NOT NULL) <> no_supplier) AND (donor_warehouse_id IS NULL)))");
 
                             t.HasCheckConstraint("ck_recommendation_kind_transfer", "((kind <> 'transfer'::forecast.recommendation_kind) OR ((donor_warehouse_id IS NOT NULL) AND (supplier_id IS NULL) AND (donor_warehouse_id <> warehouse_id)))");
 
                             t.HasCheckConstraint("ck_recommendation_net_position", "(net_position_qty = ((available_qty + in_transit_qty) - (((base_demand_qty + maintenance_demand_qty) + lead_time_buffer_qty) + safety_stock_qty)))");
+
+                            t.HasCheckConstraint("ck_recommendation_no_supplier", "((NOT no_supplier) OR (kind = 'purchase'::forecast.recommendation_kind))");
 
                             t.HasCheckConstraint("ck_recommendation_override", "((status <> ALL (ARRAY['overridden'::forecast.recommendation_status, 'rejected'::forecast.recommendation_status])) OR (decision_reason IS NOT NULL))");
 

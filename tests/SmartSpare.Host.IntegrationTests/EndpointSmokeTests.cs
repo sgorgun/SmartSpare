@@ -28,6 +28,7 @@ public sealed partial class EndpointSmokeTests(DemoDatabaseFixture database) : I
         ["customers"] = "SELECT min(id)::text FROM fleet.customer",
         ["models"] = "SELECT min(id)::text FROM forecast.ml_model_version",
         ["runs"] = "SELECT min(id)::text FROM forecast.forecast_run",
+        ["recommendations"] = "SELECT min(id)::text FROM forecast.recommendation",   // PR 8h: .../{id}/explanation
         ["machine-models"] = "SELECT min(id)::text FROM fleet.machine_model",
         ["machines"] = "SELECT min(id)::text FROM fleet.machine",
         ["service-orders"] = "SELECT min(id)::text FROM fleet.service_order",

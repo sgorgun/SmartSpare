@@ -1155,3 +1155,18 @@
 +^GET DIAGNOSTICS v_removed = ROW_COUNT;$
 +^RETURN v_removed;$
 +^v_id bigint;$
+
+# PR 8h (STAGE_8_PLAN 5.3-5.4): the recommendation engine. recommendation gains the shortage, route and supplier terms and
+# the no-supplier flag (estimated cost nullable); the transitional fn_stock_position and v_recommendation_explained go and a
+# local view reads Forecasting's own copies; the run expires superseded proposals and clears its own on a re-run.
++\bforecast\.(expire_superseded_recommendations|clear_run_recommendations)\b
++\bck_recommendation_(no_supplier|kind_purchase)\b
+-\bck_recommendation_kind_purchase\b
++^COMMENT ON COLUMN forecast\.recommendation\.(shortage_qty|transit_hours|moq|pack_size|unit_price_eur|no_supplier|estimated_cost_eur) IS 
++^CREATE TABLE forecast\.recommendation \(
+-^CREATE TABLE forecast\.recommendation \(
++\bforecast\.v_recommendation_explained\b
+-\bforecast\.v_recommendation_explained\b
+-\bforecast\.fn_stock_position\b
++^GET DIAGNOSTICS v_(expired|cleared) = ROW_COUNT;$
++^RETURN v_(expired|cleared);$
