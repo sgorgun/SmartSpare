@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Modules;
@@ -33,6 +34,7 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Infrastructure.Runs.ForecastRunExecutor>();
         services.AddJob<Features.Runs.ForecastRunJob>();
         services.AddJob<Features.Runs.RunPendingJob>();
+        services.TryAddSingleton(TimeProvider.System);   // the trigger's resume pass (also in hosts without the outbox)
         services.AddSingleton<Infrastructure.Runs.ForecastRunTrigger>();
         services.AddHostedService(sp => sp.GetRequiredService<Infrastructure.Runs.ForecastRunTrigger>());
         AddExperimentTracking(services, configuration);
