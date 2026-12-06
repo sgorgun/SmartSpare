@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36). **Next: 8h (#306)**, then 8i (#14), 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26) and 8h (#306, 5.3-5.4). **Next: 8i (#14)**, then 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -992,6 +992,27 @@ references "15.14 item 6" to "item 15" mean items 1 to 10 here.
     per-user fixed window like the imports', 10 calls a minute (the imports allow 5), since the form is interactive.
     `EndpointSmokeTests` calls GET endpoints only, so the POST is covered by `TrySeriesApiTests` instead. The test host does
     not enforce request size limits, so the 64 KB limit is checked on the endpoint's metadata.
+13. **8h as built** (7 December): the engine is pure (`Domain/Recommendations/RecommendationEngine`, decimal arithmetic so
+    the stored drivers and net satisfy `ck_recommendation_net_position` exactly) and runs inside the forecast run's write
+    phase when the run has a planning snapshot (`RecommendationWriter`). Its inputs are Forecasting's own:
+    - the run's `series_plan` gives (a)-(d);
+    - the snapshot gives the stock available and in transit, and the planner's maximum;
+    - the route copy gives the transfers, and the supplier copy the purchases.
+
+    Choices the plan left open:
+    - A donor gives whole units of its surplus (available minus its own a + b + c + d); a hub with stock and no plan has no
+      requirement, so all its stock is surplus.
+    - A shortage is ⌈−net⌉. The planner's maximum caps what a hub is sent (position plus quantity never above it).
+    - A price counts only in EUR; otherwise the cost is unknown, so `estimated_cost_eur` became nullable.
+    - A part without a primary supplier is a purchase with `no_supplier` set (the purchase CHECK accepts a supplier xor the
+      flag).
+    - The run's method, class, σ, z, lead time and its source are not copied onto each proposal: they stay in `series_plan`
+      for the same run, hub and part, which the view joins.
+    - The explanation's class scores are the training's validation RMSSE per method in the class (`benchmark_result`) plus
+      the series' own validation RMSSE.
+    - The supplier is shown by id: Forecasting holds no supplier names. The person who decided is an id until 8i.
+    - The transitional `fn_stock_position` and `v_recommendation_explained` go in this PR. The migration depends on
+      Reporting's transitional migration, so a fresh database creates them before dropping them.
 
 ### 15.15 After the first backtest (product owner, 2 December 2026)
 

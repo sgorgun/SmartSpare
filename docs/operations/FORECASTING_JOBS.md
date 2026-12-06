@@ -61,6 +61,13 @@ the asynchronous request-reply of ADR 0035:
     demand, the hub, the category, the lead time; never the values), outputs (8202: the class, the method served, whether
     the gate promoted it, whether the model was compared, the 12-week total); a model file it cannot load is a warning
     (8204), and the series is served by its class's baseline without a comparison.
+- **Recommendations** (STAGE_8_PLAN 5.3, 8h): a run with a planning snapshot proposes, for every hub and part whose net
+  position (available + in transit - (a + b + c + d)) is below zero, a transfer from another hub with surplus over a route of
+  at most 24 hours, else a purchase from the primary supplier (at least the MOQ, whole packs); a part without a primary
+  supplier is proposed as a purchase flagged "no supplier", to be given a supplier. The run expires the open proposals of
+  earlier runs for the hubs and parts it planned, and a run computed again removes its own open proposals first. Logged as
+  event 8105 (transfers, purchases, without a supplier, expired). `GET /api/v1/forecasting/recommendations/{id}/explanation`
+  shows why. A run without a snapshot (tests) proposes nothing.
 - **Try-a-series records** (15.36): each call is recorded in `forecast.prediction_try` (who, when, weeks, class, method; never
   the series). Every forecast run deletes the records older than 90 days (`forecast.purge_prediction_tries`, logged as
   "Try-a-series records older than 90 days deleted"), so with the weekly run a record lives at most 97 days.
