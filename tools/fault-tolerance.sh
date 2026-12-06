@@ -94,9 +94,24 @@ restarts() {
   echo "${count:-0}"
 }
 ready_revision() { [ "$(active_revision "$1")" = "$1--$2" ]; }
+replica_names() { az containerapp replica list --name "$1" --resource-group "$GROUP" --query "sort([].name)" --output tsv | tr '\n' ' '; }
+# only_active <app> <revision>: the revision is the only active one, so every request reaches it.
+only_active() {
+  [ "$(az containerapp revision list --name "$1" --resource-group "$GROUP" --query "[?properties.active].name" --output tsv)" = "$2" ]
+}
 
 # The checks the scenarios wait for; they read the scenario's BEFORE, RUN, APP and SUFFIX.
 session_and_data_back() { signed_in && [ "$(parts_total)" = "$BEFORE" ]; }
+replicas_replaced() { [ "$(replica_names gateway)" != "$GATEWAY_REPLICAS" ] && [ "$(replica_names inventory)" != "$INVENTORY_REPLICAS" ]; }
+outage_in_effect() {
+  local revision
+  revision="$(active_revision "$APP")"
+  { [ "$revision" != "$OLD_REVISION" ] && only_active "$APP" "$revision"; } || return 1
+  local broker
+  broker="$(az containerapp revision show --name "$APP" --resource-group "$GROUP" --revision "$revision" \
+    --query "properties.template.containers[0].env[?name=='ConnectionStrings__messaging'].value" --output tsv)"
+  [[ "$broker" == *broker.invalid* ]]
+}
 restarted() { [ "$(restarts "$APP")" -gt "$BEFORE" ]; }
 run_succeeded() { [ "$(get "/api/v1/forecasting/runs/$RUN")" = 200 ] && [ "$(jq -r .status "$work/body")" = Succeeded ]; }
 redeployed() { ready_revision identity "$SUFFIX" && ready_revision gateway "$SUFFIX"; }
@@ -104,13 +119,22 @@ redeployed() { ready_revision identity "$SUFFIX" && ready_revision gateway "$SUF
 scenario_restart() {
   log "restart: signing in, then restarting the gateway's and Inventory's revisions"
   sign_in
-  BEFORE="$(parts_total)"
+  BEFORE="$(parts_total)"   # also wakes the gateway and Inventory, so there are replicas to restart
+  GATEWAY_REPLICAS="$(replica_names gateway)"
+  INVENTORY_REPLICAS="$(replica_names inventory)"
+  log "restart: replicas before: gateway $GATEWAY_REPLICAS/ inventory $INVENTORY_REPLICAS"
   for app in gateway inventory; do
     az containerapp revision restart --name "$app" --resource-group "$GROUP" --revision "$(active_revision "$app")" --output none
   done
-  sleep 10
-  if wait_until 300 session_and_data_back; then
-    record "1. Restart the gateway's and Inventory's revisions" passed "the session signed in before and the data answered again after ${TOOK} s (parts: $BEFORE)"
+  local replaced=0
+  if wait_until 300 replicas_replaced; then
+    replaced="$TOOK"
+    log "restart: replicas after: gateway $(replica_names gateway)/ inventory $(replica_names inventory)"
+  fi
+  if [ "$replaced" = 0 ] && ! replicas_replaced; then
+    record "1. Restart the gateway's and Inventory's revisions" failed "the replicas were not replaced within 300 s"
+  elif wait_until 300 session_and_data_back; then
+    record "1. Restart the gateway's and Inventory's revisions" passed "new replicas after ${replaced} s; the session signed in before and the data answered ${TOOK} s later (parts: $BEFORE)"
   else
     record "1. Restart the gateway's and Inventory's revisions" failed "session or data not back within 300 s"
   fi
@@ -139,10 +163,17 @@ scenario_liveness() {
 scenario_broker() {
   APP=forecasting
   local status token during
+  OLD_REVISION="$(active_revision "$APP")"
   log "broker: pointing $APP at an unreachable broker"
   UNDO+=("az containerapp update --name $APP --resource-group $GROUP --set-env-vars ConnectionStrings__messaging=secretref:messaging --output none")
   az containerapp update --name "$APP" --resource-group "$GROUP" \
     --set-env-vars "ConnectionStrings__messaging=amqps://outage:outage@broker.invalid:5671/outage" --output none
+  if ! wait_until 600 outage_in_effect; then
+    undo
+    record "3. Broker unreachable for $((BROKER_OUTAGE / 60)) minutes (Forecasting)" failed "the revision without a broker did not become the only active one"
+    return
+  fi
+  log "broker: revision $(active_revision "$APP") without a broker is the only active one"
   sign_in
   token="$(curl --silent --cookie "$jar" --cookie-jar "$jar" --max-time 120 "$URL/bff/antiforgery" | jq -r .requestToken)"
   status="$(curl --silent --output "$work/body" --cookie "$jar" --cookie-jar "$jar" --max-time 120 --write-out '%{http_code}' \
@@ -158,7 +189,9 @@ scenario_broker() {
   during="$( [ "$(get "/api/v1/forecasting/runs/$RUN")" = 200 ] && jq -r .status "$work/body" || echo unknown)"
   log "broker: run $RUN is $during; restoring the broker"
   undo
-  if wait_until 1200 run_succeeded; then
+  if [ "$during" = Succeeded ]; then
+    record "3. Broker unreachable for $((BROKER_OUTAGE / 60)) minutes (Forecasting)" failed "invalid: run $RUN finished during the outage, so it did not depend on the broker"
+  elif wait_until 1200 run_succeeded; then
     record "3. Broker unreachable for $((BROKER_OUTAGE / 60)) minutes (Forecasting)" passed "run $during during the outage (its events waiting in the outbox), Succeeded ${TOOK} s after the broker returned"
   else
     record "3. Broker unreachable for $((BROKER_OUTAGE / 60)) minutes (Forecasting)" failed "run $RUN not Succeeded within 1200 s after the outage"
@@ -173,10 +206,14 @@ scenario_redeploy() {
   for app in identity gateway; do
     az containerapp update --name "$app" --resource-group "$GROUP" --revision-suffix "$SUFFIX" --output none
   done
-  if wait_until 600 redeployed && wait_until 300 session_and_data_back; then
-    record "4. Redeploy Identity and the gateway" passed "new revisions ready; the session signed in before still works and the data is unchanged (parts: $BEFORE)"
+  if ! wait_until 600 redeployed; then
+    record "4. Redeploy Identity and the gateway" failed "new revisions not ready within 600 s (latest ready: $(active_revision identity), $(active_revision gateway); expected suffix $SUFFIX)"
+  elif ! wait_until 300 signed_in; then
+    record "4. Redeploy Identity and the gateway" failed "the session signed in before no longer authenticates"
+  elif [ "$(parts_total)" != "$BEFORE" ]; then
+    record "4. Redeploy Identity and the gateway" failed "the data changed (parts: $BEFORE before, $(parts_total) after)"
   else
-    record "4. Redeploy Identity and the gateway" failed "revisions not ready, session lost or data changed"
+    record "4. Redeploy Identity and the gateway" passed "new revisions $(active_revision identity) and $(active_revision gateway) ready; the session signed in before still works and the data is unchanged (parts: $BEFORE)"
   fi
 }
 
