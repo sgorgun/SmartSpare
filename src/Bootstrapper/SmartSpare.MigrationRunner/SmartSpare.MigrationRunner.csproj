@@ -37,6 +37,9 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\..\db\testdata\T001__demo_dataset.sql"
                       LogicalName="demo/T001__demo_dataset.sql"
                       Link="Sql/T001__demo_dataset.sql" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\..\db\testdata\T002__demo_decisions.sql"
+                      LogicalName="demo/T002__demo_decisions.sql"
+                      Link="Sql/T002__demo_decisions.sql" />
   </ItemGroup>
 
 </Project>

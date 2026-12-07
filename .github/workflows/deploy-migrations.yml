@@ -16,6 +16,7 @@ on:
       - 'db/sql/platform/**'
       - 'src/BuildingBlocks/SmartSpare.Infrastructure/Persistence/Platform/**'
       - 'db/testdata/T001__demo_dataset.sql'
+      - 'db/testdata/T002__demo_decisions.sql'
       - 'db/demo/**'
       - 'Directory.Build.props'
       - 'Directory.Packages.props'

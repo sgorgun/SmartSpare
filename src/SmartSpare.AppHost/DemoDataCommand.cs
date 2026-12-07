@@ -5,14 +5,16 @@ using Microsoft.Extensions.Logging;
 namespace SmartSpare.AppHost;
 
 /// <summary>
-/// The "Load demo data" command of the postgres resource (issue #33). It runs the same two steps as
-/// <c>db/scripts/load_testdata.sh</c>:
+/// The "Load demo data" command of the postgres resource (issue #33):
 /// <list type="number">
 /// <item><c>db/testdata/T001__demo_dataset.sql</c> with the psql inside the postgres container
 /// (<c>db/</c> is bind-mounted read-only), connected as <c>smartspare_migrator</c>;</item>
-/// <item><c>MigrationRunner set-demo-passwords</c>, which hashes the AppHost's demo-user password.</item>
+/// <item><c>MigrationRunner set-demo-passwords</c>, which hashes the AppHost's demo-user password;</item>
+/// <item>the forecasting pipeline, <c>SmartSpare.Host --demo-pipeline</c> (demand publish, training, forecast run; the single
+/// host must be built), and the demo decisions, <c>MigrationRunner demo-decisions</c> (STAGE_8_PLAN 15.37).</item>
 /// </list>
-/// Passwords are handed to the child processes through their environment, never on a command line.
+/// "Refresh demo data" ends with the same pipeline and decisions. Passwords are handed to the child processes through their
+/// environment, never on a command line.
 /// </summary>
 internal static partial class DemoDataCommand
 {
@@ -20,20 +22,24 @@ internal static partial class DemoDataCommand
 
     private const int DemoSkus = 2000;
 
+    /// <summary>The logins and projects the forecasting pipeline after a load needs.</summary>
+    public sealed record PipelineSettings(ParameterResource ApiPassword, ParameterResource JobsPassword, string HostProject);
+
     public static void Add(
         IResourceBuilder<PostgresServerResource> postgres,
         IResourceBuilder<ParameterResource> migratorPassword,
         IResourceBuilder<ParameterResource> demoUserPassword,
         IResourceBuilder<ParameterResource> superadminPassword,
-        string migrationRunnerProject)
+        string migrationRunnerProject,
+        PipelineSettings pipeline)
     {
         postgres.WithCommand(
             name: "load-demo-data",
             displayName: "Load demo data",
-            executeCommand: context => ExecuteAsync(context, postgres.Resource, migratorPassword.Resource, demoUserPassword.Resource, superadminPassword.Resource, migrationRunnerProject),
+            executeCommand: context => ExecuteAsync(context, postgres.Resource, migratorPassword.Resource, demoUserPassword.Resource, superadminPassword.Resource, migrationRunnerProject, pipeline),
             commandOptions: new CommandOptions
             {
-                Description = "Loads the T001 demo dataset (2,000 SKUs) into an empty smartspare database and sets the demo users' password.",
+                Description = "Loads the T001 demo dataset (2,000 SKUs) into an empty smartspare database, sets the demo users' password, runs the forecasting pipeline and the demo decisions.",
                 ConfirmationMessage = "Load the T001 demo dataset? It needs a freshly migrated database without demo data.",
                 IconName = "DatabaseArrowDown",
             });
@@ -45,7 +51,8 @@ internal static partial class DemoDataCommand
         ParameterResource migratorPassword,
         ParameterResource demoUserPassword,
         ParameterResource superadminPassword,
-        string migrationRunnerProject)
+        string migrationRunnerProject,
+        PipelineSettings pipeline)
     {
         var cancellationToken = context.CancellationToken;
         var migrator = await migratorPassword.GetValueAsync(cancellationToken).ConfigureAwait(false);
@@ -83,9 +90,70 @@ internal static partial class DemoDataCommand
             },
             cancellationToken).ConfigureAwait(false);
 
-        return passwords is null
-            ? CommandResults.Success("Demo data loaded. Sign in as e.g. tomas.radzevicius with the demo-user-password parameter.")
-            : CommandResults.Failure($"set-demo-passwords failed: {passwords}");
+        if (passwords is not null)
+        {
+            return CommandResults.Failure($"set-demo-passwords failed: {passwords}");
+        }
+
+        var forecasting = await RunPipelineAsync(context.Logger, admin, migrator, migrationRunnerProject, pipeline, cancellationToken).ConfigureAwait(false);
+        return forecasting is null
+            ? CommandResults.Success("Demo data loaded, forecast and decided. Sign in as e.g. tomas.radzevicius with the demo-user-password parameter.")
+            : CommandResults.Failure(forecasting);
+    }
+
+    /// <summary>
+    /// The forecasting pipeline after a load or a refresh (STAGE_8_PLAN 15.37): <c>SmartSpare.Host --demo-pipeline</c> with the
+    /// API and jobs logins, then <c>MigrationRunner demo-decisions</c>. Null on success, otherwise what failed.
+    /// </summary>
+    private static async Task<string?> RunPipelineAsync(
+        ILogger logger, string admin, string migrator, string migrationRunnerProject, PipelineSettings pipeline, CancellationToken cancellationToken)
+    {
+        var api = await pipeline.ApiPassword.GetValueAsync(cancellationToken).ConfigureAwait(false);
+        var jobs = await pipeline.JobsPassword.GetValueAsync(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(api) || string.IsNullOrEmpty(jobs))
+        {
+            return "The generated API and jobs passwords are not available yet.";
+        }
+
+        var run = await RunAsync(
+            logger,
+            "dotnet",
+            ["run", "--project", pipeline.HostProject, "--no-build", "--", "--demo-pipeline"],
+            new Dictionary<string, string>
+            {
+                ["DOTNET_ENVIRONMENT"] = "Development",
+                ["ConnectionStrings__smartspare"] = Login(admin, "smartspare_api", api),
+                ["ConnectionStrings__smartspare-jobs"] = Login(admin, "smartspare_jobs", jobs),
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (run is not null)
+        {
+            return $"The forecasting pipeline failed (build the single host first: dotnet build src/Bootstrapper/SmartSpare.Host): {run}";
+        }
+
+        var decisions = await RunAsync(
+            logger,
+            "dotnet",
+            ["run", "--project", migrationRunnerProject, "--no-build", "--", "demo-decisions", "--confirm"],
+            new Dictionary<string, string>
+            {
+                ["DOTNET_ENVIRONMENT"] = "Development",
+                ["SMARTSPARE_DEMO_ENVIRONMENT"] = "true",
+                ["ConnectionStrings__postgres"] = admin,
+                ["Migrations__Passwords__Migrator"] = migrator,
+            },
+            cancellationToken).ConfigureAwait(false);
+        return decisions is null ? null : $"demo-decisions failed: {decisions}";
+    }
+
+    /// <summary>The admin connection's server with another login, on the smartspare database.</summary>
+    private static string Login(string admin, string user, string password)
+    {
+        var builder = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = admin };
+        builder["Database"] = "smartspare";
+        builder["Username"] = user;
+        builder["Password"] = password;
+        return builder.ConnectionString;
     }
 
     /// <summary>
@@ -100,16 +168,17 @@ internal static partial class DemoDataCommand
         IResourceBuilder<ParameterResource> demoUserPassword,
         IResourceBuilder<ParameterResource> superadminPassword,
         string migrationRunnerProject,
+        PipelineSettings pipeline,
         IResourceWithConnectionString? messaging,
         EndpointReference? management)
     {
         postgres.WithCommand(
             name: "refresh-demo-data",
             displayName: "Refresh demo data",
-            executeCommand: context => RefreshAsync(context, postgres.Resource, migratorPassword.Resource, demoUserPassword.Resource, superadminPassword.Resource, migrationRunnerProject, messaging, management),
+            executeCommand: context => RefreshAsync(context, postgres.Resource, migratorPassword.Resource, demoUserPassword.Resource, superadminPassword.Resource, migrationRunnerProject, pipeline, messaging, management),
             commandOptions: new CommandOptions
             {
-                Description = "Wipes the demo data and loads it again with today as \"today\" (2,000 SKUs), purging the broker's queues in the services topology.",
+                Description = "Wipes the demo data and loads it again with today as \"today\" (2,000 SKUs), purging the broker's queues in the services topology, then runs the forecasting pipeline and the demo decisions.",
                 ConfirmationMessage = "Refresh the demo data? Everything changed since the last load, the audit trail included, is replaced by a fresh demo dataset.",
                 IconName = "ArrowSync",
             });
@@ -122,6 +191,7 @@ internal static partial class DemoDataCommand
         ParameterResource demoUserPassword,
         ParameterResource superadminPassword,
         string migrationRunnerProject,
+        PipelineSettings pipeline,
         IResourceWithConnectionString? messaging,
         EndpointReference? management)
     {
@@ -166,9 +236,15 @@ internal static partial class DemoDataCommand
             environment,
             cancellationToken).ConfigureAwait(false);
 
-        return refreshed is null
-            ? CommandResults.Success("Demo data refreshed with today as \"today\". Sign in as e.g. tomas.radzevicius with the demo-user-password parameter.")
-            : CommandResults.Failure($"refresh-demo-data failed: {refreshed}");
+        if (refreshed is not null)
+        {
+            return CommandResults.Failure($"refresh-demo-data failed: {refreshed}");
+        }
+
+        var forecasting = await RunPipelineAsync(context.Logger, admin, migrator, migrationRunnerProject, pipeline, cancellationToken).ConfigureAwait(false);
+        return forecasting is null
+            ? CommandResults.Success("Demo data refreshed with today as \"today\", forecast and decided. Sign in as e.g. tomas.radzevicius with the demo-user-password parameter.")
+            : CommandResults.Failure(forecasting);
     }
 
     /// <summary>Runs a process and returns <see langword="null"/> on success, otherwise the end of its error output.</summary>

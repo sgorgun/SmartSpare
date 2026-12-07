@@ -6,8 +6,8 @@
 #
 # Starts a throw-away postgres:17 container and
 #   1. builds the database with SmartSpare.MigrationRunner (bootstrap + every EF context);
-#   2. loads the demo dataset db/testdata/T001 (psql in the container) and gives the demo users a
-#      throw-away password with `MigrationRunner set-demo-passwords` (from the host, it needs .NET);
+#   2. loads the demo dataset db/testdata/T001 and the SQL suite's forecasting fixture db/tests/fixtures/F01 (psql in
+#      the container) and gives the demo users a throw-away password with `MigrationRunner set-demo-passwords` (from the host, it needs .NET);
 #   3. runs the SQL suite db/tests/run_tests.sh and requires all 244 assertions to pass;
 #   4. runs db/tests/concurrency_test.sh (row lock wait, SS200, no negative stock);
 #   5. requires mart.v_data_quality to report 0 failed rows in every check and
@@ -78,6 +78,9 @@ start=$(date +%s)
 PGPASSWORD="$SMARTSPARE_MIGRATOR_PASSWORD" docker exec -e PGPASSWORD "$NAME"   psql -X -q -v ON_ERROR_STOP=1 -h localhost -U smartspare_migrator -d smartspare -v parts="$PARTS" -f /db/testdata/T001__demo_dataset.sql
 SMARTSPARE_DEMO_USER_PASSWORD="$(secret)" SMARTSPARE_SUPERADMIN_PASSWORD="$(secret)" Migrations__AdminConnectionString="Host=localhost;Port=$PORT;Username=postgres;Password=$POSTGRES_PASSWORD" Migrations__Passwords__Migrator="$SMARTSPARE_MIGRATOR_PASSWORD"   dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" -- set-demo-passwords >/dev/null
 echo "   loaded in $(($(date +%s) - start)) s"
+# The SQL suite's forecasting fixture (stand-in models, runs and recommendations; the demo data get theirs from the
+# pipeline since PR 8k2).
+PGPASSWORD="$SMARTSPARE_MIGRATOR_PASSWORD" docker exec -e PGPASSWORD "$NAME"   psql -X -q -v ON_ERROR_STOP=1 -h localhost -U smartspare_migrator -d smartspare -f /db/tests/fixtures/F01_forecasting.sql >/dev/null
 
 echo "== 3. SQL test suite"
 suite="$(in_db /db/tests/run_tests.sh 2>&1)" || { echo "$suite"; echo "== FAILED: SQL test suite"; exit 1; }

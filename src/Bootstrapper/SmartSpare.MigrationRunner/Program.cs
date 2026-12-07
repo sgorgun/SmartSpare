@@ -19,6 +19,9 @@ using SmartSpare.ModuleCatalog;
 //   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- refresh-demo-data [--parts 2000] --confirm
 //                                wipe and reload the demo data with today as "today" (ADR 0032); refused unless
 //                                SMARTSPARE_DEMO_ENVIRONMENT=true; purges the broker's queues if ConnectionStrings:messaging is set
+//   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- demo-decisions --confirm
+//                                the demo users decide the latest forecast run's recommendations (T002), after the pipeline
+//                                that follows a refresh (docs/operations/DEMO_REFRESH.md); refused like refresh-demo-data
 // The command is the first argument that is neither an option nor an option's value (--module inventory).
 var command = args.Where((a, i) => !a.StartsWith('-') && (i == 0 || !args[i - 1].StartsWith("--", StringComparison.Ordinal) || args[i - 1].Contains('=', StringComparison.Ordinal)))
     .FirstOrDefault() ?? "migrate";
@@ -128,7 +131,18 @@ switch (command)
         Console.WriteLine(
             $"Refreshed the demo data: {refreshed.TablesWiped} tables wiped, {refreshed.QueuesPurged} queue(s) purged, {refreshed.UsersWithPassword} demo users with a password.");
         return 0;
+    case "demo-decisions":
+        var decisionsRefusal = DemoRefresh.Refusal(builder.Configuration[DemoRefresh.EnvironmentVariable], args.Contains(DemoRefresh.ConfirmFlag, StringComparer.Ordinal));
+        if (decisionsRefusal is not null)
+        {
+            await Console.Error.WriteLineAsync(decisionsRefusal).ConfigureAwait(false);
+            return 1;
+        }
+
+        await DemoRefresh.RunDecisionsAsync(options.BuildMigratorConnectionString(), CancellationToken.None).ConfigureAwait(false);
+        Console.WriteLine("The demo users decided the latest forecast run's recommendations.");
+        return 0;
     default:
-        await Console.Error.WriteLineAsync($"Unknown command '{command}'. Use migrate, check-model, list, set-demo-passwords or refresh-demo-data.").ConfigureAwait(false);
+        await Console.Error.WriteLineAsync($"Unknown command '{command}'. Use migrate, check-model, list, set-demo-passwords, refresh-demo-data or demo-decisions.").ConfigureAwait(false);
         return 2;
 }
