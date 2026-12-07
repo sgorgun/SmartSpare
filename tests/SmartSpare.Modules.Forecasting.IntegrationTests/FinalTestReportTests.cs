@@ -49,6 +49,7 @@ public sealed class FinalTestReportTests
             md.ShouldContain("| H1b |");
             md.ShouldContain("| H2 | INTERMITTENT");
             md.ShouldContain("| H2a | LUMPY");
+            md.ShouldContain("| H2 (overall) | INTERMITTENT and LUMPY");
             md.ShouldContain("No history at origin 7 (beside Δ₁, not in it): 2 series");
             md.ShouldContain("Clean weeks 96-101");
             md.ShouldContain("single method by the class as of origin 1 (sensitivity)");

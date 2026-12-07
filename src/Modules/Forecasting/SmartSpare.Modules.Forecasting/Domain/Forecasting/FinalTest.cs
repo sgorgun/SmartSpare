@@ -32,7 +32,10 @@ internal enum Verdict
     /// <summary>The interval contains 0.</summary>
     Inconclusive,
 
-    /// <summary>The interval lies wholly on the other side of 0 (for H2a: the bias is outside its tolerance).</summary>
+    /// <summary>The interval lies wholly on the other side of 0.</summary>
+    Contradicted,
+
+    /// <summary>H2a only: the mean's test bias lies outside its tolerance.</summary>
     NotSupported,
 
     /// <summary>Supported on the primary weeks but not on the clean weeks (H1's rule, amendment 7 point 4).</summary>
@@ -46,7 +49,7 @@ internal sealed record Interval(double Estimate, double Lower, double Upper)
     public Verdict BelowZero => (Upper < 0, Lower > 0) switch
     {
         (true, _) => Verdict.Supported,
-        (_, true) => Verdict.NotSupported,
+        (_, true) => Verdict.Contradicted,
         _ => Verdict.Inconclusive,
     };
 }
@@ -65,11 +68,14 @@ internal sealed record BiasStability(
     DemandClass Class, int Series, double MeanBias, double TsbBias, double SesBias, Interval VersusTsb, Interval VersusSes,
     double? Reference, bool? WithinReference)
 {
-    /// <summary>H2: both intervals below 0.</summary>
+    /// <summary>
+    /// H2 in this class (owner, 7 December 2026, ADR 0034 amendment 9 point 4): supported if both intervals lie entirely below 0,
+    /// contradicted if any lies entirely above 0, otherwise inconclusive.
+    /// </summary>
     public Verdict H2 => (VersusTsb.BelowZero, VersusSes.BelowZero) switch
     {
         (Verdict.Supported, Verdict.Supported) => Verdict.Supported,
-        (Verdict.NotSupported, _) or (_, Verdict.NotSupported) => Verdict.NotSupported,
+        (Verdict.Contradicted, _) or (_, Verdict.Contradicted) => Verdict.Contradicted,
         _ => Verdict.Inconclusive,
     };
 
@@ -246,7 +252,23 @@ internal static class FinalTest
     }
 
     /// <summary>
-    /// H1's verdict: the primary interval below 0 counts as supported only if the clean weeks' interval is below 0 too (amendment
+    /// H2 over the judged classes: supported if it is supported in every judged class, contradicted if it is contradicted in any,
+    /// otherwise inconclusive (a judged class without series counts as inconclusive).
+    /// </summary>
+    public static Verdict H2Overall(IReadOnlyList<BiasStability> bias)
+    {
+        ArgumentNullException.ThrowIfNull(bias);
+        var verdicts = Judged.Select(c => bias.SingleOrDefault(b => b.Class == c)?.H2 ?? Verdict.Inconclusive).ToList();
+        if (verdicts.TrueForAll(v => v == Verdict.Supported))
+        {
+            return Verdict.Supported;
+        }
+
+        return verdicts.Contains(Verdict.Contradicted) ? Verdict.Contradicted : Verdict.Inconclusive;
+    }
+
+    /// <summary>
+    /// H1's verdict (H1, H1a and H1b alike, owner, 7 December 2026): the primary interval below 0 counts as supported only if the clean weeks' interval is below 0 too (amendment
     /// 7 point 4); a result against the per-series choice stands as it is.
     /// </summary>
     public static Verdict H1Verdict(Interval primary, Interval? cleanWeeks)

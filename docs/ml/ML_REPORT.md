@@ -207,10 +207,10 @@ gives a 95 % percentile interval for each difference; series are the unit, becau
 | H1 | Choosing per series beats one method per class: the ML share is not selection noise. | Δ₁ = mean test RMSSE (per-series choice) − mean test RMSSE (class's best single method), over all series with a class as of origin 7 (the "no history" group beside it, amendment 9). | the upper end of Δ₁'s 95 % interval is below 0. | **primary**: all classes together |
 | H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
 | H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
-| H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0. | intermittent, lumpy |
+| H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0; contradicted if either lies above 0, else inconclusive (amendment 9). | intermittent, lumpy |
 | H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its E1 validation bias as re-recorded after F11, **frozen on the final configuration (trial 21, ADR 0034 amendment 8): −0.259 intermittent, −0.018 lumpy** (`backtest.csv`, `tsb_fasttree`, validation, classes as of origin 1). Earlier values, kept for the record: −0.022 intermittent, −0.171 lumpy (demo data); −0.095, −0.187 (E1, trial 1, before the F11 fix); −0.139, +0.010 (trial 1 after F11, frozen by PR 8g2q1); −0.166, +0.006 (trial 1 after the F12 fix, never frozen). | intermittent, lumpy |
 
-**How it is judged.** Each hypothesis is reported as supported, not supported, or inconclusive (the interval contains 0) with
+**How it is judged.** Each hypothesis is reported as supported, contradicted (the interval lies above 0), or inconclusive (the interval contains 0) with
 its point estimate and interval; nothing else is concluded from it. H1 is the primary claim; H1a, H1b, H2 and H2a are secondary
 and are reported as a set, without correction for multiple comparisons, and read as such. Erratic (16 series as of origin 7) and smooth
 (50) are reported with their figures, erratic with the small-sample caveat, but not judged. The gate decision of section 3.2 is not
@@ -237,6 +237,24 @@ plan 15.38):
   the "no history" rule (the best method across all classes).
 - **Sensitivity:** the method taken by each series' class as of origin 1, reported beside the primary; the primary is judged.
 - **Δ₁ excludes the "no history" group** (H1 and H1b); the group is reported beside them with its count.
+- **H2's three outcomes** (owner, 7 December 2026, amendment 9 point 4): per judged class, *supported* if both 95 %
+  intervals (against TSB and against SES) lie entirely below 0, *contradicted* if any interval lies entirely above 0, otherwise
+  *inconclusive*. The per-class verdicts are reported with the overall one: supported if H2 is supported in both judged
+  classes, contradicted if it is contradicted in either, otherwise inconclusive.
+- **The clean-weeks rule applies to H1, H1a and H1b** (owner, 7 December 2026): each counts as supported only if its interval
+  is also below 0 on the clean weeks 96–101; otherwise it is reported as not robust to the overlap.
+
+**As built (8l1, #339).** `FinalTest` (`Domain/Forecasting/FinalTest.cs`, unit-tested on synthetic series in
+`FinalTestTests`) scores the training's stored forecasts and choices on the test origins: the class → method mapping from the
+validation table (`BacktestSummary.ByClass`, classes as of origin 1; on E1 every class maps to the TSB + model mean, the
+recorded `backtest.csv`), each series' class as of origin 7 or, for the sensitivity, as of origin 1, and the masks of
+amendment 7 (`TestWeeks.Primary`, `CleanWeeks`, `AllWeeks`) through `RollingOrigin.Rescore`. Each interval is a paired
+bootstrap over series: 10,000 resamples drawn with `new Random(2026)` for each interval, the 2.5 % and 97.5 % percentiles
+interpolated between order statistics (Hyndman and Fan type 7). The test origins are read in the same CI job as the
+reproduction check, from the training it has just verified against E1's recorded validation results (same data hash, same
+figures), not from the stored rows; they are opened only by a manual CI run from `main` with the input `final_test`
+(`FULL_BACKTEST_FINAL_TEST=open`, E1 only), which writes `final-test.md` and `final-test.csv` to the job's artefact and
+summary. Every other run, pull requests included, reads validation only.
 
 **Optional: the business effect of bias.** If 8l1 has time (otherwise it is tracked for stage 11), an inventory simulation on
 the 24 test weeks replays each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety

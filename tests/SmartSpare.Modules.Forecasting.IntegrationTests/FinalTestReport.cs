@@ -108,6 +108,8 @@ internal static class FinalTestReport
             md.Append(CultureInfo.InvariantCulture, $"| H2a | {DemandClassifier.Code(demandClass)} (n = {b.Series}) | test bias {b.MeanBias:+0.000;-0.000;0.000}, reference {b.Reference:+0.000;-0.000;0.000} ± {FinalTest.H2aTolerance:0.00} | | {(a is null ? "-" : a.MeanBias.ToString("+0.000;-0.000;0.000", CultureInfo.InvariantCulture))} | {b.H2a} |\n");
         }
 
+        md.Append(CultureInfo.InvariantCulture, $"| H2 (overall) | {string.Join(" and ", FinalTest.Judged.Select(DemandClassifier.Code))} | | | | {FinalTest.H2Overall(primary.Bias)} |\n");
+
         md.Append("\nNo history at origin 7 (beside Δ₁, not in it): ");
         md.Append(primary.Selection.SingleOrDefault(s => s.Group == FinalTest.NoHistory) is { } n
             ? string.Create(CultureInfo.InvariantCulture, $"{n.Series} series, Δ₁ {Show(n.Delta)}.\n")

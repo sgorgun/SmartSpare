@@ -1652,6 +1652,18 @@ the owner's `tools/grafana-cloud.sh` (**needs the owner**).
 
 With both answered, every element of the table is decided; 8l1 builds the comparison and runs once.
 
+**The owner's readings** (7 December 2026, after the evaluator was built, before any test figure exists; ADR 0034 amendment 9
+point 4, ML_REPORT 3.1):
+
+3. **H2** has three outcomes per judged class: supported if both 95 % intervals (against TSB and against SES) lie entirely below
+   0; contradicted if any interval lies entirely above 0; otherwise inconclusive. The per-class verdicts and the overall one are
+   reported (overall, as built: supported if supported in both judged classes, contradicted if contradicted in either, otherwise
+   inconclusive; shown to the owner with the finished checklist before the run).
+4. **The clean-weeks rule applies to H1, H1a and H1b.**
+
+The evaluator is built (ML_REPORT 3.1 "As built"); the finished checklist goes to the owner, and the test origins are opened
+only after the owner's go, once.
+
 ### 15.39 The overnight run confirmed (product owner, 7 December 2026)
 
 1. **Every decision of the overnight report is confirmed:**
