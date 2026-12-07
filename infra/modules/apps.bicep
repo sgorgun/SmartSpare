@@ -28,8 +28,10 @@ param alwaysOn bool
 
 var identities = toObject(identityList, entry => entry.name)
 
-// Services whose consumers wake on their queues (KEDA rabbitmq scaler in http mode, STAGE_4_PLAN 5.6).
-var consumers = ['inventory']
+// Services whose consumers wake on their queues (KEDA rabbitmq scaler in http mode, STAGE_4_PLAN 5.6). Fleet and Forecasting
+// since F29 (STAGE_8_PLAN 12.1): a job process runs no consumers, so the forecast run's planning snapshot (Fleet's answer,
+// and Forecasting applying both answers) and the training's demand copy waited for apps that nothing woke.
+var consumers = ['inventory', 'fleet', 'forecasting']
 var services = ['identity', 'inventory', 'fleet', 'procurement', 'forecasting', 'reporting']
 
 var resources = {
@@ -222,7 +224,8 @@ resource service 'Microsoft.App/containerApps@2025-07-01' = [for name in service
                 value: '1'
                 activationValue: '0'
                 useRegex: 'true'
-                queueName: '^${name}\\..*'
+                // Event queues only (<module>.<Event>.v<N>): a message parked in <module>.dead-letter must not keep the app up.
+                queueName: '^${name}\\..*\\.v[0-9]+$'
               }
               auth: [{ secretRef: 'rabbitmq-management', triggerParameter: 'host' }]
             }
