@@ -77,6 +77,8 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/(ml_backtest|eval_dataset)\.sh$", {"backtest"}),
     (r"^tools/build-images\.sh$", {"images"}),
     (r"^tools/SmartSpare\.BrokerCheck/", {"build"}),
+    (r"^tools/integration_shards\.py$", {"integration"}),
+    (r"^tools/wait-for-ci\.sh$|^tools/release-gate\.sh$", {"build"}),   # tools/check.sh deploy-paths; shellcheck
 
     # Checked by other workflows.
     (r"^infra/(main\.bicep|main\.prod\.bicepparam|modules/)", {"workflow:infra.yml"}),

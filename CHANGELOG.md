@@ -18,6 +18,7 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Added
 
+- CI speed-up PR 2 (STAGE_8_PLAN 15.43): the integration tests run in three shards from one build (the host tests in six balanced collections; `tools/integration_shards.py`, shard 3 runs everything the first two do not name), and the deploy workflows wait for their commit's green CI on main (`tools/wait-for-ci.sh`) instead of re-running the gates (#444).
 - CI speed-up (STAGE_8_PLAN 15.43): the hyperparameter search runs only nightly (the full suite, now nightly instead of weekly) and on demand, and a release needs `tools/release-gate.sh`; the ablation never runs on pull requests; a bump of test or AppHost packages runs only the build and tests and redeploys nothing (the deploy filters follow the lock files); one grouped Dependabot NuGet PR per week; nightly and manual runs are no longer cancelled by a push.
 - `forecasting.forecast-run` and `forecasting.run-pending` fail (exit code 1) when a forecast run they executed ends Failed, naming the run and its error (STAGE_8_PLAN 15.41 item 4). Before, the Container Apps job and `--demo-pipeline` reported success after a failed run, which hid F29.
 - E1's reproduction check compares the model hash too (STAGE_8_PLAN 15.42): the recorded hash had been stale since 4 December and the job only printed a note. The backtest job's limit is 75 minutes on scheduled and manual runs, which add the ablation and the demo smoke check (F33, #471).

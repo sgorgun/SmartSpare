@@ -1790,6 +1790,25 @@ of 8l1. Correctness is never weakened to save time.
 - e. Deploys wait for this commit's green CI on `main` instead of re-running the full gates (15.36 item a, #444).
 - Report: before and after per CI round for a forecasting, a non-forecasting and a Dependabot pull request.
 
+**PR 1 as merged (#474):** a forecasting-and-CI PR round took 14–16 minutes against 45–62 before. Every job ran but the search;
+the backtest took 8.3–10.4 minutes.
+
+**PR 2 as built:**
+- **Rebalanced host tests.** The longest job was the integration tests (11 minutes): restore 17 s, build 1.5 min, and 8.6 min of
+  host tests. Those ran as five collections competing for four cores, against 1–4 minutes for every other project. The host
+  tests now run in six collections, each on its own copy of the template, balanced by measured duration (140–200 s of test
+  time each).
+- **Three shards from one build.**
+  - A build job compiles the solution once and hands its `bin` and `obj` folders to three shard jobs, which run with
+    `--no-build`.
+  - Shards 1 and 2 run host collections 1–3 and 4–6. Shard 3 runs every other integration test, excluding exactly the
+    namespace-qualified classes of shards 1 and 2, so a new class always runs (`tools/integration_shards.py`).
+  - "Integration tests" keeps the required check's name and passes only if the build and every shard passed. The coverage
+    report merges the three shards' results.
+- **Deploys wait for CI** (#444 item a). A deploy no longer re-runs the gates: it waits up to 80 minutes for its commit's
+  green CI run on `main` (`tools/wait-for-ci.sh`), then builds and deploys, and deploys nothing if that run failed or was
+  cancelled.
+
 **Then, in order:**
 1. Dependabot #465, #467 and #469, one at a time, after PR 1 (so they no longer trigger the search and the redeploys).
 2. **Before 10 December (the review window):**
