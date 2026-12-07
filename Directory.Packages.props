@@ -54,7 +54,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authorization" Version="10.0.15" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <!-- Internal tokens (ADR 0016): JsonWebTokenHandler, ES256. -->
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <!-- Data Protection key ring in iam.data_protection_keys (STAGE_3_PLAN section 5, #22). 10.0.4 carries a critical
          advisory (GHSA-9mv3-2cwr-p262); 10.0.15 lifts EF Core to 10.0.15, so EF Core Relational is pinned to match. -->
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
