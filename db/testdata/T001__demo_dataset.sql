@@ -287,6 +287,79 @@ JOIN ref.unit_of_measure u ON u.id = p.uom_id
 ORDER BY wp.warehouse_id, wp.part_id;
 -- ~10 % of series stop selling a year before go-live -> realistic dead stock (BA: 14-17 %).
 
+-- The demo story (STAGE_8_PLAN section 8, PR 8k1). Everything below is derived from part ids, categories and hubs, never
+-- from random(): the random sequence, and with it every other series, ids and quantities, stays as it was.
+-- Item 1: four seasonal profiles by part category, by ISO week.
+CREATE TEMP TABLE tmp_season_profile (profile text PRIMARY KEY, first_week int NOT NULL, last_week int NOT NULL);
+INSERT INTO tmp_season_profile VALUES
+    ('Winter workshop overhaul', 1, 9), ('Spring sowing and tillage', 10, 19), ('Harvest', 26, 35), ('Autumn tillage', 36, 44);
+CREATE TEMP TABLE tmp_category_profile (category_code text PRIMARY KEY, profile text NOT NULL REFERENCES tmp_season_profile);
+INSERT INTO tmp_category_profile VALUES
+    ('BELTS', 'Winter workshop overhaul'), ('BEARINGS', 'Winter workshop overhaul'), ('SEALS', 'Winter workshop overhaul'),
+    ('TINES', 'Spring sowing and tillage'), ('COULTERS', 'Spring sowing and tillage'), ('METERING', 'Spring sowing and tillage'),
+    ('CHOPPER_BLADES', 'Harvest'), ('KNIVES', 'Harvest'), ('RASP_BARS', 'Harvest'),
+    ('SHARES', 'Autumn tillage'), ('DISCS', 'Autumn tillage');
+
+-- Item 3: a CLAAS filter superseded 10 weeks before go-live by a new number (ADR 0027 chain): of the CLAAS filters outside
+-- the named kits, the pair of one category sharing the most hubs; the lower id is the old number (94 weeks of history),
+-- the higher the new one (10 weeks).
+SELECT a.id AS story_old_part, b.id AS story_new_part
+FROM catalog.part a
+JOIN catalog.part b ON b.brand_id = a.brand_id AND b.category_id = a.category_id AND b.id > a.id
+JOIN ref.part_category c ON c.id = a.category_id AND c.code LIKE '%FILTER'
+CROSS JOIN LATERAL (SELECT count(*) AS shared FROM inventory.warehouse_part x JOIN inventory.warehouse_part y
+                    ON y.warehouse_id = x.warehouse_id AND y.part_id = b.id WHERE x.part_id = a.id) h
+WHERE a.brand_id = (SELECT id FROM catalog.brand WHERE code = 'CLAAS')
+  AND a.oem_part_number NOT IN ('CP-4821','0011534571','0011534580','0011534592','0006673220','0001970050','0001970120') AND b.oem_part_number NOT IN ('CP-4821','0011534571','0011534580','0011534592','0006673220','0001970050','0001970120')
+ORDER BY h.shared DESC, a.id, b.id LIMIT 1 \gset
+-- Item 4: an OEM part and its aftermarket equivalent from Baltic AP, interchangeable with split demand: the CLAAS pair of
+-- one category, one supplied by Baltic AP (the supplier conditions below) and one not, sharing the most hubs.
+SELECT o.id AS story_oem_part, m.id AS story_aftermarket_part
+FROM catalog.part o
+JOIN catalog.part m ON m.brand_id = o.brand_id AND m.category_id = o.category_id AND m.id % 10 < 3
+CROSS JOIN LATERAL (SELECT count(*) AS shared FROM inventory.warehouse_part x JOIN inventory.warehouse_part y
+                    ON y.warehouse_id = x.warehouse_id AND y.part_id = m.id WHERE x.part_id = o.id) h
+WHERE o.brand_id = (SELECT id FROM catalog.brand WHERE code = 'CLAAS') AND o.id % 10 >= 3
+  AND o.uom_id <> (SELECT id FROM ref.unit_of_measure WHERE code = 'L')
+  AND o.oem_part_number NOT IN ('CP-4821','0011534571','0011534580','0011534592','0006673220','0001970050','0001970120') AND m.oem_part_number NOT IN ('CP-4821','0011534571','0011534580','0011534592','0006673220','0001970050','0001970120')
+  AND o.category_id NOT IN (SELECT category_id FROM catalog.part WHERE id = :story_old_part)
+  AND (SELECT code FROM ref.part_category WHERE id = o.category_id) NOT IN (SELECT category_code FROM tmp_category_profile)
+ORDER BY h.shared DESC, o.id, m.id LIMIT 1 \gset
+UPDATE catalog.part SET description = left(description || ' (aftermarket, Baltic AP)', 200) WHERE id = :story_aftermarket_part;
+INSERT INTO catalog.part_analogue (link_type, part_id, analogue_part_id, scaling_factor, valid_from, note)
+VALUES ('supersedes', :story_new_part, :story_old_part, 1.000, :'go_live'::date - 70, 'New number from the manufacturer, demo story (8k)'),
+       ('interchangeable', least(:story_oem_part, :story_aftermarket_part), greatest(:story_oem_part, :story_aftermarket_part),
+        1.000, :'hist_start'::date, 'Aftermarket equivalent, demo story (8k)');
+-- Item 1: about 6 % of the parts in a seasonal category are showcase parts (every eighth id, outside the named parts and
+-- the pairs above): higher volume, lumpy to erratic (a weekly occurrence of 39-78 %), and 3-5 times the base in every
+-- week of their profile, in place of the general agricultural calendar. Calendar and category features can learn the
+-- peaks; MA(3) and SES lag behind them.
+-- The series are rebuilt in their physical order rather than updated: the history below draws random() in the scan order
+-- of tmp_series, and an UPDATE moves rows to the end of the table, which would change every other series.
+CREATE TEMP TABLE tmp_series_story AS
+SELECT s.warehouse_id, s.part_id, s.uom,
+       CASE WHEN sc.part_id IS NOT NULL THEN 0.5 + (s.part_id % 5) * 0.25
+            WHEN s.part_id IN (:story_old_part, :story_new_part, :story_oem_part, :story_aftermarket_part) THEN greatest(s.lambda, 0.5)
+            ELSE s.lambda END                                                               AS lambda,
+       CASE WHEN sc.part_id IS NOT NULL THEN 1.5 + (s.part_id % 3) * 0.5 ELSE s.size_scale END AS size_scale,
+       s.dead AND sc.part_id IS NULL
+              AND s.part_id NOT IN (:story_old_part, :story_new_part, :story_oem_part, :story_aftermarket_part) AS dead,
+       sc.first_week AS peak_from, sc.last_week AS peak_to, coalesce(3 + (sc.part_id / 8) % 3, 1) AS peak
+FROM tmp_series s
+LEFT JOIN (SELECT p.id AS part_id, sp.first_week, sp.last_week
+           FROM catalog.part p
+           JOIN ref.part_category c ON c.id = p.category_id
+           JOIN tmp_category_profile cp ON cp.category_code = c.code
+           JOIN tmp_season_profile sp ON sp.profile = cp.profile
+           JOIN ref.unit_of_measure u ON u.id = p.uom_id AND u.code <> 'L'
+           WHERE p.id % 8 = 0
+             AND p.oem_part_number NOT IN ('CP-4821','0011534571','0011534580','0011534592','0006673220','0001970050','0001970120')
+             AND p.oem_part_number !~ '^(RE9000|F9000|V9000000|9000000|9100000)'
+             AND p.id NOT IN (:story_old_part, :story_new_part, :story_oem_part, :story_aftermarket_part)) sc ON sc.part_id = s.part_id
+ORDER BY s.warehouse_id, s.part_id;
+DROP TABLE tmp_series;
+ALTER TABLE tmp_series_story RENAME TO tmp_series;
+
 -- ---------------------------------------------------------------------------
 -- 5. Two years of ERP demand history through the import pipeline
 -- ---------------------------------------------------------------------------
@@ -304,8 +377,10 @@ FROM (
            CASE WHEN s.uom = 'L' THEN 20 * (1 + floor(-ln(1 - random()) * 0.8))
                 ELSE 1 + floor(-ln(1 - random()) * s.size_scale) END
            * CASE WHEN random() < 0.0004 THEN 25 ELSE 1 END                  -- rare one-off bulk orders (US08)
+           * CASE WHEN extract(week FROM k.wk) BETWEEN s.peak_from AND s.peak_to THEN s.peak ELSE 1 END   -- showcase peak
            AS qty,
-           random() AS occ, s.lambda, ac.seasonal_weight, s.dead, wk
+           random() AS occ, s.lambda,
+           CASE WHEN s.peak_from IS NULL THEN ac.seasonal_weight ELSE 1 END AS seasonal_weight, s.dead, wk
     FROM tmp_series s
     CROSS JOIN generate_series(:'hist_start'::date, :'go_live'::date - 7, interval '1 week') AS g(wk_ts)
     CROSS JOIN LATERAL (SELECT g.wk_ts::date AS wk) k
@@ -316,7 +391,9 @@ JOIN inventory.warehouse w ON w.id = d.warehouse_id
 JOIN catalog.part p ON p.id = d.part_id
 JOIN catalog.brand b ON b.id = p.brand_id
 WHERE d.occ < 1 - exp(-d.lambda * d.seasonal_weight)
-  AND NOT (d.dead AND d.wk >= :'go_live'::date - 365) ORDER BY 1, 2;
+  AND NOT (d.dead AND d.wk >= :'go_live'::date - 365)
+  AND NOT (d.part_id = :story_old_part AND d.wk >= :'go_live'::date - 70)     -- superseded 10 weeks before go-live
+  AND NOT (d.part_id = :story_new_part AND d.wk < :'go_live'::date - 70) ORDER BY 1, 2;
 
 UPDATE raw.import_batch SET total_rows = (SELECT count(*) FROM raw.demand_history_row WHERE import_batch_id = :hist_batch) WHERE id = :hist_batch;
 SELECT status, message FROM staging.process_batch(:hist_batch);
@@ -684,6 +761,24 @@ JOIN (VALUES ('JD6R150VLN2019OVD', 300, 2300.0, 'import'), ('JD6R150VLN2019OVD',
   ON m.vin = r.vin OR (r.vin = 'FT724KLP2024DEMO' AND m.vin IN ('FT724KLP2024DEMO2', 'FT724KLP2024DEMO3'))
 ORDER BY m.id, r.days_ago DESC;
 
+-- The demo story, item 5 (STAGE_8_PLAN section 8, PR 8k1): a maintenance cluster, 12 Lexion 8700 of a Panevėžys farming
+-- group whose telematics readings (about 2 h a day) reach the 500 h engine service 2 to 6 weeks from today, so PNV's oil
+-- and fuel filters carry a visible maintenance reserve (b). Placed relative to today, like every date here.
+INSERT INTO fleet.machine (vin, model_id, customer_id, operating_condition_id, home_warehouse_id, manufacture_year, commissioned_on)
+SELECT format('LX87PNVCL%s2026', lpad(k::text, 2, '0')), mm.id, c.id, oc.id, w.id, 2026, current_date - 200
+FROM generate_series(1, 12) k
+CROSS JOIN fleet.machine_model mm CROSS JOIN inventory.warehouse w CROSS JOIN ref.operating_condition oc
+CROSS JOIN LATERAL (SELECT id FROM fleet.customer WHERE region_warehouse_id = w.id AND kind = 'company' ORDER BY id LIMIT 1) c
+WHERE mm.model_name = 'Lexion 8700' AND w.code = 'PNV' AND oc.code = 'NORMAL'
+ORDER BY k;
+INSERT INTO fleet.engine_hours_reading (machine_id, reading_hours, read_at, source)
+SELECT m.id, round(500 - 14 * (2 + 4.0 * (k - 1) / 11) - 2 * (r.days_ago - 1), 1),
+       ((current_date - r.days_ago) + time '09:00') AT TIME ZONE 'Europe/Vilnius', 'telematics'
+FROM generate_series(1, 12) k
+JOIN fleet.machine m ON m.vin = format('LX87PNVCL%s2026', lpad(k::text, 2, '0'))
+CROSS JOIN (VALUES (120), (60), (1)) AS r (days_ago)
+ORDER BY m.id, r.days_ago DESC;
+
 -- Reserves an order's kit and stores the answer, as the consumers of ServiceOrderDrafted and ServiceKitReserved do.
 CREATE FUNCTION pg_temp.t001_reserve_kit(p_order bigint) RETURNS void LANGUAGE sql AS $$
     UPDATE fleet.service_order_line l SET qty_reserved = k.reserved_qty
@@ -774,6 +869,7 @@ CROSS JOIN LATERAL (SELECT floor(m.current_engine_hours / x.e) * x.e AS threshol
                                               * ((current_date - (current_date - make_interval(months => mp.interval_months))::date) - 8)))::int
                              END + time '10:00') AT TIME ZONE 'Europe/Vilnius') AS done_at) h
 WHERE m.vin NOT IN ('LX901PNV2026', 'JD6R150VLN2019OVD', 'FT724KLP2024DEMO', 'FT724KLP2024DEMO2', 'FT724KLP2024DEMO3')
+  AND m.vin NOT LIKE 'LX87PNVCL%'
   AND NOT EXISTS (SELECT 1 FROM fleet.service_order so WHERE so.machine_id = m.id AND so.maintenance_plan_id = mp.id)
   AND h.threshold > 0
 ORDER BY m.id, mp.id;
@@ -786,6 +882,39 @@ FROM fleet.service_order so
 JOIN fleet.maintenance_plan_work pw ON pw.maintenance_plan_id = so.maintenance_plan_id
 JOIN fleet.service_work w ON w.id = pw.service_work_id
 WHERE NOT EXISTS (SELECT 1 FROM fleet.service_order_work ow WHERE ow.service_order_id = so.id) ORDER BY 1, 2, 3;
+
+-- The demo story, item 8 (STAGE_8_PLAN section 8 and 14.3, PR 8k1): the imported orders completed in the 52 weeks before
+-- go-live carry their plan's kit, issued as ISSUE_SERVICE on the day of the service with the planned share recorded, so
+-- the maintenance projection, its attach rate and its backtest (8g1b) have a history of planned kits to be measured against;
+-- planned kits stay out of the statistical series. The legacy stock behind those issues is carried into the go-live count
+-- as one correction per hub and part, entered before the issues, so every balance ends as it was.
+INSERT INTO fleet.service_order_line (service_order_id, part_id, qty_required, qty_issued, qty_planned)
+SELECT so.id, k.part_id, k.quantity, k.quantity, k.quantity
+FROM fleet.service_order so
+JOIN fleet.maintenance_plan_part k ON k.maintenance_plan_id = so.maintenance_plan_id
+WHERE so.status = 'completed' AND so.completed_at >= (:'go_live'::date - 364)::timestamp AT TIME ZONE 'Europe/Vilnius'
+  AND so.completed_at < (:'go_live'::date)::timestamp AT TIME ZONE 'Europe/Vilnius'
+  AND NOT EXISTS (SELECT 1 FROM fleet.service_order_line l WHERE l.service_order_id = so.id)
+ORDER BY so.id, k.part_id;
+CREATE TEMP TABLE tmp_history_kit AS
+SELECT l.id AS line_id, so.warehouse_id, l.part_id, l.qty_issued AS quantity, so.completed_at, so.id AS order_id
+FROM fleet.service_order so JOIN fleet.service_order_line l ON l.service_order_id = so.id
+WHERE so.status = 'completed' AND so.completed_at < (:'go_live'::date)::timestamp AT TIME ZONE 'Europe/Vilnius'
+ORDER BY l.id;
+SELECT inventory.record_planned_kit((SELECT array_agg(line_id ORDER BY line_id) FROM tmp_history_kit),
+                                    (SELECT array_agg(quantity ORDER BY line_id) FROM tmp_history_kit));
+INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note, adjustment_reason_id)
+SELECT (:'go_live'::date + time '07:45') AT TIME ZONE 'Europe/Vilnius', h.warehouse_id, h.part_id, 'ADJUSTMENT_IN', sum(h.quantity),
+       p.unit_cost, 'Legacy stock behind the ERP service history', (SELECT id FROM inventory.adjustment_reason WHERE code = 'COUNT_CORRECTION')
+FROM tmp_history_kit h JOIN catalog.part p ON p.id = h.part_id
+GROUP BY h.warehouse_id, h.part_id, p.unit_cost
+ORDER BY h.warehouse_id, h.part_id;
+INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, service_order_line_id,
+                                      external_doc_ref, note)
+SELECT h.completed_at, h.warehouse_id, h.part_id, 'ISSUE_SERVICE', h.quantity, p.unit_cost, h.line_id,
+       'ERP-SO' || lpad(h.order_id::text, 7, '0'), 'ERP service history'
+FROM tmp_history_kit h JOIN catalog.part p ON p.id = h.part_id
+ORDER BY h.line_id;
 
 -- The Fleet screens need every state: fail the load rather than demo an empty tab.
 DO $$
@@ -1346,6 +1475,34 @@ BEGIN
     WHERE (x.roles, x.brands, x.hubs) IS DISTINCT FROM (a.roles, a.brands, a.hubs);
     IF v_wrong IS NOT NULL THEN
         RAISE EXCEPTION 'T001: rights differ from the README demo users table for: %', v_wrong;
+    END IF;
+END $$;
+
+-- The demo story is date-proof (STAGE_8_PLAN section 8, PR 8k1): the 12-week forecast horizon from next Monday overlaps a
+-- seasonal peak of the showcase parts or the PNV maintenance cluster, whatever day the script runs, and each story element
+-- is there.
+DO $$
+DECLARE
+    v_missing text;
+BEGIN
+    SELECT string_agg(t.name, ', ' ORDER BY t.name) INTO v_missing
+    FROM (VALUES ('showcase series', (SELECT count(*) FROM tmp_series WHERE peak_from IS NOT NULL)),
+                 ('superseded filter', (SELECT count(*) FROM catalog.part_analogue WHERE link_type = 'supersedes' AND note LIKE '%demo story (8k)')),
+                 ('interchangeable pair', (SELECT count(*) FROM catalog.part_analogue WHERE link_type = 'interchangeable' AND note LIKE '%demo story (8k)')),
+                 ('PNV maintenance cluster', (SELECT count(*) FROM fleet.machine m
+                                              WHERE m.vin LIKE 'LX87PNVCL%' AND (500 - m.current_engine_hours) / 2.0 BETWEEN 14 AND 42)
+                                             / 12),
+                 ('service history with kits', (SELECT count(*) FROM inventory.stock_movement
+                                                WHERE movement_type_code = 'ISSUE_SERVICE' AND note = 'ERP service history')),
+                 ('flagged exceptional demand', (SELECT count(*) FROM inventory.demand_exception))) AS t (name, n)
+    WHERE t.n = 0;
+    IF v_missing IS NOT NULL THEN
+        RAISE EXCEPTION 'T001: demo story elements missing: %', v_missing;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM generate_series(1, 12) h
+                   JOIN tmp_series s ON extract(week FROM date_trunc('week', current_date)::date + 7 * h) BETWEEN s.peak_from AND s.peak_to)
+       AND NOT EXISTS (SELECT 1 FROM fleet.machine m WHERE m.vin LIKE 'LX87PNVCL%' AND (500 - m.current_engine_hours) / 2.0 BETWEEN 0 AND 84) THEN
+        RAISE EXCEPTION 'T001: the 12-week horizon from next Monday overlaps no seasonal peak and no maintenance cluster';
     END IF;
 END $$;
 
