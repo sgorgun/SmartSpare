@@ -69,7 +69,7 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^db/sql/forecasting/", {"backtest"}),
     (r"^db/testdata/|^db/demo/", {"integration", "database", "demo", "backtest", "e2e"}),
     (r"^db/tests/|^db/baseline/|^db/scripts/", {"database"}),
-    (r"^db/evaluation/", {"backtest"}),
+    (r"^db/evaluation/", {"backtest", "docs"}),   # docs: tools/ml_figures.py --check draws from the recorded results
 
     # Tooling of the checks.
     (r"^tools/(verify_database\.sh|schema_diff\..+|upgrade_test\.sh|sql_manifest\.py|export_ddl\.sh)$", {"database"}),
@@ -78,6 +78,7 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/build-images\.sh$", {"images"}),
     (r"^tools/SmartSpare\.BrokerCheck/", {"build"}),
     (r"^tools/integration_shards\.py$", {"integration"}),
+    (r"^tools/ml_figures\.py$", {"docs"}),
     (r"^tools/wait-for-ci\.sh$|^tools/release-gate\.sh$", {"build"}),   # tools/check.sh deploy-paths; shellcheck
 
     # Checked by other workflows.

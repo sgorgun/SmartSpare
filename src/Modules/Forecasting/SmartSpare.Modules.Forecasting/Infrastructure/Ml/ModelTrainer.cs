@@ -43,6 +43,9 @@ internal sealed record TrainingRecord(string? GitCommit, string DataSha256, int 
 /// <summary>The model's validation RMSSE in one demand class with one set of feature groups (the ablation of STAGE_8_PLAN 15.15).</summary>
 internal sealed record AblationScore(FeatureGroups Features, DemandClass Class, int SeriesCount, double Rmsse, double Mase);
 
+/// <summary>The model's validation RMSSE in one demand class with one preprocessing variant (STAGE_8_PLAN 15.12).</summary>
+internal sealed record VariantScore(string Variant, DemandClass Class, int SeriesCount, double Rmsse, double Mase);
+
 /// <summary>
 /// Trains and evaluates the forecasting model (STAGE_8_PLAN 3.2, 4; ADR 0034 decisions 3–4 and amendments 3–4):
 /// <list type="number">
@@ -78,6 +81,24 @@ internal sealed partial class ModelTrainer(
         FeatureGroups.All, FeatureGroups.All & ~FeatureGroups.Category, FeatureGroups.All & ~FeatureGroups.Calendar,
         FeatureGroups.All & ~FeatureGroups.PeerDemand, FeatureGroups.None,
     ];
+
+    /// <summary>
+    /// The features dropped by the feature-selection variant (STAGE_8_PLAN 15.12), fixed before it was measured: every feature
+    /// whose permutation importance on the recorded validation rows (`importance.csv`), averaged over the classes weighted by
+    /// their series as of origin 1, is zero or below.
+    /// </summary>
+    public static readonly IReadOnlyList<string> LowImportanceFeatures = ["LagSeason", "Lag13", "Lag1", "Brand", "SeasonPhase"];
+
+    /// <summary>The preprocessing variants of 15.12, each against the served model (the ablation's "All" row).</summary>
+    public static IReadOnlyList<(string Name, FastTreeSettings Settings)> PreprocessingVariants(FastTreeSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return
+        [
+            ("categorical splits", settings with { CategoricalSplit = true }),
+            ("without the 5 lowest-importance features", settings with { ExcludedFeatures = LowImportanceFeatures }),
+        ];
+    }
 
     /// <param name="settings">The hyperparameters and feature groups.</param>
     /// <param name="unscoredWeeks">
@@ -201,6 +222,21 @@ internal sealed partial class ModelTrainer(
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(sets);
+        var scores = await ValidationScoresAsync([.. sets.Select(f => settings with { Features = f })], cancellationToken).ConfigureAwait(false);
+        return [.. scores.SelectMany((list, k) => list.Select(s => new AblationScore(sets[k], s.Class, s.SeriesCount, s.Rmsse, s.Mase)))];
+    }
+
+    /// <summary>The preprocessing ablation (STAGE_8_PLAN 15.12): like <see cref="AblateAsync"/>, one row per variant and class.</summary>
+    public async Task<IReadOnlyList<VariantScore>> AblateVariantsAsync(IReadOnlyList<(string Name, FastTreeSettings Settings)> variants, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(variants);
+        var scores = await ValidationScoresAsync([.. variants.Select(v => v.Settings)], cancellationToken).ConfigureAwait(false);
+        return [.. scores.SelectMany((list, k) => list.Select(s => new VariantScore(variants[k].Name, s.Class, s.SeriesCount, s.Rmsse, s.Mase)))];
+    }
+
+    /// <summary>The model's validation scores per class for each of <paramref name="variants"/>, on the validation origins only.</summary>
+    private async Task<List<IReadOnlyList<MethodScore>>> ValidationScoresAsync(IReadOnlyList<FastTreeSettings> variants, CancellationToken cancellationToken)
+    {
         var window = TrainingWindow.EndingBefore(clock.GetUtcNow());
         var design = BacktestDesign.Weekly;
         var validation = design with { Origins = [.. design.Origins.Take(design.ValidationOrigins)] };
@@ -212,16 +248,15 @@ internal sealed partial class ModelTrainer(
         var originNumber = validation.Origins.Select((o, n) => (o, n)).ToDictionary(x => x.o, x => x.n);
         IReadOnlyList<ForecastMethodKind> model = [ForecastMethodKind.FastTree];
 
-        var scores = new List<AblationScore>();
-        foreach (var features in sets)
+        var scores = new List<IReadOnlyList<MethodScore>>();
+        foreach (var variant in variants)
         {
             List<SeriesContext> ContextsAt(int origin) =>
-                Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, features);
-            var (predictions, _, _) = BacktestPredictions(values, ContextsAt, validation.Origins, validation, settings with { Features = features });
+                Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, variant.Features);
+            var (predictions, _, _) = BacktestPredictions(values, ContextsAt, validation.Origins, validation, variant);
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
                 RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)), classesByOrigin[i])).ToList();
-            scores.AddRange(BacktestSummary.ByClass(results, model)
-                .Select(s => new AblationScore(features, s.Class, s.SeriesCount, s.Rmsse, s.Mase)));
+            scores.Add(BacktestSummary.ByClass(results, model));
         }
 
         return scores;
