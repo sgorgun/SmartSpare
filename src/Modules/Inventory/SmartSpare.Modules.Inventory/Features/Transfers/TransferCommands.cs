@@ -10,6 +10,7 @@ using SmartSpare.Infrastructure.Security;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Persistence;
+using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Modules.Inventory.Domain;
 using SmartSpare.Modules.Inventory.Domain.Transfers;
 using SmartSpare.Modules.Inventory.Infrastructure.Persistence;
@@ -139,9 +140,12 @@ internal sealed class TransferTransitionHandler(
                 return step;
             }
 
-            // TransferApproved is written to the outbox from stage 8, when Forecasting consumes it (#14): an integration
-            // event is published only once at least one consumer exists (STAGE_5_PLAN section 4.1).
             await functions.ApproveAsync(order.Id, ct).ConfigureAwait(false);
+
+            // #14: Forecasting consumes it, so the approval writes it to the outbox in the same transaction.
+            unitOfWork.AddIntegrationEvent(new TransferApproved(
+                order.Id, order.Number, order.FromWarehouseId, order.ToWarehouseId, order.IsUrgent, order.RecommendationId,
+                [.. order.Lines.OrderBy(l => l.PartId).Select(l => new TransferredPart(l.PartId, l.Quantity))], CurrentUserId(), now));
             return Result.Success();
         }, cancellationToken);
 
@@ -154,8 +158,10 @@ internal sealed class TransferTransitionHandler(
                 return step;
             }
 
-            // TransferCancelled follows TransferApproved into the outbox in stage 8 (#14).
             await functions.CancelAsync(order.Id, order.CancelReason!, ct).ConfigureAwait(false);
+
+            // #14: Forecasting consumes it (a recommendation's transfer that is cancelled goes back to open).
+            unitOfWork.AddIntegrationEvent(new TransferCancelled(order.Id, order.Number, order.RecommendationId, order.CancelReason!, now));
             return Result.Success();
         }, cancellationToken);
 

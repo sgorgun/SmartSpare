@@ -1050,6 +1050,59 @@ WHERE x.net_position_qty < 0
 ORDER BY (-x.net_position_qty * pr.unit_price) DESC
 LIMIT 60;
 
+-- A decision on a recommendation with its effect in Inventory and Procurement in one step, as the transitional
+-- forecast.decide_recommendation did before decisions became events (PR 8i, #14): the demo loads every module directly; the
+-- application decides through POST /recommendations/{id}/accept|override|reject and the TransferRequested and
+-- PurchaseRequested consumers.
+CREATE FUNCTION pg_temp.t001_decide(p_recommendation_id bigint, p_decision text, p_final_qty numeric DEFAULT NULL, p_reason text DEFAULT NULL)
+RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE
+    v_user   uuid := util.require_permission('Forecasting.Recommendation.Decide');
+    v_rec    forecast.recommendation;
+    v_qty    numeric;
+    v_status forecast.recommendation_status;
+    v_doc    bigint;
+BEGIN
+    SELECT * INTO v_rec FROM forecast.recommendation WHERE id = p_recommendation_id FOR UPDATE;
+    PERFORM set_config('app.reason', coalesce(p_reason, ''), true);
+    IF p_decision = 'reject' THEN
+        UPDATE forecast.recommendation SET status = 'rejected', decided_by = v_user, decided_at = now(), decision_reason = p_reason
+         WHERE id = p_recommendation_id;
+        RETURN NULL;
+    END IF;
+    v_qty    := CASE WHEN p_decision = 'accept' THEN v_rec.recommended_qty ELSE p_final_qty END;
+    v_status := CASE WHEN p_decision = 'accept' THEN 'accepted' ELSE 'overridden' END;
+    IF v_rec.kind = 'transfer' THEN
+        INSERT INTO inventory.transfer_order (from_warehouse_id, to_warehouse_id, requested_by, recommendation_id)
+        VALUES (v_rec.donor_warehouse_id, v_rec.warehouse_id, v_user, v_rec.id) RETURNING id INTO v_doc;
+        INSERT INTO inventory.transfer_order_line (transfer_order_id, part_id, quantity, proposed_qty, override_reason)
+        VALUES (v_doc, v_rec.part_id, v_qty, v_rec.recommended_qty, CASE WHEN v_status = 'overridden' THEN p_reason END);
+        PERFORM inventory.approve_transfer(v_doc);
+        UPDATE forecast.recommendation
+           SET status = v_status, final_qty = v_qty, decided_by = v_user, decided_at = now(), decision_reason = p_reason, transfer_order_id = v_doc
+         WHERE id = p_recommendation_id;
+    ELSE
+        SELECT id INTO v_doc FROM procurement.purchase_order
+        WHERE supplier_id = v_rec.supplier_id AND warehouse_id = v_rec.warehouse_id AND status = 'draft' AND NOT is_urgent
+        ORDER BY created_at LIMIT 1 FOR UPDATE;
+        IF v_doc IS NULL THEN
+            INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
+            VALUES (v_rec.supplier_id, v_rec.warehouse_id, v_user) RETURNING id INTO v_doc;
+        END IF;
+        INSERT INTO procurement.purchase_order_line AS l (purchase_order_id, part_id, quantity, proposed_qty, override_reason)
+        VALUES (v_doc, v_rec.part_id, v_qty, v_rec.recommended_qty, CASE WHEN v_status = 'overridden' THEN p_reason END)
+        ON CONFLICT (purchase_order_id, part_id) DO UPDATE
+            SET quantity        = l.quantity + EXCLUDED.quantity,
+                proposed_qty    = coalesce(l.proposed_qty, 0) + EXCLUDED.proposed_qty,
+                override_reason = coalesce(EXCLUDED.override_reason, l.override_reason);
+        INSERT INTO procurement.purchase_request (recommendation_id, purchase_order_id) VALUES (v_rec.id, v_doc);
+        UPDATE forecast.recommendation
+           SET status = v_status, final_qty = v_qty, decided_by = v_user, decided_at = now(), decision_reason = p_reason, purchase_order_id = v_doc
+         WHERE id = p_recommendation_id;
+    END IF;
+    RETURN v_doc;
+END $$;
+
 -- Decisions by brand managers / planner: ~80 % accepted, overrides with reason, rejections; some left open.
 DO $$
 DECLARE
@@ -1070,24 +1123,24 @@ BEGIN
         BEGIN
             IF r.oem = 'CP-4821' THEN
                 PERFORM pg_temp.t001_act_as('00000000-0000-4000-8000-000000000001');   -- Tomas, UC01 step 10
-                PERFORM forecast.decide_recommendation(r.id, 'accept');
+                PERFORM pg_temp.t001_decide(r.id, 'accept');
             ELSIF v_i % 10 = 7 THEN
                 CONTINUE;                                                              -- stays open
             ELSIF v_i % 17 = 3 THEN
-                PERFORM forecast.decide_recommendation(r.id, 'reject', NULL, 'Customer cancelled the overhaul; demand will not materialise');
+                PERFORM pg_temp.t001_decide(r.id, 'reject', NULL, 'Customer cancelled the overhaul; demand will not materialise');
             ELSIF v_i % 9 = 4 THEN
                 IF r.kind = 'purchase' THEN
                     SELECT pack_size INTO v_pack FROM procurement.supplier_part WHERE supplier_id = r.supplier_id AND part_id = r.part_id;
-                    PERFORM forecast.decide_recommendation(r.id, 'override', r.recommended_qty + v_pack,
+                    PERFORM pg_temp.t001_decide(r.id, 'override', r.recommended_qty + v_pack,
                                                            'Accelerated field operations expected (rain forecast), UC01 A2');
                 ELSIF r.recommended_qty > 1 THEN
-                    PERFORM forecast.decide_recommendation(r.id, 'override', r.recommended_qty - 1,
+                    PERFORM pg_temp.t001_decide(r.id, 'override', r.recommended_qty - 1,
                                                            'One unit will be covered by a customer return');
                 ELSE
-                    PERFORM forecast.decide_recommendation(r.id, 'accept');
+                    PERFORM pg_temp.t001_decide(r.id, 'accept');
                 END IF;
             ELSE
-                PERFORM forecast.decide_recommendation(r.id, 'accept');
+                PERFORM pg_temp.t001_decide(r.id, 'accept');
             END IF;
         EXCEPTION WHEN sqlstate 'SS201' OR sqlstate 'SS200' THEN
             NULL;     -- donor already used by an earlier transfer of the same SKU: left open for the next run

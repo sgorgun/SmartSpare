@@ -96,3 +96,16 @@ public sealed record GoodsReceiptPosted(
     IReadOnlyList<GoodsReceiptOrderState> Orders,
     Guid ActorId,
     DateTimeOffset PostedAt) : IntegrationEvent, IActedByUser;
+
+/// <summary>
+/// The answer to <c>PurchaseRequested</c> (#14, STAGE_8_PLAN 6): accepted with the draft order the line went into, or refused
+/// with the database's code and plain-language message (an archived supplier, a part the supplier does not offer, terms or a
+/// price that do not fit). One event instead of two saves a broker subscription (STAGE_8_PLAN 6, broker budget).
+/// </summary>
+public sealed record PurchaseRequestAnswered(
+    long RecommendationId,
+    bool Accepted,
+    long? PurchaseOrderId,
+    string? PurchaseOrderNumber,
+    string? ErrorCode,
+    string? Message) : IntegrationEvent;

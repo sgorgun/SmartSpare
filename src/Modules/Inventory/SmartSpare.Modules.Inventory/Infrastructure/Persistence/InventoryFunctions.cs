@@ -24,7 +24,21 @@ internal sealed class TransferFunctions(InventoryDbContext db)
 
     public Task ReceiveAsync(long transferId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT inventory.receive_transfer({transferId})", cancellationToken);
+
+    /// <summary>
+    /// Creates and approves the transfer of a recommendation (<c>inventory/0044</c>, #14): the order's id, or the database's
+    /// refusal (SS code and message) when the donor's stock or safety buffer, a hub, route or part does not allow it.
+    /// </summary>
+    public async Task<TransferRequestOutcome> FulfilRequestAsync(
+        long recommendationId, short fromWarehouseId, short toWarehouseId, long partId, decimal quantity, decimal proposedQuantity, string? overrideReason,
+        CancellationToken cancellationToken) =>
+        (await db.Database.SqlQuery<TransferRequestOutcome>(
+                $"SELECT transfer_order_id, error_code, message FROM inventory.fulfil_transfer_request({recommendationId}, {fromWarehouseId}, {toWarehouseId}, {partId}, {quantity}, {proposedQuantity}, {overrideReason})")
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).Single();
 }
+
+/// <summary>The order a transfer request created, or the refusal (<c>inventory.fulfil_transfer_request</c>).</summary>
+internal sealed record TransferRequestOutcome(long? TransferOrderId, string? ErrorCode, string? Message);
 
 /// <summary>The raw layer of an import and the staging pipeline (DATABASE_DESIGN section 3).</summary>
 internal sealed class ImportStore(InventoryDbContext db)

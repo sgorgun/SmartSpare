@@ -1269,6 +1269,40 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseRequestRow", b =>
+                {
+                    b.Property<long>("RecommendationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recommendation_id")
+                        .HasColumnOrder(0)
+                        .HasComment("The Forecasting recommendation; no cross-module FK.");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasColumnOrder(2)
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Time of the request.");
+
+                    b.Property<long>("PurchaseOrderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("purchase_order_id")
+                        .HasColumnOrder(1)
+                        .HasComment("The draft order the requested line went into.");
+
+                    b.HasKey("RecommendationId")
+                        .HasName("pk_purchase_request");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .HasDatabaseName("ix_purchase_request_order");
+
+                    b.ToTable("purchase_request", "procurement", t =>
+                        {
+                            t.HasComment("One row per Forecasting recommendation whose purchase was requested (#14): the draft order its line went into. Written only by procurement.fulfil_purchase_request.");
+                        });
+                });
+
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPrice", b =>
                 {
                     b.Property<long>("Id")
@@ -1471,6 +1505,16 @@ namespace SmartSpare.Modules.Procurement.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_goods_receipt_line_order_line");
+                });
+
+            modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.PurchaseRequestRow", b =>
+                {
+                    b.HasOne("SmartSpare.Modules.Procurement.Domain.PurchaseOrders.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_request_order");
                 });
 
             modelBuilder.Entity("SmartSpare.Modules.Procurement.Infrastructure.Persistence.SupplierPrice", b =>

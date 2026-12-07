@@ -21,6 +21,7 @@ using SmartSpare.Modules.Identity;
 using SmartSpare.Modules.Identity.Contracts;
 using SmartSpare.Modules.Inventory.Contracts;
 using SmartSpare.Services.Fleet;
+using SmartSpare.Services.Forecasting;
 using SmartSpare.Services.Identity;
 using SmartSpare.Services.Inventory;
 using SmartSpare.Services.Procurement;
@@ -67,6 +68,9 @@ public sealed class TopologyFixture : IAsyncLifetime
 
     public ServiceFactory<FleetService> Fleet { get; private set; } = null!;
 
+    /// <summary>The Forecasting service: decisions travel to Inventory and Procurement and back over RabbitMQ (#14, PR 8i).</summary>
+    public ServiceFactory<ForecastingService> Forecasting { get; private set; } = null!;
+
     public ServiceFactory<ProcurementService> Procurement { get; private set; } = null!;
 
     public GatewayFactory Gateway { get; private set; } = null!;
@@ -86,6 +90,7 @@ public sealed class TopologyFixture : IAsyncLifetime
             Inventory = NewPassword(),
             Fleet = NewPassword(),
             Procurement = NewPassword(),
+            Forecasting = NewPassword(),
         };
         var options = new MigrationRunnerOptions { AdminConnectionString = _postgres.GetConnectionString(), Passwords = passwords };
         await new DatabaseMigrator(options, SmartSpare.ModuleCatalog.ModuleCatalog.Databases(), NullLogger<DatabaseMigrator>.Instance).RunAsync(Ct);
@@ -100,6 +105,8 @@ public sealed class TopologyFixture : IAsyncLifetime
         Fleet = new ServiceFactory<FleetService>(Login("smartspare_fleet", passwords.Fleet!), _rabbit.GetConnectionString());
         // Procurement publishes goods receipts to Inventory over RabbitMQ (ADR 0031, PR 7q2).
         Procurement = new ServiceFactory<ProcurementService>(Login("smartspare_procurement", passwords.Procurement!), _rabbit.GetConnectionString());
+        // Forecasting decides recommendations; Inventory fulfils the transfers over RabbitMQ (#14, PR 8i).
+        Forecasting = new ServiceFactory<ForecastingService>(Login("smartspare_forecasting", passwords.Forecasting!), _rabbit.GetConnectionString());
         Gateway = new GatewayFactory(this);
 
         // Start every service, so each consumer's queue exists before anything is published.
@@ -107,6 +114,7 @@ public sealed class TopologyFixture : IAsyncLifetime
         _ = Inventory.Server;
         _ = Fleet.Server;
         _ = Procurement.Server;
+        _ = Forecasting.Server;
 
         // Fleet's warehouse copy is filled as after a deployment (ADR 0029): the Inventory service runs the publish job
         // and its event reaches the Fleet service over RabbitMQ.
@@ -140,6 +148,7 @@ public sealed class TopologyFixture : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await Gateway.DisposeAsync();
+        await Forecasting.DisposeAsync();
         await Procurement.DisposeAsync();
         await Fleet.DisposeAsync();
         await Inventory.DisposeAsync();
@@ -311,6 +320,7 @@ public sealed class TopologyFixture : IAsyncLifetime
                 "inventory" => topology.Inventory.Server.CreateHandler(),
                 "fleet" => topology.Fleet.Server.CreateHandler(),
                 "procurement" => topology.Procurement.Server.CreateHandler(),
+                "forecasting" => topology.Forecasting.Server.CreateHandler(),
                 _ => null,
             };
             return target is null

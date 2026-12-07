@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using FluentValidation;
 
 namespace SmartSpare.ApiContracts.Forecasting;
 
@@ -97,4 +98,44 @@ public sealed record RecommendationExplanation(
     [property: Description("The run's weekly forecast of the hub and part.")] IReadOnlyList<RecommendationForecastWeek> Forecast,
     [property: Description("The 26 weeks of demand before the forecast.")] IReadOnlyList<RecommendationHistoryWeek> History,
     [property: Description("The maintenance demand lines of the run's snapshot.")] IReadOnlyList<RecommendationMaintenanceLine> Maintenance,
-    [property: Description("The donor and route, or the supplier terms.")] RecommendationSource Source);
+    [property: Description("The donor and route, or the supplier terms.")] RecommendationSource Source,
+    [property: Description("The decision: the quantity accepted or overridden; null while open.")] decimal? FinalQuantity = null,
+    [property: Description("The reason of an override or rejection.")] string? DecisionReason = null,
+    [property: Description("When it was decided.")] DateTimeOffset? DecidedAt = null,
+    [property: Description("The transfer order Inventory created for it, once approved.")] long? TransferOrderId = null,
+    [property: Description("The draft purchase order Procurement added it to.")] long? PurchaseOrderId = null,
+    [property: Description("Accepted or overridden, but Inventory or Procurement has not answered yet (#14 Q3).")] bool AwaitingFulfilment = false,
+    [property: Description("Concurrency version; send it back as If-Match to decide.")] string? Version = null);
+
+/// <summary>Body of overriding a recommendation: another quantity, with the reason (KPI-04).</summary>
+[Description("Another quantity than proposed, with the reason.")]
+public sealed record RecommendationOverride(
+    [property: Description("The quantity to transfer or order instead, above zero and not the proposed one; at most three decimals.")] decimal Quantity,
+    [property: Description("Why the proposal was changed, up to 300 characters.")] string Reason);
+
+/// <summary>Body of rejecting a recommendation.</summary>
+[Description("Why the recommendation is rejected.")]
+public sealed record RecommendationRejection(
+    [property: Description("Why, up to 300 characters.")] string Reason);
+
+public sealed class RecommendationOverrideValidator : AbstractValidator<RecommendationOverride>
+{
+    public RecommendationOverrideValidator()
+    {
+        RuleFor(o => o.Quantity)
+            .GreaterThan(0).WithMessage("The quantity must be above zero; to drop the proposal, reject it.")
+            .LessThan(1_000_000m).WithMessage("The quantity must be below 1,000,000.")
+            .Must(q => decimal.Round(q, 3) == q).WithMessage("The quantity has at most three decimals.");
+        RuleFor(o => o.Reason)
+            .NotEmpty().WithMessage("Say why the proposal was changed.")
+            .MaximumLength(300).WithMessage("The reason is at most 300 characters.");
+    }
+}
+
+public sealed class RecommendationRejectionValidator : AbstractValidator<RecommendationRejection>
+{
+    public RecommendationRejectionValidator() =>
+        RuleFor(r => r.Reason)
+            .NotEmpty().WithMessage("Say why the recommendation is rejected.")
+            .MaximumLength(300).WithMessage("The reason is at most 300 characters.");
+}
