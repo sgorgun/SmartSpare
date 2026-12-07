@@ -1772,9 +1772,11 @@ of 8l1. Correctness is never weakened to save time.
 - **b. The backtest on pull requests.**
   - The ablation never runs on a PR (push, nightly and manual only). A PR that changes the recorded figures re-records them
     from a manual run on its branch.
-  - The backtest origins train in parallel on the runner's cores (`ModelTrainer.BacktestParallelism`), each single-threaded
-    and seeded, merged in origin order, so every figure and the model hash reproduce exactly (15.35 item 2b).
-  - The weekly Azure training keeps one at a time: its job has 2 vCPU and 4 GiB, and parallel trainings multiply the memory.
+  - **Parallel origins were tried and measured, then reverted (15.35 item 2b).** With the origins training at once on the
+    runner's cores, each single-threaded and seeded, every figure and the model hash reproduced exactly. But the training took
+    7.0 minutes, against a median of 6.0 (5.0–8.9) over 15 sequential CI runs, so there is no gain on the 4-vCPU runner.
+  - Without the ablation the backtest job takes 8–10 minutes (#473: 8 min; this PR's first round: 10.4 min, 7.3 for the
+    test).
 - **c. Package bumps.**
   - `Directory.Packages.props` alone triggers only the build. A test project's lock file triggers the build and the tests
     (plus the E2E job for the E2E project), never the backtest, the search, the demo dataset or an image.
