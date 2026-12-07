@@ -162,3 +162,32 @@ gh workflow enable always-on.yml -R sgorgun/SmartSpare   # likewise registry-cle
 applies the windows at once if it did not.
 
 Validate the templates locally with `az bicep build --file infra/main.bicep` and `az bicep lint --file infra/main.bicep`.
+
+## Provider mapping (portability, #21)
+
+The business code is provider-neutral, and the architecture test `EvolvabilityTests` keeps it so: no module (implementation or
+Contracts) references an `Azure.*`, `Microsoft.Azure.*`, AWS or Google Cloud SDK. The only Azure SDK use is the gateway's
+Data Protection key ring (`Azure.Extensions.AspNetCore.DataProtection.Blobs` and `.Keys`, `Azure.Identity`), plugged in by
+configuration in `SmartSpare.Gateway`. Everything else reaches the platform through configuration, environment variables
+and open protocols. Moving to another provider changes `infra/`, the workflows and the gateway's key-ring wiring, not the
+modules.
+
+| Concern | Azure today | AWS | Google Cloud | On-premises / Kubernetes |
+|---|---|---|---|---|
+| Compute (gateway, six services, cron and manual jobs, scale to zero) | Container Apps and Container Apps jobs | ECS on Fargate (scheduled tasks), or App Runner | Cloud Run services and jobs | Kubernetes Deployments and CronJobs (KEDA for scale to zero) |
+| PostgreSQL 17 | Flexible Server | RDS for PostgreSQL | Cloud SQL for PostgreSQL | PostgreSQL (operator or VM) |
+| Object storage (the gateway's key ring) | Blob Storage | S3 | Cloud Storage | MinIO or a file system shared by the replicas |
+| Key protection and secrets | Key Vault (key-ring key, secrets as Container Apps secrets) | KMS and Secrets Manager | Cloud KMS and Secret Manager | HashiCorp Vault or Kubernetes Secrets |
+| Event transport | RabbitMQ on CloudAMQP (provider-neutral) | Amazon MQ for RabbitMQ, or CloudAMQP | CloudAMQP or self-hosted RabbitMQ | RabbitMQ |
+| Telemetry | OTLP to Grafana Cloud (provider-neutral) | the same, or ADOT to CloudWatch and X-Ray | the same, or Cloud Operations | the self-hosted Grafana stack of `--topology services` |
+| Container registry | Azure Container Registry | ECR | Artifact Registry | Harbor or any OCI registry |
+| CI sign-in without long-lived secrets | GitHub OIDC with a federated credential | GitHub OIDC with an IAM role | Workload Identity Federation | the cluster's service account or a deploy token |
+| Workload identity (database and Key Vault access) | Managed Identity | IAM roles for tasks | service accounts | Kubernetes service accounts |
+
+What is deliberately not abstracted:
+- **File storage.** No module stores files: imports are read in the request, and trained models are kept in the database
+  (ADR 0034 amendment 4). So the `IFileStorage` interface #21 proposed is not needed; it would be introduced with the first
+  module that stores a file.
+- **Secrets.** They are read only through `IConfiguration`: Key Vault references in Azure, user-secrets locally,
+  environment variables elsewhere.
+- **Kubernetes packaging** (a Helm chart) is future work (#23).

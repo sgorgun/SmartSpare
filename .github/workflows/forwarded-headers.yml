@@ -1,0 +1,42 @@
+name: Forwarded headers
+
+# #48 (STAGE_8_PLAN 15.43 item 4): checks behind the real Container Apps ingress that the gateway's rate limiting sees the
+# client's address, not the ingress's, and that a forged X-Forwarded-For cannot pick another partition. From this runner it
+# sends 70 requests to the public API reference (60 a minute per client address), each with a different forged
+# X-Forwarded-For, and then keeps asking every 5 seconds for 40 seconds: the partition of this runner's address must be
+# exhausted. In the same minute a request from any other address (the maintainer's machine) must still be answered, which
+# shows that the partition is the client and not the ingress. Manual only; touches no data.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forwarded-headers
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Rate limit per client behind the ingress
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: Flood the API reference with forged addresses, then keep asking
+        env:
+          GATEWAY_URL: ${{ vars.GATEWAY_URL }}
+        run: |
+          set -euo pipefail
+          url="${GATEWAY_URL%/}/scalar"
+          echo "== $(date -u +%T) 70 requests, each with its own forged X-Forwarded-For"
+          for i in $(seq 1 70); do
+            curl -s -o /dev/null -w "%{http_code}\n" --max-time 60 -H "X-Forwarded-For: 198.51.100.$i" "$url"
+          done | sort | uniq -c | tee flood.txt
+          grep -q ' 429$' flood.txt || { echo "== no 429: a forged X-Forwarded-For changed the partition"; exit 1; }
+          echo "== $(date -u +%T) this runner's partition is exhausted; asking again every 5 s"
+          for i in $(seq 1 8); do
+            echo "$(date -u +%T) $(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "$url")"
+            sleep 5
+          done

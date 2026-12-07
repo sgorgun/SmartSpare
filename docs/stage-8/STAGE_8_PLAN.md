@@ -1827,6 +1827,17 @@ the backtest took 8.3–10.4 minutes.
    - verify #48 on the real Azure ingress (rate limiting sees the client IP, not the ingress) and fix it if needed;
    - write #21 as a short provider-mapping section;
    - move #16, #82 and #23 to `future`, each with a one-line reason.
+
+   **As done (8 December):**
+   - #48 is verified behind the real ingress, in two halves:
+     - From one machine, 62 requests to `/scalar`, each with its own forged `X-Forwarded-For`, were refused after the limit
+       (61 answered, one 429), so a forged value cannot choose the partition.
+     - `forwarded-headers.yml` (added here, run from `main` after the merge) exhausts a GitHub runner's partition. A request
+       from the maintainer's machine in the same minute must still be answered, showing that the partition is the client
+       and not the ingress. Its run and the result go on #48 before #48 and #85 are closed.
+   - #21 is written as the provider-mapping section of `infra/README.md`. No module stores files, so no `IFileStorage`.
+   - #56 is closed with its evidence; #85 closes with #48's result.
+   - #16, #82 and #23 are moved to `future`.
 5. **The rest of 8l1**, with the owner's answers:
    - **Cleaning steps are stated, not measured.** ML_REPORT 6 gives each step with its counts and why its effect on E1 is nil
      by construction: flagged exceptional demand was removed before E1's export; planned kits are 338 of 919,703 units
