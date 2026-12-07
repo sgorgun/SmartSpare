@@ -124,8 +124,8 @@ echo "== results in $OUTPUT"
 case "$CATEGORY" in
   FullBacktest)
     # The model hash too: the same commit, data and seed give the same model file (ADR 0034 amendment 4; STAGE_8_PLAN 15.42).
-    files="backtest.csv choices.csv importance.csv importance-groups.csv policy.csv data.sha256 model.sha256"
-    [[ "$ABLATION" == false ]] || files="$files ablation.csv" ;;
+    files="backtest.csv choices.csv importance.csv importance-groups.csv policy.csv occurrence.csv residuals.csv weekly-totals.csv data.sha256 model.sha256"
+    [[ "$ABLATION" == false ]] || files="$files ablation.csv preprocessing.csv" ;;
   HyperparameterSearch) files="trials.csv curve.csv" ;;
   *) echo "== no recorded results for $CATEGORY"; exit 0 ;;
 esac

@@ -25,6 +25,17 @@ internal sealed record FastTreeSettings(int Trees, int Leaves, int MinExamplesPe
     /// <summary>The feature groups the model uses (STAGE_8_PLAN 15.15); all of them unless an ablation switches one off.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FeatureGroups>))]
     public FeatureGroups Features { get; init; } = FeatureGroups.All;
+
+    /// <summary>
+    /// The encoding variant of the preprocessing ablation (STAGE_8_PLAN 15.12): FastTree's own categorical splits over the
+    /// one-hot columns (a split may group several categories) instead of one category per split. Off for the served model.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CategoricalSplit { get; init; }
+
+    /// <summary>The feature-selection variant of the ablation (15.12): columns left out of the model. None for the served model.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? ExcludedFeatures { get; init; }
 }
 
 /// <summary>
@@ -166,9 +177,10 @@ internal static class FastTreeModel
         }
 
         var data = ml.Data.LoadFromEnumerable(rows.Select(ToModelRow));
-        var encoded = CategoricalColumns.Select(c => new InputOutputColumnPair(c + "Encoded", c)).ToArray();
+        var excluded = settings.ExcludedFeatures ?? [];
+        var encoded = CategoricalColumns.Where(c => !excluded.Contains(c)).Select(c => new InputOutputColumnPair(c + "Encoded", c)).ToArray();
         var pipeline = ml.Transforms.Categorical.OneHotEncoding(encoded)
-            .Append(ml.Transforms.Concatenate("Features", [.. NumericColumns, .. encoded.Select(e => e.OutputColumnName)]))
+            .Append(ml.Transforms.Concatenate("Features", [.. NumericColumns.Where(c => !excluded.Contains(c)), .. encoded.Select(e => e.OutputColumnName)]))
             .Append(ml.Regression.Trainers.FastTreeTweedie(new FastTreeTweedieTrainer.Options
             {
                 LabelColumnName = nameof(ModelRow.Label),
@@ -180,6 +192,7 @@ internal static class FastTreeModel
                 Index = settings.TweediePower,
                 MaximumTreeOutput = MaximumTreeOutput,
                 NumberOfThreads = 1,
+                CategoricalSplit = settings.CategoricalSplit,
             }));
 
         var model = pipeline.Fit(data);

@@ -34,6 +34,9 @@ public sealed class FullBacktestTests
     /// </summary>
     private static readonly TimeSpan AblationBudget = TimeSpan.FromMinutes(25);
 
+    /// <summary>The time budget for the two preprocessing variants of 15.12 on the six validation origins (with the ablation only).</summary>
+    private static readonly TimeSpan VariantBudget = TimeSpan.FromMinutes(15);
+
     /// <summary>NFR02 at 2,000 SKUs (STAGE_8_PLAN 7): the run's budget is 6 s; CI asserts 15 s for the runners' noise.</summary>
     private static readonly TimeSpan RunBudget = TimeSpan.FromSeconds(15);
 
@@ -61,6 +64,16 @@ public sealed class FullBacktestTests
             ablationTime = System.Diagnostics.Stopwatch.GetElapsedTime(ablationStarted);
         }
 
+        // The preprocessing variants (STAGE_8_PLAN 15.12): only where the ablation runs (push, nightly, manual), never on a PR.
+        IReadOnlyList<VariantScore> variants = [];
+        var variantTime = TimeSpan.Zero;
+        if (EvaluationRun.WithAblation)
+        {
+            var variantsStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            variants = await trainer.AblateVariantsAsync(ModelTrainer.PreprocessingVariants(FastTreeSettings.Chosen), ct);
+            variantTime = System.Diagnostics.Stopwatch.GetElapsedTime(variantsStarted);
+        }
+
         var ids = outcome.Classes.Select(c => c.ModelVersionId).ToList();
         var rows = await context.Set<BenchmarkResult>().AsNoTracking().Where(b => ids.Contains(b.ModelVersionId) && b.OriginSet == "validation")
             .OrderBy(b => b.DemandClassCode).ThenBy(b => b.OriginSet).ThenBy(b => b.Rmsse).ToListAsync(ct);
@@ -68,6 +81,8 @@ public sealed class FullBacktestTests
             .OrderBy(s => s.WarehouseId).ThenBy(s => s.GroupId).ToListAsync(ct);
         var choices = series.Select(s => new MethodChoice(DemandClassifier.Parse(s.DemandClassCode), Kinds[s.SelectedMethod], s.ByClassFallback)).ToList();
         await WriteAsync(output, outcome, rows, choices, ablation, ablationTime, ct);
+        await WriteFiguresAsync(output, outcome.Backtest!, ct);
+        await WriteVariantsAsync(output, variants, ablation, variantTime, ct);
         var gates = await context.Set<PolicyGateRow>().AsNoTracking().Where(g => ids.Contains(g.ModelVersionId)).ToListAsync(ct);
         await WritePolicyAsync(output, outcome, gates, ct);
 
@@ -108,6 +123,7 @@ public sealed class FullBacktestTests
         inference.SharedFeaturesMs.ShouldBeLessThan(inference.PerHorizonFeaturesMs, "the shared features are the faster path, which the run uses");
         inference.BatchedMs.ShouldBeLessThan(inference.PerSeriesEngineMs, "the batched Transform is the faster path, which the run uses");
         ablationTime.ShouldBeLessThan(AblationBudget, "the ablation stays within its time budget");
+        variantTime.ShouldBeLessThan(VariantBudget, "the preprocessing variants stay within their time budget");
         outcome.SeriesCount.ShouldBeGreaterThan(1000);
         rows.Select(r => r.Method).Distinct().Count().ShouldBe(10);
         choices.Count.ShouldBe(series.Count);
@@ -235,6 +251,71 @@ public sealed class FullBacktestTests
 
         await File.WriteAllTextAsync(Path.Combine(output, "ablation.csv"), ablationCsv.ToString(), ct);
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+    }
+
+    /// <summary>
+    /// The descriptive figures of ML_REPORT 6 and 7 (STAGE_8_PLAN 15.6, 15.12), from validation origins 5 and 6 only (the test
+    /// origins were opened once, for the final test): the confusion matrix of demand occurrence, the residual histogram and the
+    /// weekly totals of forecast and actual, for the method each series chose. Reproduced exactly like every recorded figure;
+    /// tools/ml_figures.py draws them from the recorded CSVs.
+    /// </summary>
+    private static async Task WriteFiguresAsync(string output, BacktestEvidence evidence, CancellationToken ct)
+    {
+        var md = new StringBuilder("\n### Demand occurrence, forecast against actual (validation origins 5-6)\n\n");
+        md.Append(CultureInfo.InvariantCulture, $"A week is forecast to have demand when the chosen method forecasts at least {ValidationFigures.OccurrenceThreshold}; classes as of origin 1. Descriptive only.\n\n");
+        md.Append("| Class | Weeks | Hit (demand, forecast) | False alarm | Missed | Correct zero | Precision | Recall | Accuracy |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
+        var occurrence = new StringBuilder("group,weeks,true_positive,false_positive,false_negative,true_negative,precision,recall,accuracy\n");
+        foreach (var m in ValidationFigures.Occurrence(evidence.Series, evidence.Design))
+        {
+            occurrence.Append(CultureInfo.InvariantCulture,
+                $"{m.Group},{m.Weeks},{m.TruePositive},{m.FalsePositive},{m.FalseNegative},{m.TrueNegative},{m.Precision:0.0000},{m.Recall:0.0000},{m.Accuracy:0.0000}\n");
+            md.Append(CultureInfo.InvariantCulture,
+                $"| {m.Group} | {m.Weeks} | {m.TruePositive} | {m.FalsePositive} | {m.FalseNegative} | {m.TrueNegative} | {m.Precision:0.000} | {m.Recall:0.000} | {m.Accuracy:0.000} |\n");
+        }
+
+        var residuals = new StringBuilder("from,to,weeks\n");
+        foreach (var b in ValidationFigures.Residuals(evidence.Series, evidence.Design))
+        {
+            residuals.Append(CultureInfo.InvariantCulture, $"{Bound(b.From)},{Bound(b.To)},{b.Count}\n");
+        }
+
+        var totals = new StringBuilder("origin,period,forecast,actual\n");
+        foreach (var w in ValidationFigures.Totals(evidence.Series, evidence.Design))
+        {
+            totals.Append(CultureInfo.InvariantCulture, $"{w.OriginNumber + 1},{w.Period},{w.Forecast:0.000},{w.Actual:0.000}\n");
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, "occurrence.csv"), occurrence.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "residuals.csv"), residuals.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "weekly-totals.csv"), totals.ToString(), ct);
+        await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
+
+        static string Bound(double value) => double.IsInfinity(value) ? (value < 0 ? "-inf" : "inf") : value.ToString("0", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The preprocessing variants of 15.12 against the served model (the ablation's "All" row), when they ran.</summary>
+    private static async Task WriteVariantsAsync(
+        string output, IReadOnlyList<VariantScore> variants, IReadOnlyList<AblationScore> ablation, TimeSpan time, CancellationToken ct)
+    {
+        if (variants.Count == 0)
+        {
+            return;
+        }
+
+        var served = ablation.Where(a => a.Features == FeatureGroups.All).ToDictionary(a => a.Class);
+        var csv = new StringBuilder("variant,demand_class,series,rmsse,mase,rmsse_change_vs_served\n");
+        var md = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"\n### Preprocessing variants (validation origins 1-6, {time.TotalMinutes:0.0} min)\n\n"));
+        md.Append("RMSSE of the model with each variant; the change is against the served model (positive: the variant is worse).\n\n");
+        md.Append("| Variant | Class | Series | RMSSE | MASE | Change vs served |\n|---|---|---:|---:|---:|---:|\n");
+        foreach (var v in variants.OrderBy(v => v.Class).ThenBy(v => v.Variant, StringComparer.Ordinal))
+        {
+            var change = served.TryGetValue(v.Class, out var reference) ? v.Rmsse - reference.Rmsse : (double?)null;
+            csv.Append(CultureInfo.InvariantCulture, $"{v.Variant},{v.Class},{v.SeriesCount},{v.Rmsse:0.0000},{v.Mase:0.0000},{change:0.0000}\n");
+            md.Append(CultureInfo.InvariantCulture, $"| {v.Variant} | {DemandClassifier.Code(v.Class)} | {v.SeriesCount} | {v.Rmsse:0.000} | {v.Mase:0.000} | {change:+0.000;-0.000;0.000} |\n");
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, "preprocessing.csv"), csv.ToString(), ct);
+        await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }
 
     /// <summary>

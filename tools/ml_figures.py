@@ -1,0 +1,186 @@
+"""The figures of docs/ml/ML_REPORT.md, drawn as SVG from E1's recorded results (STAGE_8_PLAN 15.6, 15.12).
+
+    python tools/ml_figures.py          writes docs/ml/figures/*.svg
+    python tools/ml_figures.py --check  fails if a figure differs from what the recorded results give
+
+Every figure comes from a CSV the CI backtest reproduces exactly (db/evaluation/E1/results), never from typed-in numbers:
+- learning-curve.svg       HyperparameterSearch/curve.csv: validation RMSSE against the number of trees (trial 21);
+- forecast-actual.svg      FullBacktest/weekly-totals.csv: summed forecast and actual demand per week, origins 5 and 6;
+- residuals.svg            FullBacktest/residuals.csv: forecast minus actual per series and week, origins 5 and 6;
+- occurrence.svg           FullBacktest/occurrence.csv: the confusion matrix of demand occurrence, origins 5 and 6.
+Origins 5 and 6 are the last validation origins; the test origins were opened once, for the final test.
+Plain SVG, no plotting library: the same inputs always give the same bytes.
+"""
+import csv
+import pathlib
+import sys
+from html import escape
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "db" / "evaluation" / "E1" / "results"
+FIGURES = ROOT / "docs" / "ml" / "figures"
+WIDTH, HEIGHT = 720, 400
+LEFT, RIGHT, TOP, BOTTOM = 70, 20, 50, 60
+INK, GRID, BLUE, ORANGE = "#1f2937", "#d1d5db", "#2563eb", "#ea580c"
+
+
+def rows(path: pathlib.Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def number(value: float) -> str:
+    text = f"{value:.1f}"
+    return text[:-2] if text.endswith(".0") else text
+
+
+def svg(title: str, body: list[str], subtitle: str) -> str:
+    head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" '
+            f'role="img" aria-label="{escape(title)}" font-family="sans-serif" font-size="12" fill="{INK}">')
+    parts = [head, f"<title>{escape(title)}</title>", f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>',
+             f'<text x="{LEFT}" y="22" font-size="15" font-weight="bold">{escape(title)}</text>',
+             f'<text x="{LEFT}" y="40" font-size="11">{escape(subtitle)}</text>']
+    return "\n".join(parts + body + ["</svg>", ""])
+
+
+def axes(x_label: str, y_label: str, y_min: float, y_max: float, ticks: int = 5) -> tuple[list[str], callable]:
+    plot_h = HEIGHT - TOP - BOTTOM
+
+    def y_of(v: float) -> float:
+        return TOP + plot_h * (1 - (v - y_min) / (y_max - y_min))
+
+    body = []
+    for k in range(ticks + 1):
+        v = y_min + (y_max - y_min) * k / ticks
+        y = y_of(v)
+        body.append(f'<line x1="{LEFT}" y1="{y:.1f}" x2="{WIDTH - RIGHT}" y2="{y:.1f}" stroke="{GRID}"/>')
+        body.append(f'<text x="{LEFT - 6}" y="{y + 4:.1f}" text-anchor="end">{number(v) if abs(v) >= 1 else f"{v:.3f}"}</text>')
+    body.append(f'<text x="{(LEFT + WIDTH - RIGHT) / 2:.0f}" y="{HEIGHT - 15}" text-anchor="middle">{escape(x_label)}</text>')
+    body.append(f'<text transform="translate(16 {(TOP + HEIGHT - BOTTOM) / 2:.0f}) rotate(-90)" text-anchor="middle">{escape(y_label)}</text>')
+    return body, y_of
+
+
+def line(points: list[tuple[float, float]], colour: str) -> list[str]:
+    path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(points))
+    return [f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="2"/>'] + \
+        [f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{colour}"/>' for x, y in points]
+
+
+def learning_curve() -> str:
+    data = rows(RESULTS / "HyperparameterSearch" / "curve.csv")
+    trees = [int(r["trees"]) for r in data]
+    rmsse = [float(r["validation_rmsse"]) for r in data]
+    low, high = min(rmsse) - 0.01, max(rmsse) + 0.01
+    body, y_of = axes("Trees in the ensemble", "Validation RMSSE", low, high)
+    plot_w = WIDTH - LEFT - RIGHT
+
+    def x_of(t: int) -> float:
+        return LEFT + plot_w * (t - trees[0]) / (trees[-1] - trees[0])
+
+    for t in trees:
+        body.append(f'<text x="{x_of(t):.1f}" y="{HEIGHT - BOTTOM + 18}" text-anchor="middle">{t}</text>')
+    body += line([(x_of(t), y_of(v)) for t, v in zip(trees, rmsse)], BLUE)
+    return svg("Learning curve of the FastTree model (E1, trial 21)", body,
+               "Validation RMSSE (origins 1-6) of the first k trees of the trained ensemble; HyperparameterSearch/curve.csv")
+
+
+def forecast_actual() -> str:
+    data = rows(RESULTS / "FullBacktest" / "weekly-totals.csv")
+    origins = sorted({int(r["origin"]) for r in data})
+    values = [float(r[c]) for r in data for c in ("forecast", "actual")]
+    body, y_of = axes("Target week (index in the 104-week window)", "Demand, summed over every series (units)", 0, max(values) * 1.1)
+    periods = sorted({int(r["period"]) for r in data})
+    plot_w = WIDTH - LEFT - RIGHT
+
+    def x_of(p: int) -> float:
+        return LEFT + plot_w * (p - periods[0]) / (periods[-1] - periods[0])
+
+    for p in periods[::2]:
+        body.append(f'<text x="{x_of(p):.1f}" y="{HEIGHT - BOTTOM + 18}" text-anchor="middle">{p}</text>')
+    dash = {origins[0]: "", origins[-1]: ' stroke-dasharray="6 4"'}
+    for origin in origins:
+        part = [r for r in data if int(r["origin"]) == origin]
+        for column, colour in (("actual", INK), ("forecast", BLUE)):
+            points = [(x_of(int(r["period"])), y_of(float(r[column]))) for r in part]
+            path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(points))
+            body.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="2"{dash[origin]}/>')
+    legend = [("actual", INK, ""), ("forecast of the chosen methods", BLUE, "")]
+    for k, (label, colour, _) in enumerate(legend):
+        body.append(f'<line x1="{WIDTH - 270}" y1="{TOP + 14 + 16 * k}" x2="{WIDTH - 245}" y2="{TOP + 14 + 16 * k}" stroke="{colour}" stroke-width="2"/>')
+        body.append(f'<text x="{WIDTH - 240}" y="{TOP + 18 + 16 * k}">{escape(label)}</text>')
+    body.append(f'<text x="{WIDTH - 270}" y="{TOP + 50}">solid: origin {origins[0]}, dashed: origin {origins[-1]}</text>')
+    return svg("Forecast against actual demand (E1, validation origins 5-6)", body,
+               "Each series' method chosen on validation, summed per target week; scored weeks only; FullBacktest/weekly-totals.csv")
+
+
+def residuals() -> str:
+    data = rows(RESULTS / "FullBacktest" / "residuals.csv")
+    counts = [int(r["weeks"]) for r in data]
+    labels = [("< " + r["to"]) if r["from"] == "-inf" else ("≥ " + r["from"]) if r["to"] == "inf" else r["from"] for r in data]
+    body, y_of = axes("Forecast minus actual, units (bin starts at the label)", "Series-weeks", 0, max(counts) * 1.1)
+    plot_w = WIDTH - LEFT - RIGHT
+    width = plot_w / len(counts)
+    for k, (count, label) in enumerate(zip(counts, labels)):
+        x = LEFT + k * width
+        y = y_of(count)
+        body.append(f'<rect x="{x + 1:.1f}" y="{y:.1f}" width="{width - 2:.1f}" height="{HEIGHT - BOTTOM - y:.1f}" fill="{BLUE}"><title>{escape(label)}: {count}</title></rect>')
+        if k % 2 == 0 or k == len(counts) - 1:
+            body.append(f'<text x="{x + width / 2:.1f}" y="{HEIGHT - BOTTOM + 18}" text-anchor="middle" font-size="10">{escape(label)}</text>')
+    return svg("Residuals of the chosen methods (E1, validation origins 5-6)", body,
+               "Forecast minus actual per series and week, in one-unit bins; scored weeks only; FullBacktest/residuals.csv")
+
+
+def occurrence() -> str:
+    data = {r["group"]: r for r in rows(RESULTS / "FullBacktest" / "occurrence.csv")}
+    groups = [g for g in ("INTERMITTENT", "LUMPY", "All classes") if g in data]
+    body = []
+    cell, gap = 90, 40
+    for k, group in enumerate(groups):
+        r = data[group]
+        x0, y0 = LEFT + k * (2 * cell + gap + 20), TOP + 50
+        body.append(f'<text x="{x0 + cell}" y="{y0 - 24}" text-anchor="middle" font-weight="bold">{escape(group.title() if group.isupper() else group)}</text>')
+        body.append(f'<text x="{x0 + cell / 2}" y="{y0 - 8}" text-anchor="middle" font-size="10">forecast demand</text>')
+        body.append(f'<text x="{x0 + 1.5 * cell}" y="{y0 - 8}" text-anchor="middle" font-size="10">forecast none</text>')
+        total = int(r["weeks"])
+        cells = [("true_positive", 0, 0, "hit"), ("false_negative", 1, 0, "missed"), ("false_positive", 0, 1, "false alarm"), ("true_negative", 1, 1, "correct zero")]
+        for column, cx, cy, label in cells:
+            count = int(r[column])
+            shade = int(235 - 175 * count / total) if total else 235
+            colour = f"#{shade:02x}{shade:02x}ff"
+            x, y = x0 + cx * cell, y0 + cy * cell
+            body.append(f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="{colour}" stroke="{INK}"/>')
+            body.append(f'<text x="{x + cell / 2}" y="{y + cell / 2 - 4}" text-anchor="middle" font-weight="bold">{count:,}</text>')
+            body.append(f'<text x="{x + cell / 2}" y="{y + cell / 2 + 12}" text-anchor="middle" font-size="10">{label}</text>')
+        body.append(f'<text x="{x0 - 6}" y="{y0 + cell / 2}" text-anchor="end" font-size="10">demand</text>')
+        body.append(f'<text x="{x0 - 6}" y="{y0 + 1.5 * cell}" text-anchor="end" font-size="10">none</text>')
+        stats = f"precision {float(r['precision']):.2f}, recall {float(r['recall']):.2f}, accuracy {float(r['accuracy']):.2f}"
+        body.append(f'<text x="{x0 + cell}" y="{y0 + 2 * cell + 20}" text-anchor="middle" font-size="10">{escape(stats)}</text>')
+    return svg("Demand occurrence: forecast against actual (E1, validation origins 5-6)", body,
+               "A week is forecast to have demand when the chosen method forecasts at least 0.5; rows: actual, columns: forecast; FullBacktest/occurrence.csv")
+
+
+FIGURES_BY_NAME = {"learning-curve.svg": learning_curve, "forecast-actual.svg": forecast_actual, "residuals.svg": residuals,
+                   "occurrence.svg": occurrence}
+
+
+def main() -> int:
+    check = "--check" in sys.argv
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    stale = []
+    for name, draw in FIGURES_BY_NAME.items():
+        content = draw().encode("utf-8")
+        target = FIGURES / name
+        if check:
+            if not target.exists() or target.read_bytes().replace(b"\r\n", b"\n") != content:
+                stale.append(name)
+        else:
+            target.write_bytes(content)
+    if stale:
+        print("Out of date with the recorded results (run python tools/ml_figures.py): " + ", ".join(stale))
+        return 1
+    print("wrote " + ", ".join(FIGURES_BY_NAME) if not check else "ML figures match the recorded results.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
