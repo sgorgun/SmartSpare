@@ -18,7 +18,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// archived (SS501 with the reasons); only planners and administrators change it. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup2.Name)]
+[Collection(IdentityDatabaseGroup5.Name)]
 public sealed class BrandCatalogTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Brands = "/api/v1/inventory/brands";

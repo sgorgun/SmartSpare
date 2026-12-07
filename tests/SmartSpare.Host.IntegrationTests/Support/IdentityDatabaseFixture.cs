@@ -178,8 +178,10 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
     }
 }
 
-// The host tests run in four collections, in parallel, each on its own copy of the template (STAGE_8_PLAN 15.20 item 3,
-// #386); the classes are balanced by their measured duration. A new class joins the shortest collection.
+// The host tests run in six collections, in parallel, each on its own copy of the template (STAGE_8_PLAN 15.20 item 3,
+// #386, 15.43); the classes are balanced by their measured duration. Collections 1-3 and 4-6 run on two CI runners
+// (tools/integration_shards.py), the demo collection and the classes without one on a third. A new class joins the
+// shortest collection.
 [CollectionDefinition(Name)]
 public sealed class IdentityDatabaseGroup : ICollectionFixture<IdentityDatabaseFixture>
 {
@@ -202,4 +204,16 @@ public sealed class IdentityDatabaseGroup3 : ICollectionFixture<IdentityDatabase
 public sealed class IdentityDatabaseGroup4 : ICollectionFixture<IdentityDatabaseFixture>
 {
     public const string Name = "Host database 4";
+}
+
+[CollectionDefinition(Name)]
+public sealed class IdentityDatabaseGroup5 : ICollectionFixture<IdentityDatabaseFixture>
+{
+    public const string Name = "Host database 5";
+}
+
+[CollectionDefinition(Name)]
+public sealed class IdentityDatabaseGroup6 : ICollectionFixture<IdentityDatabaseFixture>
+{
+    public const string Name = "Host database 6";
 }

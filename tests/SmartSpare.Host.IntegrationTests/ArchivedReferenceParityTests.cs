@@ -20,7 +20,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// reached through the API (it has only decommissioned machines, 14.10): the unit tests and T03 cover that rule.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup4.Name)]
+[Collection(IdentityDatabaseGroup6.Name)]
 public sealed class ArchivedReferenceParityTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private readonly string _tag = "AR" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3));

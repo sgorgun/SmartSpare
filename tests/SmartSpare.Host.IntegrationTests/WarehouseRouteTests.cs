@@ -17,7 +17,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// no new transfers; the CSV by code pair. The two test hubs and their routes are removed afterwards.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup4.Name)]
+[Collection(IdentityDatabaseGroup6.Name)]
 public sealed class WarehouseRouteTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Planner = TestUser.Create("route.planner", [AppRoles.InventoryPlanner]);
