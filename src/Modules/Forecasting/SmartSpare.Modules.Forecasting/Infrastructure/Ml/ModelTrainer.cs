@@ -27,7 +27,15 @@ internal sealed record TrainingOutcome(
     IReadOnlyDictionary<DemandClass, List<FeatureScore>> Importance,
     IReadOnlyDictionary<DemandClass, List<FeatureScore>> GroupImportance,
     PolicyEvaluation Policy,
-    IReadOnlyDictionary<int, EnsembleStats>? TreesPerOrigin = null);
+    IReadOnlyDictionary<int, EnsembleStats>? TreesPerOrigin = null,
+    BacktestEvidence? Backtest = null);
+
+/// <summary>
+/// The training's backtest as it was scored: every series with its forecasts at every origin, its values and the design with its
+/// unscored weeks, so the final test (STAGE_8_PLAN 15.17, ADR 0034 amendment 9) can score the stored choices on the test origins
+/// without training again. Only the evaluation job reads it.
+/// </summary>
+internal sealed record BacktestEvidence(IReadOnlyList<SeriesResult> Series, IReadOnlyList<IReadOnlyList<double>> Values, BacktestDesign Design);
 
 /// <summary>The reproducibility record stored with each version of a training (STAGE_8_PLAN 15.7).</summary>
 internal sealed record TrainingRecord(string? GitCommit, string DataSha256, int Seed);
@@ -161,7 +169,8 @@ internal sealed partial class ModelTrainer(
         await tracker.TrackAsync(TrainingRun.Build(new TrainingRunInput(settings, window, design, record, final.Sha256, data.Count, outcome, scores,
             BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance, groupImportance, startedAt, startedAt + duration)),
             cancellationToken).ConfigureAwait(false);
-        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance, policy, treesPerOrigin);
+        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance, policy, treesPerOrigin,
+            new BacktestEvidence(results, values, design));
     }
 
     /// <summary>The window's period indices of <paramref name="weeks"/>; every week must be a Monday inside the window.</summary>
