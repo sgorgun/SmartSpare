@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// in-process one, including uniform failures, lockout, rehash and session revocation.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup2.Name)]
+[Collection(IdentityDatabaseGroup5.Name)]
 public sealed class SignInThroughIdentityServiceTests(IdentityDatabaseFixture database) : SignInMatrix(database)
 {
     private IdentityServiceFactory? _identity;

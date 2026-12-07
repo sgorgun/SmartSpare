@@ -14,7 +14,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// Each test seeds its own model, plans and machines under a unique tag.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup2.Name)]
+[Collection(IdentityDatabaseGroup5.Name)]
 public sealed class FleetReadApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private static readonly TestUser Engineer = TestUser.Create("fleet.engineer", [AppRoles.ServiceEngineer]);

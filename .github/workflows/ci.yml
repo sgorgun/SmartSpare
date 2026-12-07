@@ -122,12 +122,16 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
 
-  integration:
-    name: Integration tests
+  # The integration tests in three shards on their own runners, from one build (STAGE_8_PLAN 15.43; 15.35 items 3b-3c): the
+  # build job compiles the solution once and hands its output to the shards, which run with --no-build. Shards 1 and 2 run the
+  # host tests' collections 1-3 and 4-6, shard 3 everything else (tools/integration_shards.py); no test can fall between
+  # them. The job "Integration tests" keeps the required check's name and passes only if every shard passed.
+  integration-build:
+    name: Integration tests (build)
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v7
@@ -144,17 +148,76 @@ jobs:
       - name: Build
         run: tools/check.sh build
 
+      - name: Pack the build output
+        run: find src tests tools -type d \( -name bin -o -name obj \) -prune -print0 | tar --null -cf build-output.tar -T -
+
+      - name: Upload the build output
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-build-output
+          path: build-output.tar
+          retention-days: 1
+          compression-level: 1
+
+  integration-shard:
+    name: Integration tests (${{ matrix.shard }} of 3)
+    needs: integration-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      # The packages the tests load at run time, from the cache; the build itself comes from the build job.
+      - name: Restore
+        run: tools/check.sh restore
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: integration-build-output
+
+      - name: Unpack the build output
+        run: tar -xf build-output.tar && rm build-output.tar
+
       # Testcontainers starts postgres:17 through the runner's Docker daemon.
       - name: Integration tests
+        env:
+          INTEGRATION_SHARD: ${{ matrix.shard }}
         run: tools/check.sh integration
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: integration-test-results
+          name: integration-test-results-${{ matrix.shard }}
           path: TestResults
           if-no-files-found: ignore
+
+  integration:
+    name: Integration tests
+    needs: [changes, integration-build, integration-shard]
+    if: always() && needs.changes.outputs.integration == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Every shard passed
+        env:
+          BUILD: ${{ needs.integration-build.result }}
+          SHARDS: ${{ needs.integration-shard.result }}
+        run: |
+          echo "build: $BUILD, shards: $SHARDS"
+          [ "$BUILD" = success ] && [ "$SHARDS" = success ]
 
   database:
     name: Database checks
@@ -362,7 +425,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: integration-test-results
+          pattern: integration-test-results-*
+          merge-multiple: true
           path: TestResults
 
       - name: Unit and unit + integration coverage

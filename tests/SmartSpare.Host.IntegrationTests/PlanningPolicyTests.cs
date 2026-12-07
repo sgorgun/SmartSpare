@@ -13,7 +13,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// changes it, a change needs If-Match, the database refuses a write without the permission, and every change is audited.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup6.Name)]
 public sealed class PlanningPolicyTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Path = "/api/v1/forecasting/policy";

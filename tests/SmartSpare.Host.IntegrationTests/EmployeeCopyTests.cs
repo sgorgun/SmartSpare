@@ -23,7 +23,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// redacts the name in Identity's outbox. Single host and PostgreSQL 17.
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup.Name)]
+[Collection(IdentityDatabaseGroup6.Name)]
 public sealed class EmployeeCopyTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Inventory = "inventory";

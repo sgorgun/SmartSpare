@@ -224,9 +224,21 @@ print(f"no known vulnerable packages ({len(data.get('projects', []))} projects, 
 PY
 }
 
+# INTEGRATION_SHARD=1|2|3 runs one of CI's three shards (tools/integration_shards.py, STAGE_8_PLAN 15.43); unset, all of them.
 step_integration() {
   if [ -d "$RESULTS/integration" ]; then
     find "$RESULTS/integration" -name 'coverage.cobertura.xml' -delete
+  fi
+  if [ -n "${INTEGRATION_SHARD:-}" ]; then
+    local shard target filter
+    shard="$("$PYTHON" tools/integration_shards.py "$INTEGRATION_SHARD")"
+    target="$(sed -n 1p <<< "$shard")"
+    filter="$(sed -n 2p <<< "$shard")"
+    echo "-- integration shard $INTEGRATION_SHARD: $target"
+    dotnet test "$target" --no-build --configuration "$CONFIGURATION" --filter "$filter" \
+      --logger trx --results-directory "$RESULTS/integration" \
+      --collect "XPlat Code Coverage"
+    return
   fi
   run_tests "Category=Integration" \
     --logger trx --results-directory "$RESULTS/integration" \

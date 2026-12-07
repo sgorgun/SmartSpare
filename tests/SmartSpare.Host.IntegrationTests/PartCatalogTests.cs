@@ -15,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 /// database), the manufacturer is cleared in the editor, and a part with stock cannot be archived (SS501 with reasons).
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup4.Name)]
+[Collection(IdentityDatabaseGroup6.Name)]
 public sealed class PartCatalogTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     private const string Parts = "/api/v1/inventory/parts";
