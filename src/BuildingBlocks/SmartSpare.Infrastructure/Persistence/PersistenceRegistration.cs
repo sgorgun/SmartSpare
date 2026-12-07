@@ -62,6 +62,7 @@ public static class PersistenceRegistration
             options.AddInterceptors(sp.GetRequiredService<SessionContextInterceptor>());
         });
 
+        services.AddScoped(sp => new ModuleConnectionString<TContext>(ConnectionStringFor(sp, connectionString)));
         services.AddScoped<EfUnitOfWork<TContext>>();
         services.AddScoped<IUnitOfWork<TContext>>(sp => sp.GetRequiredService<EfUnitOfWork<TContext>>());
         services.AddUnitOfWork<EfUnitOfWork<TContext>>(moduleAssembly);
