@@ -42,6 +42,6 @@ report in [ML_REPORT.md](ML_REPORT.md).
 | Missing documentation | ML_REPORT, this table, ML_SUMMARY, FORECASTING_JOBS and the API documentation, updated with every pull request |
 | Outdated frameworks | .NET 10 LTS and ML.NET 6, the current releases |
 | No bias or explainability analysis | Feature importance per class and group; the analysis of the data in ML_REPORT 2.2; the ethics note follows in 8l1 |
-| Hardcoded outputs | The models, their backtest and every evaluation figure come from the pipeline. The demo dataset still holds stand-in forecasts and recommendations, labelled as synthetic in `T001`; they leave it in 8k (STAGE_8_PLAN Q5), after which the demo shows only what the pipeline computes |
+| Hardcoded outputs | The models, their backtest and every evaluation figure come from the pipeline. Since 8k2 the demo dataset holds no stand-in output either: "Load demo data" and the demo refresh run `inventory.demand-publish`, `forecasting.train` and `forecasting.forecast-run` after `T001`, and the demo users decide the real proposals (`T002`); `DemoStoryTests` checks the story on what the pipeline computed (docs/operations/DEMO_REFRESH.md). Only the SQL test suite keeps stand-in rows, as its own fixture (`db/tests/fixtures/F01_forecasting.sql`), never loaded as demo data |
 | Poor structure | A modular monolith with architecture tests; the forecasting domain in pure, unit-tested C# |
 | Coverage below 70 % | The coverage gate in CI (74 %) |

@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9) and 8k1 (#338, section 8, 15.37). **Next: 8k2 (#338)**, then 8l1 (#339), 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37) and 8k2 (#338, 15.37). **Next: 8l1 (#339)**, then 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -761,6 +761,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F24 | 6 Dec, the owner's workflow review (15.36 g) | The README said a failed revision never serves, but that holds only for a revision that fails its startup or readiness probe: one that becomes ready and then fails the smoke test already has the traffic (single revision mode). | README corrected, with the rollback command; blue-green or an automatic rollback after v0.8.0 (#444). |
 | F25 | 6 Dec, writing 8g2d | ML_CRITERIA still marked Min 6 (structured logs, runtime errors) "partly met" and Max 5 (inference before and after) "planned" after 8g2c had built both, and CHANGELOG had no entry for #443. | 8g2d: both rows "met" with their evidence, Min 5 "met" with "try a series", and the 8g2c entry added to CHANGELOG `[Unreleased]`. |
 | F26 | 7 Dec, the deployments after #446 | **Four service deployments failed at their migration step.** #446 carried an Identity migration; the Inventory, Fleet, Procurement and Reporting deployments started their `--module` runs in parallel with Identity's and were refused because an earlier module still had a pending migration (ADR 0020 decision 3). Nothing ran out of order, and production kept the previous revisions (an older service ignores permission bits it does not know). | The four runs re-run once Identity's had applied it. The runner now waits up to 10 minutes for earlier modules' migrations, checking every 15 s, then refuses as before (ADR 0020 amendment 2; `MigrationScopeTests`). |
+| F27 | 7 Dec, building 8k2 | **The single host had no `--job` mode**, although FORECASTING_JOBS.md ("Running a job again") documented `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train`; only the service images (`ServiceHost`) had it. **Fixed in 8k2:** `HostJobMode` runs one job (or `--demo-pipeline`) with the outbox dispatcher running and drained before exit, so a job's events are delivered in process. |
 
 ## 13. Schedule, cut order and exit criteria
 
@@ -1537,3 +1538,30 @@ decisions and the story integration test. Choices made in 8k1, for the owner to 
    change to the generator's inputs re-draws every series (the fleet keeps its own seed and is unchanged; named records keep
    their ids and codes). The series, stock levels and synthetic recommendations therefore differ from v0.7.0's. E1 (frozen 4
    December) is not regenerated, so no evaluation figure changes.
+
+**8k2 (overnight run, 7 December 2026)**, built as section 8 asks, with these choices for the owner to confirm:
+
+6. **Where the pipeline runs.** The single host's new `--demo-pipeline` runs `inventory.demand-publish`, `forecasting.train`
+   and `forecasting.forecast-run` through `JobRunner`, draining the outbox after each, so the planning snapshot is answered in
+   process; "Load demo data", "Refresh demo data", `db/scripts/load_testdata.sh` and the test fixtures (the demo database of
+   the host tests, the E2E environment) run it after T001. In Azure the same jobs exist as Container Apps jobs and are
+   started one after the other after the refresh job (DEMO_REFRESH.md).
+7. **The demo decisions are SQL** (`db/testdata/T002__demo_decisions.sql`, run by `MigrationRunner demo-decisions`, embedded
+   like T001): each decision goes through `forecast.record_recommendation_decision` as the demo user, and its effect is
+   applied as the consumers of `TransferRequested` and `PurchaseRequested` would (`inventory.fulfil_transfer_request`,
+   `procurement.fulfil_purchase_request`, then link or reopen), as T001 already stands in for every other consumer. In
+   Azure, `demo-decisions` has no Container Apps job: **needs the owner** (run it from a terminal, or add a manually
+   triggered job to `infra/modules/apps.bicep`). Without it the live demo shows the run's proposals, all open.
+8. **UC01 from the engine.** The engine counts only planned kits of open orders as maintenance (repairs belong to the base
+   series, 14.2 item 1), and T001 leaves the chopper rebuild at Panevėžys unreserved on purpose (the Fleet screens' "Reserving
+   parts…" state), so the old "8 maintenance + 4 forecast" shortage was invisible to the real pipeline. CP-4821 now sells at
+   Panevėžys with a harvest peak, and its UC01 safety stocks (Klaipėda 8, Panevėžys 4) are marked "set by planner" with a few
+   showcase series at Vilnius (14.2 item 2's "both cases in the demo"); the run proposes the KLP → PNV transfer (12 units at
+   200 SKUs), and T002 has Tomas accept it, Eglė dispatch and Lukas receive it.
+9. **The SQL suite keeps stand-in rows** in its own fixture, `db/tests/fixtures/F01_forecasting.sql` (T001's former
+   sections 10–12), loaded by `tools/verify_database.sh` after T001: its assertions on promotion, pinning and decisions are
+   unchanged (398) and never see demo data.
+10. **Measured at 200 SKUs** (the host tests' demo database): 909 series, 1 of 4 classes promoted (ERRATIC), 6–7 series served
+    by the model, about 530 proposals (259 transfers, 269 purchases), 76 % accepted and 7 % overridden by T002; attach rates
+    0.74–0.91 by brand and machine type (target 75–85 %); the model-served showcase belts and metering parts rise into their
+    winter and spring peaks (`DemoStoryTests`).

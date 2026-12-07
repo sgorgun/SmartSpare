@@ -74,7 +74,12 @@ the asynchronous request-reply of ADR 0035:
 
 ## Running a job again
 
-- **Single host:** `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train` (any job name above).
+- **Single host:** `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train` (any job name above):
+  one job through `JobRunner`, with the outbox dispatcher running and drained before the process exits, so its events are
+  delivered in process (the forecast run's planning snapshot is answered). `-- --demo-pipeline` runs
+  `inventory.demand-publish`, `forecasting.train` and `forecasting.forecast-run` in order, as "Load demo data" does after the
+  demo dataset ([DEMO_REFRESH.md](DEMO_REFRESH.md)). Until PR 8k2 this page documented the single host's `--job`, but only
+  the service images had it (STAGE_8_PLAN 12.1 F27).
 - **Services topology:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
 - Each job is safe to run again: the publishers send full state with revisions, so a repeated event changes nothing; a new
   training adds new versions and never changes an old one.
