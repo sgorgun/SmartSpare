@@ -82,6 +82,14 @@ public sealed class FullBacktestTests
         var inference = await InferenceBenchmark.RunAsync(context, ids[0], EvaluationRun.Clock().GetUtcNow(), ct);
         await WriteInferenceAsync(output, inference, ct);
 
+        // The pre-registered final test (ML_REPORT 3.1): only when this run opens the test origins, after the validation figures
+        // above were written for the reproduction check; it reads the stored choices and scores them on test origins 7-8.
+        if (EvaluationRun.OpensTestOrigins)
+        {
+            var finalTest = await FinalTestReport.WriteAsync(output, outcome.Backtest!, ModelTrainer.Methods, ct);
+            finalTest.Count.ShouldBe(6, "the primary scoring and its five pre-registered companions");
+        }
+
         // The hashes the reproduction check compares (ADR 0034 amendment 5): the data exactly, the model file for information.
         await File.WriteAllTextAsync(Path.Combine(output, "data.sha256"), outcome.DataSha256 + "\n", ct);
         await File.WriteAllTextAsync(Path.Combine(output, "model.sha256"), outcome.ModelSha256 + "\n", ct);

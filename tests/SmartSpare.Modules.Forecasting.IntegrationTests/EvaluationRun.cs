@@ -21,6 +21,15 @@ internal static class EvaluationRun
 
     public const double SmokeMax = 1.5;
 
+    /// <summary>
+    /// Whether this run opens the test origins 7-8 for the pre-registered final test (STAGE_8_PLAN 15.17, ADR 0034 amendment 9): only
+    /// on E1 and only when FULL_BACKTEST_FINAL_TEST is <c>open</c>, which CI sets only for a manual run from main with the input
+    /// <c>final_test</c> (the owner's go, run once). Every other run reads validation only.
+    /// </summary>
+    public static bool OpensTestOrigins =>
+        string.Equals(Environment.GetEnvironmentVariable("FULL_BACKTEST_FINAL_TEST"), "open", StringComparison.Ordinal)
+        && string.Equals(Environment.GetEnvironmentVariable("FULL_BACKTEST_AS_OF"), "2026-12-04", StringComparison.Ordinal);
+
     public static bool IsSmoke => string.Equals(Environment.GetEnvironmentVariable("FULL_BACKTEST_DATASET"), "demo", StringComparison.Ordinal);
 
     /// <summary>The training clock: the as-of date at 10:00 UTC when one is given, otherwise the real time.</summary>

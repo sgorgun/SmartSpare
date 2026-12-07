@@ -14,6 +14,10 @@ on:
         description: Run the hyperparameter search (about 50 minutes)
         type: boolean
         default: true
+      final_test:
+        description: Open the test origins 7-8 for the pre-registered final test (8l1; the owner's go, once, from main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -278,6 +282,9 @@ jobs:
       - name: Backtest on the evaluation dataset E1
         env:
           ABLATION: ${{ needs.changes.outputs.ablation }}
+          # The final test (STAGE_8_PLAN 15.17, ADR 0034 amendment 9): only a manual run from main with final_test opens the
+          # test origins; it writes final-test.md and final-test.csv to the artefact and the summary.
+          FINAL_TEST: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.final_test && 'open' || '' }}
         run: tools/ml_backtest.sh 2000
 
       - name: Smoke check on today's demo data
@@ -286,7 +293,9 @@ jobs:
 
       - name: Results in the job summary
         if: always()
-        run: cat TestResults/ml-backtest/backtest.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No backtest results." >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat TestResults/ml-backtest/backtest.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No backtest results." >> "$GITHUB_STEP_SUMMARY"
+          if [ -f TestResults/ml-backtest/final-test.md ]; then cat TestResults/ml-backtest/final-test.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Upload the backtest results
         if: always()

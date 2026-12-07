@@ -21,6 +21,12 @@ DATASET="${DATASET:-E1}"
 # ABLATION=false (a PR without feature or preprocessing changes, CI's changes job) skips the ablation and the tree-stop
 # diagnostics; training, baselines, the gate and the exact reproduction of every other recorded figure still run.
 ABLATION="${ABLATION:-true}"
+# FINAL_TEST=open opens the test origins 7-8 for the pre-registered final test (STAGE_8_PLAN 15.17): E1 only, set by CI only for
+# a manual run from main with the input final_test (the owner's go, run once); every other run reads validation only.
+FINAL_TEST="${FINAL_TEST:-}"
+if [[ -n "$FINAL_TEST" && ( "$FINAL_TEST" != open || "$DATASET" != E1 || "$CATEGORY" != FullBacktest ) ]]; then
+  echo "== FAILED: FINAL_TEST=open is for DATASET=E1 and CATEGORY=FullBacktest only"; exit 2
+fi
 PY="$(command -v python3 || command -v python)"
 
 if [[ "$DATASET" != demo ]]; then
@@ -107,7 +113,7 @@ mkdir -p "$OUTPUT"
 FILTER="Category=$CATEGORY"
 if [[ "$ABLATION" == false ]]; then FILTER="$FILTER&FullyQualifiedName!~TreeStopDiagnosticsTests"; fi
 FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
-FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" FULL_BACKTEST_ABLATION="$ABLATION" \
+FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" FULL_BACKTEST_ABLATION="$ABLATION" FULL_BACKTEST_FINAL_TEST="$FINAL_TEST" \
   dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "$FILTER" \
     --logger "console;verbosity=normal"
 echo "== results in $OUTPUT"
