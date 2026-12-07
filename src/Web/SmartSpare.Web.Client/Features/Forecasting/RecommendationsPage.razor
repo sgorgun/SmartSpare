@@ -144,7 +144,16 @@ else if (_items.Count == 0)
     private string? _error;
     private string? _notice;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        // Prerendering has no session cookie to call the API with; the data loads once WebAssembly runs.
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

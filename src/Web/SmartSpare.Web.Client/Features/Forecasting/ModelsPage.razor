@@ -199,6 +199,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Prerendering has no session cookie to call the API with; the data loads once WebAssembly runs.
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var models = await Forecasting.ListModelsAsync();
         _loading = false;
         _models = (models.Value ?? []).OrderByDescending(m => m.Id).ToList();
