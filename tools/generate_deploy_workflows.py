@@ -31,7 +31,8 @@ MIGRATIONS = "src/Bootstrapper/SmartSpare.MigrationRunner/SmartSpare.MigrationRu
 
 SHARED = [
     "Directory.Build.props",
-    "Directory.Packages.props",
+    # Not Directory.Packages.props (#444, STAGE_8_PLAN 15.43): a version change that reaches a service changes the lock files
+    # of its projects (CI restores with --locked-mode), and those lie inside the paths below.
     "global.json",
     "src/Bootstrapper/Directory.Build.props",
     ".github/actions/gates/**",

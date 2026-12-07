@@ -45,7 +45,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 - linear history, no force-push, no deletion of `main`;
 - the branch up to date with `main`, and these checks green: **Build and test**, **Integration tests**, **Database checks**, **End-to-end smoke test**, **Topology test**, **Coverage report**, **Forecasting changes**, **Hyperparameter search at 2,000 SKUs**, **Forecast backtest at 2,000 SKUs**, **Demo dataset at full size on key dates** and **Container images**.
 
-The hyperparameter search (about 50 minutes) runs only when the "Forecasting changes" job finds a change to what it searches over: the search code and its tests (`HyperparameterSearch`, `ModelTuner`, `HyperparameterSearchTests`, `FullSearchTests`), the model settings (`FastTreeModel.cs` with `FastTreeSettings`), the feature construction (`FeatureBuilder`, `SeasonFeatures` with the feature groups), the CI workflow, `tools/ml_backtest.sh` or `Directory.Packages.props` (an ML.NET bump can change training). Otherwise it is skipped, which counts as passed: it is seeded, so the same code and data repeat its choice. It also runs weekly and on demand (`workflow_dispatch`). The **Forecast backtest at 2,000 SKUs** runs on every PR and is the guard against a broken training; the frozen configuration does not change before the final test (STAGE_8_PLAN 15.15), so the weekly search only reports whether a better set appears. A new CI job keeps its name stable and is added to the ruleset's required checks in the same change.
+The hyperparameter search (about 55 minutes) **never runs on a pull request or a push**: only nightly (the full suite at 02:30 UTC) and on a manual run (`gh workflow run ci.yml --ref main`), owner, 7 December 2026 (STAGE_8_PLAN 15.43). Its required check is skipped, which counts as passed. The reasoning: the configuration is frozen (trial 21, ADR 0034 amendment 8), so the search only reports whether a better set appears, while the **Forecast backtest at 2,000 SKUs** runs on every pull request that can change training and reproduces every recorded figure and the model hash exactly. Before a release tag, `tools/release-gate.sh` must pass: it requires a green nightly or manual run with the search on the tagged commit. The ablation also stays off pull requests (push, nightly and manual runs); a pull request that changes the recorded figures re-records them from a manual run on its branch. A new CI job keeps its name stable and is added to the ruleset's required checks in the same change.
 
 Before pushing, run the same checks as CI. CI calls `tools/check.sh` step by step, so a green local run means a green CI run (Release configuration, coverage collected exactly as in CI):
 
@@ -88,6 +88,7 @@ left behind (normally only Testcontainers' Ryuk reaper, which removes itself).
 
 ```
 git switch main && git pull
+tools/release-gate.sh            # a green nightly or manual CI run with the hyperparameter search on this commit
 git tag -a v0.2.0 -m "Stage 2: data layer"
 git push origin v0.2.0
 gh release create v0.2.0 --generate-notes
@@ -95,7 +96,7 @@ gh release create v0.2.0 --generate-notes
 
 ## Dependencies
 
-Dependabot opens grouped weekly pull requests for NuGet packages and GitHub Actions. They follow the same rules: every required check green, then rebase and merge. Packages versioned with the runtime (`Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, EF Core, Npgsql) only get updates within the .NET 10 line (ADR 0007).
+Dependabot opens one grouped weekly pull request for all NuGet packages and one for GitHub Actions. A bump that changes only test or AppHost packages runs the build and the tests, never the backtest, the search, the demo dataset or a service deploy: `Directory.Packages.props` alone triggers only the build, and a lock file maps like its project (`tools/ci_changes.py`; the deploy filters follow the lock files, not the central version file). They follow the same rules: every required check green, then rebase and merge. Packages versioned with the runtime (`Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, EF Core, Npgsql) only get updates within the .NET 10 line (ADR 0007).
 
 Dependabot updates the lock file of the project that references a package, but not the lock files of projects that depend on it, so CI fails at `dotnet restore --locked-mode` with NU1004. The refresh stays **manual, by decision of the product owner (#17)**: no GitHub App and no personal access token gets write access to the repository for it. The maintainer fixes it on the Dependabot branch, from their own account:
 

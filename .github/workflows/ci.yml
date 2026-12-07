@@ -5,9 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # The hyperparameter search runs on forecasting changes only (STAGE_8_PLAN 15.19); weekly and on demand it always runs.
+  # Nightly: the full suite with the hyperparameter search, the ablation and the demo smoke check (STAGE_8_PLAN 15.43); the
+  # search never runs on pull requests or pushes, and a release needs a green nightly or manual run on its commit
+  # (tools/release-gate.sh).
   schedule:
-    - cron: '30 2 * * 1'
+    - cron: '30 2 * * *'
   workflow_dispatch:
     inputs:
       search:
@@ -22,9 +24,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit cancels a pull request's or a push's older run; a nightly or manual run is never cancelled by a push to main
+# (a push cancelled the first weekly run, and could have cancelled the final test's run).
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
   DOTNET_NOLOGO: true
@@ -38,11 +42,11 @@ jobs:
     name: Forecasting changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Whether the hyperparameter search must run (STAGE_8_PLAN 15.19, narrowed in 15.20): the search code and its tests, the
-    # model settings (FastTreeModel.cs, FastTreeSettings), the feature construction (FeatureBuilder, SeasonFeatures with the
-    # feature groups), this workflow, its script and the package versions (an ML.NET bump can change training). A schedule or
-    # a manual run always counts. Otherwise the search is skipped, which counts as passed; the search is seeded, so on the same
-    # code and data it repeats its choice, and the Forecast backtest at 2,000 SKUs still runs on every PR.
+    # Whether the hyperparameter search runs (STAGE_8_PLAN 15.43): only nightly and on a manual run (unless its input "search"
+    # is false), never on a pull request or a push. The configuration is frozen (trial 21, ADR 0034 amendment 8) and the search
+    # only reports whether a better set appears; every pull request that can change training is guarded by the Forecast backtest
+    # at 2,000 SKUs, which reproduces every recorded figure and the model hash exactly. A skipped search counts as passed for its
+    # required check; a release needs a green nightly or manual run with the search on its commit (tools/release-gate.sh).
     #
     # It also decides every other heavy job (owner, 6 December 2026; tools/ci_changes.py): a job whose inputs this pull
     # request does not touch is skipped, which counts as passed for the required check. Shared files, a push to main, the
@@ -76,27 +80,17 @@ jobs:
         run: |
           python3 tools/ci_changes.py --event "$EVENT" --base "$BASE" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Changed paths
+      - name: Whether the search runs
         id: diff
         env:
           EVENT: ${{ github.event_name }}
           SEARCH: ${{ inputs.search }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ] && [ "$SEARCH" = "false" ]; then
-            echo "forecasting=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "push" ]; then
-            echo "forecasting=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "forecasting=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if git diff --name-only "$BASE" HEAD | grep -qE '^(src/Modules/Forecasting/SmartSpare\.Modules\.Forecasting/Domain/Forecasting/(HyperparameterSearch|FeatureBuilder|SeasonFeatures)\.cs$|src/Modules/Forecasting/SmartSpare\.Modules\.Forecasting/Infrastructure/Ml/(ModelTuner|FastTreeModel)\.cs$|tests/SmartSpare\.Modules\.Forecasting\.UnitTests/HyperparameterSearchTests\.cs$|tests/SmartSpare\.Modules\.Forecasting\.IntegrationTests/FullSearchTests\.cs$|tools/ml_backtest\.sh$|\.github/workflows/ci\.yml$|Directory\.Packages\.props$)'; then
-            echo "forecasting=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "forecasting=false" >> "$GITHUB_OUTPUT"
-          fi
+          case "$EVENT" in
+            schedule) echo "forecasting=true" >> "$GITHUB_OUTPUT" ;;
+            workflow_dispatch) echo "forecasting=$([ "$SEARCH" = "false" ] && echo false || echo true)" >> "$GITHUB_OUTPUT" ;;
+            *) echo "forecasting=false" >> "$GITHUB_OUTPUT" ;;
+          esac
 
   build:
     name: Build and test
@@ -278,9 +272,10 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
-      # The ablation and the tree-stop diagnostics run only when the features or the preprocessing change, on every push to
-      # main, weekly and on demand (owner, 6 December 2026); the training, the baselines, the gate and the exact reproduction
-      # of every other recorded figure run on every forecasting pull request.
+      # The ablation and the tree-stop diagnostics never run on a pull request: on every push to main, nightly and on demand
+      # (owner, 7 December 2026, STAGE_8_PLAN 15.43). The training, the baselines, the gate and the exact reproduction of every
+      # other recorded figure and of the model hash run on every forecasting pull request. A pull request that changes the
+      # recorded figures re-records them from a manual run on its branch, which also runs the ablation.
       - name: Backtest on the evaluation dataset E1
         env:
           ABLATION: ${{ needs.changes.outputs.ablation }}

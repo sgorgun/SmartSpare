@@ -8,8 +8,13 @@ check on every pull request. A rule names the ci.yml jobs it triggers, or anothe
 (infra.yml, grafana.yml, shellcheck.yml). Shared files (this workflow, its actions, tools/check.sh, the build props,
 global.json, this script) trigger every job. A push to main, the weekly schedule and a manual run trigger every job.
 Images: only those of the services whose deploy path filters (tools/generate_deploy_workflows.py) match the change.
-The ablation runs only when the features or the preprocessing change; the hyperparameter search keeps its own rule
-(STAGE_8_PLAN 15.19, 15.20).
+The ablation never runs on a pull request (push, nightly and manual runs only); the hyperparameter search runs only nightly
+and on demand (ci.yml, STAGE_8_PLAN 15.43).
+
+Package versions: Directory.Packages.props alone triggers only the build job. Every project but the AppHost has a lock file
+and CI restores with --locked-mode, so a version change that reaches a project changes that project's packages.lock.json,
+which maps like the project. A lock file of a test project triggers the build and the tests (and the E2E job for the E2E
+project) only, never the backtest, the demo dataset or an image (STAGE_8_PLAN 15.43).
 """
 import argparse
 import importlib.util
@@ -32,7 +37,7 @@ SCENARIO_MODULES = "Identity|Inventory|Fleet|Procurement"
 RULES: list[tuple[str, set[str]]] = [
     # Shared: everything.
     (r"^\.github/workflows/ci\.yml$|^\.github/actions/|^tools/check\.sh$|^tools/ci_changes\.py$"
-     r"|^Directory\.(Build|Packages)\.props$|^Directory\.Build\.targets$|^global\.json$|^dotnet-tools\.json$"
+     r"|^Directory\.Build\.props$|^Directory\.Build\.targets$|^global\.json$|^dotnet-tools\.json$"
      r"|^SmartSpare\.slnx$|^\.editorconfig$|^tests/Directory\.Build\.props$", EVERYTHING),
 
     # Documentation and repository metadata: the docs job (stale terms, relative links, YAML).
@@ -42,6 +47,7 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^\.github/workflows/(?!ci\.yml$).+\.yml$", {"docs"}),
     (r"^\.github/workflows/deploy-.+\.yml$|^tools/generate_deploy_workflows\.py$", {"build"}),   # tools/check.sh deploy-paths
     (r"^\.jscpd\.json$", {"build"}),
+    (r"^Directory\.Packages\.props$", {"build"}),
 
     # Code: every source and test file builds and runs the unit and integration tests.
     (r"^src/|^tests/", CODE),
@@ -78,18 +84,15 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/[a-z-]+\.sh$", {"workflow:shellcheck.yml"}),
 ]
 
-# The ablation and the tree-stop diagnostics: the features, the preprocessing (classification, training data) and the
-# model settings, the backtest test and its script.
-ABLATION = re.compile(
-    r"^src/Modules/Forecasting/SmartSpare\.Modules\.Forecasting/(Domain/Forecasting/(FeatureBuilder|SeasonFeatures|DemandClassifier)"
-    r"|Infrastructure/Ml/(ModelTrainer|FastTreeModel)|Infrastructure/Queries/TrainingData)\.cs$"
-    r"|^tests/SmartSpare\.Modules\.Forecasting\.IntegrationTests/(FullBacktestTests|TreeStopDiagnosticsTests|EvaluationRun)\.cs$"
-    r"|^tools/ml_backtest\.sh$|^db/evaluation/|^Directory\.Packages\.props$|^\.github/workflows/ci\.yml$|^tools/ci_changes\.py$")
-
 COMPILED = [(re.compile(pattern), jobs) for pattern, jobs in RULES]
+
+# A test project's lock file: only the build and the tests of that project's kind (see the docstring).
+TEST_LOCK = re.compile(r"^tests/(?P<project>[^/]+)/packages\.lock\.json$")
 
 
 def jobs_for(path: str) -> set[str]:
+    if lock := TEST_LOCK.match(path):
+        return CODE | ({"e2e"} if lock["project"] == "SmartSpare.E2E" else set())
     jobs: set[str] = set()
     for pattern, triggered in COMPILED:
         if pattern.search(path):
@@ -151,8 +154,7 @@ def decide(paths: list[str] | None) -> tuple[set[str], str]:
     selected: set[str] = set()
     for p in paths:
         selected |= jobs_for(p) or EVERYTHING   # an unmapped path (the check fails too) runs everything
-    if any(ABLATION.search(p) for p in paths):
-        selected.add("ablation")
+    selected.discard("ablation")   # never on a pull request (STAGE_8_PLAN 15.43)
     if any(jobs_for(p) >= EVERYTHING or p == "tools/build-images.sh" for p in paths):
         images = "all"
     else:

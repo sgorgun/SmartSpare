@@ -1748,3 +1748,72 @@ only after the owner's go, once.
    recorded file. The recorded hash had been stale since 4 December (trial 1), and the job only printed a note.
 6. **Order:** the forecast run's exit code with a test, then Dependabot #465, #467 and #469 one at a time, then the rest of 8l1
    (preprocessing impact, ethics note, charts, future work), 8l2 and 8n. Report when v0.8.0 is tagged or if anything stops.
+
+### 15.43 CI speed-up now, and the order to v0.8.0 (product owner, 7 December 2026, evening)
+
+**Measured over the last day** (the owner's figures, confirmed from the runs):
+- Forecasting and Dependabot pull requests took 45–62 minutes per CI round.
+- The hyperparameter search (17–62 min) was the long pole on almost every one of them.
+- The backtest took 17–32 min on pull requests: the ablation (about 19 min) ran whenever a feature, preprocessing,
+  `ml_backtest.sh`, `ci.yml` or `Directory.Packages.props` file changed, which every Dependabot PR does. Without it the job
+  took 8 min (#473: 1.3 min building the database, 5.75 min for the test).
+
+**This overrides 15.35 item 5 and the "after v0.8.0" part of 15.36** for these items: the CI speed-up comes before the rest
+of 8l1. Correctness is never weakened to save time.
+
+**PR 1:**
+- **a. The hyperparameter search never runs on pull requests or pushes**, only nightly (the full suite, 02:30 UTC, instead of
+  weekly) and on demand. Its required check keeps its name and is skipped. The reasoning:
+  - the configuration is frozen (trial 21), so the search only reports;
+  - the backtest's exact reproduction, now including the model hash (15.42), guards every PR that can change training.
+
+  A release tag needs `tools/release-gate.sh`: a green nightly or manual run with the search on the tagged commit. Nightly and
+  manual runs are no longer cancelled by a push to `main` (the concurrency group includes the event).
+- **b. The backtest on pull requests.**
+  - The ablation never runs on a PR (push, nightly and manual only). A PR that changes the recorded figures re-records them
+    from a manual run on its branch.
+  - The backtest origins train in parallel on the runner's cores (`ModelTrainer.BacktestParallelism`), each single-threaded
+    and seeded, merged in origin order, so every figure and the model hash reproduce exactly (15.35 item 2b).
+  - The weekly Azure training keeps one at a time: its job has 2 vCPU and 4 GiB, and parallel trainings multiply the memory.
+- **c. Package bumps.**
+  - `Directory.Packages.props` alone triggers only the build. A test project's lock file triggers the build and the tests
+    (plus the E2E job for the E2E project), never the backtest, the search, the demo dataset or an image.
+  - The deploy path filters no longer contain `Directory.Packages.props` (#444): a version change that reaches a service
+    changes its projects' lock files (CI restores with `--locked-mode`), which lie inside its filters.
+  - Dependabot opens one grouped NuGet pull request per week.
+
+**PR 2** (right after):
+- d. Integration tests sharded across 2–3 runners with the solution built once per run (15.35 items 3b–3c); no job above about
+  6 minutes.
+- e. Deploys wait for this commit's green CI on `main` instead of re-running the full gates (15.36 item a, #444).
+- Report: before and after per CI round for a forecasting, a non-forecasting and a Dependabot pull request.
+
+**Then, in order:**
+1. Dependabot #465, #467 and #469, one at a time, after PR 1 (so they no longer trigger the search and the redeploys).
+2. **Before 10 December (the review window):**
+   - The background wake-up of all services starts when the sign-in page opens, not only after sign-in (15.35 item 8).
+   - Purchase orders re-measured with `cold-start.yml`.
+   - An ADR 0009 amendment, since amendment 4 still says it is not done.
+3. **Spare-part sales, stated**, folded into the next suitable PR (README Forecasting section, ML_REPORT 2, TRACEABILITY):
+   - Sales are recorded in the dealer's ERP or POS. SmartSpare receives them as demand history (the `demandHistory` CSV
+     import), and service issues come from service orders (`ISSUE_SERVICE`).
+   - `ISSUE_SALE` exists as a movement type, but no API or screen records a single counter sale; the demo generator writes
+     `ISSUE_SALE` directly. Checked against the BA scope.
+   - Two issues: "Counter sale" (v0.9.0, with an estimate) and "Batch import of sales from an ERP API" (v0.11.0).
+4. **The v0.10.0 milestone cleanup:**
+   - close #85 and #56 with evidence links;
+   - verify #48 on the real Azure ingress (rate limiting sees the client IP, not the ingress) and fix it if needed;
+   - write #21 as a short provider-mapping section;
+   - move #16, #82 and #23 to `future`, each with a one-line reason.
+5. **The rest of 8l1**, with the owner's answers:
+   - **Cleaning steps are stated, not measured.** ML_REPORT 6 gives each step with its counts and why its effect on E1 is nil
+     by construction: flagged exceptional demand was removed before E1's export; planned kits are 338 of 919,703 units
+     (0.04 %); one demand-key row, no pooled group.
+   - **Encoding and feature selection** are measured as ablation variants on validation, nightly and manual only.
+   - **Descriptive figures.** The final run's recorded output holds only per-class aggregates (checked: `final-test.csv`, the
+     `ml-backtest` artefact of run 47865185043), no per-series test forecasts. So the confusion matrix, forecast against actual
+     and residuals use validation origins 5–6, labelled with their origins. The test origins stay opened exactly once
+     (changes 15.6, 15.12 and 15.39).
+   - Descriptive only: no verdict, nothing tuned.
+6. **8l2** (Car Parts): exceptional-demand cleaning measured on its real outliers if cheap, otherwise stated why not.
+7. **8n** and v0.8.0. Report when v0.8.0 is tagged, or if anything stops.

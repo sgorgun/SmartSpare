@@ -81,8 +81,9 @@ Verdicts by the pre-registered rules:
 - Models are stored in the database with their hash and never loaded if it does not match.
 - Every training is mirrored to **MLflow** where a tracking URL is configured
   ([FORECASTING_JOBS](../operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)).
-- CI trains on E1 on every pull request ("Forecast backtest at 2,000 SKUs") and reruns the search when the model code changes
-  ("Hyperparameter search at 2,000 SKUs"); both fail if a recorded figure does not reproduce.
+- CI trains on E1 on every pull request that can change training ("Forecast backtest at 2,000 SKUs") and reruns the search
+  nightly and on demand ("Hyperparameter search at 2,000 SKUs"; a release needs a green run of it on the tagged commit).
+  Both fail if a recorded figure does not reproduce; the backtest also compares the model hash.
 
 ## How to run it
 
