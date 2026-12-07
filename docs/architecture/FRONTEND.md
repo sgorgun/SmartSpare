@@ -67,7 +67,13 @@ SmartSpare.Web.Client/
                             no action), NewGoodsReceiptPage.razor (phone first: the keeper's hubs first, open lines
                             from receivable-lines, each capped at its open quantity, sticky post button) with
                             ReceiptLineRow.cs (pure receipt rules); ProcurementClient.cs
-    Forecasting/ Reporting/ area pages (placeholders until stages 8–9)
+    Forecasting/            ForecastingPage.razor (runs with phase timings, Run now, models per class, planning
+                            policy), RecommendationsPage.razor (cards with DriverBar.razor (a)-(d) in numbers and words,
+                            RecommendationExplanationPanel.razor, accept / override with reason / reject, awaiting
+                            fulfilment), ModelsPage.razor (versions, evaluation per method, "Try a series"),
+                            SeriesPage.razor (history, forecast and band as a chart with the table beside it),
+                            ForecastingTabs.razor; ForecastingClient.cs (stage 8, PR 8j)
+    Reporting/              area page (placeholder until stage 9)
   Shared/                   reusable components
     StatusChip.razor        a status as icon + text, never colour alone
     RedirectToLogin.razor   full navigation to /login?returnUrl=...
@@ -365,6 +371,28 @@ sequenceDiagram
   else unused
     S-->>C: archived; pickers stop offering it, copies mark it archived
   end
+```
+
+### 3.13 Deciding a recommendation (stage 8, PR 8j, #14)
+
+E2E scenario D runs this flow: the planner (tablet) runs the forecast, the brand manager of the part (desktop) explains and
+accepts, the hub's keeper (phone) dispatches the transfer.
+
+```mermaid
+sequenceDiagram
+  participant B as Brand manager
+  participant R as RecommendationsPage
+  participant F as Forecasting API
+  participant I as Inventory (event)
+  B->>R: Open recommendations (open, by kind)
+  R->>F: GET /recommendations
+  B->>R: Explain calculation
+  R->>F: GET /recommendations/{id}/explanation
+  R-->>B: drivers (a)-(d), method, forecast, lead time, donor or supplier
+  B->>R: Accept (or change with a reason, or reject)
+  R->>F: POST /recommendations/{id}/accept (If-Match)
+  F-)I: TransferRequested
+  R-->>B: accepted, awaiting fulfilment until Inventory answers
 ```
 
 ## 4. Forms and validation

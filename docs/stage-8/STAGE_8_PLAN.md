@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4) and 8i (#14, 6). **Next: 8j (#337)**, then 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6) and 8j (#337, 9). **Next: 8k (#338)**, then 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -1034,6 +1034,21 @@ references "15.14 item 6" to "item 15" mean items 1 to 10 here.
       unchanged.
 
     The topology fixture now starts the Forecasting service, and the round trip runs over RabbitMQ.
+15. **8j as built** (7 December): four screens under `/forecasting`, each needing `Forecasting.Forecast.View`.
+    - **The area in the menu** now needs that same permission instead of `Decide`, so the sponsor sees it too (section 9:
+      every planning role).
+    - **Three list endpoints were added for them:** runs, recommendations, series.
+    - **The planning policy** is edited on the overview, not on a screen of its own.
+    - **"Model.Train" in the section 9 table** does not exist: training on demand is `Forecasting.Model.Manage` (8f1c).
+      The model screen offers no training button; the weekly job and `run-job.yml` train.
+    - **The series chart** is MudBlazor's line chart (history, total, both bounds), with the last 12 weeks and the forecast
+      in a table beside it.
+    - **The model screen** (15.5) shows the evaluation per method on validation and test, the promotion decision of the
+      class (`GatePassed`, added to the model details), the methods the series chose, the reproducibility record, the PFI
+      chart with its table, and the chosen method per series (searchable, `GET /models/{id}/series`). The learning curve
+      and forecast against actual are 15.6, in 8l1.
+    - **Scenario D** prepares CP-4821's open transfer recommendation by SQL, so it does not depend on a training in the E2E
+      environment. The planner's run is requested and listed (it fails there with "no training yet").
 
 ### 15.15 After the first backtest (product owner, 2 December 2026)
 
