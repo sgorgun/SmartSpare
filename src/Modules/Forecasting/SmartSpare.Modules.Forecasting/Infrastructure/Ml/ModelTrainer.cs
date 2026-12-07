@@ -69,13 +69,6 @@ internal sealed partial class ModelTrainer(
     /// <summary>How many recent candidates per class keep their model file besides the active and pinned ones.</summary>
     public const int RetainedPerClass = 5;
 
-    /// <summary>
-    /// How many origins of the backtest train at once. Each training stays single-threaded and seeded, and the origins are
-    /// independent, so the result is the same for any value. 1 in the weekly job, whose container has 2 vCPU and 4 GiB; the CI
-    /// backtest sets the runner's core count (STAGE_8_PLAN 15.43).
-    /// </summary>
-    public int BacktestParallelism { get; init; } = 1;
-
     public static readonly IReadOnlyList<ForecastMethodKind> Methods =
         [.. ForecastMethods.Baselines, ForecastMethodKind.FastTree, ForecastMethodKind.TsbFastTree];
 
@@ -125,7 +118,7 @@ internal sealed partial class ModelTrainer(
         var keyRevision = await db.Set<DemandKeyRevision>().AsNoTracking().Select(r => r.Revision).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var dataSha256 = Reproducibility.DataHash(data, window, keyRevision);
         var lastValidation = design.Origins[design.ValidationOrigins - 1];
-        var (predictions, validationModel, treesPerOrigin) = BacktestPredictions(values, ContextsAt, design.Origins, design, settings, BacktestParallelism, keep: lastValidation);
+        var (predictions, validationModel, treesPerOrigin) = BacktestPredictions(values, ContextsAt, design.Origins, design, settings, keep: lastValidation);
         var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
             RollingOrigin.Run(v, design, Methods, extra: ModelForecasters(predictions, i, design)), classesByOrigin[i])).ToList();
         results = BacktestSummary.WithClassFallback(results, values, design, Methods);
@@ -224,7 +217,7 @@ internal sealed partial class ModelTrainer(
         {
             List<SeriesContext> ContextsAt(int origin) =>
                 Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, features);
-            var (predictions, _, _) = BacktestPredictions(values, ContextsAt, validation.Origins, validation, settings with { Features = features }, BacktestParallelism);
+            var (predictions, _, _) = BacktestPredictions(values, ContextsAt, validation.Origins, validation, settings with { Features = features });
             var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
                 RollingOrigin.Run(v, validation, model, extra: ModelForecasters(predictions, i, validation)), classesByOrigin[i])).ToList();
             scores.AddRange(BacktestSummary.ByClass(results, model)
@@ -264,40 +257,30 @@ internal sealed partial class ModelTrainer(
     /// <summary>
     /// The model's forecasts of every series at the given origins, keyed by (series, origin), from one model per origin, each with
     /// what was known at its origin (<paramref name="contextsAt"/>, ADR 0034 amendment 7 R1); and the model of origin
-    /// <paramref name="keep"/>, if given (for the importance on the validation rows); and what each origin's ensemble holds. Up to
-    /// <paramref name="parallelism"/> origins train at once, each single-threaded and seeded; the results are merged in origin
-    /// order, so they do not depend on it.
+    /// <paramref name="keep"/>, if given (for the importance on the validation rows); and what each origin's ensemble holds.
     /// </summary>
     private static (Dictionary<(int Series, int Origin), double[]> Predictions, byte[]? Kept, Dictionary<int, EnsembleStats> Trees) BacktestPredictions(
         IReadOnlyList<IReadOnlyList<double>> values, Func<int, List<SeriesContext>> contextsAt, IReadOnlyList<int> origins, BacktestDesign design,
-        FastTreeSettings settings, int parallelism, int? keep = null)
+        FastTreeSettings settings, int? keep = null)
     {
-        var models = new TrainedModel[origins.Count];
-        var forecasts = new float[origins.Count][];
-        Parallel.For(0, origins.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallelism) }, k =>
-        {
-            var origin = origins[k];
-            var contexts = contextsAt(origin);
-            models[k] = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, origin, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
-            var rows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], origin, design.Horizon, design.SeasonalPeriod)).ToList();
-            forecasts[k] = FastTreeModel.Predict(models[k].Content, rows);
-        });
-
         var predictions = new Dictionary<(int, int), double[]>();
         var trees = new Dictionary<int, EnsembleStats>();
         byte[]? kept = null;
-        for (var k = 0; k < origins.Count; k++)
+        foreach (var origin in origins)
         {
-            var origin = origins[k];
-            trees[origin] = models[k].Ensemble;
+            var contexts = contextsAt(origin);
+            var model = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, origin, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
+            trees[origin] = model.Ensemble;
             if (origin == keep)
             {
-                kept = models[k].Content;
+                kept = model.Content;
             }
 
+            var rows = values.SelectMany((v, i) => FeatureBuilder.ForecastRows(i, v, contexts[i], origin, design.Horizon, design.SeasonalPeriod)).ToList();
+            var forecast = FastTreeModel.Predict(model.Content, rows);
             for (var i = 0; i < values.Count; i++)
             {
-                predictions[(i, origin)] = [.. forecasts[k].Skip(i * design.Horizon).Take(design.Horizon).Select(f => (double)f)];
+                predictions[(i, origin)] = [.. forecast.Skip(i * design.Horizon).Take(design.Horizon).Select(f => (double)f)];
             }
         }
 
