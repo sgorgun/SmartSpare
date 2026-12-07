@@ -168,10 +168,31 @@ public sealed class GatewayTests(IdentityDatabaseFixture database) : IAsyncLifet
         await wakeUp.LastWakeUp.WaitAsync(Ct);
         _gateway.WakeUpRecorder.Received.Count.ShouldBe(GatewayRoutes.Modules.Count);
 
-        // An anonymous visitor never wakes anything.
+        // The sign-in page of another visitor within the minute wakes nothing more either.
         using var anonymous = _gateway.NewBrowser();
         (await anonymous.MeAsync()).IsAuthenticated.ShouldBeFalse();
+        await wakeUp.LastWakeUp.WaitAsync(Ct);
         _gateway.WakeUpRecorder.Received.Count.ShouldBe(GatewayRoutes.Modules.Count);
+    }
+
+    [Fact]
+    public async Task Opening_the_sign_in_page_wakes_every_service_before_the_sign_in()
+    {
+        var wakeUp = (ServiceWakeUp)_gateway.Services.GetRequiredService<IBffSessionObserver>();
+
+        // Fetching the page itself, as an uptime probe or a crawler does, runs no app and wakes nothing.
+        using var crawler = _gateway.NewBrowser();
+        using var page = await crawler.GetAsync("/login");
+        await wakeUp.LastWakeUp.WaitAsync(Ct);
+        _gateway.WakeUpRecorder.Received.ShouldBeEmpty();
+
+        // The sign-in page asks GET /bff/me when the web app loads, before anyone signs in (ADR 0009 amendment 5).
+        using var visitor = _gateway.NewBrowser();
+        (await visitor.MeAsync()).IsAuthenticated.ShouldBeFalse();
+        await wakeUp.LastWakeUp.WaitAsync(Ct);
+
+        _gateway.WakeUpRecorder.Received.Select(r => r.Service).ShouldBe(GatewayRoutes.Modules, ignoreOrder: true);
+        _gateway.WakeUpRecorder.Received.ShouldAllBe(r => r.Path == "/health/ready");
     }
 
     [Fact]

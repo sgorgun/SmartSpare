@@ -9,6 +9,9 @@ on:
       pause:
         description: Seconds between the sign-in and the first module page
         default: '10'
+      typing:
+        description: Seconds between the sign-in page loading and the sign-in (the user types)
+        default: '8'
 
 permissions:
   contents: read
@@ -39,7 +42,7 @@ jobs:
         shell: bash
         env:
           DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
-        run: bash tools/cold-start.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.GATEWAY_URL }}" tomas.radzevicius "${{ inputs.pause }}" | tee cold-start.md
+        run: bash tools/cold-start.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.GATEWAY_URL }}" tomas.radzevicius "${{ inputs.pause }}" "${{ inputs.typing }}" | tee cold-start.md
 
       - name: Summary
         if: always()
