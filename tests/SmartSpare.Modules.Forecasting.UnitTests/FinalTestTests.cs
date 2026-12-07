@@ -141,7 +141,12 @@ public sealed class FinalTestTests
         stability.H2.ShouldBe(Verdict.Supported);
         stability.H2a.ShouldBe(Verdict.Supported);
         (stability with { VersusSes = new Interval(-0.1, -0.2, 0.05) }).H2.ShouldBe(Verdict.Inconclusive);
-        (stability with { VersusSes = new Interval(0.1, 0.05, 0.2) }).H2.ShouldBe(Verdict.NotSupported);
+        (stability with { VersusSes = new Interval(0.1, 0.05, 0.2) }).H2.ShouldBe(Verdict.Contradicted);
+        var lumpy = stability with { Class = DemandClass.Lumpy };
+        FinalTest.H2Overall([stability, lumpy]).ShouldBe(Verdict.Supported);
+        FinalTest.H2Overall([stability, lumpy with { VersusTsb = new Interval(-0.1, -0.2, 0.05) }]).ShouldBe(Verdict.Inconclusive);
+        FinalTest.H2Overall([stability, lumpy with { VersusTsb = new Interval(0.1, 0.05, 0.2) }]).ShouldBe(Verdict.Contradicted);
+        FinalTest.H2Overall([stability]).ShouldBe(Verdict.Inconclusive, "a judged class without series cannot support H2");
         (stability with { WithinReference = false }).H2a.ShouldBe(Verdict.NotSupported);
         FinalTest.H2aReference[DemandClass.Intermittent].ShouldBe(-0.259);
         FinalTest.H2aReference[DemandClass.Lumpy].ShouldBe(-0.018);
@@ -157,7 +162,7 @@ public sealed class FinalTestTests
         FinalTest.H1Verdict(below, below).ShouldBe(Verdict.Supported);
         FinalTest.H1Verdict(below, across).ShouldBe(Verdict.NotRobustToOverlap);
         FinalTest.H1Verdict(across, below).ShouldBe(Verdict.Inconclusive);
-        FinalTest.H1Verdict(above, below).ShouldBe(Verdict.NotSupported, "a result against the per-series choice stands as it is");
+        FinalTest.H1Verdict(above, below).ShouldBe(Verdict.Contradicted, "a result against the per-series choice stands as it is");
     }
 
     [Fact]
