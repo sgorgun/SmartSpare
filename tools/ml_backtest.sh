@@ -123,7 +123,8 @@ echo "== results in $OUTPUT"
 # Every figure the report quotes reproduces exactly (ADR 0034 amendment 5): compare with the recorded results.
 case "$CATEGORY" in
   FullBacktest)
-    files="backtest.csv choices.csv importance.csv importance-groups.csv policy.csv data.sha256"
+    # The model hash too: the same commit, data and seed give the same model file (ADR 0034 amendment 4; STAGE_8_PLAN 15.42).
+    files="backtest.csv choices.csv importance.csv importance-groups.csv policy.csv data.sha256 model.sha256"
     [[ "$ABLATION" == false ]] || files="$files ablation.csv" ;;
   HyperparameterSearch) files="trials.csv curve.csv" ;;
   *) echo "== no recorded results for $CATEGORY"; exit 0 ;;
@@ -147,9 +148,6 @@ if [[ -n "$missing" && "$different" == 0 ]]; then
   for f in $missing; do cp "$OUTPUT/$f" "$OUTPUT/results-to-commit/$CATEGORY/"; done
   echo "== FAILED: every recorded figure reproduces, but$missing is not recorded yet; commit the artefact's results-to-commit/$CATEGORY to db/evaluation/$DATASET/results/$CATEGORY"
   exit 3
-fi
-if [[ -f "$OUTPUT/model.sha256" && -f "$recorded/model.sha256" ]] && ! diff -q "$recorded/model.sha256" "$OUTPUT/model.sha256" >/dev/null; then
-  echo "== note: the model file hash differs from the recorded one; every reported figure is compared above"
 fi
 [[ "$different" == 0 ]] || { echo "== FAILED: a reported figure does not reproduce on $DATASET"; exit 1; }
 echo "== every recorded figure of $DATASET/$CATEGORY reproduced exactly"
