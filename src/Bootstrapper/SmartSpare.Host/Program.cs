@@ -43,6 +43,18 @@ builder.Services.AddAuthorization(AuthenticatedOrResourceCollectionRequirement.U
 
 var app = builder.Build();
 
+// --job <name> runs one job and exits (HostJobMode): the same entry point as a service image, here with in-process delivery;
+// --demo-pipeline runs the forecasting pipeline after the demo dataset (DemoPipeline).
+if (SmartSpare.Infrastructure.Jobs.JobRunner.JobName(args) is { } job)
+{
+    return await HostJobMode.RunAsync(app, job).ConfigureAwait(false);
+}
+
+if (args.Contains("--demo-pipeline", StringComparer.Ordinal))
+{
+    return await HostJobMode.RunAsync(app, DemoPipeline.RunAsync).ConfigureAwait(false);
+}
+
 // Pipeline order of STAGE_3_PLAN 8.1.
 app.UseSmartSpareProblemDetails();
 
@@ -76,6 +88,7 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(SmartSpare.Web.Client.Routes).Assembly);
 
 await app.RunAsync().ConfigureAwait(false);
+return 0;
 
 /// <summary>Entry point; public so integration tests can use <c>WebApplicationFactory&lt;Program&gt;</c>.</summary>
 #pragma warning disable S1118 // The Program of the top-level statements; tests need its type, not an instance.
