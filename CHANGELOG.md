@@ -52,6 +52,10 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Changed
 
+- Forecasting is monitored (stage 8, PR 8m): gauges of the time since the last succeeded run and training, the newest run's
+  outcome and the promoted classes (`ForecastingMonitor`, refreshed by the service and by the training and run jobs), the
+  dashboard **SmartSpare forecasting**, and two alert rules, "Forecast run failed" and "Weekly forecast run missing"
+  (11 rules in 4 groups; `infra/observability/README.md`, FORECASTING_JOBS "Monitoring").
 - "Load demo data" and the demo refresh compute the forecasting demo instead of loading it (stage 8, PR 8k2, STAGE_8_PLAN
   15.37): T001 holds no model, forecast or recommendation any more; after it, the single host runs the pipeline
   (`SmartSpare.Host --demo-pipeline`: `inventory.demand-publish`, `forecasting.train`, `forecasting.forecast-run`) and

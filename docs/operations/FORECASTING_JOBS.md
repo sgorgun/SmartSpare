@@ -133,11 +133,32 @@ The jobs above need no change when real data replace the demo data (ML_REPORT.md
    (commit, data hash, seed); `GET /api/v1/forecasting/models` lists them.
 3. **Optional: search.** `--job forecasting.tune` searches the hyperparameters on the live data (about 20-40 minutes at
    2,000 SKUs). Its result is evidence only: the training keeps `FastTreeSettings.Chosen` until the code changes (#379).
-4. **Watch.** A failed or missing weekly run alerts (8m, #340); a degradation against the previous version does not yet
-   (#380): compare the versions' validation RMSSE in the models API after each run.
+4. **Watch.** A failed or missing weekly run alerts (see "Monitoring" below); a degradation against the previous version
+   does not yet (#380): compare the versions' validation RMSSE in the models API after each run.
 
 Parts or hubs without demand get no statistical forecast until they have history; a superseding part inherits its
 predecessors' history through the demand keys.
+
+## Monitoring
+
+The pipeline's state is published as gauges on the `SmartSpare.Forecasting` meter (8m, `ForecastingMonitor`), read from
+`forecast.forecast_run` and `forecast.ml_model_version` every 5 minutes while the Forecasting service is awake, and by the
+`forecasting.train` and `forecasting.forecast-run` jobs before they exit, so a service that scales to zero still reports at
+least once a week. Grafana shows them on the dashboard **SmartSpare forecasting** with the run's duration per phase.
+
+| Metric (Prometheus name) | Meaning | Alert |
+|---|---|---|
+| `smartspare_forecast_last_success_age_seconds` | seconds since the newest succeeded run finished | **Weekly forecast run missing** (`ss-forecast-run-missing`): over 8 days, or no report at all for 8 days |
+| `smartspare_forecast_latest_run_failed` | 1 when the newest finished run failed, else 0 | **Forecast run failed** (`ss-forecast-run-failed`): 1 in the last hour; the next succeeded run clears it |
+| `smartspare_forecast_promoted_classes` | demand classes whose model is active (the gate promoted it) | — |
+| `smartspare_forecast_last_training_age_seconds` | seconds since the newest training | — |
+| `smartspare_forecast_run_duration_seconds` | a run's duration per `phase` (read, features, inference, plan, write, total) | — |
+
+When "Forecast run failed" fires, read the run's reason (`GET /api/v1/forecasting/runs/{id}`) and follow "When a job fails"
+above; when "Weekly forecast run missing" fires, check the `forecasting-forecast-run` job's executions in Azure (or the single
+host's Quartz log) and that the training has a version to serve. The rules are in
+`infra/observability/grafana/provisioning/alerting/rules.json` and reach Grafana Cloud through `infra/grafana` (Terraform, run
+by the owner).
 
 ## Models
 

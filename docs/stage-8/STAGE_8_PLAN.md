@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37) and 8k2 (#338, 15.37). **Next: 8l1 (#339)**, then 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38). **Next: 8l1 (#339, waiting for the owner's answers in 15.38)**, then 8l2 (#356), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -1565,3 +1565,45 @@ decisions and the story integration test. Choices made in 8k1, for the owner to 
     by the model, about 530 proposals (259 transfers, 269 purchases), 76 % accepted and 7 % overridden by T002; attach rates
     0.74–0.91 by brand and machine type (target 75–85 %); the model-served showcase belts and metering parts rise into their
     winter and spring peaks (`DemoStoryTests`).
+
+### 15.38 8l1 stopped before the test set is opened; 8m ahead of it (overnight run, 7 December 2026)
+
+**8l1 is stopped before the test origins are opened**, as the owner's instruction for the run requires when an element of the
+pre-registration cannot be confirmed in the code. The check, element by element:
+
+| Pre-registered element | Where | In the code |
+|---|---|---|
+| E1 frozen, verified against its manifest | ADR 0034 am. 5 | `tools/ml_backtest.sh` checks `MANIFEST.sha256` before loading: matches |
+| Trial 21: 500 trees, 64 leaves, 40 per leaf, learning rate 0.0655, Tweedie power 1.86, seed 2026; maximum tree output 1 | am. 8, ML_REPORT 3.1 | `FastTreeSettings.Chosen`, `FastTreeModel.MaximumTreeOutput`: match |
+| Every feature group of 8f2a | ML_REPORT 3.1 | `FastTreeSettings.Features = FeatureGroups.All`: matches |
+| Validation origins 1–6, test origins 7–8, horizon 12 | 15.15 | `BacktestDesign.Weekly` (origins 64…92, validation 6): matches |
+| Weeks 102–103 not scored (primary), and a sensitivity without the exclusion | am. 7 pt 3 | the mask: `EvaluationRun.UnscoredWeeks()` on E1's as-of date; without it: `RollingOrigin.Rescore` with every period scored: available |
+| Clean weeks 96–101 for H1 | am. 7 pt 4 | `BacktestDesign.IsCleanTestPeriod` (unit-tested to 96–101) and `Rescore`: available |
+| Test tables and H1/H2 grouped by the class as of origin 7; "no history" group apart | am. 7 R2 | `SeriesResult.ClassFor(OriginSet.Test)`: matches |
+| Per-series choice on validation 1–6; class-best fallback as of origin 1 | am. 7 R2 | the training's choice: matches |
+| Series without a scale left out | ML_REPORT 3.1 | RMSSE null for a constant history: matches |
+| H2a's references −0.259 (intermittent), −0.018 (lumpy) | am. 8, ML_REPORT 3.1 | values to compare with; no code yet |
+| **H1: "best single method per class" (validation) against the per-series choice; Δ₁ over all series; H1a per class; H1b on the ML-served series** | ML_REPORT 3.1 | **not built; two choices are open (below)** |
+| **Paired bootstrap over series, 10,000 resamples, seed 2026, 95 % percentile interval; H2 on class-level absolute bias** | ML_REPORT 3.1 | **not built** (unambiguous, to be written in 8l1) |
+| The test figures read once, for the final configuration | 15.17 | the CI summary shows validation only; no code reads test rows yet: matches |
+
+**Two open choices, for the owner** (each can move H1, the primary result, so neither is taken without the owner):
+
+1. **Which class decides a series' "best single method".** The best single method of a class is chosen on the validation
+   origins, where amendment 7 R2 groups series by their class as of origin 1, but the test tables and H1 group them by their
+   class as of origin 7. A series whose class changed between the two can take either class's method. *Proposed:* as of
+   origin 1, the class under which the choice was made (the per-series choice's class fallback uses the same grouping),
+   reported by the class as of origin 7.
+2. **Whether H1's primary Δ₁ "over all series" includes the "no history" group** (no demand before origin 7). R2 keeps it in no
+   class's figure; for a fallback it takes the best method across all classes. *Proposed:* H1 and H1b over the series that
+   have a class as of origin 7, the "no history" group reported beside them with its count.
+
+Nothing has read a test figure: E1's recorded results hold validation rows only, and no code reads the test rows. Once the
+owner answers, 8l1 builds the evaluator (its tests on synthetic series), wires it into the E1 job, and runs it once.
+
+**8m went ahead of 8l1** (independent of it, 13.x): the pipeline's gauges (`ForecastingMonitor`: time since the last
+succeeded run and training, the newest run's outcome, the promoted classes), refreshed every 5 minutes while the service is
+awake and by the training and run jobs before they exit; two alert rules in a new group (`ss-forecast-run-failed`,
+`ss-forecast-run-missing`, which alerts on no data, because a silent service is the missing run's symptom); the dashboard
+**SmartSpare forecasting**; the Terraform test counts 11 rules in 4 groups and 6 dashboards. Applying it to Grafana Cloud is
+the owner's `tools/grafana-cloud.sh` (**needs the owner**).
