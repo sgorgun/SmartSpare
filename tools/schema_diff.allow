@@ -1184,3 +1184,46 @@
 -^CREATE TABLE inventory\.transfer_order \(
 +\bprocurement\.(purchase_request|fulfil_purchase_request)\b
 +\b(pk_purchase_request|fk_purchase_request_order|ix_purchase_request_order)\b
+# PR 8i, the plpgsql fragments: decide_recommendation's body goes, approve_transfer's core moves to reserve_transfer, the new functions.
+-^ELSE \-\- consolidate into an open draft PO of the same supplier and hub \(US13\) SELECT id INTO v_doc FROM procurement\.purchase_order WHERE supplier_id = v_rec\.supplier_id AND warehouse_id = v_rec\.warehouse_id AND status = 'draft' AND NOT is_urgent ORDER BY created_at LIMIT 1 FOR UPDATE;$
+-^IF v_doc IS NULL THEN INSERT INTO procurement\.purchase_order \(supplier_id, warehouse_id, created_by\) VALUES \(v_rec\.supplier_id, v_rec\.warehouse_id, v_user\) RETURNING id INTO v_doc;$
+-^IF v_rec\.kind = 'transfer' THEN INSERT INTO inventory\.transfer_order \(from_warehouse_id, to_warehouse_id, requested_by\) VALUES \(v_rec\.donor_warehouse_id, v_rec\.warehouse_id, v_user\) RETURNING id INTO v_doc;$
+-^IF v_rec\.status <> 'open' THEN RAISE EXCEPTION 'Recommendation % is already %', p_recommendation_id, v_rec\.status USING ERRCODE = 'SS300';$
+-^INSERT INTO inventory\.stock_reservation \(warehouse_id, part_id, quantity, status, transfer_order_line_id, created_by\) VALUES \(v_order\.from_warehouse_id, v_line\.part_id, v_line\.quantity, 'firm', v_line\.id, v_user\);$
+-^INSERT INTO inventory\.transfer_order_line \(transfer_order_id, part_id, quantity, proposed_qty, override_reason\) VALUES \(v_doc, v_rec\.part_id, v_qty, v_rec\.recommended_qty, CASE WHEN v_status = 'overridden' THEN p_reason END\);$
+-^INSERT INTO procurement\.purchase_order_line AS l \(purchase_order_id, part_id, quantity, proposed_qty, override_reason\) VALUES \(v_doc, v_rec\.part_id, v_qty, v_rec\.recommended_qty, CASE WHEN v_status = 'overridden' THEN p_reason END\) ON CONFLICT \(purchase_order_id, part_id\) DO UPDATE SET quantity        = l\.quantity \+ EXCLUDED\.quantity, proposed_qty    = coalesce\(l\.proposed_qty, 0\) \+ EXCLUDED\.proposed_qty, override_reason = coalesce\(EXCLUDED\.override_reason, l\.override_reason\);$
+-^PERFORM inventory\.approve_transfer\(v_doc\);           \-\- reserves at the donor \(UC01 step 11\) UPDATE forecast\.recommendation SET status = v_status, final_qty = v_qty, decided_by = v_user, decided_at = now\(\), decision_reason = p_reason, transfer_order_id = v_doc WHERE id = p_recommendation_id;$
+-^RETURN v_doc;$
+-^UPDATE forecast\.recommendation SET status = v_status, final_qty = v_qty, decided_by = v_user, decided_at = now\(\), decision_reason = p_reason, purchase_order_id = v_doc WHERE id = p_recommendation_id;$
+-^UPDATE inventory\.transfer_order SET status = 'approved', approved_by = v_user, approved_at = now\(\) WHERE id = p_transfer_id;$
+-^v_doc    bigint;$
+-^v_qty    := CASE WHEN p_decision = 'accept' THEN v_rec\.recommended_qty ELSE p_final_qty END;$
+-^v_rec    forecast\.recommendation;$
+-^v_status := CASE WHEN p_decision = 'accept' THEN 'accepted' ELSE 'overridden' END;$
+-^v_status forecast\.recommendation_status;$
++^BEGIN INSERT INTO inventory\.transfer_order \(from_warehouse_id, to_warehouse_id, requested_by, recommendation_id\) VALUES \(p_from_warehouse_id, p_to_warehouse_id, v_user, p_recommendation_id\) RETURNING id INTO v_id;$
++^BEGIN SELECT o\.id INTO v_id FROM inventory\.transfer_order o WHERE o\.recommendation_id = p_recommendation_id;$
++^BEGIN SELECT o\.id INTO v_po FROM procurement\.purchase_order o WHERE o\.supplier_id = p_supplier_id AND o\.warehouse_id = p_warehouse_id AND o\.status = 'draft' AND NOT o\.is_urgent ORDER BY o\.created_at, o\.id LIMIT 1 FOR UPDATE;$
++^END;$
++^EXCEPTION WHEN OTHERS THEN IF SQLSTATE LIKE 'SS%' THEN RETURN QUERY SELECT NULL::bigint, NULL::text, SQLSTATE::text, SQLERRM::text;$
++^EXCEPTION WHEN OTHERS THEN IF SQLSTATE LIKE 'SS%' THEN RETURN QUERY SELECT NULL::bigint, SQLSTATE::text, SQLERRM::text;$
++^IF FOUND THEN RETURN QUERY SELECT o\.id, o\.number::text, NULL::text, NULL::text FROM procurement\.purchase_order o WHERE o\.id = v_po;$
++^IF FOUND THEN RETURN QUERY SELECT v_id, NULL::text, NULL::text;$
++^IF v_po IS NULL THEN INSERT INTO procurement\.purchase_order \(supplier_id, warehouse_id, created_by\) VALUES \(p_supplier_id, p_warehouse_id, v_user\) RETURNING id INTO v_po;$
++^IF v_rec\.no_supplier THEN RAISE EXCEPTION 'The part has no primary supplier, so the purchase cannot be ordered; give the part a primary supplier, or reject the recommendation\.' USING ERRCODE = 'SS300';$
++^IF v_rec\.status <> 'open' THEN RAISE EXCEPTION 'The recommendation is already %; only an open one can be decided\.', v_rec\.status USING ERRCODE = 'SS300';$
++^INSERT INTO inventory\.stock_reservation \(warehouse_id, part_id, quantity, status, transfer_order_line_id, created_by\) VALUES \(v_order\.from_warehouse_id, v_line\.part_id, v_line\.quantity, 'firm', v_line\.id, p_user\);$
++^INSERT INTO inventory\.transfer_order_line \(transfer_order_id, part_id, quantity, proposed_qty, override_reason\) VALUES \(v_id, p_part_id, p_quantity, p_proposed_qty, p_override_reason\);$
++^INSERT INTO procurement\.purchase_order_line AS l \(purchase_order_id, part_id, quantity, proposed_qty, override_reason\) VALUES \(v_po, p_part_id, p_quantity, p_proposed_qty, p_override_reason\) ON CONFLICT \(purchase_order_id, part_id\) DO UPDATE SET quantity        = l\.quantity \+ EXCLUDED\.quantity, proposed_qty    = coalesce\(l\.proposed_qty, 0\) \+ EXCLUDED\.proposed_qty, override_reason = coalesce\(EXCLUDED\.override_reason, l\.override_reason\);$
++^RAISE;$
++^RETURN FOUND;$
++^RETURN QUERY SELECT o\.id, o\.number::text, NULL::text, NULL::text FROM procurement\.purchase_order o WHERE o\.id = v_po;$
++^RETURN QUERY SELECT v_id, NULL::text, NULL::text;$
++^RETURN;$
++^UPDATE forecast\.recommendation SET status = 'open', final_qty = NULL, decided_by = NULL, decided_at = NULL, decision_reason = NULL, transfer_order_id = NULL, purchase_order_id = NULL WHERE id = p_recommendation_id AND status IN \('accepted', 'overridden'\);$
++^UPDATE forecast\.recommendation SET status = CASE WHEN p_decision = 'accept' THEN 'accepted'::forecast\.recommendation_status ELSE 'overridden'::forecast\.recommendation_status END, final_qty = v_qty, decided_by = v_user, decided_at = now\(\), decision_reason = p_reason WHERE id = p_recommendation_id;$
++^UPDATE inventory\.transfer_order SET status = 'approved', approved_by = p_user, approved_at = now\(\) WHERE id = p_transfer_id;$
++^v_id   bigint;$
++^v_po   bigint;$
++^v_qty := CASE WHEN p_decision = 'accept' THEN v_rec\.recommended_qty ELSE p_final_qty END;$
++^v_rec   forecast\.recommendation;$
