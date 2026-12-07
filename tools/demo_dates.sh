@@ -22,6 +22,9 @@
 # It also checks the seed snapshot the demo refresh loads (db/demo/migration_seed.sql, ADR 0032): the data the
 # migrations seed, dumped from the freshly built database. A migration that seeds or changes reference data makes the
 # step fail until the snapshot is regenerated with UPDATE_SEED=1, so a refresh never restores stale seed data.
+#   DECISIONS=1                           on the date +0d, also run the forecasting pipeline (SmartSpare.Host --demo-pipeline)
+#                                         and the demo decisions (MigrationRunner demo-decisions, T002), as a refresh does in
+#                                         Azure: the full-size path of the demo story (STAGE_8_PLAN 12.1 F30)
 # Exit 0 = T001 and its checks pass on every date.
 # =============================================================================
 set -euo pipefail
@@ -51,7 +54,7 @@ DOCKER_DIR="$ROOT/tools/docker/postgres-faketime"
 if command -v cygpath >/dev/null; then DB_DIR="$(cygpath -w "$DB_DIR")"; RUNNER="$(cygpath -w "$RUNNER")"; DOCKER_DIR="$(cygpath -w "$DOCKER_DIR")"; fi
 
 secret() { "$PY" -c 'import secrets; print(secrets.token_hex(16))'; }
-POSTGRES_PASSWORD="$(secret)"; MIGRATOR="$(secret)"
+POSTGRES_PASSWORD="$(secret)"; MIGRATOR="$(secret)"; API="$(secret)"; JOBS="$(secret)"
 export POSTGRES_PASSWORD
 
 psql_as() {   # psql_as USER DATABASE ARGS...: psql in the container
@@ -72,8 +75,8 @@ for _ in $(seq 1 30); do docker exec "$NAME" pg_isready -U postgres -h localhost
 
 echo "== building the database at the real time ($(basename "$SOURCE"))"
 Migrations__AdminConnectionString="Host=localhost;Port=$PORT;Username=postgres;Password=$POSTGRES_PASSWORD" \
-Migrations__Passwords__Migrator="$MIGRATOR" Migrations__Passwords__Api="$(secret)" \
-Migrations__Passwords__Jobs="$(secret)" Migrations__Passwords__Reporting="$(secret)" \
+Migrations__Passwords__Migrator="$MIGRATOR" Migrations__Passwords__Api="$API" \
+Migrations__Passwords__Jobs="$JOBS" Migrations__Passwords__Reporting="$(secret)" \
   dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" > /tmp/ss-demo-dates-runner.log 2>&1 || { tail -20 /tmp/ss-demo-dates-runner.log; exit 1; }
 echo "== seed snapshot of the migrations (db/demo/migration_seed.sql)"
 seeded="$(psql_as postgres smartspare -tA -c "
@@ -137,8 +140,27 @@ for when in $DATES; do
   psql_as postgres postgres -c "CREATE DATABASE $db TEMPLATE smartspare" >/dev/null
   if out="$(psql_as smartspare_migrator "$db" -v parts="$PARTS" -f /db/testdata/T001__demo_dataset.sql 2>&1)"; then
     failed="$(psql_as postgres "$db" -tA -c "SELECT coalesce(sum(failed_rows), 0) FROM mart.v_data_quality")"
+    if [[ "$failed" == 0 && "${DECISIONS:-0}" == 1 && "$when" == "+0d" ]]; then
+      # The pipeline and the decisions, as the refresh's jobs run them in Azure (DEMO_REFRESH.md).
+      cs="Host=localhost;Port=$PORT;Database=$db"
+      if ! env "ConnectionStrings__smartspare=$cs;Username=smartspare_api;Password=$API" \
+               "ConnectionStrings__smartspare-jobs=$cs;Username=smartspare_jobs;Password=$JOBS" \
+             dotnet run --project "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUNNER_ARGS[@]}" -- --demo-pipeline \
+             > /tmp/ss-demo-dates-pipeline.log 2>&1; then
+        failures=$((failures + 1)); failed=pipeline
+        echo "   FAIL  $when: the forecasting pipeline"; grep -E 'fail|error|Exception' /tmp/ss-demo-dates-pipeline.log | head -20 | sed 's/^/         /' || true
+      elif ! SMARTSPARE_DEMO_ENVIRONMENT=true Migrations__ConnectionString="$cs;Username=smartspare_migrator;Password=$MIGRATOR" \
+             dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" -- demo-decisions --confirm > /tmp/ss-demo-dates-decisions.log 2>&1; then
+        failures=$((failures + 1)); failed=decisions
+        echo "   FAIL  $when: the demo decisions (T002)"; grep -vE '^\s*$' /tmp/ss-demo-dates-decisions.log | tail -25 | sed 's/^/         /' || true
+      else
+        echo "   decisions: $(psql_as postgres "$db" -tA -F ' ' -c "SELECT string_agg(status::text || ' ' || n, ', ' ORDER BY status::text) FROM (SELECT status, count(*) n FROM forecast.recommendation WHERE forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') GROUP BY 1) s")"
+      fi
+    fi
     if [[ "$failed" == 0 ]]; then
       echo "   PASS  $when (database date $today)"
+    elif [[ "$failed" == pipeline || "$failed" == decisions ]]; then
+      :
     else
       failures=$((failures + 1))
       echo "   FAIL  $when (database date $today): mart.v_data_quality reports $failed failed rows"
