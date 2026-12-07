@@ -18,6 +18,10 @@ on:
           - inventory-reservation-expiry
           - procurement-lead-time-publish
           - reporting-audit-purge
+      require_idle:
+        description: Refuse to start unless all seven apps are at zero replicas (a cold-start check, STAGE_8_PLAN 12.1 F29)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +45,24 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # The replicas of every app before and after the job, so a run's evidence shows which apps it found asleep and woke.
+      - name: Replicas before
+        env:
+          GROUP: ${{ vars.RESOURCE_GROUP }}
+          REQUIRE_IDLE: ${{ inputs.require_idle }}
+        run: |
+          set -euo pipefail
+          busy=""
+          for app in gateway identity inventory fleet procurement forecasting reporting; do
+            count="$(az containerapp replica list --name "$app" --resource-group "$GROUP" --query "length(@)" --output tsv)"
+            echo "   $app: $count"
+            [ "$count" = 0 ] || busy="$busy $app"
+          done
+          if [ "$REQUIRE_IDLE" = true ] && [ -n "$busy" ]; then
+            echo "== not idle:$busy still running; start again once every app is at zero" >&2
+            exit 3
+          fi
+
       - name: Start and wait
         env:
           GROUP: ${{ vars.RESOURCE_GROUP }}
@@ -60,3 +82,12 @@ jobs:
           done
           echo "== $JOB $EXECUTION did not finish in time" >&2
           exit 1
+
+      - name: Replicas after
+        if: always()
+        env:
+          GROUP: ${{ vars.RESOURCE_GROUP }}
+        run: |
+          for app in gateway identity inventory fleet procurement forecasting reporting; do
+            echo "   $app: $(az containerapp replica list --name "$app" --resource-group "$GROUP" --query "length(@)" --output tsv)"
+          done
