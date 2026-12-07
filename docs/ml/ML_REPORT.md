@@ -31,9 +31,12 @@ counted twice.
 
 ### 1.1 The framing of the result (product owner; numbers of the final configuration, trial 21)
 
-> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. On validation, the TSB + model mean is the most accurate single method in all four classes (erratic indicative), and it has lower bias than TSB and SES in the intermittent and lumpy classes. H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2).
+> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. On validation, the TSB + model mean had lower bias than TSB and SES in the intermittent and lumpy classes. On the held-out test origins, evaluated once as pre-registered, per-series choice did not beat one method per class overall (H1 inconclusive: Δ RMSSE −0.0017, 95 % CI [−0.0036, +0.0005]); it was better in the intermittent class and on the series the model serves (H1a intermittent and H1b supported), by less than 1 % of RMSSE, consistent with the 10 % gate withholding the model. The combination's lower bias held on the test set in the lumpy class only; in the intermittent class its absolute bias was higher than TSB's and SES's, so H2 is contradicted overall, while the bias stayed within the pre-registered tolerance of its validation value (H2a supported). H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2).
 
-*History.* The framing first recorded on 4 December 2026, before the F11 fix (STAGE_8_PLAN 15.21): "a hybrid forecasting
+*History.* On 7 December 2026, after the final test (section 7.1), the owner replaced the sentence on validation accuracy
+and bias with the test result (STAGE_8_PLAN 15.42). It read: "On validation, the TSB + model mean is the most accurate
+single method in all four classes (erratic indicative), and it has lower bias than TSB and SES in the intermittent and lumpy
+classes." Earlier: the framing first recorded on 4 December 2026, before the F11 fix (STAGE_8_PLAN 15.21): "a hybrid forecasting
 system: per-series automatic choice among statistical methods, the ML model and their combination; the model serves 59 % of
 series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets the 10 % gate in
 no class, and the system detects that." After the fix the mean is best in 2 of 4 classes and its bias is not lower in erratic,
@@ -644,6 +647,28 @@ Smooth's primary lower bound prints as 0.0000 in `final-test.md`; the CSV gives 
   (−0.018). H2a is measured only as the distance to the reference (0.062, within 0.10), so the sign is not part of its verdict.
 - **Clean weeks.** On the clean weeks 96–101, the per-series choice's intervals for H1 (all classes) and for lumpy lie below 0.
   The clean-weeks rule decides only whether a favourable primary result stands, so neither changes a verdict.
+
+**Discussion: statistical support against practical size** (interpretation, not a pre-registered result). The
+relative sizes below are Δ divided by the single method's mean RMSSE in the same group, computed from `final-test.csv`.
+Every supported effect on the primary scoring is below 1 % of RMSSE:
+
+| Hypothesis | Group | Primary: Δ₁ relative [95 %] | Clean weeks | Every week |
+|---|---|---|---|---|
+| H1 | All classes | −0.29 % [−0.63 %, +0.08 %] | −1.47 % [−2.02 %, −0.88 %] | −0.02 % [−0.34 %, +0.35 %] |
+| H1a | Intermittent | −0.44 % [−0.78 %, −0.05 %] | −1.48 % [−2.06 %, −0.85 %] | −0.16 % [−0.49 %, +0.21 %] |
+| H1a | Lumpy | +0.11 % [−0.69 %, +1.08 %] | −1.53 % [−2.83 %, −0.05 %] | +0.38 % [−0.40 %, +1.33 %] |
+| H1b | ML-served | −0.79 % [−0.89 %, −0.69 %] | −2.35 % [−2.60 %, −2.09 %] | −0.48 % [−0.59 %, −0.38 %] |
+
+- **H1.** H1a (intermittent) and H1b are statistically supported because thousands of paired series make the intervals narrow.
+  The improvements themselves are small: 0.44 % and 0.79 % of RMSSE on the judged scoring. On the clean weeks they are 1.5 %
+  and 2.3 %. Each is an order of magnitude below the 10 % the gate requires before the model serves, so the gate's decision
+  and the test agree.
+- **H2.** The differences are larger in relative terms, because a class's bias is a small number to begin with.
+  - Intermittent: the mean's absolute test bias (0.167 scale units) is 1.30 times TSB's (0.128) and 1.53 times SES's (0.109).
+  - Lumpy: it is 0.59 times TSB's (0.044 against 0.075) and 0.72 times SES's (0.061).
+
+  In absolute terms each difference is 0.017–0.058 of a series' in-sample naive one-step error. What such a bias does to
+  stock is the subject of the optional inventory simulation of section 3.1, not of this test.
 
 ### 7.2 Car Parts (real data)
 
