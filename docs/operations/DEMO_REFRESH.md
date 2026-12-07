@@ -77,9 +77,16 @@ az containerapp job start --name <forecasting-train job> --resource-group <resou
 az containerapp job start --name <forecasting-forecast-run job> --resource-group <resource group>
 ```
 
-The demo decisions (`MigrationRunner demo-decisions --confirm`) have no Container Apps job yet: run them from a terminal with
-the migrator's connection as above, or add a manually triggered job with those arguments to `infra/modules/apps.bicep` (an
-owner decision, STAGE_8_PLAN 15.37). Without them the demo shows the run's proposals, all open.
+Then the demo decisions, once the forecast run has succeeded (#454): a manually triggered job from the MigrationRunner
+image with `demo-decisions --confirm`, the demo mark set on it alone, connecting as `smartspare_migrator`:
+
+```bash
+az containerapp job start --name demo-decisions --resource-group <resource group>
+```
+
+From GitHub, `run-job.yml` starts each of the five and waits for its result: `demo-refresh`, `inventory-demand-publish`,
+`forecasting-train`, `forecasting-forecast-run`, `demo-decisions`. Without the decisions the demo shows the run's proposals,
+all open.
 
 ## After a refresh
 

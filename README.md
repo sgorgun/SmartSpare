@@ -165,7 +165,7 @@ All in the resource group `rg-smartspare-prod` (North Europe), created by [Bicep
 | Container Apps environment | `cae-smartspare-prod` | Consumption workload profile; no Log Analytics workspace (telemetry goes to Grafana Cloud) |
 | Container App: gateway | `gateway` | 0.25 vCPU, 0.5 GiB; external ingress; 0–3 replicas (HTTP rule: 10 concurrent requests per replica); 1 minimum on the always-on days |
 | Container Apps: services | `identity`, `inventory`, `fleet`, `procurement`, `forecasting`, `reporting` | 0.25 vCPU, 0.5 GiB; internal ingress; 0–1 replicas (HTTP rule; consumers also a RabbitMQ queue-length rule); Identity 1 minimum on the always-on days |
-| Container Apps jobs | 11 cron jobs, `migrations`, `demo-refresh` | listed in [infra/README.md](infra/README.md#scheduled-jobs-utc); 0.25 vCPU / 0.5 GiB, training 2 vCPU / 4 GiB |
+| Container Apps jobs | 11 cron jobs, `migrations`, `demo-refresh`, `demo-decisions` | listed in [infra/README.md](infra/README.md#scheduled-jobs-utc); 0.25 vCPU / 0.5 GiB, training 2 vCPU / 4 GiB |
 | PostgreSQL Flexible Server | `psql-smartspare-prod` | PostgreSQL 17, Burstable B1ms (1 vCore, 2 GiB), 32 GiB storage, 7-day backups, TLS required |
 | Container Registry | `acrsmartspareprod` | Basic; admin user off; the apps pull with their identities |
 | Key Vault | `kv-smartspare-prod` | Standard, RBAC authorization, purge protection, 7-day soft delete; every secret and the gateway's Data Protection key |
@@ -222,7 +222,8 @@ deployment. Commands and details: [infra/README.md, First deployment](infra/READ
 6. **Database:** `deploy-migrations.yml` creates the logins and migrates every module (MigrationRunner job, ADR 0020).
 7. **Services:** each `deploy-<service>.yml`: quality gates, image, the module's migrations, new revision, then a smoke test
    that waits for the revision and requires the service's own readiness through the gateway.
-8. **Data:** `run-job.yml` with `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`.
+8. **Data:** `run-job.yml` with `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`,
+   `demo-decisions`.
 
 A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the first migration and the training.
 
