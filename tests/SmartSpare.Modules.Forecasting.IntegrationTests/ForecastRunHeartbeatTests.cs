@@ -66,8 +66,9 @@ public sealed class ForecastRunHeartbeatTests(ForecastingDatabaseFixture databas
         var context = scope.ServiceProvider.GetRequiredService<ForecastingDbContext>();
         new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString()).Password.ShouldBeNull();
 
-        time.Advance(ForecastRunStore.Heartbeat + TimeSpan.FromSeconds(1));
-        await WaitForAsync(() => LeaseAsync(run), lease => lease > claimedUntil, "the first heartbeat did not renew the lease (F31: its connection had no password)");
+        // The clock moves on while we wait: the heartbeat's timer may start only after the claim this test saw.
+        await WaitForAsync(() => LeaseAsync(run), lease => lease > claimedUntil, "the first heartbeat did not renew the lease (F31: its connection had no password)",
+            () => time.Advance(TimeSpan.FromSeconds(5)));
 
         // Past the snapshot's timeout (no Inventory or Fleet answers here), with a heartbeat on the way every 30 seconds.
         for (var i = 0; i < 400 && !drain.IsCompleted; i++)
@@ -91,7 +92,7 @@ public sealed class ForecastRunHeartbeatTests(ForecastingDatabaseFixture databas
         return await command.ExecuteScalarAsync(Ct) is DateTime value ? value : null;
     }
 
-    private static async Task<T> WaitForAsync<T>(Func<Task<T>> read, Func<T, bool> done, string failure)
+    private static async Task<T> WaitForAsync<T>(Func<Task<T>> read, Func<T, bool> done, string failure, Action? tick = null)
     {
         var until = DateTime.UtcNow.AddSeconds(30);
         while (true)
@@ -103,6 +104,7 @@ public sealed class ForecastRunHeartbeatTests(ForecastingDatabaseFixture databas
             }
 
             DateTime.UtcNow.ShouldBeLessThan(until, failure);
+            tick?.Invoke();
             await Task.Delay(50, Ct);
         }
     }
