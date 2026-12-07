@@ -78,6 +78,7 @@ CREATE FUNCTION inventory.fulfil_transfer_request(
     p_quantity numeric, p_proposed_qty numeric, p_override_reason text)
 RETURNS TABLE (transfer_order_id bigint, error_code text, message text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+#variable_conflict use_column
 DECLARE
     v_user uuid := util.require_app_user();
     v_id   bigint;
