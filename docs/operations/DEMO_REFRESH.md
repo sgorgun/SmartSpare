@@ -10,6 +10,19 @@ The demo dataset dates everything relative to the day it loads, so a database lo
 4. It loads the demo dataset (2,000 SKUs by default) and sets the demo users' passwords.
 5. It writes a row to `util.demo_refresh_log` (when, who, where, size, queues purged) and fails unless `mart.v_data_quality` reports no failed row.
 
+The demo dataset holds no forecasting output (STAGE_8_PLAN section 8, 15.37): the models, forecasts and recommendations
+come from the real pipeline, and the demo users then decide the proposals. After a load or a refresh:
+
+6. **The forecasting pipeline** runs the jobs that would otherwise run on their schedules, in order, each through
+   `JobRunner`: `inventory.demand-publish` (Forecasting's demand copies), `forecasting.train` (the models per class and the
+   gate), `forecasting.forecast-run` (the planning snapshot, the forecasts and the recommendations). About two minutes at
+   2,000 SKUs on a developer machine.
+7. **The demo decisions** (`db/testdata/T002__demo_decisions.sql`): the demo users decide the latest run's proposals as
+   people would (KPI-04: about 80 % accepted or overridden with a reason, some rejected, some left open), each through
+   `forecast.record_recommendation_decision` with their real brand scope, with the effect the consumers would apply (the
+   transfer created and approved, the line added to the supplier's draft order). Tomas accepts the UC01 transfer of CP-4821
+   from Klaipėda to Panevėžys; Eglė dispatches it and Lukas receives it.
+
 **Kept:** the migration histories, the Data Protection keys (sign-in cookies stay readable) and the refresh log. **Wiped:** everything else, including the demo's audit trail and anything changed during a demo (new records, changed thresholds, renamed brands).
 
 **Same ids and codes after every refresh.** FT724KLP2024DEMO, CUST-000142, the document numbers and every catalogue record keep their ids and codes, so a rehearsed demo path, the docs and the E2E scenarios still find them. `DemoRefreshTests` checks this in every PR.
@@ -20,7 +33,7 @@ The services should be idle while it runs. A service holding a lock on a table m
 
 ### Locally (Aspire)
 
-In the Aspire dashboard, open the **postgres** resource's menu and choose **Refresh demo data**. The command sets the demo mark itself, since a local stack is always a demo environment. In the services topology (`--topology services`) it also purges the local RabbitMQ, or CloudAMQP when `ConnectionStrings:messaging` is set for the AppHost.
+In the Aspire dashboard, open the **postgres** resource's menu and choose **Refresh demo data**. The command sets the demo mark itself, since a local stack is always a demo environment. In the services topology (`--topology services`) it also purges the local RabbitMQ, or CloudAMQP when `ConnectionStrings:messaging` is set for the AppHost. It ends with the pipeline and the decisions (steps 6 and 7), run as `SmartSpare.Host --demo-pipeline` and `MigrationRunner demo-decisions`; the single host must be built (`dotnet build SmartSpare.slnx`). **Load demo data** ends the same way.
 
 ### From a terminal
 
@@ -37,6 +50,15 @@ Migrations__ConnectionString='Host=<host>;Port=<port>;Database=smartspare;Userna
 - `ConnectionStrings__messaging='<AMQP URL>'` adds the broker purge. `RabbitMq__ManagementUrl` is needed only when the management API is not at the URL's host (a local RabbitMQ on another port).
 - `--parts` is the number of SKUs (default 2,000).
 
+Then the pipeline and the decisions (build the single host first):
+
+```bash
+env 'ConnectionStrings__smartspare=Host=<host>;Port=<port>;Database=smartspare;Username=smartspare_api;Password=<api password>'     'ConnectionStrings__smartspare-jobs=Host=<host>;Port=<port>;Database=smartspare;Username=smartspare_jobs;Password=<jobs password>'   dotnet run --project src/Bootstrapper/SmartSpare.Host --no-build -- --demo-pipeline
+SMARTSPARE_DEMO_ENVIRONMENT=true Migrations__ConnectionString='Host=<host>;Port=<port>;Database=smartspare;Username=smartspare_migrator;Password=<migrator password>'   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner --no-build -- demo-decisions --confirm
+```
+
+`db/scripts/load_testdata.sh` does the same after loading T001 into the local database.
+
 ### In Azure (stage 10)
 
 The refresh runs as a manually triggered Container Apps job from the MigrationRunner image. It sets `SMARTSPARE_DEMO_ENVIRONMENT=true` only in the demo deployment, and it reaches the database and CloudAMQP with the same Key Vault secrets as the services. The job and its one start command are part of the first deployment (#85):
@@ -47,6 +69,18 @@ az containerapp job start --name <demo refresh job> --resource-group <resource g
 
 The execution name is logged as "who ran it" in `util.demo_refresh_log`.
 
+Then the pipeline, with the services' own jobs, one after the other (each to its end; `az containerapp job execution list`):
+
+```bash
+az containerapp job start --name <inventory-demand-publish job> --resource-group <resource group>
+az containerapp job start --name <forecasting-train job> --resource-group <resource group>
+az containerapp job start --name <forecasting-forecast-run job> --resource-group <resource group>
+```
+
+The demo decisions (`MigrationRunner demo-decisions --confirm`) have no Container Apps job yet: run them from a terminal with
+the migrator's connection as above, or add a manually triggered job with those arguments to `infra/modules/apps.bicep` (an
+owner decision, STAGE_8_PLAN 15.37). Without them the demo shows the run's proposals, all open.
+
 ## After a refresh
 
 ```sql
@@ -54,7 +88,12 @@ SELECT * FROM util.demo_refresh_log ORDER BY id DESC LIMIT 1;      -- the run ju
 SELECT * FROM mart.v_data_quality WHERE failed_rows > 0;           -- no rows
 ```
 
-Every demo user signs in with the demo password. The module copies (brand, part, warehouse and employee snapshots) are filled by the dataset itself, as their publish jobs would fill them.
+Every demo user signs in with the demo password. The module copies (brand, part, warehouse and employee snapshots) are filled by the dataset itself, as their publish jobs would fill them; Forecasting's demand copies by the pipeline.
+
+```sql
+SELECT status, count(*) FROM forecast.recommendation
+ WHERE forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') GROUP BY 1;   -- decided
+```
 
 ## Demo-day checklist
 

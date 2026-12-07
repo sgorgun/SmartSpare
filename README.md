@@ -639,8 +639,10 @@ grants and seed data are SQL parts of those migrations in `db/sql/`. There are t
 
 **With the AppHost** (nothing else to configure): `dotnet run --project src/SmartSpare.AppHost` builds the database on
 start. To load the demo data, run the command **Load demo data** on the `postgres` resource in the Aspire dashboard
-(resource menu "..."). It runs T001 with the container's `psql` and then `MigrationRunner set-demo-passwords`, using the
-connection and the generated passwords Aspire already holds, so nothing is copied from the dashboard. The demo users'
+(resource menu "..."). It runs T001 with the container's `psql`, then `MigrationRunner set-demo-passwords`, then the
+forecasting pipeline (`SmartSpare.Host --demo-pipeline`: demand publish, training, forecast run) and the demo decisions
+(`MigrationRunner demo-decisions`), using the connection and the generated passwords Aspire already holds, so nothing is
+copied from the dashboard. The forecasts and recommendations are computed, never loaded ([DEMO_REFRESH.md](docs/operations/DEMO_REFRESH.md)). The demo users'
 password is the AppHost parameter `demo-user-password` (shown under Parameters in the dashboard; choose your own with
 `dotnet user-secrets set Parameters:demo-user-password <value> --project src/SmartSpare.AppHost`). The command loads
 into a freshly migrated database; to reload, remove the `smartspare-postgres17-data` volume and start again.
@@ -651,8 +653,8 @@ into a freshly migrated database; to reload, remove the `smartspare-postgres17-d
 cp .env.example .env                              # then set your own passwords in .env
 docker compose up -d                              # PostgreSQL 17 on localhost:5432
 db/scripts/reset_local.sh                         # drop + MigrationRunner: bootstrap + all EF migrations
-db/scripts/load_testdata.sh                       # demo dataset T001 (2,000 SKUs, ~30 s) + demo-user passwords
-db/tests/run_tests.sh                             # SQL test suite (398 assertions)
+db/scripts/load_testdata.sh                       # demo dataset T001 (2,000 SKUs, ~30 s) + passwords + pipeline + decisions
+db/tests/run_tests.sh                             # SQL test suite (398 assertions; after T001 and db/tests/fixtures/F01, not the pipeline)
 db/tests/concurrency_test.sh                      # row-lock test (NFR03)
 ```
 

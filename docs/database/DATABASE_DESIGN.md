@@ -409,8 +409,15 @@ Seed parts of the migrations (`db/sql/platform/seed_ref.sql`, `db/sql/identity/s
 * edge cases: invalid dates, unknown hub/part, negative and non-numeric quantities, 150 duplicate rows, a rejected catalogue file, one-off bulk orders flagged as exceptional (3σ);
 * go-live opening balances, 2 weeks of counter sales, 500 machines with engine-hour histories, UC02 (512 h → 500 h service, kit soft-reserved), 87 drafted service orders, 10 completed;
 * purchase orders: four-eyes approval > €5,000, self-approved small PO, urgent harvest PO, partial receipt;
-* ML registry: FastTree v1.0 promoted (13 % better than SES), v1.1 rejected automatically (4 %);
-* 2 forecast runs (115k weekly values), 120 explainable recommendations; UC01 reproduced end-to-end: Panevėžys short of CP-4821 (8 maintenance + 4 forecast) → transfer of 11 from Klaipėda for €45 instead of a €315 emergency order → approved by Tomas, dispatched by Eglė, received by Lukas.
+* no forecasting output (PR 8k2): the models, forecasts and recommendations come from the real pipeline after the load
+  (`inventory.demand-publish`, `forecasting.train`, `forecasting.forecast-run`), and `db/testdata/T002__demo_decisions.sql`
+  has the demo users decide the proposals (about 80 % accepted or overridden). UC01 comes out of the engine: Panevėžys is
+  short of CP-4821 (its harvest demand against the planner's safety stock) → a transfer from Klaipėda, accepted by Tomas,
+  dispatched by Eglė, received by Lukas (`DemoStoryTests`).
+
+The SQL test suite's assertions on the model registry, runs and decisions use their own fixture,
+`db/tests/fixtures/F01_forecasting.sql`, loaded after T001 by `tools/verify_database.sh` (stand-in rows: FastTree v1.0
+promoted, v1.1 rejected, two synthetic runs, recommendations from a simplified SQL engine).
 
 ### 10.3 Automated tests
 

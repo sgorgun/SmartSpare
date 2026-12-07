@@ -52,6 +52,13 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Changed
 
+- "Load demo data" and the demo refresh compute the forecasting demo instead of loading it (stage 8, PR 8k2, STAGE_8_PLAN
+  15.37): T001 holds no model, forecast or recommendation any more; after it, the single host runs the pipeline
+  (`SmartSpare.Host --demo-pipeline`: `inventory.demand-publish`, `forecasting.train`, `forecasting.forecast-run`) and
+  `MigrationRunner demo-decisions` runs `db/testdata/T002__demo_decisions.sql`, in which the demo users decide the real
+  proposals through `forecast.record_recommendation_decision`. The single host gains `--job <name>`, which FORECASTING_JOBS
+  documented but only the service images had (F27). The SQL test suite's stand-in rows moved to its own fixture,
+  `db/tests/fixtures/F01_forecasting.sql`. `DemoStoryTests` checks the story on the pipeline's output.
 - The demo dataset tells the forecasting story (stage 8, PR 8k1, STAGE_8_PLAN section 8): four seasonal profiles by part
   category with about 6 % showcase parts peaking at 3-5 times their base in their season; a CLAAS filter superseded 10 weeks
   before go-live by a new number (94 and 10 weeks of history); an OEM part and its Baltic AP aftermarket equivalent,
