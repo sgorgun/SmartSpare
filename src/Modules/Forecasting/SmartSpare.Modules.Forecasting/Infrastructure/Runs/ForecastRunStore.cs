@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Runs;
@@ -8,7 +9,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Runs;
 /// The forecast run's lifecycle in the database (ADR 0035): every transition is one of <c>db/sql/forecasting/0021</c>'s
 /// functions, so the database decides who may start a run, who holds it and how it ends.
 /// </summary>
-internal sealed class ForecastRunStore(ForecastingDbContext db)
+internal sealed class ForecastRunStore(ForecastingDbContext db, ModuleConnectionString<ForecastingDbContext> connection)
 {
     /// <summary>The lease a claim takes and a heartbeat renews.</summary>
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
@@ -65,8 +66,11 @@ internal sealed class ForecastRunStore(ForecastingDbContext db)
         return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
-    /// <summary>The connection the run's context uses, for the heartbeat's own connection.</summary>
-    public string ConnectionString => db.Database.GetConnectionString()!;
+    /// <summary>
+    /// The configured connection string of the run's context, for the heartbeat's own connection: never read back from the
+    /// context, whose opened connection no longer carries the password (F31).
+    /// </summary>
+    public string ConnectionString => connection.Value;
 
     private async Task<T> ScalarAsync<T>(string sql, CancellationToken cancellationToken, params NpgsqlParameter[] parameters) =>
         (await db.Database.SqlQueryRaw<T>(sql, parameters).ToListAsync(cancellationToken).ConfigureAwait(false)).Single();
