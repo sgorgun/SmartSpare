@@ -18,6 +18,7 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Added
 
+- The pre-registered final test's results (stage 8, PR 8l1, #339, ML_REPORT 7.1): run once on E1's test origins 7–8 in CI run 47865185043. H1 inconclusive; H1a supported in intermittent and inconclusive in lumpy; H1b supported; H2 contradicted overall (contradicted in intermittent, supported in lumpy); H2a supported. The raw output is in `db/evaluation/E1/results/FinalTest`.
 - Fleet and Forecasting wake on their event queues in Azure like Inventory (F29, STAGE_8_PLAN 12.1): a forecast run or a training that finds them at zero no longer waits for answers and copies nothing applies; a parked dead letter no longer keeps an app up.
 - The forecast run's lease renewal connects with the configured connection string (F31): the heartbeat read the string back from its open connection, without the password, so a run longer than 30 s failed on a login that needs one. Every MigrationRunner command logs its start, end and failure for Grafana Cloud (F32); the full-size demo CI job also runs the forecasting pipeline and the demo decisions (F30).
 - The pre-registered final test (stage 8, PR 8l1, #339, ML_REPORT 3.1, ADR 0034 amendments 7 and 9): H1 (per-series choice against the class's best single method, with H1a, H1b, the origin-1 sensitivity and the clean-weeks rule), H2 and H2a with a seeded paired bootstrap over series; the E1 backtest job opens the test origins only on a manual run from main with `final_test` and writes `final-test.md` and `final-test.csv`.

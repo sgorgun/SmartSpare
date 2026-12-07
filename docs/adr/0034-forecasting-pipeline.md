@@ -373,4 +373,6 @@ hypotheses H1 and H2 do not change.
    exists): H2 has three outcomes per judged class: *supported* if both 95 % intervals (against TSB and against SES) lie
    entirely below 0, *contradicted* if any interval lies entirely above 0, otherwise *inconclusive*; the per-class verdicts
    and the overall one are reported (overall: supported if supported in both judged classes, contradicted if contradicted in
-   either, otherwise inconclusive). The clean-weeks rule of amendment 7 point 4 applies to H1, H1a and H1b alike.
+   either, otherwise inconclusive; the overall rule confirmed by the owner on 7 December 2026 before the test origins were
+   opened). The clean-weeks rule of amendment 7 point 4 applies to H1, H1a and H1b alike. The single run: CI run
+   47865185043 (7 December 2026), results in ML_REPORT 7.1.

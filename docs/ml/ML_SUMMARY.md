@@ -60,7 +60,19 @@ The result is stated in [ML_REPORT 1.1](ML_REPORT.md)
 with the per-class gate table in [ML_REPORT 3.2](ML_REPORT.md#32-the-gate-on-the-served-policy-adr-0034-amendment-6). In
 short: on E1 the per-series policy does not beat the strongest benchmark by the required 10 % in any class, so the gate keeps
 the statistical methods in service, and the report says how much the model would serve if promoted and what the combination
-gains in bias. The test-origin results (H1, H2) are reported once, as pre-registered.
+gains in bias.
+
+**The pre-registered final test** on E1's held-out origins 7–8 was run once on 7 December 2026 (CI run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043); [ML_REPORT 7.1](ML_REPORT.md#71-the-final-test-on-e1-pre-registered-section-31)).
+Verdicts by the pre-registered rules:
+- **H1 (primary), per-series choice against the class's best single method, all classes:** inconclusive, Δ₁ −0.0017
+  [−0.0036, +0.0005].
+- **H1a:** supported in intermittent, Δ₁ −0.0026 [−0.0046, −0.0003], and also below 0 on the clean weeks; inconclusive
+  in lumpy, +0.0006 [−0.0039, +0.0061].
+- **H1b, the series the model serves:** supported, −0.0048 [−0.0055, −0.0042], and also below 0 on the clean weeks.
+- **H2, the mean's bias against TSB and SES:** contradicted overall.
+  - Intermittent: contradicted, +0.0389 [+0.0339, +0.0441] against TSB and +0.0576 [+0.0483, +0.0685] against SES.
+  - Lumpy: supported, −0.0308 [−0.0383, −0.0237] and −0.0169 [−0.0317, −0.0034].
+- **H2a:** supported in both classes (test bias −0.167 against −0.259; +0.044 against −0.018; tolerance ±0.10).
 
 ## Reproducibility and tracking
 
