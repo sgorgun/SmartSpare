@@ -32,7 +32,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Fleet.ServiceOrder.Cancel] = ["fleet.cancel_service_order"],
         [Permissions.Procurement.PurchaseOrder.Approve] = ["procurement.approve_purchase_order", "procurement.return_purchase_order_to_draft"],
         [Permissions.Procurement.PurchaseOrder.Cancel] = ["procurement.cancel_purchase_order"],
-        [Permissions.Forecasting.Recommendation.Decide] = ["forecast.decide_recommendation"],
+        [Permissions.Forecasting.Recommendation.Decide] = ["forecast.record_recommendation_decision", "forecast.decide_recommendation"],   // the second dropped in 8i (#14), its old scripts remain
         [Permissions.Procurement.Supplier.Edit] = ["procurement.anonymise_supplier_contact"],
         [Permissions.Fleet.Customer.Anonymise] = ["fleet.anonymise_customer"],
     };
@@ -44,12 +44,13 @@ public sealed partial class PolicySqlPermissionParityTests
     private static readonly Lazy<IReadOnlyDictionary<string, string>> SqlBodies = new(ReadLatestBodies);
 
     /// <summary>
-    /// Brand-scoped functions whose database check is still to come, with the stage that builds it (#53). Forecasting's
-    /// decision is redefined in stage 8, when recommendations move to the event flow; it gets the check then.
+    /// Brand-scoped functions without the database check, with the reason (#53). Since PR 8i only the transitional
+    /// <c>forecast.decide_recommendation</c>, dropped by <c>forecasting/0026</c>: its applied scripts remain, and the decision now
+    /// checks the brand scope in <c>forecast.record_recommendation_decision</c>.
     /// </summary>
     private static readonly Dictionary<string, string> BrandScopePending = new(StringComparer.Ordinal)
     {
-        ["forecast.decide_recommendation"] = "stage 8",
+        ["forecast.decide_recommendation"] = "dropped in PR 8i",
     };
 
     public static TheoryData<string, string> BrandScopedFunctions()

@@ -78,10 +78,10 @@ public sealed class TransferApiTests(IdentityDatabaseFixture database) : IAsyncL
     }
 
     [Fact]
-    public async Task Transfer_steps_write_no_outbox_rows_until_a_consumer_exists()
+    public async Task Approving_and_cancelling_write_their_event_to_the_outbox_in_the_same_transaction()
     {
-        // TransferApproved and TransferCancelled are written from stage 8 with their first consumer (#14); until then a
-        // step changes the data only (STAGE_5_PLAN section 4.1). Stage 8 replaces this test with the one-row assertion.
+        // #14 (PR 8i): Forecasting consumes TransferApproved and TransferCancelled, so each step writes its event with the
+        // state change (STAGE_5_PLAN section 4.1: an event is published once a consumer exists).
         var part = await StockedPartAsync("002", "JD", onHand: 20, safety: 0);
         var approved = await CreateAsync(Planner, part, 4);
         await StepAsync(Planner, approved.Order.Id, "approve");
@@ -92,8 +92,8 @@ public sealed class TransferApiTests(IdentityDatabaseFixture database) : IAsyncL
             response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         }
 
-        (await OutboxCountAsync(approved.Order.Id, "TransferApproved")).ShouldBe(0);
-        (await OutboxCountAsync(cancelled.Order.Id, "TransferCancelled")).ShouldBe(0);
+        (await OutboxCountAsync(approved.Order.Id, "TransferApproved")).ShouldBe(1);
+        (await OutboxCountAsync(cancelled.Order.Id, "TransferCancelled")).ShouldBe(1);
         (await DetailsAsync(Planner, cancelled.Order.Id)).CancelReason.ShouldBe("Not needed");
     }
 

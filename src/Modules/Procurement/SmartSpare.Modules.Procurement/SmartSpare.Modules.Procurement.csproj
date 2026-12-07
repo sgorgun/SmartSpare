@@ -11,6 +11,8 @@
     <!-- Events of other modules for Procurement's read-only copies: parts and employees (ADR 0029, 0030). -->
     <ProjectReference Include="..\..\Inventory\SmartSpare.Modules.Inventory.Contracts\SmartSpare.Modules.Inventory.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\SmartSpare.Modules.Identity.Contracts\SmartSpare.Modules.Identity.Contracts.csproj" />
+    <!-- PR 8i (#14): PurchaseRequested, a Forecasting decision fulfilled by Procurement. -->
+    <ProjectReference Include="..\..\Forecasting\SmartSpare.Modules.Forecasting.Contracts\SmartSpare.Modules.Forecasting.Contracts.csproj" />
     <!-- The public HTTP contract: DTOs, validators and permission names. -->
     <ProjectReference Include="..\..\..\Web\SmartSpare.ApiContracts\SmartSpare.ApiContracts.csproj" />
   </ItemGroup>

@@ -47,6 +47,7 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Infrastructure.Persistence.MaintenanceBacktester>();
         services.AddJob<Features.Planning.MaintenanceBacktestJob>();
         services.AddScoped<Infrastructure.Persistence.PredictionTryStore>();
+        services.AddScoped<Infrastructure.Persistence.RecommendationDecisions>();
         Features.Predictions.TrySeriesEndpoint.AddTrySeriesRateLimit(services);
         ForecastingDatabase.Instance.AddTo(services, assembly, configuration.GetConnectionString(PersistenceRegistration.ConnectionStringName), ForecastingDbContext.HistorySchema);
     }
@@ -84,5 +85,6 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         Features.Runs.RunEndpoints.Map(v1);
         Features.Predictions.TrySeriesEndpoint.Map(v1);
         Features.Recommendations.RecommendationEndpoints.Map(v1);
+        Features.Recommendations.DecideRecommendationEndpoints.Map(v1);
     }
 }

@@ -75,10 +75,13 @@ internal sealed class RecommendationExplanationQueryHandler(ForecastingDbContext
             : null;
         var origin = new RecommendationSource(row.DonorWarehouseCode, row.TransitHours, row.SupplierId, row.NoSupplier, row.Moq, row.PackSize, row.UnitPriceEur,
             row.EstimatedCostEur, row.AlternativeCostEur, row.SavingVsAlternativeEur);
+        var decided = row.Status is "accepted" or "overridden";
         return new RecommendationExplanation(
             row.Id, Capitalised(row.Kind), Capitalised(row.Status), row.CreatedAt, row.ForecastRunId, row.ModelVersion, row.WarehouseCode, row.PartId,
             row.OemPartNumber, row.Description, row.BrandCode, drivers, row.TotalRequirement, row.AvailableQty, row.InTransitQty, row.NetPositionQty,
-            row.ShortageQty, row.RecommendedQty, method, policy, forecast, history, maintenance, origin);
+            row.ShortageQty, row.RecommendedQty, method, policy, forecast, history, maintenance, origin,
+            row.FinalQty, row.DecisionReason, row.DecidedAt, row.TransferOrderId, row.PurchaseOrderId,
+            decided && row.TransferOrderId is null && row.PurchaseOrderId is null, row.Version);
     }
 
     /// <summary>The method's place in its class on validation, the gate of the class and the series' own score, from the run's training.</summary>
@@ -133,5 +136,6 @@ internal sealed class RecommendationExplanationQueryHandler(ForecastingDbContext
         decimal? EstimatedCostEur, decimal? AlternativeCostEur, decimal? SavingVsAlternativeEur,
         decimal? FinalQty, string? DecisionReason, Guid? DecidedBy, DateTimeOffset? DecidedAt,
         string? Method, string? DemandClassCode, decimal? Sigma, decimal? Z, short? ReviewWeeks, decimal? LeadTimeWeeks, string? LeadTimeSource,
-        string? SafetyStockSource, long? GroupId, bool? Pooled, int? ModelVersionId, string? ModelVersion);
+        string? SafetyStockSource, long? GroupId, bool? Pooled, int? ModelVersionId, string? ModelVersion,
+        string? Version, long? TransferOrderId, long? PurchaseOrderId);
 }

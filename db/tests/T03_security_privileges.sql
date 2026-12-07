@@ -633,6 +633,43 @@ SELECT inventory.cancel_transfer((SELECT id FROM inventory.transfer_order WHERE 
 SELECT pg_temp.ok((SELECT status = 'cancelled' FROM inventory.transfer_order WHERE number = 'TR-2099-990053'),
                   '#53: the manager of the brand cancels the same transfer');
 
+-- PR 8i (#14, STAGE_8_PLAN 6): deciding a recommendation is brand-scoped in the database too
+-- (forecast.record_recommendation_decision, the part's brand from Forecasting's part copy). Two open recommendations of a
+-- CLAAS part, prepared as the owner.
+RESET ROLE;
+CREATE TEMP TABLE t03_claas_rec (id bigint);
+WITH part AS (SELECT min(part_id) AS part_id FROM forecast.part_snapshot WHERE brand_code = 'CLAAS' AND brand_id IS NOT NULL),
+     ins AS (
+    INSERT INTO forecast.recommendation (forecast_run_id, kind, warehouse_id, part_id, donor_warehouse_id, base_demand_qty, maintenance_demand_qty,
+        lead_time_buffer_qty, safety_stock_qty, available_qty, in_transit_qty, net_position_qty, recommended_qty, estimated_cost_eur)
+    SELECT (SELECT max(id) FROM forecast.forecast_run), 'transfer', t.id, part.part_id, f.id, 1, 0, 0, 0, 0, 0, -1, 1, 1
+    FROM part, inventory.warehouse f, inventory.warehouse t, generate_series(1, 2) g WHERE f.code = 'KLP' AND t.code = 'PNV'
+    ORDER BY g
+    RETURNING id)
+INSERT INTO t03_claas_rec SELECT id FROM ins ORDER BY id;
+GRANT SELECT ON t03_claas_rec TO PUBLIC;
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Forecasting.Recommendation.Decide') AND (SELECT count(*) = 2 FROM t03_claas_rec),
+    $$SELECT forecast.record_recommendation_decision((SELECT min(id) FROM t03_claas_rec), 'reject', NULL, 'T03')$$,
+    'SS301', '#14: deciding a recommendation needs Forecasting.Recommendation.Decide, in the database too');
+SELECT pg_temp.act_as('rasa.kazlauskiene');
+SELECT pg_temp.expect_error_containing(
+    pg_temp.holds('Forecasting.Recommendation.Decide') AND NOT pg_temp.holds('Forecasting.Recommendation.DecideAnyBrand')
+        AND (SELECT bool_and(r.status = 'open') FROM forecast.recommendation r WHERE r.id IN (SELECT id FROM t03_claas_rec)),
+    $$SELECT forecast.record_recommendation_decision((SELECT min(id) FROM t03_claas_rec), 'reject', NULL, 'T03')$$,
+    'SS301', 'Every part of the recommendation must belong to one of your brands.', '#14: a brand manager cannot decide a recommendation of another brand in the database either');
+SELECT pg_temp.act_as('tomas.radzevicius');
+SELECT forecast.record_recommendation_decision((SELECT min(id) FROM t03_claas_rec), 'reject', NULL, 'T03: in scope');
+SELECT pg_temp.ok((SELECT status = 'rejected' FROM forecast.recommendation WHERE id = (SELECT min(id) FROM t03_claas_rec)),
+                  '#14: the manager of the part''s brand decides the recommendation');
+SELECT pg_temp.act_as('ignas.zukauskas');               -- a planner decides for any brand (DecideAnyBrand)
+SELECT forecast.record_recommendation_decision((SELECT max(id) FROM t03_claas_rec), 'reject', NULL, 'T03: any brand');
+SELECT pg_temp.ok(pg_temp.holds('Forecasting.Recommendation.DecideAnyBrand')
+                  AND (SELECT status = 'rejected' FROM forecast.recommendation WHERE id = (SELECT max(id) FROM t03_claas_rec)),
+                  '#14: Forecasting.Recommendation.DecideAnyBrand decides a recommendation of any brand');
+
 -- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
 -- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.
 RESET ROLE;

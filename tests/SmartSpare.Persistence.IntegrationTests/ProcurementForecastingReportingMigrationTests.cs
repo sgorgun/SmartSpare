@@ -58,7 +58,7 @@ public sealed class ForecastingMigrationTests(MigratedDatabaseFixture db) : Modu
             "forecast.recommendation", "forecast.outbox_message", "forecast.inbox_message");
         await TriggersShouldExistAsync("ml_model_version.trg_model_status_guard", "ml_model_version.trg_audit", "recommendation.trg_audit");
         await FunctionsShouldExistAsync(
-            "forecast.promote_model", "forecast.decide_recommendation", "forecast.fn_classify_demand", "forecast.expire_open_recommendations");
+            "forecast.promote_model", "forecast.record_recommendation_decision", "forecast.fn_classify_demand", "forecast.expire_open_recommendations");
         (await Db.ScalarAsync<bool>("SELECT to_regclass('forecast.uq_ml_model_version_one_active') IS NOT NULL")).ShouldBeTrue();
     }
 

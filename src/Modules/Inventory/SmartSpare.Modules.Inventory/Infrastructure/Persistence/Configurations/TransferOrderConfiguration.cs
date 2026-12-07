@@ -69,6 +69,9 @@ internal sealed class TransferOrderConfiguration : IEntityTypeConfiguration<Tran
         builder.Ignore(x => x.DomainEvents);
         builder.Ignore(x => x.PartIds);
 
+        builder.Property(x => x.RecommendationId).HasColumnName("recommendation_id").HasColumnOrder(16).HasColumnType("bigint")
+            .HasComment("The Forecasting recommendation this order fulfils (TransferRequested, #14); no cross-module FK; NULL for a transfer created by hand.");
+        builder.HasIndex(x => x.RecommendationId).IsUnique().HasDatabaseName("ux_transfer_order_recommendation").HasFilter("(recommendation_id IS NOT NULL)");
         builder.HasIndex(x => x.ApprovedBy).HasDatabaseName("ix_transfer_order_approved_by");
         builder.HasIndex(x => x.DispatchedBy).HasDatabaseName("ix_transfer_order_dispatched_by");
         builder.HasIndex(x => new { x.Status, x.CreatedAt }).HasDatabaseName("ix_transfer_order_open").HasFilter("(status = ANY (ARRAY['proposed'::inventory.transfer_status, 'approved'::inventory.transfer_status, 'dispatched'::inventory.transfer_status]))");

@@ -1655,6 +1655,12 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(11)
                         .HasComment("User who performed the step (iam.app_user).");
 
+                    b.Property<long?>("RecommendationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recommendation_id")
+                        .HasColumnOrder(16)
+                        .HasComment("The Forecasting recommendation this order fulfils (TransferRequested, #14); no cross-module FK; NULL for a transfer created by hand.");
+
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("requested_by")
@@ -1702,6 +1708,11 @@ namespace SmartSpare.Modules.Inventory.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReceivedBy")
                         .HasDatabaseName("ix_transfer_order_received_by");
+
+                    b.HasIndex("RecommendationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_transfer_order_recommendation")
+                        .HasFilter("(recommendation_id IS NOT NULL)");
 
                     b.HasIndex("RequestedBy")
                         .HasDatabaseName("ix_transfer_order_requested_by");

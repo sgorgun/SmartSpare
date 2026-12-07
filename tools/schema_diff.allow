@@ -1171,3 +1171,16 @@
 +^GET DIAGNOSTICS v_(expired|cleared) = ROW_COUNT;$
 +^RETURN v_(expired|cleared);$
 +^BEGIN DELETE FROM forecast\.recommendation WHERE forecast_run_id = p_run_id AND status = 'open';$
+
+# PR 8i (#14, STAGE_8_PLAN 6): recommendation decisions as events. Forecasting records a decision (brand-scoped) and its
+# consumers link or reopen it; decide_recommendation goes; Inventory fulfils TransferRequested (recommendation_id on the
+# order, the reservation core shared with approve_transfer); Procurement fulfils PurchaseRequested (purchase_request).
++\bforecast\.(record_recommendation_decision|link_recommendation_document|reopen_recommendation)\b
+-\bforecast\.decide_recommendation\b
++\binventory\.(reserve_transfer|fulfil_transfer_request)\b
++\bux_transfer_order_recommendation\b
++^COMMENT ON COLUMN inventory\.transfer_order\.recommendation_id IS 
++^CREATE TABLE inventory\.transfer_order \(
+-^CREATE TABLE inventory\.transfer_order \(
++\bprocurement\.(purchase_request|fulfil_purchase_request)\b
++\b(pk_purchase_request|fk_purchase_request_order|ix_purchase_request_order)\b

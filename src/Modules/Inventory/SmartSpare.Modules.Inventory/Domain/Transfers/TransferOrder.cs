@@ -79,6 +79,12 @@ internal sealed class TransferOrder : AggregateRoot<long>
     /// <summary>Maintained by the <c>updated_at</c> trigger.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>
+    /// The Forecasting recommendation the order fulfils (#14, STAGE_8_PLAN 6): set by <c>inventory.fulfil_transfer_request</c>
+    /// when <c>TransferRequested</c> creates the order; null for a transfer created by hand. Carried by its events.
+    /// </summary>
+    public long? RecommendationId { get; private set; }
+
     public IReadOnlyList<TransferOrderLine> Lines => _lines.AsReadOnly();
 
     /// <summary>The parts of all lines: the input of the brand scope check (STAGE_3_PLAN 3.3).</summary>

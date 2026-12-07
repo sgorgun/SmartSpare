@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\Bootstrapper\Services\SmartSpare.Services.Inventory\SmartSpare.Services.Inventory.csproj" />
     <ProjectReference Include="..\..\src\Bootstrapper\Services\SmartSpare.Services.Fleet\SmartSpare.Services.Fleet.csproj" />
     <ProjectReference Include="..\..\src\Bootstrapper\Services\SmartSpare.Services.Procurement\SmartSpare.Services.Procurement.csproj" />
+    <ProjectReference Include="..\..\src\Bootstrapper\Services\SmartSpare.Services.Forecasting\SmartSpare.Services.Forecasting.csproj" />
   </ItemGroup>
 
 </Project>
