@@ -59,8 +59,10 @@ internal sealed class ModelQueryHandler(ForecastingDbContext db)
         var record = version.DataSha256 is null && version.GitCommit is null && version.Seed is null
             ? null
             : new ModelReproducibility(version.GitCommit, version.DataSha256?.Trim(), version.Seed);
+        var gate = await db.Set<PolicyGateRow>().AsNoTracking().Where(g => g.ModelVersionId == version.Id).Select(g => g.Passed)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return new ModelVersionDetails(Summary(version, choices), version.Hyperparameters, version.TrainingFrom, version.TrainingTo,
-            version.HoldoutFrom, version.HoldoutTo, version.PinnedBy, version.PinnedAt, benchmarks, methods, record, importance);
+            version.HoldoutFrom, version.HoldoutTo, version.PinnedBy, version.PinnedAt, benchmarks, methods, record, importance, gate);
     }
 
     /// <summary>The methods the series of each version chose, by version.</summary>

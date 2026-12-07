@@ -1,9 +1,192 @@
 @page "/forecasting"
-@attribute [Authorize]
+@attribute [Authorize(Policy = Permissions.Forecasting.Forecast.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
 @inject IStringLocalizer<SharedResource> Text
+@inject ForecastingClient Forecasting
+@inject ProblemMessages Messages
 
+@* STAGE_8_PLAN 9: the latest runs with their phase timings, "Run now", the active model per class and the planning policy. *@
 <PageTitle>@Text["Nav.Forecasting"]</PageTitle>
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Forecasting"]</MudText>
-<MudText Class="mb-4">@Text["Module.Forecasting"]</MudText>
-<MudAlert Severity="Severity.Info">@Text["Module.ComingInStage", 8].Value</MudAlert>
+<ForecastingTabs />
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="forecasting-error">@_error</MudAlert>
+}
+@if (_notice is not null)
+{
+    <MudAlert Severity="Severity.Success" Class="mb-3" data-testid="forecasting-notice">@_notice</MudAlert>
+}
+
+<div class="d-flex align-center flex-wrap mb-2">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-auto">@Text["Forecasting.Runs"]</MudText>
+    <AuthorizeView Policy="@Permissions.Forecasting.Run.Start">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="_busy"
+                   OnClick="RunNowAsync" data-testid="run-now">@Text["Forecasting.RunNow"]</MudButton>
+    </AuthorizeView>
+</div>
+<MudTable T="ForecastRunSummary" Items="_runs" Dense="true" Hover="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" Loading="_loading"
+          Class="mb-4" data-testid="forecast-runs">
+    <HeaderContent>
+        <MudTh>@Text["Forecasting.Run"]</MudTh>
+        <MudTh>@Text["Stock.Status"]</MudTh>
+        <MudTh>@Text["Forecasting.Requested"]</MudTh>
+        <MudTh>@Text["Forecasting.Series"]</MudTh>
+        <MudTh>@Text["Forecasting.InputsAsOf"]</MudTh>
+        <MudTh>@Text["Forecasting.Proposals"]</MudTh>
+        <MudTh>@Text["Forecasting.Timings"]</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="@Text["Forecasting.Run"]">#@context.Id</MudTd>
+        <MudTd DataLabel="@Text["Stock.Status"]">
+            <StatusChip Label="@Text["RunStatus." + context.Status]" Icon="@StatusIcon(context.Status)" Color="@StatusColor(context.Status)" />
+            @if (context.Error is not null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">@context.Error</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="@Text["Forecasting.Requested"]">@context.RequestedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.Series"]">@(context.SeriesCount?.ToString("N0", CultureInfo.CurrentCulture) ?? "-")</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.InputsAsOf"]">@(context.InputsAsOf?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "-")</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.Proposals"]">@context.Recommendations</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.Timings"]">@Timings(context)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>@Text["Forecasting.NoRuns"]</MudText></NoRecordsContent>
+</MudTable>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Forecasting.ActiveModels"]</MudText>
+        <MudTable T="ModelVersionSummary" Items="_active" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" data-testid="active-models">
+            <HeaderContent>
+                <MudTh>@Text["Forecasting.Class"]</MudTh>
+                <MudTh>@Text["Forecasting.Version"]</MudTh>
+                <MudTh>@Text["Forecasting.ValidationRmsse"]</MudTh>
+                <MudTh>@Text["Forecasting.MlShare"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@Text["Forecasting.Class"]">@context.DemandClass</MudTd>
+                <MudTd DataLabel="@Text["Forecasting.Version"]">@context.VersionLabel (@context.Status)</MudTd>
+                <MudTd DataLabel="@Text["Forecasting.ValidationRmsse"]">@context.ValidationRmsse?.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
+                <MudTd DataLabel="@Text["Forecasting.MlShare"]">@context.MlShare?.ToString("P0", CultureInfo.CurrentCulture)</MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText>@Text["Forecasting.NoModels"]</MudText></NoRecordsContent>
+        </MudTable>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Forecasting.Policy"]</MudText>
+        @if (_policy is not null)
+        {
+            <MudPaper Outlined="true" Class="pa-3" data-testid="planning-policy">
+                <MudText>@Text["Forecasting.ServiceLevel"]: <b>@_policy.ServiceLevel.ToString("P1", CultureInfo.CurrentCulture)</b> (z = @_policy.Z.ToString("0.000", CultureInfo.CurrentCulture))</MudText>
+                <MudText>@Text["Forecasting.ReviewWeeks"]: <b>@_policy.ReviewWeeks</b> · @Text["Forecasting.HorizonWeeks"]: <b>@_policy.HorizonWeeks</b></MudText>
+                <AuthorizeView Policy="@Permissions.Forecasting.Policy.Edit">
+                    <MudGrid Class="mt-2" Spacing="2">
+                        <MudItem xs="12" sm="4">
+                            <MudNumericField T="decimal" @bind-Value="_serviceLevel" Label="@Text["Forecasting.ServiceLevel"]" Step="0.005m" Format="0.000"
+                                             Min="PlanningPolicyLimits.MinServiceLevel" Max="PlanningPolicyLimits.MaxServiceLevel" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                             data-testid="policy-service-level" />
+                        </MudItem>
+                        <MudItem xs="6" sm="4">
+                            <MudNumericField T="int" @bind-Value="_reviewWeeks" Label="@Text["Forecasting.ReviewWeeks"]" Min="PlanningPolicyLimits.MinReviewWeeks"
+                                             Max="PlanningPolicyLimits.MaxReviewWeeks" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="policy-review" />
+                        </MudItem>
+                        <MudItem xs="6" sm="4">
+                            <MudNumericField T="int" @bind-Value="_horizonWeeks" Label="@Text["Forecasting.HorizonWeeks"]" Min="PlanningPolicyLimits.MinHorizonWeeks"
+                                             Max="PlanningPolicyLimits.MaxHorizonWeeks" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="policy-horizon" />
+                        </MudItem>
+                    </MudGrid>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-2" Disabled="_busy" OnClick="SavePolicyAsync"
+                               data-testid="policy-save">@Text["Forecasting.SavePolicy"]</MudButton>
+                </AuthorizeView>
+            </MudPaper>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+    private List<ForecastRunSummary> _runs = [];
+    private List<ModelVersionSummary> _active = [];
+    private PlanningPolicyDto? _policy;
+    private decimal _serviceLevel;
+    private int _reviewWeeks;
+    private int _horizonWeeks;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _notice;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var runs = await Forecasting.ListRunsAsync();
+        var models = await Forecasting.ListModelsAsync();
+        var policy = await Forecasting.GetPolicyAsync();
+        _loading = false;
+        _runs = runs.Value ?? [];
+        _active = (models.Value ?? []).Where(m => m.Status is "active" or "candidate").GroupBy(m => m.DemandClass).Select(g => g.OrderByDescending(m => m.Id).First())
+            .OrderBy(m => m.DemandClass, StringComparer.Ordinal).ToList();
+        if (policy.Value is { } p)
+        {
+            _policy = p;
+            (_serviceLevel, _reviewWeeks, _horizonWeeks) = (p.ServiceLevel, p.ReviewWeeks, p.HorizonWeeks);
+        }
+
+        _error = runs.Problem is { } problem ? Messages.Describe(problem) : null;
+    }
+
+    private async Task RunNowAsync()
+    {
+        _busy = true;
+        var started = await Forecasting.StartRunAsync();
+        _busy = false;
+        if (started.Problem is { } problem)
+        {
+            _error = Messages.Describe(problem);
+            return;
+        }
+
+        _notice = Text["Forecasting.RunRequested", started.Value!.Id];
+        await LoadAsync();
+    }
+
+    private async Task SavePolicyAsync()
+    {
+        _busy = true;
+        var saved = await Forecasting.SetPolicyAsync(new PlanningPolicyWrite(_serviceLevel, _reviewWeeks, _horizonWeeks), _policy!.Version);
+        _busy = false;
+        if (saved.Problem is { } problem)
+        {
+            _error = Messages.Describe(problem);
+            return;
+        }
+
+        _policy = saved.Value;
+        _notice = Text["Forecasting.PolicySaved"];
+    }
+
+    private static string Timings(ForecastRunSummary run) =>
+        run.ReadMs is null ? "-" : string.Create(CultureInfo.CurrentCulture,
+            $"{run.ReadMs:0} / {run.FeaturesMs:0} / {run.InferenceMs:0} / {run.PlanMs:0} / {run.WriteMs:0} ms");
+
+    private static string StatusIcon(string status) => status switch
+    {
+        "Succeeded" => Icons.Material.Filled.CheckCircle,
+        "Failed" => Icons.Material.Filled.Error,
+        "Running" => Icons.Material.Filled.Autorenew,
+        _ => Icons.Material.Filled.Schedule,
+    };
+
+    private static Color StatusColor(string status) => status switch
+    {
+        "Succeeded" => Color.Success,
+        "Failed" => Color.Error,
+        "Running" => Color.Info,
+        _ => Color.Default,
+    };
+}

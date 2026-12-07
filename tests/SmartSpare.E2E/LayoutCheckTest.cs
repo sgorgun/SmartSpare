@@ -42,6 +42,12 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
 
         // Scenario C (7s3): the planner's warehouses catalogue.
         new("ignas.zukauskas", "warehouses", _ => Task.FromResult("/inventory/warehouses"), "[data-testid=catalog-new]"),
+
+        // Scenario D (8j): the planner's overview, the brand manager's recommendations, and the model and series screens.
+        new("ignas.zukauskas", "forecasting overview", _ => Task.FromResult("/forecasting"), "[data-testid=run-now]"),
+        new("ignas.zukauskas", "forecasting models", _ => Task.FromResult("/forecasting/models"), "[data-testid=try-run]"),
+        new("ignas.zukauskas", "forecasting series", _ => Task.FromResult("/forecasting/series"), "[data-testid=series-show]"),
+        new("tomas.radzevicius", "recommendations", _ => Task.FromResult("/forecasting/recommendations"), "[data-testid=recommendation-status]"),
     ];
 
     [Fact]

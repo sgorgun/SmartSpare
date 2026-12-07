@@ -50,7 +50,18 @@ public sealed record ModelVersionDetails(
     [property: Description("Backtest figures of every method in the version's class.")] IReadOnlyList<ModelBenchmark> Benchmarks,
     [property: Description("The methods the class's series chose on validation, most chosen first (STAGE_8_PLAN 15.16).")] IReadOnlyList<ModelMethodChoice>? MethodChoices = null,
     [property: Description("The reproducibility record (STAGE_8_PLAN 15.7): commit, training-data hash and seed; null for a version trained before PR 8f2b2.")] ModelReproducibility? Reproducibility = null,
-    [property: Description("Permutation feature importance on the validation rows of the version's class, most important first (15.3).")] IReadOnlyList<ModelFeatureImportance>? FeatureImportance = null);
+    [property: Description("Permutation feature importance on the validation rows of the version's class, most important first (15.3).")] IReadOnlyList<ModelFeatureImportance>? FeatureImportance = null,
+    [property: Description("The promotion decision of the version's class: whether its served policy passed the gate (ADR 0034 amendment 6); null before the gate existed.")] bool? GatePassed = null);
+
+/// <summary>The method one series of a version's class chose on validation (STAGE_8_PLAN 15.5: searchable on the model screen).</summary>
+public sealed record ModelSeriesChoice(
+    [property: Description("Hub code.")] string? Hub,
+    [property: Description("Demand key of the series (the part, or the pooled group).")] long GroupId,
+    [property: Description("OEM part number of the demand key.")] string? OemPartNumber,
+    [property: Description("Demand class of the series.")] string DemandClass,
+    [property: Description("The method the series chose on validation.")] string Method,
+    [property: Description("Its best baseline, served while the class fails the gate.")] string? FallbackMethod,
+    [property: Description("The series' validation RMSSE of its chosen method.")] decimal? ValidationRmsse);
 
 /// <summary>What a model was trained from: the same commit, data hash and seed give the same model hash (STAGE_8_PLAN 15.7).</summary>
 public sealed record ModelReproducibility(

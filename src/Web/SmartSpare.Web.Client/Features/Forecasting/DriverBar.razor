@@ -1,0 +1,50 @@
+@using System.Globalization
+@inject IStringLocalizer<SharedResource> Text
+
+@* NFR08: the requirement's four drivers as a stacked bar with numbers and words, never colour alone (WCAG 2.1 AA). *@
+<div class="mb-2" data-testid="@TestId">
+    <div class="d-flex" style="height: 12px; border-radius: 4px; overflow: hidden;" role="img" aria-label="@Summary()">
+        @foreach (var (_, value, color) in Segments())
+        {
+            if (value > 0 && Total > 0)
+            {
+                <div style="@($"width: {(value / Total * 100).ToString("0.##", CultureInfo.InvariantCulture)}%; background: {color};")"></div>
+            }
+        }
+    </div>
+    <ul class="d-flex flex-wrap pl-0 mt-1 mb-0" style="list-style: none; gap: 12px;">
+        @foreach (var (letter, value, _) in Segments())
+        {
+            <li data-testid="@($"driver-{letter}")"><MudText Typo="Typo.caption">(@letter) @Text["Driver." + letter]: <b>@value.ToString("0.###", CultureInfo.CurrentCulture)</b></MudText></li>
+        }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public decimal BaseDemand { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal Maintenance { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal LeadTimeBuffer { get; set; }
+
+    [Parameter, EditorRequired]
+    public decimal SafetyStock { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private decimal Total => BaseDemand + Maintenance + LeadTimeBuffer + SafetyStock;
+
+    private IEnumerable<(string Code, decimal Value, string Color)> Segments() =>
+    [
+        ("a", BaseDemand, "var(--mud-palette-primary)"),
+        ("b", Maintenance, "var(--mud-palette-secondary)"),
+        ("c", LeadTimeBuffer, "var(--mud-palette-info)"),
+        ("d", SafetyStock, "var(--mud-palette-warning)"),
+    ];
+
+    private string Summary() => string.Join(", ", Segments().Select(s => $"({s.Code}) {Text["Driver." + s.Code]} {s.Value.ToString("0.###", CultureInfo.CurrentCulture)}"));
+}

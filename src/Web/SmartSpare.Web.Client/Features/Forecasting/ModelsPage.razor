@@ -1,0 +1,254 @@
+@page "/forecasting/models"
+@attribute [Authorize(Policy = Permissions.Forecasting.Forecast.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
+@inject IStringLocalizer<SharedResource> Text
+@inject ForecastingClient Forecasting
+@inject ProblemMessages Messages
+
+@* STAGE_8_PLAN 9 and 15.5: the model versions per class with their evaluation (RMSSE, MASE, bias per method on validation and
+   test), the methods the series chose and the feature importance; "Try a series" (15.11) forecasts a typed-in history. *@
+<PageTitle>@Text["Models.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Forecasting"]</MudText>
+<ForecastingTabs />
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="models-error">@_error</MudAlert>
+}
+
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Models.Title"]</MudText>
+<MudTable T="ModelVersionSummary" Items="_models" Dense="true" Hover="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" Loading="_loading"
+          OnRowClick="args => OpenAsync(args.Item!)" RowStyle="cursor: pointer" Class="mb-4" data-testid="model-versions">
+    <HeaderContent>
+        <MudTh>@Text["Forecasting.Version"]</MudTh>
+        <MudTh>@Text["Forecasting.Class"]</MudTh>
+        <MudTh>@Text["Stock.Status"]</MudTh>
+        <MudTh>@Text["Forecasting.ValidationRmsse"]</MudTh>
+        <MudTh>@Text["Forecasting.MlShare"]</MudTh>
+        <MudTh>@Text["Models.Trained"]</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="@Text["Forecasting.Version"]">@context.VersionLabel</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.Class"]">@context.DemandClass</MudTd>
+        <MudTd DataLabel="@Text["Stock.Status"]">@context.Status</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.ValidationRmsse"]">@context.ValidationRmsse?.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.MlShare"]">@context.MlShare?.ToString("P0", CultureInfo.CurrentCulture)@(context.SmallSample ? " *" : string.Empty)</MudTd>
+        <MudTd DataLabel="@Text["Models.Trained"]">@context.TrainedAt?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>@Text["Forecasting.NoModels"]</MudText></NoRecordsContent>
+</MudTable>
+
+@if (_details is { } details)
+{
+    <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["Models.Evaluation", details.Version.VersionLabel, details.Version.DemandClass ?? "-"]</MudText>
+    <MudTable T="ModelBenchmark" Items="details.Benchmarks" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" Class="mb-4" data-testid="model-benchmarks">
+        <HeaderContent>
+            <MudTh>@Text["Models.Method"]</MudTh>
+            <MudTh>@Text["Models.Set"]</MudTh>
+            <MudTh>@Text["Forecasting.Series"]</MudTh>
+            <MudTh>RMSSE</MudTh>
+            <MudTh>MASE</MudTh>
+            <MudTh>@Text["Models.Bias"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@Text["Models.Method"]">@context.Method</MudTd>
+            <MudTd DataLabel="@Text["Models.Set"]">@context.OriginSet</MudTd>
+            <MudTd DataLabel="@Text["Forecasting.Series"]">@context.SeriesCount</MudTd>
+            <MudTd DataLabel="RMSSE">@context.Rmsse.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
+            <MudTd DataLabel="MASE">@context.Mase.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
+            <MudTd DataLabel="@Text["Models.Bias"]">@context.Bias?.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
+        </RowTemplate>
+    </MudTable>
+
+    <MudText Typo="Typo.body2" Class="mb-2" data-testid="model-gate">
+        @(details.GatePassed == true ? Text["Models.GatePassed"] : Text["Models.GateFailed"])
+        @if (details.Reproducibility is { } record)
+        {
+            <span> · @Text["Models.Record", record.GitCommit ?? "-", record.DataSha256?[..Math.Min(12, record.DataSha256.Length)] ?? "-", record.Seed?.ToString(CultureInfo.CurrentCulture) ?? "-"]</span>
+        }
+    </MudText>
+    @if (details.MethodChoices is { Count: > 0 } choices)
+    {
+        <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["Models.Choices"]</MudText>
+        <MudSimpleTable Dense="true" Class="mb-4" data-testid="model-choices">
+            <thead><tr><th>@Text["Models.Method"]</th><th>@Text["Forecasting.Series"]</th><th>@Text["Explanation.Share"]</th></tr></thead>
+            <tbody>
+                @foreach (var choice in choices)
+                {
+                    <tr><td>@choice.Method</td><td>@choice.Series</td><td>@choice.Share.ToString("P1", CultureInfo.CurrentCulture)</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+    @if (details.FeatureImportance is { Count: > 0 } importance)
+    {
+        <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["Models.Importance"]</MudText>
+        <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="_importanceSeries" ChartLabels="_importanceLabels" Width="100%" Height="260px" data-testid="model-importance-chart" />
+        <MudSimpleTable Dense="true" Class="mb-4" data-testid="model-importance">
+            <thead><tr><th>#</th><th>@Text["Models.Feature"]</th><th>@Text["Models.RmseIncrease"]</th></tr></thead>
+            <tbody>
+                @foreach (var feature in importance.Take(10))
+                {
+                    <tr><td>@feature.Rank</td><td>@feature.Feature</td><td>@feature.RmseIncrease.ToString("0.0000", CultureInfo.CurrentCulture) ± @feature.RmseIncreaseStd.ToString("0.0000", CultureInfo.CurrentCulture)</td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+    <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-1">@Text["Models.SeriesChoices"]</MudText>
+    <div class="d-flex flex-wrap align-center mb-2" style="gap: 12px;">
+        <MudTextField T="string" @bind-Value="_seriesSearch" Label="@Text["Models.SeriesSearch"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="model-series-search" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SearchSeriesAsync" data-testid="model-series-find">@Text["Series.Show"]</MudButton>
+    </div>
+    <MudSimpleTable Dense="true" Class="mb-4" data-testid="model-series">
+        <thead><tr><th>@Text["Try.Hub"]</th><th>@Text["Series.PartId"]</th><th>@Text["Forecasting.Class"]</th><th>@Text["Models.Method"]</th><th>@Text["Models.Fallback"]</th><th>RMSSE</th></tr></thead>
+        <tbody>
+            @foreach (var row in _seriesChoices)
+            {
+                <tr><td>@row.Hub</td><td>@(row.OemPartNumber ?? row.GroupId.ToString(CultureInfo.CurrentCulture))</td><td>@row.DemandClass</td><td>@row.Method</td><td>@row.FallbackMethod</td><td>@row.ValidationRmsse?.ToString("0.000", CultureInfo.CurrentCulture)</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">@Text["Try.Title"]</MudText>
+<MudText Typo="Typo.body2" Class="mb-2">@Text["Try.Intro"]</MudText>
+<AuthorizeView Policy="@Permissions.Forecasting.Prediction.Try">
+    <Authorized>
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_weeks" Label="@Text["Try.Weeks"]" Lines="3" Variant="Variant.Outlined" data-testid="try-weeks" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudTextField T="string" @bind-Value="_hub" Label="@Text["Try.Hub"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="try-hub" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudTextField T="string" @bind-Value="_category" Label="@Text["Try.Category"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="try-category" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField T="decimal?" @bind-Value="_leadTime" Label="@Text["Try.LeadTime"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="try-lead-time" />
+            </MudItem>
+        </MudGrid>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2 mb-3" Disabled="_busy" OnClick="TryAsync" data-testid="try-run">@Text["Try.Run"]</MudButton>
+        @if (_tryError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="try-error">@_tryError</MudAlert>
+        }
+        @if (_result is { } result)
+        {
+            <MudText Typo="Typo.body2" data-testid="try-served">@Text["Try.Served", result.DemandClass, result.Method, result.ServedBy]</MudText>
+            <MudSimpleTable Dense="true" Class="mb-2" data-testid="try-result">
+                <thead>
+                    <tr>
+                        <th>@Text["Explanation.Week"]</th><th>@Text["Try.Forecast"]</th><th>@Text["Explanation.Interval"]</th>
+                        @if (result.Comparison is not null)
+                        {
+                            <th>@Text["Try.Model"]</th><th>@Text["Try.Mean"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var week in result.Weeks)
+                    {
+                        <tr>
+                            <td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td>@Number(week.Forecast)</td><td>@Number(week.Lower) - @Number(week.Upper)</td>
+                            @if (result.Comparison is { } comparison)
+                            {
+                                <td>@Number(comparison.Model[week.Week - 1])</td><td>@Number(comparison.TsbModelMean[week.Week - 1])</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            @if (result.Comparison is { } shown)
+            {
+                <MudText Typo="Typo.caption" Class="d-block mb-1" data-testid="try-comparison">@Text["Try.ComparisonLabel", shown.Label]</MudText>
+            }
+            @if (result.Plan is { } plan)
+            {
+                <MudText Typo="Typo.body2" data-testid="try-plan">@Text["Try.Plan", Number(plan.SafetyStock), Number(plan.ReorderPoint), plan.ServiceLevel.ToString("P1", CultureInfo.CurrentCulture)]</MudText>
+            }
+            @foreach (var limitation in result.Limitations)
+            {
+                <MudText Typo="Typo.caption" Class="d-block">• @limitation</MudText>
+            }
+        }
+    </Authorized>
+    <NotAuthorized>
+        <MudText Typo="Typo.body2">@Text["Try.NotAllowed"]</MudText>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private List<ModelVersionSummary> _models = [];
+    private ModelVersionDetails? _details;
+    private List<ModelSeriesChoice> _seriesChoices = [];
+    private List<ChartSeries<double>> _importanceSeries = [];
+    private string[] _importanceLabels = [];
+    private string? _seriesSearch;
+    private PredictionResult? _result;
+    private string? _weeks;
+    private string? _hub;
+    private string? _category;
+    private decimal? _leadTime;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _tryError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var models = await Forecasting.ListModelsAsync();
+        _loading = false;
+        _models = (models.Value ?? []).OrderByDescending(m => m.Id).ToList();
+        _error = models.Problem is { } problem ? Messages.Describe(problem) : null;
+    }
+
+    private async Task OpenAsync(ModelVersionSummary model)
+    {
+        var details = await Forecasting.GetModelAsync(model.Id);
+        _details = details.Value;
+        _error = details.Problem is { } problem ? Messages.Describe(problem) : null;
+        var top = (_details?.FeatureImportance ?? []).Take(10).ToList();
+        _importanceLabels = [.. top.Select(f => f.Feature)];
+        _importanceSeries = [new ChartSeries<double> { Name = Text["Models.RmseIncrease"], Data = new ChartData<double>([.. top.Select(f => (double)f.RmseIncrease)]) }];
+        await SearchSeriesAsync();
+    }
+
+    private async Task SearchSeriesAsync()
+    {
+        if (_details is null)
+        {
+            return;
+        }
+
+        var series = await Forecasting.ListModelSeriesAsync(_details.Version.Id, _seriesSearch);
+        _seriesChoices = series.Value ?? [];
+    }
+
+    private async Task TryAsync()
+    {
+        var weeks = new List<decimal>();
+        foreach (var token in (_weeks ?? string.Empty).Split([' ', ',', ';', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!decimal.TryParse(token, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+            {
+                _tryError = Text["Try.NotANumber", token];
+                return;
+            }
+
+            weeks.Add(value);
+        }
+
+        _busy = true;
+        var result = await Forecasting.TrySeriesAsync(new PredictionRequest(weeks, Blank(_hub), Blank(_category), _leadTime));
+        _busy = false;
+        _result = result.Value;
+        _tryError = result.Problem is { } problem ? Messages.Describe(problem) : null;
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+}
