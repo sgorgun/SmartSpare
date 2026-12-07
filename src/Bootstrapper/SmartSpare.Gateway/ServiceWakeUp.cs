@@ -3,9 +3,9 @@ using SmartSpare.Bff;
 namespace SmartSpare.Gateway;
 
 /// <summary>
-/// Wakes every service from zero when a browser session becomes active (ADR 0009 amendment 4): after a sign-in and when the
-/// web app loads with a valid session. Each service scales to zero on its own, so without this the first page of every
-/// module waited 20–30 seconds for its service; the wake-up starts them all while the user is still on the start page.
+/// Wakes every service from zero when a browser becomes active (ADR 0009 amendments 4 and 5): when the web app loads, the
+/// sign-in page included, and after a sign-in. Each service scales to zero on its own, so without this the first page of
+/// every module waited 20–30 seconds for its service; the wake-up starts them all while the user is still signing in.
 /// The fan-out is the one of <c>/warmup</c> (each service's <c>/health/ready</c> over internal ingress), runs in the
 /// background so the sign-in answer never waits for it, and runs at most once per <see cref="MinimumInterval"/>, however
 /// many sessions start.

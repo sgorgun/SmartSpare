@@ -1,6 +1,6 @@
 # ADR 0009: Azure hosting and delivery
 
-- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0017](0017-rabbitmq-integration-event-transport.md) and [ADR 0018](0018-observability-with-the-grafana-stack.md) (2026-11-24), by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25), and by [ADR 0022](0022-azure-region-north-europe.md) (region North Europe, 2026-11-25); amendment 2 (2026-12-05): least privilege, the database's network, the first deployment
+- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0017](0017-rabbitmq-integration-event-transport.md) and [ADR 0018](0018-observability-with-the-grafana-stack.md) (2026-11-24), by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25), and by [ADR 0022](0022-azure-region-north-europe.md) (region North Europe, 2026-11-25); amendment 2 (2026-12-05): least privilege, the database's network, the first deployment; amendment 5 (2026-12-08): the wake-up starts on the sign-in page
 - Date: 2026-11-16
 
 ## Context
@@ -181,7 +181,8 @@ alone about 21 s), and Purchase orders was opened 21 seconds after the sign-in, 
 pages opened later were ready. The banner covers the remaining waits. In the always-on windows the gateway and Identity
 are already running and a service woken once stays up 45 minutes, so the wait occurs only after a pause of that length.
 Waking the services on the anonymous sign-in page would gain another 20–30 seconds but would wake all six for every
-visitor and every uptime probe, so it is not done.
+visitor and every uptime probe, so it is not done. (Superseded by amendment 5: the wake-up now starts on the sign-in page, and an uptime probe never
+runs the app.)
 
 **Decision (product owner, 6 December 2026): A + B + D.**
 - **A, wake on sign-in.** When a browser session becomes active (a successful sign-in, or the web app loading with a valid
@@ -204,3 +205,25 @@ services would cost about EUR 0.90 a day at the idle rate: about EUR 13 for the 
 outside it, which the EUR 40 budget does not allow all year. It stays available as a one-line change of the Bicep
 condition if A + B + D prove insufficient.
 
+## Amendment 5 (2026-12-08): the wake-up starts on the sign-in page
+
+**Decision (product owner, 7 December 2026, before the review window of 10 December; STAGE_8_PLAN 15.43).** The gateway's
+background wake-up (amendment 4, A) also starts when the sign-in page opens, not only after a sign-in. A user who opens the
+sign-in page now waits for nothing extra: the six services start while they type the name and password.
+
+**How.** The web app asks `GET /bff/me` when it loads, the sign-in page included. The BFF now tells the gateway's
+`ServiceWakeUp` about every such call, the anonymous one too, so the `/warmup` fan-out runs in the background. It still runs
+at most once a minute, however many browsers open the page, and never delays the answer.
+
+**Why amendment 4's objection no longer holds.** It said a wake on the sign-in page "would wake all six for every visitor
+and every uptime probe".
+- An uptime probe, a crawler or a link preview fetches only the page, never runs the WebAssembly app, and so never asks
+  `/bff/me`. The test `Opening_the_sign_in_page_wakes_every_service_before_the_sign_in` checks that fetching `/login` wakes
+  nothing, and that the app's anonymous `/bff/me` wakes every service.
+- A real visitor who opens the page costs at most one wake-up a minute. Outside the always-on windows the services return
+  to zero after the default 300 s; inside them, after 45 minutes. That is at the idle rate of about EUR 0.01 per service per
+  hour, within the budget of amendment 1.
+
+**Measured.** `cold-start.yml` now does what the app does: it loads the page, asks `/bff/me`, waits while the user types
+(input `typing`, default 8 s), signs in, then opens the module pages after the pause. Purchase orders, the page amendment 4
+did not improve (26.2 s), is re-measured after this change is deployed; the figures follow here.

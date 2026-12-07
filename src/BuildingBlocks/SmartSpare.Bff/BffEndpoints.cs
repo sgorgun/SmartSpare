@@ -147,15 +147,19 @@ public static class BffEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>The current user from the claims, without a database call; a signed-in caller marks the session active.</summary>
+    /// <summary>
+    /// The current user from the claims, without a database call. Every caller marks a browser active, the anonymous one too:
+    /// the web app asks this when it loads, the sign-in page included, so the services start while the user types the
+    /// password (ADR 0009 amendment 5). A crawler or an uptime probe that only fetches the page never runs the app and never
+    /// asks this.
+    /// </summary>
     internal static Ok<CurrentUserResponse> Me(ClaimsPrincipal user, HttpContext http)
     {
+        http.RequestServices.GetService<IBffSessionObserver>()?.SessionActive();
         if (user.Identity?.IsAuthenticated != true)
         {
             return TypedResults.Ok(CurrentUserResponse.Anonymous);
         }
-
-        http.RequestServices.GetService<IBffSessionObserver>()?.SessionActive();
 
         return TypedResults.Ok(new CurrentUserResponse(
             IsAuthenticated: true,

@@ -277,7 +277,8 @@ A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the fir
   by `always-on.yml` and switchable by hand with one workflow run (`mode=on|off|auto`). On other days `warm-up.yml` wakes every
   app before a demo (and weekly).
 - **Module cold starts:** each service scales to zero on its own, so before ADR 0009 amendment 4 every module's first page
-  waited for its own service. Now a sign-in (or the app loading with a session) wakes every service in the background, in
+  waited for its own service. Now the app loading (the sign-in page included, ADR 0009 amendment 5) wakes every service in
+  the background, in
   the always-on windows each service stays up 45 minutes after its last request, and a request waiting longer than three
   seconds shows "Starting the service, this can take up to 30 seconds." Measured with `cold-start.yml` after every app had
   been idle:
