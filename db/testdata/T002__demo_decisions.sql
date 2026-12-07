@@ -84,17 +84,22 @@ BEGIN
 END $$;
 
 -- The brand managers decide their brands' proposals, the planner the rest and every third one (brand scope is checked in
--- the database too, #53): CP-4821 first, by Tomas (UC01 step 10), then in id order. About 80 % are accepted, every ninth is
--- overridden with a reason, every seventeenth rejected, every tenth left open; a part without a supplier is rejected.
+-- the database too, #53): CP-4821 first, by Tomas, who accepts the transfer from Klaipėda to Panevėžys (UC01 step 10) and
+-- leaves CP-4821's other proposals open, so Klaipėda keeps stock for the walkthrough; then in id order. About 80 % are
+-- accepted, every ninth is overridden with a reason, every seventeenth rejected, every tenth left open; a part without a
+-- supplier is rejected.
 DO $$
 DECLARE
     r      record;
     v_i    integer := 0;
     v_pack numeric;
 BEGIN
-    FOR r IN SELECT rc.id, rc.kind, rc.recommended_qty, rc.no_supplier, rc.supplier_id, rc.part_id, s.oem_part_number AS oem, s.brand_code AS brand
+    FOR r IN SELECT rc.id, rc.kind, rc.recommended_qty, rc.no_supplier, rc.supplier_id, rc.part_id, s.oem_part_number AS oem, s.brand_code AS brand,
+                    rc.kind = 'transfer' AND d.code = 'KLP' AND h.code = 'PNV' AS uc01
              FROM forecast.recommendation rc
              JOIN forecast.part_snapshot s ON s.part_id = rc.part_id
+             JOIN inventory.warehouse h ON h.id = rc.warehouse_id
+             LEFT JOIN inventory.warehouse d ON d.id = rc.donor_warehouse_id
              WHERE rc.status = 'open' AND rc.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded')
              ORDER BY s.oem_part_number = 'CP-4821' DESC, rc.id LOOP
         v_i := v_i + 1;
@@ -103,8 +108,10 @@ BEGIN
                                           WHEN v_i % 3 <> 2 AND r.brand IN ('JD', 'VAD') THEN '00000000-0000-4000-8000-000000000002'
                                           WHEN v_i % 3 <> 2 AND r.brand IN ('CASE', 'FENDT', 'MF', 'NH') THEN '00000000-0000-4000-8000-000000000003'
                                           ELSE '00000000-0000-4000-8000-000000000009' END)::uuid);
-        IF r.oem = 'CP-4821' THEN
+        IF r.oem = 'CP-4821' AND r.uc01 THEN
             PERFORM pg_temp.t002_decide(r.id, 'accept');
+        ELSIF r.oem = 'CP-4821' THEN
+            CONTINUE;                                                                  -- stays open
         ELSIF r.no_supplier THEN
             PERFORM pg_temp.t002_decide(r.id, 'reject', NULL, 'No supplier yet; the part is ordered by hand');
         ELSIF v_i % 10 = 7 THEN

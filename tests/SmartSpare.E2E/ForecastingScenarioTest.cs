@@ -12,7 +12,8 @@ namespace SmartSpare.E2E;
 /// <item>the KLP keeper (390 px, phone) opens the approved transfer and dispatches it;</item>
 /// <item>the scenario ends in Inventory: the transfer is dispatched and its reservation at KLP was firm before.</item>
 /// </list>
-/// The recommendation is prepared by SQL as a run would propose it, so the scenario does not depend on a training.
+/// The CP-4821 proposal is prepared by SQL on the planner's run, after it succeeds, as that run would propose it (the run
+/// supersedes the open proposals of earlier runs, and the demo's own UC01 transfer is already decided by T002).
 /// </summary>
 [Trait("Category", "E2E")]
 [Collection(E2EGroup.Name)]
@@ -25,15 +26,7 @@ public sealed partial class ForecastingScenarioTest(E2EEnvironment app)
     [Fact]
     public async Task A_planner_runs_the_forecast_a_brand_manager_accepts_the_explained_transfer_and_the_keeper_dispatches_it()
     {
-        var recommendation = await app.ScalarAsync<long>(
-            """
-            INSERT INTO forecast.recommendation (forecast_run_id, kind, warehouse_id, part_id, donor_warehouse_id, base_demand_qty, maintenance_demand_qty,
-                lead_time_buffer_qty, safety_stock_qty, available_qty, in_transit_qty, net_position_qty, recommended_qty, estimated_cost_eur, alternative_cost_eur)
-            SELECT (SELECT max(id) FROM forecast.forecast_run), 'transfer', t.id, p.id, f.id, 1, 1, 0.5, 0.5, 1, 0, -2, 2, 45, 280
-            FROM inventory.warehouse f, inventory.warehouse t, catalog.part p
-            WHERE f.code = 'KLP' AND t.code = 'PNV' AND p.oem_part_number = 'CP-4821'
-            RETURNING id
-            """);
+        var before = await app.ScalarAsync<long>("SELECT coalesce(max(id), 0) FROM forecast.forecast_run");
 
         // 1. The planner, on a tablet, asks for a run.
         var planner = await SignInAsync(Planner, "/forecasting", 820, 1180);
@@ -41,6 +34,22 @@ public sealed partial class ForecastingScenarioTest(E2EEnvironment app)
         await Assertions.Expect(planner.Locator("[data-testid=forecasting-notice]")).ToContainTextAsync("was requested", new() { Timeout = 15_000 });
         await Assertions.Expect(planner.Locator("[data-testid=forecast-runs]")).ToContainTextAsync("#", new() { Timeout = 15_000 });
         await planner.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("forecasting-1-run.png"), FullPage = true });
+
+        // The run succeeds on the demo's models and supersedes the open proposals of earlier runs for what it plans, so the
+        // scenario's proposal is prepared on it, after it, as that run would have proposed it.
+        await EventuallyAsync(
+            async () => await app.ScalarAsync<long>("SELECT count(*) FROM forecast.forecast_run WHERE id > @b AND status = 'succeeded'", ("b", before)) > 0,
+            "the planner's run succeeded");
+
+        var recommendation = await app.ScalarAsync<long>(
+            """
+            INSERT INTO forecast.recommendation (forecast_run_id, kind, warehouse_id, part_id, donor_warehouse_id, base_demand_qty, maintenance_demand_qty,
+                lead_time_buffer_qty, safety_stock_qty, available_qty, in_transit_qty, net_position_qty, recommended_qty, estimated_cost_eur, alternative_cost_eur)
+            SELECT (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded'), 'transfer', t.id, p.id, f.id, 1, 1, 0.5, 0.5, 1, 0, -2, 2, 45, 280
+            FROM inventory.warehouse f, inventory.warehouse t, catalog.part p
+            WHERE f.code = 'KLP' AND t.code = 'PNV' AND p.oem_part_number = 'CP-4821'
+            RETURNING id
+            """);
 
         // 2. The brand manager, at a desk, explains and accepts the transfer of CP-4821.
         var manager = await SignInAsync(BrandManager, "/forecasting/recommendations", 1280, 800);
