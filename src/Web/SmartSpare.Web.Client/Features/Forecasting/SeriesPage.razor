@@ -1,0 +1,115 @@
+@page "/forecasting/series"
+@attribute [Authorize(Policy = Permissions.Forecasting.Forecast.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
+@inject IStringLocalizer<SharedResource> Text
+@inject ForecastingClient Forecasting
+@inject ProblemMessages Messages
+@inject NavigationManager Navigation
+
+@* STAGE_8_PLAN 9: one part at one hub: 52 weeks of history, the latest run's forecast with its 80 % band and the maintenance
+   part, the method and the pooling group. The chart has the same figures beside it as a table (WCAG 2.1 AA, CMP-3). *@
+<PageTitle>@Text["Series.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Forecasting"]</MudText>
+<ForecastingTabs />
+
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Series.Title"]</MudText>
+<div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
+    <MudNumericField T="short?" @bind-Value="_warehouseId" Label="@Text["Series.HubId"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="series-hub" />
+    <MudNumericField T="long?" @bind-Value="_partId" Label="@Text["Series.PartId"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="series-part" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ShowAsync" data-testid="series-show">@Text["Series.Show"]</MudButton>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="series-error">@_error</MudAlert>
+}
+
+@if (_series is { } series)
+{
+    <MudText Typo="Typo.subtitle1"><b>@series.OemPartNumber</b> · @series.Description · @series.Hub</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2" data-testid="series-method">
+        @Text["Series.Method", series.Method ?? "-", series.DemandClass ?? "-", series.Sigma?.ToString("0.###", CultureInfo.CurrentCulture) ?? "-"]
+        @if (series.Pooled)
+        {
+            <span> · @Text["Series.Pooled", series.GroupId?.ToString(CultureInfo.CurrentCulture) ?? "-"]</span>
+        }
+        @if (series.SafetyStock is { } safety)
+        {
+            <span> · @Text["Series.Levels", safety.ToString("0.###", CultureInfo.CurrentCulture), series.ReorderPoint?.ToString("0.###", CultureInfo.CurrentCulture) ?? "-"]</span>
+        }
+    </MudText>
+    <MudChart T="double" ChartType="ChartType.Line" ChartSeries="_chart" ChartLabels="_labels" Width="100%" Height="320px" data-testid="series-chart" />
+    <MudSimpleTable Dense="true" Class="mt-2" data-testid="series-table">
+        <thead><tr><th>@Text["Explanation.Week"]</th><th>@Text["Series.Demand"]</th><th>@Text["Series.PlannedKits"]</th><th>@Text["Explanation.Base"]</th><th>@Text["Explanation.Maintenance"]</th><th>@Text["Explanation.Interval"]</th></tr></thead>
+        <tbody>
+            @foreach (var week in series.History.TakeLast(12))
+            {
+                <tr><td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td>@Number(week.Demand)</td><td>@Number(week.PlannedKits)</td><td></td><td></td><td></td></tr>
+            }
+            @foreach (var week in series.Forecast)
+            {
+                <tr>
+                    <td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td></td><td></td><td>@Number(week.Base)</td><td>@Number(week.Maintenance)</td>
+                    <td>@(week.Lower is { } lower && week.Upper is { } upper ? $"{Number(lower)} - {Number(upper)}" : "-")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    private short? _warehouseId;
+    private long? _partId;
+    private SeriesView? _series;
+    private List<ChartSeries<double>> _chart = [];
+    private string[] _labels = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
+        if (short.TryParse(query["warehouseId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hub)
+            && long.TryParse(query["partId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var part))
+        {
+            (_warehouseId, _partId) = (hub, part);
+            await ShowAsync();
+        }
+    }
+
+    private async Task ShowAsync()
+    {
+        if (_warehouseId is not { } hub || _partId is not { } part)
+        {
+            _error = Text["Series.Needs"];
+            return;
+        }
+
+        var result = await Forecasting.GetSeriesAsync(hub, part);
+        _series = result.Value;
+        _error = result.Problem is { } problem ? Messages.Describe(problem) : null;
+        if (_series is { } series)
+        {
+            Chart(series);
+        }
+    }
+
+    private void Chart(SeriesView series)
+    {
+        var history = series.History.Select(h => (h.WeekStart, Value: (double?)(double)h.Demand)).ToList();
+        var weeks = history.Select(h => h.WeekStart).Concat(series.Forecast.Select(f => f.WeekStart)).ToList();
+        _labels = [.. weeks.Select((w, i) => i % 4 == 0 ? w.ToString("dd.MM", CultureInfo.CurrentCulture) : string.Empty)];
+        double?[] Pad(IEnumerable<double?> values, bool forecast) =>
+            forecast ? [.. Enumerable.Repeat<double?>(null, history.Count).Concat(values)] : [.. values.Concat(Enumerable.Repeat<double?>(null, series.Forecast.Count))];
+        _chart =
+        [
+            new ChartSeries<double> { Name = Text["Series.Demand"], Data = new ChartData<double>(Pad(history.Select(h => h.Value), false)) },
+            new ChartSeries<double> { Name = Text["Explanation.Total"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)(double)f.Total), true)) },
+            new ChartSeries<double> { Name = Text["Series.Lower"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)f.Lower), true)) },
+            new ChartSeries<double> { Name = Text["Series.Upper"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)f.Upper), true)) },
+        ];
+    }
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+}

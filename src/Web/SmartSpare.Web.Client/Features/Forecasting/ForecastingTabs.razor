@@ -1,0 +1,28 @@
+@inject IStringLocalizer<SharedResource> Text
+@inject NavigationManager Navigation
+
+@* The pages of the Forecasting area (STAGE_8_PLAN 9); each needs Forecasting.Forecast.View, the area's own permission. *@
+<nav class="d-flex flex-wrap mb-3" aria-label="@Text["Forecasting.Pages"]">
+    @foreach (var (href, key, icon) in Pages)
+    {
+        var current = IsCurrent(href);
+        <MudButton Href="@href" Variant="@(current ? Variant.Filled : Variant.Text)" Color="Color.Primary" StartIcon="@icon"
+                   Class="mr-2 mb-1" aria-current="@(current ? "page" : null)">@Text[key]</MudButton>
+    }
+</nav>
+
+@code {
+    private static readonly (string Href, string Key, string Icon)[] Pages =
+    [
+        ("forecasting", "Forecasting.Tab.Overview", Icons.Material.Filled.Insights),
+        ("forecasting/recommendations", "Forecasting.Tab.Recommendations", Icons.Material.Filled.SwapHoriz),
+        ("forecasting/models", "Forecasting.Tab.Models", Icons.Material.Filled.ModelTraining),
+        ("forecasting/series", "Forecasting.Tab.Series", Icons.Material.Filled.ShowChart),
+    ];
+
+    private bool IsCurrent(string href)
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/');
+        return href == "forecasting" ? path == "forecasting" : path == href || path.StartsWith(href + "/", StringComparison.Ordinal);
+    }
+}

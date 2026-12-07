@@ -1,0 +1,250 @@
+@page "/forecasting/recommendations"
+@attribute [Authorize(Policy = Permissions.Forecasting.Forecast.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
+@inject IStringLocalizer<SharedResource> Text
+@inject ForecastingClient Forecasting
+@inject ProblemMessages Messages
+
+@* STAGE_8_PLAN 9 (US09, US10, US13, NFR08): the proposals of the forecast runs; each card shows the four drivers with numbers
+   and words, "Explain calculation" opens the explanation, and a planner accepts, overrides with a reason or rejects
+   (brand-scoped; Inventory or Procurement then answers, until then "awaiting fulfilment"). *@
+<PageTitle>@Text["Recommendations.Title"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Forecasting"]</MudText>
+<ForecastingTabs />
+
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Recommendations.Title"]</MudText>
+<div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
+    <MudSelect T="string" Value="_status" ValueChanged="StatusChangedAsync" Label="@Text["Stock.Status"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+               Style="min-width: 180px;" data-testid="recommendation-status">
+        <MudSelectItem T="string" Value="@string.Empty">@Text["Recommendations.AllStatuses"]</MudSelectItem>
+        @foreach (var status in Statuses)
+        {
+            <MudSelectItem T="string" Value="status">@Text["RecommendationStatus." + status]</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="string" Value="_kind" ValueChanged="KindChangedAsync" Label="@Text["Recommendations.Kind"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+               Style="min-width: 160px;" data-testid="recommendation-kind">
+        <MudSelectItem T="string" Value="@string.Empty">@Text["Recommendations.AllKinds"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@("transfer")">@Text["RecommendationKind.Transfer"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@("purchase")">@Text["RecommendationKind.Purchase"]</MudSelectItem>
+    </MudSelect>
+</div>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="recommendations-error">@_error</MudAlert>
+}
+@if (_notice is not null)
+{
+    <MudAlert Severity="Severity.Success" Class="mb-3" data-testid="recommendations-notice">@_notice</MudAlert>
+}
+@if (_loading)
+{
+    <MudText>@Text["Recommendations.Loading"]</MudText>
+}
+else if (_items.Count == 0)
+{
+    <MudText data-testid="recommendations-none">@Text["Recommendations.None"]</MudText>
+}
+
+<MudGrid Spacing="2" data-testid="recommendations">
+    @foreach (var item in _items)
+    {
+        <MudItem xs="12" md="6" lg="4">
+            <MudCard Outlined="true" data-testid="@($"recommendation-{item.Id}")">
+                <MudCardContent>
+                    <div class="d-flex align-center flex-wrap mb-1" style="gap: 8px;">
+                        <StatusChip Label="@Text["RecommendationKind." + item.Kind]" Icon="@(item.Kind == "Transfer" ? Icons.Material.Filled.LocalShipping : Icons.Material.Filled.ShoppingCart)" />
+                        <StatusChip Label="@Text["RecommendationStatus." + item.Status]" Icon="@StatusIcon(item.Status)" Color="@StatusColor(item.Status)" />
+                        @if (item.AwaitingFulfilment)
+                        {
+                            <StatusChip Label="@Text["Recommendations.Awaiting"]" Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Info" />
+                        }
+                        @if (item.NoSupplier)
+                        {
+                            <StatusChip Label="@Text["Recommendations.NoSupplier"]" Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" />
+                        }
+                    </div>
+                    <MudText Typo="Typo.subtitle1"><b>@item.OemPartNumber</b> · @item.Description (@item.Brand)</MudText>
+                    <MudText Typo="Typo.body2" Class="mb-2">
+                        @if (item.Kind == "Transfer")
+                        {
+                            @Text["Recommendations.TransferLine", item.RecommendedQuantity.ToString("0.###", CultureInfo.CurrentCulture), item.DonorHub ?? "?", item.Hub ?? "?"]
+                        }
+                        else
+                        {
+                            @Text["Recommendations.PurchaseLine", item.RecommendedQuantity.ToString("0.###", CultureInfo.CurrentCulture), item.Hub ?? "?"]
+                        }
+                    </MudText>
+                    <DriverBar BaseDemand="item.BaseDemand" Maintenance="item.Maintenance" LeadTimeBuffer="item.LeadTimeBuffer" SafetyStock="item.SafetyStock"
+                               TestId="@($"drivers-{item.Id}")" />
+                    <MudText Typo="Typo.caption">@Text["Recommendations.Net", item.NetPosition.ToString("0.###", CultureInfo.CurrentCulture)]
+                        @if (item.SavingEur is { } saving)
+                        {
+                            <span> · @Text["Recommendations.Saving", saving.ToString("N2", CultureInfo.CurrentCulture)]</span>
+                        }
+                    </MudText>
+
+                    @if (_explained?.Id == item.Id)
+                    {
+                        <RecommendationExplanationPanel Explanation="_explained" />
+                    }
+
+                    @if (_deciding == item.Id)
+                    {
+                        <MudNumericField T="decimal?" @bind-Value="_quantity" Label="@Text["Recommendations.OverrideQuantity"]" Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" Class="mt-2" data-testid="override-quantity" />
+                        <MudTextField T="string" @bind-Value="_reason" Label="@Text["Recommendations.Reason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      MaxLength="300" data-testid="decision-reason" />
+                    }
+                </MudCardContent>
+                <MudCardActions Class="flex-wrap">
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Calculate" OnClick="() => ExplainAsync(item)"
+                               aria-label="@Text["Recommendations.ExplainPart", item.OemPartNumber ?? string.Empty].Value" data-testid="@($"explain-{item.Id}")">@Text["Recommendations.Explain"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Href="@SeriesHref(item)">@Text["Forecasting.Tab.Series"]</MudButton>
+                    @if (item.Status == "Open")
+                    {
+                        <AuthorizeView Policy="@Permissions.Forecasting.Recommendation.Decide">
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy || item.NoSupplier"
+                                       OnClick="() => AcceptAsync(item)" data-testid="@($"accept-{item.Id}")">@Text["Recommendations.Accept"]</MudButton>
+                            @if (_deciding == item.Id)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy || item.NoSupplier"
+                                           OnClick="() => OverrideAsync(item)" data-testid="@($"override-{item.Id}")">@Text["Recommendations.Override"]</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy"
+                                           OnClick="() => RejectAsync(item)" data-testid="@($"reject-{item.Id}")">@Text["Recommendations.Reject"]</MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartDeciding(item)"
+                                           data-testid="@($"change-{item.Id}")">@Text["Recommendations.ChangeOrReject"]</MudButton>
+                            }
+                        </AuthorizeView>
+                    }
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    private static readonly string[] Statuses = ["open", "accepted", "overridden", "rejected", "expired"];
+
+    private List<RecommendationSummary> _items = [];
+    private RecommendationExplanation? _explained;
+    private string _status = "open";
+    private string _kind = string.Empty;
+    private long? _deciding;
+    private decimal? _quantity;
+    private string? _reason;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _notice;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var list = await Forecasting.ListRecommendationsAsync(Empty(_status), Empty(_kind), null, null);
+        _loading = false;
+        _items = list.Value ?? [];
+        _error = list.Problem is { } problem ? Messages.Describe(problem) : null;
+    }
+
+    private async Task StatusChangedAsync(string value)
+    {
+        _status = value;
+        await LoadAsync();
+    }
+
+    private async Task KindChangedAsync(string value)
+    {
+        _kind = value;
+        await LoadAsync();
+    }
+
+    private async Task ExplainAsync(RecommendationSummary item)
+    {
+        if (_explained?.Id == item.Id)
+        {
+            _explained = null;
+            return;
+        }
+
+        var explanation = await Forecasting.ExplainAsync(item.Id);
+        _explained = explanation.Value;
+        _error = explanation.Problem is { } problem ? Messages.Describe(problem) : null;
+    }
+
+    private void StartDeciding(RecommendationSummary item)
+    {
+        _deciding = item.Id;
+        _quantity = item.RecommendedQuantity;
+        _reason = null;
+    }
+
+    private Task AcceptAsync(RecommendationSummary item) => DecideAsync(item, () => Forecasting.AcceptAsync(item.Id, item.Version), "Recommendations.Accepted");
+
+    private Task OverrideAsync(RecommendationSummary item)
+    {
+        if (string.IsNullOrWhiteSpace(_reason) || _quantity is null)
+        {
+            _error = Text["Recommendations.OverrideNeeds"];
+            return Task.CompletedTask;
+        }
+
+        return DecideAsync(item, () => Forecasting.OverrideAsync(item.Id, new RecommendationOverride(_quantity.Value, _reason.Trim()), item.Version), "Recommendations.Overridden");
+    }
+
+    private Task RejectAsync(RecommendationSummary item)
+    {
+        if (string.IsNullOrWhiteSpace(_reason))
+        {
+            _error = Text["Recommendations.RejectNeeds"];
+            return Task.CompletedTask;
+        }
+
+        return DecideAsync(item, () => Forecasting.RejectAsync(item.Id, new RecommendationRejection(_reason.Trim()), item.Version), "Recommendations.Rejected");
+    }
+
+    private async Task DecideAsync(RecommendationSummary item, Func<Task<ApiResult<RecommendationExplanation>>> decide, string notice)
+    {
+        _busy = true;
+        var result = await decide();
+        _busy = false;
+        if (result.Problem is { } problem)
+        {
+            _error = Messages.Describe(problem);
+            return;
+        }
+
+        _error = null;
+        _deciding = null;
+        _notice = Text[notice, item.OemPartNumber ?? string.Empty];
+        await LoadAsync();
+    }
+
+    private static string? Empty(string value) => string.IsNullOrEmpty(value) ? null : value;
+
+    private static string SeriesHref(RecommendationSummary item) =>
+        string.Create(CultureInfo.InvariantCulture, $"forecasting/series?warehouseId={item.WarehouseId}&partId={item.PartId}");
+
+    private static string StatusIcon(string status) => status switch
+    {
+        "Accepted" or "Overridden" => Icons.Material.Filled.CheckCircle,
+        "Rejected" => Icons.Material.Filled.Cancel,
+        "Expired" => Icons.Material.Filled.HistoryToggleOff,
+        _ => Icons.Material.Filled.PendingActions,
+    };
+
+    private static Color StatusColor(string status) => status switch
+    {
+        "Accepted" or "Overridden" => Color.Success,
+        "Rejected" => Color.Error,
+        _ => Color.Default,
+    };
+}

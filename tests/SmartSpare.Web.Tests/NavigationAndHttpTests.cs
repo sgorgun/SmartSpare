@@ -31,7 +31,7 @@ public sealed class NavigationAndHttpTests : ClientTestContext
         { AppRoles.WarehouseKeeper, ["inventory", "fleet", "procurement", "reporting"], ["forecasting"] },
         { AppRoles.BrandManager, ["inventory", "fleet", "procurement", "forecasting", "reporting"], [] },
         { AppRoles.ServiceEngineer, ["inventory", "fleet", "reporting"], ["procurement", "forecasting"] },
-        { AppRoles.Sponsor, ["inventory", "fleet", "procurement", "reporting"], ["forecasting"] },
+        { AppRoles.Sponsor, ["inventory", "fleet", "procurement", "forecasting", "reporting"], [] },   // PR 8j: Forecasting.Forecast.View (every planning role, STAGE_8_PLAN 9)
     };
 
     [Theory]

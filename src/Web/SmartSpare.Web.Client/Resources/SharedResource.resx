@@ -2979,4 +2979,394 @@
   <data name="Exceptional.Unflagged.Done" xml:space="preserve">
     <value>The flag is removed; the line counts again from the next data refresh.</value>
   </data>
+  <data name="Driver.a" xml:space="preserve">
+    <value>Base demand</value>
+  </data>
+  <data name="Driver.b" xml:space="preserve">
+    <value>Maintenance</value>
+  </data>
+  <data name="Driver.c" xml:space="preserve">
+    <value>Lead-time buffer</value>
+  </data>
+  <data name="Driver.d" xml:space="preserve">
+    <value>Safety stock</value>
+  </data>
+  <data name="Explanation.Base" xml:space="preserve">
+    <value>Base</value>
+  </data>
+  <data name="Explanation.Benchmark" xml:space="preserve">
+    <value>best BA benchmark {0}: {1}</value>
+  </data>
+  <data name="Explanation.Cost" xml:space="preserve">
+    <value>cost EUR {0}</value>
+  </data>
+  <data name="Explanation.Donor" xml:space="preserve">
+    <value>From hub {0}, {1} h by road.</value>
+  </data>
+  <data name="Explanation.Driver" xml:space="preserve">
+    <value>Driver</value>
+  </data>
+  <data name="Explanation.GateFailed" xml:space="preserve">
+    <value>the class serves each series' best baseline (the gate has not promoted the model)</value>
+  </data>
+  <data name="Explanation.GatePassed" xml:space="preserve">
+    <value>the gate promoted the class's choice</value>
+  </data>
+  <data name="Explanation.Interval" xml:space="preserve">
+    <value>80 % interval</value>
+  </data>
+  <data name="Explanation.Maintenance" xml:space="preserve">
+    <value>Maintenance</value>
+  </data>
+  <data name="Explanation.MaintenanceLines" xml:space="preserve">
+    <value>{0} maintenance lines, {1} kits in all.</value>
+  </data>
+  <data name="Explanation.Method" xml:space="preserve">
+    <value>Forecast by {0} (class {1})</value>
+  </data>
+  <data name="Explanation.Policy" xml:space="preserve">
+    <value>Lead time {0} weeks ({1}), z = {2}, review period {3} weeks, sigma {4}, safety stock {5}.</value>
+  </data>
+  <data name="Explanation.Position" xml:space="preserve">
+    <value>Available {0} + in transit {1} - requirement {2} = net {3}.</value>
+  </data>
+  <data name="Explanation.Requirement" xml:space="preserve">
+    <value>Requirement (a + b + c + d)</value>
+  </data>
+  <data name="Explanation.RunnerUp" xml:space="preserve">
+    <value>runner-up {0}: {1}</value>
+  </data>
+  <data name="Explanation.Share" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="Explanation.Supplier" xml:space="preserve">
+    <value>From supplier {0}, minimum {1}, packs of {2}.</value>
+  </data>
+  <data name="Explanation.Title" xml:space="preserve">
+    <value>How the proposal was calculated</value>
+  </data>
+  <data name="Explanation.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Explanation.Week" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="Forecasting.ActiveModels" xml:space="preserve">
+    <value>Models per demand class</value>
+  </data>
+  <data name="Forecasting.Class" xml:space="preserve">
+    <value>Class</value>
+  </data>
+  <data name="Forecasting.HorizonWeeks" xml:space="preserve">
+    <value>Horizon (weeks)</value>
+  </data>
+  <data name="Forecasting.InputsAsOf" xml:space="preserve">
+    <value>Inputs as of</value>
+  </data>
+  <data name="Forecasting.MlShare" xml:space="preserve">
+    <value>Share choosing the model</value>
+  </data>
+  <data name="Forecasting.NoModels" xml:space="preserve">
+    <value>No model has been trained yet.</value>
+  </data>
+  <data name="Forecasting.NoRuns" xml:space="preserve">
+    <value>No forecast run yet.</value>
+  </data>
+  <data name="Forecasting.Pages" xml:space="preserve">
+    <value>Forecasting pages</value>
+  </data>
+  <data name="Forecasting.Policy" xml:space="preserve">
+    <value>Planning policy</value>
+  </data>
+  <data name="Forecasting.PolicySaved" xml:space="preserve">
+    <value>The planning policy was saved; the next run uses it.</value>
+  </data>
+  <data name="Forecasting.Proposals" xml:space="preserve">
+    <value>Proposals</value>
+  </data>
+  <data name="Forecasting.Requested" xml:space="preserve">
+    <value>Requested</value>
+  </data>
+  <data name="Forecasting.ReviewWeeks" xml:space="preserve">
+    <value>Review period (weeks)</value>
+  </data>
+  <data name="Forecasting.Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="Forecasting.RunNow" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="Forecasting.RunRequested" xml:space="preserve">
+    <value>Forecast run #{0} was requested; it runs in the background.</value>
+  </data>
+  <data name="Forecasting.Runs" xml:space="preserve">
+    <value>Forecast runs</value>
+  </data>
+  <data name="Forecasting.SavePolicy" xml:space="preserve">
+    <value>Save policy</value>
+  </data>
+  <data name="Forecasting.Series" xml:space="preserve">
+    <value>Series</value>
+  </data>
+  <data name="Forecasting.ServiceLevel" xml:space="preserve">
+    <value>Service level</value>
+  </data>
+  <data name="Forecasting.Tab.Models" xml:space="preserve">
+    <value>Models</value>
+  </data>
+  <data name="Forecasting.Tab.Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Forecasting.Tab.Recommendations" xml:space="preserve">
+    <value>Recommendations</value>
+  </data>
+  <data name="Forecasting.Tab.Series" xml:space="preserve">
+    <value>Series</value>
+  </data>
+  <data name="Forecasting.Timings" xml:space="preserve">
+    <value>Read / features / inference / plan / write</value>
+  </data>
+  <data name="Forecasting.ValidationRmsse" xml:space="preserve">
+    <value>Validation RMSSE</value>
+  </data>
+  <data name="Forecasting.Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Models.Bias" xml:space="preserve">
+    <value>Bias</value>
+  </data>
+  <data name="Models.Evaluation" xml:space="preserve">
+    <value>Evaluation of {0} (class {1})</value>
+  </data>
+  <data name="Models.Method" xml:space="preserve">
+    <value>Method</value>
+  </data>
+  <data name="Models.Set" xml:space="preserve">
+    <value>Origins</value>
+  </data>
+  <data name="Models.Title" xml:space="preserve">
+    <value>Models and evaluation</value>
+  </data>
+  <data name="Models.Trained" xml:space="preserve">
+    <value>Trained</value>
+  </data>
+  <data name="RecommendationKind.Purchase" xml:space="preserve">
+    <value>Purchase</value>
+  </data>
+  <data name="RecommendationKind.Transfer" xml:space="preserve">
+    <value>Transfer</value>
+  </data>
+  <data name="RecommendationStatus.Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="RecommendationStatus.Expired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="RecommendationStatus.Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="RecommendationStatus.Overridden" xml:space="preserve">
+    <value>Overridden</value>
+  </data>
+  <data name="RecommendationStatus.Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="Recommendations.Accept" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="Recommendations.Accepted" xml:space="preserve">
+    <value>The recommendation for {0} was accepted; the answer follows shortly.</value>
+  </data>
+  <data name="Recommendations.AllKinds" xml:space="preserve">
+    <value>Transfers and purchases</value>
+  </data>
+  <data name="Recommendations.AllStatuses" xml:space="preserve">
+    <value>Every status</value>
+  </data>
+  <data name="Recommendations.Awaiting" xml:space="preserve">
+    <value>Awaiting fulfilment</value>
+  </data>
+  <data name="Recommendations.ChangeOrReject" xml:space="preserve">
+    <value>Change or reject</value>
+  </data>
+  <data name="Recommendations.Explain" xml:space="preserve">
+    <value>Explain calculation</value>
+  </data>
+  <data name="Recommendations.ExplainPart" xml:space="preserve">
+    <value>Explain the calculation for {0}</value>
+  </data>
+  <data name="Recommendations.Kind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="Recommendations.Loading" xml:space="preserve">
+    <value>Loading recommendations...</value>
+  </data>
+  <data name="Recommendations.Net" xml:space="preserve">
+    <value>Net position {0}</value>
+  </data>
+  <data name="Recommendations.NoSupplier" xml:space="preserve">
+    <value>No primary supplier: give the part one before ordering.</value>
+  </data>
+  <data name="Recommendations.None" xml:space="preserve">
+    <value>No recommendations match.</value>
+  </data>
+  <data name="Recommendations.Overridden" xml:space="preserve">
+    <value>The recommendation for {0} was changed; the answer follows shortly.</value>
+  </data>
+  <data name="Recommendations.Override" xml:space="preserve">
+    <value>Save the change</value>
+  </data>
+  <data name="Recommendations.OverrideNeeds" xml:space="preserve">
+    <value>Give the quantity and say why the proposal was changed.</value>
+  </data>
+  <data name="Recommendations.OverrideQuantity" xml:space="preserve">
+    <value>Quantity instead</value>
+  </data>
+  <data name="Recommendations.PurchaseLine" xml:space="preserve">
+    <value>Buy {0} for {1}</value>
+  </data>
+  <data name="Recommendations.Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Recommendations.Reject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="Recommendations.RejectNeeds" xml:space="preserve">
+    <value>Say why the recommendation is rejected.</value>
+  </data>
+  <data name="Recommendations.Rejected" xml:space="preserve">
+    <value>The recommendation for {0} was rejected.</value>
+  </data>
+  <data name="Recommendations.Saving" xml:space="preserve">
+    <value>saves EUR {0}</value>
+  </data>
+  <data name="Recommendations.Title" xml:space="preserve">
+    <value>Recommendations</value>
+  </data>
+  <data name="Recommendations.TransferLine" xml:space="preserve">
+    <value>Move {0} from {1} to {2}</value>
+  </data>
+  <data name="RunStatus.Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="RunStatus.Pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="RunStatus.Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="RunStatus.Succeeded" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="Series.Demand" xml:space="preserve">
+    <value>Demand</value>
+  </data>
+  <data name="Series.HubId" xml:space="preserve">
+    <value>Hub id</value>
+  </data>
+  <data name="Series.Levels" xml:space="preserve">
+    <value>safety stock {0}, reorder point {1}</value>
+  </data>
+  <data name="Series.Lower" xml:space="preserve">
+    <value>Lower bound</value>
+  </data>
+  <data name="Series.Method" xml:space="preserve">
+    <value>Forecast by {0} (class {1}), sigma {2}</value>
+  </data>
+  <data name="Series.Needs" xml:space="preserve">
+    <value>Give a hub id and a part id.</value>
+  </data>
+  <data name="Series.PartId" xml:space="preserve">
+    <value>Part id</value>
+  </data>
+  <data name="Series.PlannedKits" xml:space="preserve">
+    <value>Planned kits</value>
+  </data>
+  <data name="Series.Pooled" xml:space="preserve">
+    <value>pooled in demand key {0}</value>
+  </data>
+  <data name="Series.Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Series.Title" xml:space="preserve">
+    <value>Series</value>
+  </data>
+  <data name="Series.Upper" xml:space="preserve">
+    <value>Upper bound</value>
+  </data>
+  <data name="Try.Category" xml:space="preserve">
+    <value>Category code (optional)</value>
+  </data>
+  <data name="Try.ComparisonLabel" xml:space="preserve">
+    <value>Model and TSB + model mean: {0}.</value>
+  </data>
+  <data name="Try.Forecast" xml:space="preserve">
+    <value>Forecast</value>
+  </data>
+  <data name="Try.Hub" xml:space="preserve">
+    <value>Hub code (optional)</value>
+  </data>
+  <data name="Try.Intro" xml:space="preserve">
+    <value>Type a weekly demand history, oldest week first; the forecast is served as its class serves, with the ML model shown for comparison.</value>
+  </data>
+  <data name="Try.LeadTime" xml:space="preserve">
+    <value>Lead time in weeks (optional)</value>
+  </data>
+  <data name="Try.Mean" xml:space="preserve">
+    <value>TSB + model mean</value>
+  </data>
+  <data name="Try.Model" xml:space="preserve">
+    <value>ML model</value>
+  </data>
+  <data name="Try.NotANumber" xml:space="preserve">
+    <value>"{0}" is not a number.</value>
+  </data>
+  <data name="Try.NotAllowed" xml:space="preserve">
+    <value>Trying a series needs the permission to forecast a typed-in history.</value>
+  </data>
+  <data name="Try.Plan" xml:space="preserve">
+    <value>Safety stock {0}, reorder point {1} at a {2} service level.</value>
+  </data>
+  <data name="Try.Run" xml:space="preserve">
+    <value>Forecast</value>
+  </data>
+  <data name="Try.Served" xml:space="preserve">
+    <value>Class {0}, served by {1}: {2}.</value>
+  </data>
+  <data name="Try.Title" xml:space="preserve">
+    <value>Try a series</value>
+  </data>
+  <data name="Try.Weeks" xml:space="preserve">
+    <value>Weekly demand, oldest first</value>
+  </data>
+  <data name="Models.GatePassed" xml:space="preserve">
+    <value>Promotion: the class's served policy passed the gate, so each series is served by its own choice.</value>
+  </data>
+  <data name="Models.GateFailed" xml:space="preserve">
+    <value>Promotion: the class has not passed the gate, so each series is served by its best baseline.</value>
+  </data>
+  <data name="Models.Record" xml:space="preserve">
+    <value>reproducible from commit {0}, data {1}, seed {2}</value>
+  </data>
+  <data name="Models.Choices" xml:space="preserve">
+    <value>Methods the series chose</value>
+  </data>
+  <data name="Models.Importance" xml:space="preserve">
+    <value>Permutation feature importance</value>
+  </data>
+  <data name="Models.Feature" xml:space="preserve">
+    <value>Feature</value>
+  </data>
+  <data name="Models.RmseIncrease" xml:space="preserve">
+    <value>Rise of the validation RMSE</value>
+  </data>
+  <data name="Models.SeriesChoices" xml:space="preserve">
+    <value>Chosen method per series</value>
+  </data>
+  <data name="Models.SeriesSearch" xml:space="preserve">
+    <value>Part number or hub code</value>
+  </data>
+  <data name="Models.Fallback" xml:space="preserve">
+    <value>Best baseline</value>
+  </data>
 </root>

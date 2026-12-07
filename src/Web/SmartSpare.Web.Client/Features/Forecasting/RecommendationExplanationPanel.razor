@@ -1,0 +1,83 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
+@inject IStringLocalizer<SharedResource> Text
+
+@* "Explain calculation" (US09, NFR08, STAGE_8_PLAN 5.4): every figure behind the proposal, as of the run, in words and tables. *@
+<MudPaper Outlined="true" Class="pa-3 mt-2" data-testid="@($"explanation-{Explanation.Id}")">
+    <MudText Typo="Typo.subtitle2" HtmlTag="h3">@Text["Explanation.Title"]</MudText>
+    <MudSimpleTable Dense="true" Class="mb-2" data-testid="explanation-drivers">
+        <thead><tr><th>@Text["Explanation.Driver"]</th><th>@Text["Position.Quantity"]</th><th>@Text["Explanation.Share"]</th></tr></thead>
+        <tbody>
+            @foreach (var driver in Explanation.Drivers)
+            {
+                <tr><td>(@driver.Code) @driver.Name</td><td>@driver.Quantity.ToString("0.###", CultureInfo.CurrentCulture)</td><td>@(driver.SharePercent?.ToString("0.#", CultureInfo.CurrentCulture) ?? "-") %</td></tr>
+            }
+            <tr><td><b>@Text["Explanation.Requirement"]</b></td><td><b>@Explanation.TotalRequirement.ToString("0.###", CultureInfo.CurrentCulture)</b></td><td></td></tr>
+        </tbody>
+    </MudSimpleTable>
+    <MudText Typo="Typo.body2">@Text["Explanation.Position", Number(Explanation.Available), Number(Explanation.InTransit), Number(Explanation.TotalRequirement), Number(Explanation.NetPosition)]</MudText>
+    <MudText Typo="Typo.body2" data-testid="explanation-method">
+        @Text["Explanation.Method", Explanation.Method.Method ?? "-", Explanation.Method.DemandClass ?? "-"]
+        @if (Explanation.Method.ClassRmsse is { } rmsse)
+        {
+            <span> · RMSSE @rmsse.ToString("0.000", CultureInfo.CurrentCulture)</span>
+        }
+        @if (Explanation.Method.RunnerUp is { } runner)
+        {
+            <span> · @Text["Explanation.RunnerUp", runner, Explanation.Method.RunnerUpRmsse?.ToString("0.000", CultureInfo.CurrentCulture) ?? "-"]</span>
+        }
+        @if (Explanation.Method.BestBenchmark is { } benchmark)
+        {
+            <span> · @Text["Explanation.Benchmark", benchmark, Explanation.Method.BestBenchmarkRmsse?.ToString("0.000", CultureInfo.CurrentCulture) ?? "-"]</span>
+        }
+        <span> · @(Explanation.Method.GatePassed ? Text["Explanation.GatePassed"] : Text["Explanation.GateFailed"])</span>
+    </MudText>
+    @if (Explanation.Policy is { } policy)
+    {
+        <MudText Typo="Typo.body2">@Text["Explanation.Policy", Number(policy.LeadTimeWeeks), policy.LeadTimeSource, Number(policy.Z), policy.ReviewWeeks, Number(policy.Sigma), policy.SafetyStockSource]</MudText>
+    }
+    <MudText Typo="Typo.body2" Class="mb-2">
+        @if (Explanation.Source.DonorHub is { } donor)
+        {
+            @Text["Explanation.Donor", donor, Number(Explanation.Source.TransitHours ?? 0)]
+        }
+        else if (Explanation.Source.NoSupplier)
+        {
+            @Text["Recommendations.NoSupplier"]
+        }
+        else
+        {
+            @Text["Explanation.Supplier", Explanation.Source.SupplierId?.ToString(CultureInfo.CurrentCulture) ?? "-", Number(Explanation.Source.Moq ?? 0), Number(Explanation.Source.PackSize ?? 0)]
+        }
+        @if (Explanation.Source.EstimatedCostEur is { } cost)
+        {
+            <span> · @Text["Explanation.Cost", cost.ToString("N2", CultureInfo.CurrentCulture)]</span>
+        }
+    </MudText>
+    @if (Explanation.Forecast.Count > 0)
+    {
+        <MudSimpleTable Dense="true" Class="mb-2" data-testid="explanation-forecast">
+            <thead><tr><th>@Text["Explanation.Week"]</th><th>@Text["Explanation.Base"]</th><th>@Text["Explanation.Maintenance"]</th><th>@Text["Explanation.Total"]</th><th>@Text["Explanation.Interval"]</th></tr></thead>
+            <tbody>
+                @foreach (var week in Explanation.Forecast)
+                {
+                    <tr>
+                        <td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td>@Number(week.Base)</td><td>@Number(week.Maintenance)</td><td>@Number(week.Total)</td>
+                        <td>@(week.Lower is { } lower && week.Upper is { } upper ? $"{Number(lower)} - {Number(upper)}" : "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+    @if (Explanation.Maintenance.Count > 0)
+    {
+        <MudText Typo="Typo.caption">@Text["Explanation.MaintenanceLines", Explanation.Maintenance.Count, Number(Explanation.Maintenance.Sum(m => m.Quantity))]</MudText>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public RecommendationExplanation Explanation { get; set; } = null!;
+
+    private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+}
