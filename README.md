@@ -101,6 +101,14 @@ reorder points from it, and recommends transfers and purchases. Eight statistica
 for intermittent demand) compete with one global ML.NET FastTree model per series in a rolling-origin backtest: methods are
 chosen on the validation origins and reported on held-out test origins, with RMSSE, MASE and bias.
 
+**Where the demand comes from (an assumption of the scope).** Counter sales of spare parts are recorded in the dealer's ERP or
+POS, not in SmartSpare. SmartSpare receives them as demand history: the `demandHistory` CSV import of the ERP's export (TR-01)
+writes `HISTORICAL_DEMAND` movements. Parts issued for service come from SmartSpare's own service orders (`ISSUE_SERVICE`),
+split into the planned kit and the rest. Both feed the weekly demand copy that the forecast reads. The ledger also has an
+`ISSUE_SALE` movement type, but no API or screen records a single counter sale; only the demo generator writes `ISSUE_SALE`
+directly. This matches the BA scope, which has no counter-sale story and extracts the history from the ERP (TR-01). Recording
+a counter sale is #479 (v0.9.0), a scheduled pull from an ERP API #480 (v0.11.0).
+
 | Part | State |
 |---|---|
 | Baselines, metrics, rolling-origin backtest, intervals, safety stock and pooling (pure C#, unit-tested) | done (8e) |
