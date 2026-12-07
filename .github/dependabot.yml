@@ -25,12 +25,8 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "EFCore.NamingConventions"
         update-types: ["version-update:semver-major"]
+    # One grouped pull request per week for every NuGet update (owner, 7 December 2026, STAGE_8_PLAN 15.43): one CI round
+    # and one rollout instead of one per group.
     groups:
-      aspire:
-        patterns: ["Aspire.*"]
-      opentelemetry:
-        patterns: ["OpenTelemetry.*"]
-      microsoft-extensions:
-        patterns: ["Microsoft.Extensions.*", "Microsoft.AspNetCore.*"]
-      testing:
-        patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "Shouldly", "NetArchTest.Rules", "coverlet.*"]
+      nuget:
+        patterns: ["*"]

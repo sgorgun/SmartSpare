@@ -25,7 +25,6 @@ on:
       - 'src/Bootstrapper/Services/ServiceHost.cs'
       - 'src/Modules/Directory.Build.props'
       - 'Directory.Build.props'
-      - 'Directory.Packages.props'
       - 'global.json'
       - 'src/Bootstrapper/Directory.Build.props'
       - '.github/actions/gates/**'

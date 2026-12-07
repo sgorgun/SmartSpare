@@ -19,7 +19,6 @@ on:
       - 'db/testdata/T002__demo_decisions.sql'
       - 'db/demo/**'
       - 'Directory.Build.props'
-      - 'Directory.Packages.props'
       - 'global.json'
       - 'src/Bootstrapper/Directory.Build.props'
       - '.github/actions/gates/**'
