@@ -4,7 +4,9 @@ Against the merge base with origin/main (or the base given):
 - every object a new or changed SQL script creates (function, view, table, trigger, type) is named in
   tools/schema_diff.allow, as the schema diff requires (CLAUDE.md, "Any SQL change");
 - when the number of assertion calls in db/tests changes, EXPECTED_ASSERTIONS in tools/verify_database.sh changes by the
-  same amount, and the pinned figure appears where the docs quote it.
+  same amount, and the pinned figure appears where the docs quote it;
+- every script a workflow runs directly (``tools/<name>.sh`` without ``bash``) is committed executable: a script committed
+  without its mode stopped every deploy with "Permission denied" (STAGE_8_PLAN 12.1 F34).
 No database and no build: a few seconds.
 """
 import pathlib
@@ -17,6 +19,7 @@ ASSERTION = re.compile(r"pg_temp\.(ok|expect_error|expect_error_containing|expec
 CREATED = re.compile(
     r"CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|VIEW|MATERIALIZED\s+VIEW|TABLE|TRIGGER|TYPE)\s+(?:IF\s+NOT\s+EXISTS\s+)?"
     r"([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*|[a-z_][a-z0-9_]*)", re.IGNORECASE)
+RUN_DIRECTLY = re.compile(r"(?<!bash )(?<![\w/.-])(tools/[\w.-]+\.sh)")
 DOCS_WITH_COUNT = ["README.md", "docs/architecture/ARCHITECTURE_DECISIONS.md", "docs/architecture/BACKEND_REQUIREMENTS.md"]
 
 
@@ -63,6 +66,14 @@ def main() -> int:
         for doc in DOCS_WITH_COUNT:
             if str(new_expected) not in (ROOT / doc).read_text(encoding="utf-8"):
                 problems.append(f"{doc} does not quote the new assertion count {new_expected}")
+
+    modes = {line.split()[3]: line.split()[0] for line in git("ls-files", "-s", "tools").splitlines()}
+    for workflow in sorted((ROOT / ".github").rglob("*.yml")):
+        commands = "\n".join(line for line in workflow.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
+        for script in sorted(set(RUN_DIRECTLY.findall(commands))):
+            if script in modes and modes[script] != "100755":
+                problems.append(f"{workflow.relative_to(ROOT).as_posix()} runs {script}, which is not committed executable "
+                                f"(git update-index --chmod=+x {script})")
 
     for problem in problems:
         print(problem)
