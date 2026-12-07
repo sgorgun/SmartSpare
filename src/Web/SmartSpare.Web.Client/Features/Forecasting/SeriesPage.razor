@@ -69,6 +69,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Prerendering has no session cookie to call the API with; the data loads once WebAssembly runs.
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
         if (short.TryParse(query["warehouseId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hub)
             && long.TryParse(query["partId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var part))
