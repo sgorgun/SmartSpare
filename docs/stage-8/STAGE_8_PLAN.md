@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38). **Next: 8l1 (#339, waiting for the owner's answers in 15.38)**, then 8l2 (#356), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38). **Next: 8l1 (#339, the owner's answers recorded in 15.38)**, then #454 and the Azure demo refresh (15.39), 8l2 (#356), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -162,6 +162,34 @@ stage 8 PR (15.35 item 5).
   - the 24 screenshots of the shot list (`docs/cloud/images/README.md`);
   - turning on secret scanning and push protection in the repository settings;
   - switching the main checkout back to `main` (work goes on in the separate worktree meanwhile).
+
+**Status on 7 December, morning (handoff; details on #329):**
+- *Merged since the last handoff* (main green after every merge, every deploy watched to the end, no incident): 8g2c (#443),
+  the workflow hardening (#445), 8g2d (#393), the migration wait fix (#447, F26), 8h (#306), and in the overnight run 8i (#449,
+  #14), 8j (#450, #337), 8k1 (#451) and 8k2 (#452, #338), 8m (#453, #340). Production still holds the earlier demo data until
+  the Azure refresh (below).
+- *8l1:* stopped before the test set was opened (15.38); the owner answered both open choices on 7 December (15.38, ADR 0034
+  amendment 9). No test figure has been read.
+- *Figures:* coverage 76.8 % (12,838 coverable lines); SQL assertions 398.
+- *Findings (12.1):* F27 (the single host had no `--job`), F28 (ML_CRITERIA Max 8 stale after 8j); both fixed.
+- *Remaining (about 3.25 PR-days before v0.8.0):*
+
+  | Item | PR-days |
+  |---|---:|
+  | 8l1 (#339): the evaluator (H1 with the sensitivity of amendment 9, H2, H2a, the paired bootstrap), wired into the E1 job, run once | 1 |
+  | #454: the Azure job for the demo decisions (approved, 15.39), then the full Azure demo refresh before 10 December | 0.5 |
+  | 8l2 (#356) | 1 |
+  | 8n (#341): stage docs (DATA_DICTIONARY and diagrams regenerated, ADR 0032 amendment), the documentation pass, v0.8.0 | 0.75 |
+
+- *Margin:* about 3.25 PR-days against 7–11 December, about 1.75 PR-days to spare. No cut proposed; if one is needed, the
+  optional inventory simulation of 8l1, then the 20,000-SKU measurement, go to stage 11 (15.14).
+- *Next, exactly:* 8l1 (#339) on a new branch from `origin/main`: the evaluator with tests on synthetic series, then the E1
+  job, run once as pre-registered (15.17, ADR 0034 amendments 6–9, ML_REPORT 3.1).
+- *Waiting on the owner:*
+  - applying 8m's alert rules and dashboard together with the hourly uptime check (`tools/grafana-cloud.sh`, 15.39);
+  - the Azure demo refresh once #454 is merged (the refresh job, then the pipeline jobs, then the decisions job);
+  - the 24 screenshots of the shot list (`docs/cloud/images/README.md`);
+  - turning on secret scanning and push protection in the repository settings.
 
 Stage 8 is the core of the diploma topic: spare-parts demand forecasting coupled with maintenance planning. At the end of the stage:
 - **demand is forecast per part and hub** from the stock ledger, pooled across analogues (ADR 0027), with an interval. Statistical baselines and an ML.NET model are compared by a rolling-origin backtest, and each series uses the method that won its backtest (sections 3–4);
@@ -1584,7 +1612,7 @@ pre-registration cannot be confirmed in the code. The check, element by element:
 | Per-series choice on validation 1–6; class-best fallback as of origin 1 | am. 7 R2 | the training's choice: matches |
 | Series without a scale left out | ML_REPORT 3.1 | RMSSE null for a constant history: matches |
 | H2a's references −0.259 (intermittent), −0.018 (lumpy) | am. 8, ML_REPORT 3.1 | values to compare with; no code yet |
-| **H1: "best single method per class" (validation) against the per-series choice; Δ₁ over all series; H1a per class; H1b on the ML-served series** | ML_REPORT 3.1 | **not built; two choices are open (below)** |
+| **H1: "best single method per class" (validation) against the per-series choice; Δ₁ over all series; H1a per class; H1b on the ML-served series** | ML_REPORT 3.1 | **not built; the two choices below, answered by the owner on 7 December (amendment 9)** |
 | **Paired bootstrap over series, 10,000 resamples, seed 2026, 95 % percentile interval; H2 on class-level absolute bias** | ML_REPORT 3.1 | **not built** (unambiguous, to be written in 8l1) |
 | The test figures read once, for the final configuration | 15.17 | the CI summary shows validation only; no code reads test rows yet: matches |
 
@@ -1608,3 +1636,33 @@ awake and by the training and run jobs before they exit; two alert rules in a ne
 `ss-forecast-run-missing`, which alerts on no data, because a silent service is the missing run's symptom); the dashboard
 **SmartSpare forecasting**; the Terraform test counts 11 rules in 4 groups and 6 dashboards. Applying it to Grafana Cloud is
 the owner's `tools/grafana-cloud.sh` (**needs the owner**).
+
+**The owner's answers** (7 December 2026, before any test figure exists; ADR 0034 amendment 9, ML_REPORT 3.1):
+
+1. **The best single method:** the class → method mapping chosen on validation as recorded (R2, classes as of origin 1),
+   applied to each test series by its class as of origin 7, the same way serving classifies at run time (R3). Within each
+   reported class every series is compared with that class's method. Series with no history at origin 7 use R2's "no history"
+   rule. The proposal above (the method by the origin-1 class) is pre-registered as **one sensitivity analysis**, reported
+   beside the primary.
+2. **Δ₁ excludes the "no history" group;** the group is reported beside it with its count.
+
+With both answered, every element of the table is decided; 8l1 builds the comparison and runs once.
+
+### 15.39 The overnight run confirmed (product owner, 7 December 2026)
+
+1. **Every decision of the overnight report is confirmed:**
+   - 8i: a cancelled transfer reopens its recommendation; a purchase with no supplier cannot be accepted (409); an override
+     with the same quantity is refused;
+   - 8j: the planning policy is edited on the overview; no train button (`Model.Manage` and the weekly job); the learning-curve
+     and forecast-against-actual charts go to 8l1; scenario D prepares its proposal by SQL;
+   - 8k1: autumn tillage covers shares and discs; showcase parts are every eighth part id in a seasonal category; the story
+     pairs are chosen among the generated parts; the historic kit issues are balanced by one go-live correction per hub and
+     part; the demo history is a new draw (E1 untouched);
+   - 8k2: the pipeline runs in the single host (`--demo-pipeline`); T002 records each decision through the database function
+     and applies what the consumers would; UC01 comes from CP-4821's harvest demand at Panevėžys against planner-set safety
+     stocks (#456); T002 accepts only the KLP → PNV transfer of CP-4821; the SQL suite keeps its stand-in rows in F01;
+   - 8m ahead of 8l2; the missing-run alert also fires on no data.
+2. **#454 is approved:** an Azure job for the demo decisions, then the full Azure demo refresh before 10 December (the
+   always-on review window).
+3. **Coverage target: 77 % at the freeze.**
+4. **Grafana Cloud:** the owner applies 8m's alert rules and dashboard together with the hourly uptime check.

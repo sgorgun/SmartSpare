@@ -195,7 +195,7 @@ CI backtest. It is recorded as future work.
 origins 1–6 only, as the training job already does.
 - *Per-series choice*: the method that won the series' own validation origins (a short series takes its class's best).
 - *Best single method per class*: the method with the lowest validation RMSSE in the class, applied to every series of the
-  class.
+  class (which class, decided on 7 December: below).
 - The TSB + model mean, TSB and SES, for the bias comparison.
 
 **Scores:** the series' mean RMSSE and mean scaled bias over the two test origins (section 5). A series without a scale (a
@@ -204,7 +204,7 @@ gives a 95 % percentile interval for each difference; series are the unit, becau
 
 | # | Hypothesis | Measured as | Supported if | Classes judged |
 |---|---|---|---|---|
-| H1 | Choosing per series beats one method per class: the ML share is not selection noise. | Δ₁ = mean test RMSSE (per-series choice) − mean test RMSSE (class's best single method), over all series. | the upper end of Δ₁'s 95 % interval is below 0. | **primary**: all classes together |
+| H1 | Choosing per series beats one method per class: the ML share is not selection noise. | Δ₁ = mean test RMSSE (per-series choice) − mean test RMSSE (class's best single method), over all series with a class as of origin 7 (the "no history" group beside it, amendment 9). | the upper end of Δ₁'s 95 % interval is below 0. | **primary**: all classes together |
 | H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
 | H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
 | H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0. | intermittent, lumpy |
@@ -228,6 +228,15 @@ returns them for the model screen, is not read for test rows before then.
   A result in favour of the per-series choice counts as **supported only if it also holds on the clean weeks**; otherwise it is
   reported as not robust to the overlap. A result against it stands as it is. The clean-weeks series counts are given per
   class.
+
+**Decided before the test set is opened** (owner, 7 December 2026, before any test figure exists; ADR 0034 amendment 9;
+plan 15.38):
+- **The best single method per class.** The class → method mapping is chosen on validation as recorded (classes as of
+  origin 1) and applied to each test series by its class as of origin 7, the way serving classifies a series at run time.
+  Within each reported class every series is compared with that class's method; a series with no history at origin 7 takes
+  the "no history" rule (the best method across all classes).
+- **Sensitivity:** the method taken by each series' class as of origin 1, reported beside the primary; the primary is judged.
+- **Δ₁ excludes the "no history" group** (H1 and H1b); the group is reported beside them with its count.
 
 **Optional: the business effect of bias.** If 8l1 has time (otherwise it is tracked for stage 11), an inventory simulation on
 the 24 test weeks replays each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety

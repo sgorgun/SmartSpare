@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7) and 5 December 2026 (a numerical defect and the configuration chosen without it, amendment 8); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7) and 5 December 2026 (a numerical defect and the configuration chosen without it, amendment 8) and 7 December 2026 (the H1 comparison, amendment 9); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -351,3 +351,21 @@ benchmarks and the hypotheses H1 and H2 do not change.
    only, by the rule fixed before any result (STAGE_8_PLAN 15.1), which 15.15 allows: the frozen configuration changed because
    a defect was fixed, not because of a test result. Every E1 result is re-recorded with it, and H2a's reference is frozen
    again on the trial-21 figures (ML_REPORT 3.1, with the earlier values kept).
+
+## Amendment 9 (product owner, 7 December 2026, before the test origins 7–8 are opened): the H1 comparison
+
+Two elements of H1 were open when 8l1 checked the pre-registration against the code (STAGE_8_PLAN 15.38). Decided and dated
+here before any test figure exists: E1's recorded results hold validation rows only and no code has read a test row. E1, the
+frozen configuration (trial 21), the origins, the scoring masks of amendment 7, the threshold, the BA's five benchmarks and the
+hypotheses H1 and H2 do not change.
+
+1. **The best single method per class (primary).** The class → method mapping is the one chosen on the validation origins as
+   recorded (amendment 7 R2: series grouped by their class as of origin 1). It is applied to each test series by the series'
+   class **as of origin 7**, the same way serving classifies a series at run time (R3). Within each reported class every
+   series is therefore compared with that class's method. A series with no history at origin 7 uses R2's "no history" rule
+   (the best method across all classes).
+2. **Sensitivity, pre-registered:** the method taken by each series' class as of origin 1 (the class under which the mapping
+   was chosen), reported beside the primary with the same tables and intervals. The primary is judged; the sensitivity is
+   reported.
+3. **Δ₁ excludes the "no history" group** (H1 and H1b); the group is reported beside them with its count. H1a is per class,
+   so it never contained the group.
