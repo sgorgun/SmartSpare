@@ -32,13 +32,50 @@ flowchart LR
     FC -- "PlanningSnapshotRequested" --> INV
     FC -- "PlanningSnapshotRequested" --> FL
     FL -- "MaintenanceDemandCaptured" --> FC
-    INV -. "TransferApproved · Rejected · Cancelled (stage 8)" .-> FC
-    FC -. "TransferRequested · PurchaseRequested (stage 8)" .-> INV
-    FC -. "PurchaseRequested (stage 8)" .-> PR
+    INV -- "TransferApproved · Rejected · Cancelled" --> FC
+    FC -- "TransferRequested" --> INV
+    FC -- "PurchaseRequested" --> PR
+    PR -- "PurchaseRequestAnswered" --> FC
     RP -. "reads every schema (marts, the Reporting exception)" .-> INV
 ```
 
 Reporting is the deliberate exception: its marts and views read the other schemas in the shared database (ARCHITECTURE_DECISIONS section 2). It never writes another schema.
+
+## 1a. A recommendation decision (UC01 steps 10-11, US13, #14)
+
+A planner decides a recommendation in Forecasting; Inventory or Procurement fulfils it, and the answer comes back as an event
+(PR 8i, STAGE_8_PLAN 6). No module writes another's tables: `forecast.decide_recommendation`, which did, is gone.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Planner
+    participant FC as Forecasting
+    participant INV as Inventory
+    participant PR as Procurement
+
+    Planner->>FC: POST /recommendations/{id}/accept or /override (If-Match)
+    FC->>FC: brand scope (API and record_recommendation_decision),<br/>status accepted + outbox, one transaction
+    alt transfer
+        FC-)INV: TransferRequested (acting user: the planner, attribution only)
+        INV->>INV: fulfil_transfer_request: transfer with recommendation_id,<br/>firm reservation at the donor (US10)
+        alt reserved
+            INV-)FC: TransferApproved
+            FC->>FC: recommendation names its transfer order
+        else SS200 / SS201 (stock or safety buffer)
+            INV-)FC: TransferRejected
+            FC->>FC: back to open, the reason in its history
+        end
+    else purchase
+        FC-)PR: PurchaseRequested
+        PR->>PR: fulfil_purchase_request: line in the draft order<br/>of the supplier and hub (MOQ, pack, price)
+        PR-)FC: PurchaseRequestAnswered (accepted with the order, or refused)
+    end
+    Note over FC: until the answer arrives: accepted, awaiting fulfilment
+```
+
+A transfer of a recommendation that is cancelled later in Inventory sends `TransferCancelled`, and the recommendation is open
+again. Broker subscriptions after 8i: 43 of 45 (ADR 0017 §5).
 
 ## 2. Rights: from the organisation to the session
 

@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26) and 8h (#306, 5.3-5.4). **Next: 8i (#14)**, then 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4) and 8i (#14, 6). **Next: 8j (#337)**, then 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -1013,6 +1013,27 @@ references "15.14 item 6" to "item 15" mean items 1 to 10 here.
     - The supplier is shown by id: Forecasting holds no supplier names. The person who decided is an id until 8i.
     - The transitional `fn_stock_position` and `v_recommendation_explained` go in this PR. The migration depends on
       Reporting's transitional migration, so a fresh database creates them before dropping them.
+14. **8i as built** (7 December): the decide endpoints check If-Match and the brand scope, and
+    `forecast.record_recommendation_decision` repeats both in the database. The outbox gets `TransferRequested` or
+    `PurchaseRequested` in the same transaction. The consumers act as the deciding user for attribution only (ADR 0024),
+    so they cannot call permission-checked functions:
+    - Inventory's `fulfil_transfer_request` creates the order with `recommendation_id` and reserves it through
+      `reserve_transfer`, the core `approve_transfer` now shares;
+    - Procurement's `fulfil_purchase_request` drafts the line into the oldest non-urgent draft of the supplier and hub
+      (US13 consolidation) and records `purchase_request`, so a redelivery never adds it twice;
+    - both return a business refusal (an SS code) as a row inside a plpgsql exception block, so the answer event is written
+      in the same transaction.
+
+    Choices the plan left open:
+    - `TransferCancelled` of a recommendation's transfer returns the recommendation to open (the shortage is uncovered
+      again; the next run supersedes it if it is out of date).
+    - A purchase flagged "no supplier" cannot be accepted (409).
+    - Overriding with the proposed quantity is refused (400), since the CHECK `ck_recommendation_override_qty` would
+      refuse it anyway.
+    - T001 keeps the demo's one-step decisions in a script-only helper (`pg_temp.t001_decide`), so the demo data is
+      unchanged.
+
+    The topology fixture now starts the Forecasting service, and the round trip runs over RabbitMQ.
 
 ### 15.15 After the first backtest (product owner, 2 December 2026)
 
