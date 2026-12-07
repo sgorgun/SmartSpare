@@ -50,11 +50,7 @@ public sealed class FullBacktestTests
 
         await using var context = ForecastingDatabase.Instance.CreateContext(connection);
         var trainer = new ModelTrainer(context, new EfUnitOfWork<ForecastingDbContext>(context), new DatabaseModelStore(context),
-            new NullExperimentTracker(), EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance)
-        {
-            // The origins train in parallel on the runner's cores (STAGE_8_PLAN 15.43); every figure reproduces exactly.
-            BacktestParallelism = Environment.ProcessorCount,
-        };
+            new NullExperimentTracker(), EvaluationRun.Clock(), NullLogger<ModelTrainer>.Instance);
         var outcome = await trainer.TrainAsync(FastTreeSettings.Chosen, ct, EvaluationRun.UnscoredWeeks());
         IReadOnlyList<AblationScore> ablation = [];
         var ablationTime = TimeSpan.Zero;
@@ -219,7 +215,7 @@ public sealed class FullBacktestTests
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.csv"), csv.ToString(), ct);
         if (ablation.Count == 0)
         {
-            md.Append("\n### Ablation\n\nNever run on a pull request: it runs on every push to main, nightly and on demand.\n");
+            md.Append("\n### Ablation\n\nNot run on this pull request: no feature or preprocessing change. It runs on every push to main, weekly and on demand.\n");
             await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
             return;
         }
