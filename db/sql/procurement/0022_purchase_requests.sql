@@ -16,6 +16,7 @@ CREATE FUNCTION procurement.fulfil_purchase_request(
     p_quantity numeric, p_proposed_qty numeric, p_override_reason text)
 RETURNS TABLE (purchase_order_id bigint, purchase_order_number text, error_code text, message text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+#variable_conflict use_column
 DECLARE
     v_user uuid := util.require_app_user();
     v_po   bigint;
