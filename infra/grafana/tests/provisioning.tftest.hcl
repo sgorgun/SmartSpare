@@ -9,13 +9,13 @@ run "dashboards_and_rules_of_infra_observability" {
   command = plan
 
   assert {
-    condition     = length(grafana_dashboard.smartspare) == 5
+    condition     = length(grafana_dashboard.smartspare) == 6
     error_message = "Every dashboard of infra/observability/dashboards is provisioned."
   }
 
   assert {
-    condition     = length(grafana_rule_group.smartspare) == 3 && sum([for g in grafana_rule_group.smartspare : length(g.rule)]) == 9
-    error_message = "The 9 rules in 3 groups of ADR 0018 §4, ADR 0023 and ADR 0029 (archived hub in use, refused expected receipt)."
+    condition     = length(grafana_rule_group.smartspare) == 4 && sum([for g in grafana_rule_group.smartspare : length(g.rule)]) == 11
+    error_message = "The 11 rules in 4 groups of ADR 0018 §4, ADR 0023, ADR 0029 (archived hub in use, refused expected receipt) and STAGE_8_PLAN 8m (forecast run failed or missing)."
   }
 
   assert {

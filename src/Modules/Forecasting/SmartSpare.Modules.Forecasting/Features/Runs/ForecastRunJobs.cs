@@ -1,4 +1,5 @@
 using SmartSpare.Infrastructure.Jobs;
+using SmartSpare.Modules.Forecasting.Infrastructure.Monitoring;
 using SmartSpare.Modules.Forecasting.Infrastructure.Runs;
 
 namespace SmartSpare.Modules.Forecasting.Features.Runs;
@@ -6,9 +7,10 @@ namespace SmartSpare.Modules.Forecasting.Features.Runs;
 /// <summary>
 /// The weekly forecast run (ADR 0035, STAGE_8_PLAN 5.1): stores a scheduler run unless one is active, then claims and executes
 /// runs until none is left. Quartz in the single host (Monday 05:00); <c>--job forecasting.forecast-run</c> from the Forecasting
-/// image as a Container Apps cron job in the services topology (#85), which also recovers a run whose worker stopped.
+/// image as a Container Apps cron job in the services topology (#85), which also recovers a run whose worker stopped. It
+/// refreshes the pipeline's gauges before it ends (8m), so a job process reports the run it made before it exits.
 /// </summary>
-internal sealed class ForecastRunJob(ForecastRunStore runs, ForecastRunExecutor executor) : IJob
+internal sealed class ForecastRunJob(ForecastRunStore runs, ForecastRunExecutor executor, ForecastingMonitor monitor) : IJob
 {
     public const string JobName = "forecasting.forecast-run";
 
@@ -16,8 +18,15 @@ internal sealed class ForecastRunJob(ForecastRunStore runs, ForecastRunExecutor 
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        await runs.ScheduleAsync(cancellationToken).ConfigureAwait(false);
-        await executor.DrainAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await runs.ScheduleAsync(cancellationToken).ConfigureAwait(false);
+            await executor.DrainAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await monitor.RefreshAsync(CancellationToken.None).ConfigureAwait(false);
+        }
     }
 }
 

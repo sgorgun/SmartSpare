@@ -31,7 +31,7 @@ resource "grafana_dashboard" "smartspare" {
   )
 }
 
-# The 8 rules in 3 groups of ADR 0018 §4, ADR 0023 and ADR 0029, from the local provisioning file.
+# The 11 rules in 4 groups of ADR 0018 §4, ADR 0023, ADR 0029 and STAGE_8_PLAN 8m, from the local provisioning file.
 resource "grafana_rule_group" "smartspare" {
   for_each = { for group in local.rule_file.groups : group.name => group }
 

@@ -29,6 +29,8 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
         services.AddScoped<Infrastructure.Persistence.IModelStore, Infrastructure.Persistence.DatabaseModelStore>();
         services.AddScoped<Infrastructure.Ml.ModelTrainer>();
         services.AddSingleton<Infrastructure.Runs.ForecastingMetrics>();
+        services.AddSingleton<Infrastructure.Monitoring.ForecastingMonitor>();
+        services.AddHostedService(sp => sp.GetRequiredService<Infrastructure.Monitoring.ForecastingMonitor>());
         services.AddScoped<Infrastructure.Runs.ForecastComputation>();
         services.AddScoped<Infrastructure.Runs.ForecastRunStore>();
         services.AddScoped<Infrastructure.Runs.ForecastRunExecutor>();

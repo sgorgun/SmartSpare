@@ -20,9 +20,10 @@ folder with `--topology services`. The same dashboards and rules are provisioned
   - authorization: `smartspare_identity_rights_refreshed_total` by `cause` and `smartspare_identity_session_checks_total` by `result`;
   - catalogue imports per day: `smartspare_masterdata_imports_total` by `catalog` and `outcome`.
 - `smartspare-messaging`: outbox lag and parked events per module, broker queue depth, dead letters and the broker's cumulative publish count. The broker panels fill when the broker metrics job runs: locally, start the `broker-metrics` resource in the Aspire dashboard ([BROKER.md](../../docs/operations/BROKER.md#broker-metrics-job)).
+- `smartspare-forecasting`: the weekly pipeline (8m): time since the last succeeded run and training, whether the newest run failed, the promoted demand classes, and the run's duration per phase (p95, NFR02). The gauges come from the Forecasting service while it is awake and from its training and forecast-run jobs before they exit.
 - `smartspare-free-tier`: active series (Grafana Cloud's `grafanacloud_instance_active_series`, locally Prometheus' head series).
 
-**Alert rules** (ADR 0018 §4, ADR 0023, ADR 0029 with amendments 3 and 4): 9 rules in 3 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
+**Alert rules** (ADR 0018 §4, ADR 0023, ADR 0029 with amendments 3 and 4, STAGE_8_PLAN 8m): 11 rules in 4 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
 
 | Group | Rule | Condition |
 |---|---|---|
@@ -32,6 +33,9 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 | | Dead letters | Any dead-lettered message |
 | | Queued messages | > 5,000 for 5 minutes |
 | | Archived hub in use | `smartspare_inventory_archived_hubs_in_use` > 0 in the last 15 minutes: an archived warehouse still has open Fleet records (ADR 0029) |
+| | Expected receipt refused | `smartspare_inventory_refused_expected_receipts` > 0 in the last 15 minutes: a release parked because its hub is archived (ADR 0029 amendment 4) |
+| `smartspare-forecasting` | Forecast run failed | `smartspare_forecast_latest_run_failed` = 1 in the last hour: the newest finished run failed; the next succeeded run clears it |
+| | Weekly forecast run missing | `smartspare_forecast_last_success_age_seconds` > 8 days, or no report for 8 days (alerts on no data): the Forecasting service and its jobs report when they run |
 | `smartspare-platform` | Active series | > 8,000 for 15 minutes |
 | | Warm-up failed | Any service not ready during a warm-up call |
 
