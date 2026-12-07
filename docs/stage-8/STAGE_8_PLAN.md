@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6) and 8j (#337, 9). **Next: 8k (#338)**, then 8j (#337), 8k (#338), 8l1 (#339), 8l2 (#356), 8m (#340), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9) and 8k1 (#338, section 8, 15.37). **Next: 8k2 (#338)**, then 8l1 (#339), 8l2 (#356), 8m (#340), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -718,7 +718,8 @@ Effort: **S** ≈ a quarter day, **M** ≈ half a day, **L** ≈ a full day, at 
 | **8h** | Recommendation engine and explanation: transfers (≤ 24 h, cheapest, donor surplus), purchases (MOQ/pack, no-supplier flag), local `v_recommendation_explained`, `GET …/explanation`; `fn_stock_position` removed | L | 8g2 | UC01 and edge cases unit-tested; every proposal satisfies the NFR08 CHECK |
 | **8i** | Decisions as events (#14): decide endpoints with brand scope and DB twin; `TransferRequested` and the three transfer events written by Inventory; `PurchaseRequested` → `PurchaseRequestAnswered` in Procurement; consumers in Forecasting; `decide_recommendation` removed; topology round trip | L+ (1.25) | 8h | #14's acceptance list ticked; brand-scope T03 set; compensation test |
 | **8j** | Screens of section 9 (except #104, done in 8d), bUnit, layout-check entries, E2E scenario D | L+ (1.5) | 8i | bUnit incl. the four-driver assertion; scenario D green at three widths |
-| **8k** | Demo story (section 8); synthetic outputs removed; the pipeline after load and refresh; demo decisions; date guard; seed snapshot | L | 8i (can start after 8c2 for the inputs) | `demo-dates` green on every date; `DemoRefreshTests` green; story integration test green |
+| **8k1** | Demo story data (section 8 items 1–8): seasonal profiles and showcase parts, the superseded filter, the OEM/aftermarket group, the PNV cluster, the service history with kits; the horizon guard (15.37) | M (0.5) | 8i | `demo-dates` green on every date; `DemoRefreshTests` green |
+| **8k2** | Synthetic outputs removed; the pipeline after load and refresh; demo decisions; story integration test; seed snapshot | M (0.5) | 8k1 | `demo-dates` green on every date; `DemoRefreshTests` green; story integration test green |
 | **8l1** | Evaluation for the thesis: evaluation endpoint and CSV, pooled vs per part, selected vs single, the maintenance projection with and without the attach rate, KPI-01 fill-rate check on the holdout; the 20,000 `workflow_dispatch` job; FORECASTING.md figures | M+ (0.75) | 8k | figures recorded from CI runs, not typed in |
 | **8l2** | The real-data backtest (15.10): a download script for the Car Parts dataset (Zenodo, doi:10.5281/zenodo.4656022, SHA-256 checked, data not committed), the frequency-aware backtest (monthly, period 12) as the job `forecasting.carparts-backtest`, results stored with `dataset = 'carparts'` and reported next to the synthetic ones | L (1.0) | 8f2 | class mix and the six baselines' MASE/RMSSE agree with the earlier analysis (`carparts_analysis.py`, single holdout) before the rolling-origin figures are reported |
 | **8m** | Observability: run metrics, model and promotion gauges, Grafana panels, alert on a failed or missing weekly run (Terraform rule count in `infra/grafana/tests`) | S | 8g2 | alert test green |
@@ -1508,3 +1509,31 @@ that changes a criterion's status updates ML_CRITERIA in the same PR, and one pa
    limitation). The response and the "Try a series" form also show the ML model's forecast and the TSB + model mean, labelled
    "not promoted by the gate — for comparison". So the model visibly accepts new input (assessment minimum 5) without
    bypassing the gate. Documented in API_DOCUMENTATION and ML_REPORT.
+
+### 15.37 8k split and the demo story (overnight run, 7 December 2026)
+
+8k is split as 7k and 7l were, each merged before the next, within its 1 PR-day: **8k1** (#338) the story data of section 8
+and its guard, **8k2** (#338) the synthetic outputs removed, the pipeline after "Load demo data" and the refresh, the demo
+decisions and the story integration test. Choices made in 8k1, for the owner to confirm:
+
+1. **Profiles by category.** Winter workshop overhaul (weeks 1–9): belts, bearings, seals. Spring sowing and tillage
+   (10–19): tines, coulters, metering parts. Harvest (26–35): chopper blades, knives, rasp bars (the concave's wear part).
+   Autumn tillage (36–44), left open in section 8: shares and discs (autumn ploughing and disc harrowing).
+2. **Showcase parts:** every eighth part id in a seasonal category, not liquids, not a named part (UC01, UC02, the kits):
+   about 6 % of the parts (20 at 300 SKUs, about 120 at 2,000), at every hub that stocks them; weekly occurrence 39–78 %
+   (lumpy to erratic), and 3–5 × the size in every week of their profile instead of the general agricultural calendar.
+   Measured at 300 SKUs: 3.6–4.1 × the base per week in season.
+3. **No new part numbers.** The superseded filter and the aftermarket pair are chosen among the generated parts by rule (the
+   CLAAS filter pair of one category sharing the most hubs; a CLAAS pair of one non-seasonal, non-liquid category, one with
+   Baltic AP conditions, marked "(aftermarket, Baltic AP)"), so no catalogue id moves. The old filter's history ends 10 weeks
+   before go-live (94 weeks) and the new number's starts there (10 weeks); `supersedes` is valid from that day.
+4. **Service history with kits:** the imported orders completed in the 52 weeks before go-live get their plan's kit lines,
+   issued as `ISSUE_SERVICE` on the day of the service with the planned share recorded (1,509 lines at 300 SKUs). The legacy
+   stock behind them is one go-live count correction per hub and part, entered before the issues, so every balance ends as
+   it was. The attach rate this history gives (target 75–85 %, varying by brand and machine type) is measured by the story
+   test of 8k2 from the real snapshot; tuning it means imported orders without a dealer service, which the 5–10 %
+   calendar-overdue guard of the due list limits, so 8k2 reports the figure before changing either.
+5. **A new draw of the history.** T001 draws its demand with `random()` in the order the query plan reads the series, so any
+   change to the generator's inputs re-draws every series (the fleet keeps its own seed and is unchanged; named records keep
+   their ids and codes). The series, stock levels and synthetic recommendations therefore differ from v0.7.0's. E1 (frozen 4
+   December) is not regenerated, so no evaluation figure changes.

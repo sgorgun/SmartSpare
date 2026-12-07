@@ -82,9 +82,10 @@ frozen export E1 (2.1), whose counts are given there; the demo data change with 
 - **After go-live** (the last two weeks before the load day) the counter sales are drawn daily at λ / 7 **without the seasonal
   weight**, and capped by the stock on hand; see section 3.3.
 
-**Planned, not built:** seasonal profiles per part category, an OEM ↔ aftermarket interchangeable group and a maintenance
-cluster inside the horizon are the demo story of 8k (STAGE_8_PLAN section 8, decision F11 of section 0). Until then the data
-hold none of them.
+**The demo story is in the demo data, not in E1.** Seasonal profiles per part category with showcase parts, a superseded CLAAS
+filter, an OEM ↔ aftermarket interchangeable group, a maintenance cluster inside the horizon and a service history with
+planned kits were added to T001 in 8k1 (7 December, STAGE_8_PLAN section 8), after E1 was frozen (4 December). E1 holds none
+of them and is never regenerated, so no figure of this report changes; the demo shows the pipeline on the richer data.
 
 ### 2.1 The evaluation dataset E1
 
