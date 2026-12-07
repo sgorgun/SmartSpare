@@ -1,5 +1,6 @@
 using SmartSpare.Infrastructure.Jobs;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
+using SmartSpare.Modules.Forecasting.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Forecasting.Features.Models;
 
@@ -7,15 +8,25 @@ namespace SmartSpare.Modules.Forecasting.Features.Models;
 /// Trains and evaluates the forecasting model on Forecasting's copies (STAGE_8_PLAN 3.2, 4; ADR 0034): the rolling-origin
 /// backtest of the baselines and the model, one model version per demand class with its results, promotion on the validation
 /// origins and the retention of model files. Weekly from Quartz in the single host (Sunday 03:00); <c>--job forecasting.train</c>
-/// in the services topology (a Container Apps cron job from stage 10, #85).
+/// in the services topology (a Container Apps cron job from stage 10, #85). It refreshes the pipeline's gauges before it ends (8m).
 /// </summary>
-internal sealed class TrainModelsJob(ModelTrainer trainer) : IJob
+internal sealed class TrainModelsJob(ModelTrainer trainer, ForecastingMonitor monitor) : IJob
 {
     public const string JobName = "forecasting.train";
 
     public string Name => JobName;
 
-    public Task RunAsync(CancellationToken cancellationToken) => trainer.TrainAsync(FastTreeSettings.Chosen, cancellationToken);
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await trainer.TrainAsync(FastTreeSettings.Chosen, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await monitor.RefreshAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+    }
 }
 
 /// <summary>

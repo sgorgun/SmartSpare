@@ -465,6 +465,112 @@
           ]
         }
       ]
+    },
+    {
+      "orgId": 1,
+      "name": "smartspare-forecasting",
+      "folder": "SmartSpare",
+      "interval": "5m",
+      "rules": [
+        {
+          "uid": "ss-forecast-run-failed",
+          "title": "Forecast run failed",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "warning",
+            "system": "smartspare"
+          },
+          "annotations": {
+            "summary": "The newest forecast run failed (STAGE_8_PLAN 12, 8m). Its reason is in GET /api/v1/forecasting/runs/{id}; docs/operations/FORECASTING_JOBS.md, \"When a job fails\". The next succeeded run clears the alert."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "refId": "A",
+                "expr": "max(max_over_time(smartspare_forecast_latest_run_failed[1h]))",
+                "instant": true
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "ss-forecast-run-missing",
+          "title": "Weekly forecast run missing",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "warning",
+            "system": "smartspare"
+          },
+          "annotations": {
+            "summary": "No forecast run has succeeded for more than 8 days, or the Forecasting service and its jobs have not reported for 8 days (the run is weekly, Monday 05:00). Check the forecasting-forecast-run job's executions and the training (FORECASTING_JOBS.md)."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 691200,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "refId": "A",
+                "expr": "max(last_over_time(smartspare_forecast_last_success_age_seconds[8d]))",
+                "instant": true
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        691200
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
