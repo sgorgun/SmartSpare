@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Domain.Planning;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 
@@ -22,21 +23,27 @@ internal sealed partial class ForecastRunExecutor(
     /// <summary>The snapshot's horizon: the longest a run may forecast (the planning policy's horizon is at most 12 weeks).</summary>
     private const short SnapshotHorizon = 12;
 
-    /// <summary>Executes runs until none is left to claim; returns how many it executed.</summary>
-    public async Task<int> DrainAsync(CancellationToken cancellationToken)
+    /// <summary>Executes runs until none is left to claim; returns how many it executed and which of them ended Failed.</summary>
+    public async Task<ForecastRunDrain> DrainAsync(CancellationToken cancellationToken)
     {
         var owner = string.Create(CultureInfo.InvariantCulture, $"{Environment.MachineName}:{Guid.NewGuid():N}");
         var executed = 0;
+        var failed = new List<FailedRun>();
         while (await runs.ClaimAsync(owner, cancellationToken).ConfigureAwait(false) is { } runId)
         {
-            await ExecuteAsync(runId, owner, cancellationToken).ConfigureAwait(false);
+            if (await ExecuteAsync(runId, owner, cancellationToken).ConfigureAwait(false) is { } failure)
+            {
+                failed.Add(failure);
+            }
+
             executed++;
         }
 
-        return executed;
+        return new ForecastRunDrain(executed, failed);
     }
 
-    private async Task ExecuteAsync(long runId, string owner, CancellationToken cancellationToken)
+    /// <summary>Executes one run; returns it as failed when this worker finished it with an error, otherwise null.</summary>
+    private async Task<FailedRun?> ExecuteAsync(long runId, string owner, CancellationToken cancellationToken)
     {
         using var lost = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stopHeartbeat = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -60,7 +67,7 @@ internal sealed partial class ForecastRunExecutor(
         catch (OperationCanceledException) when (lost.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             LogLeaseLost(runId);
-            return;
+            return null;
         }
         catch (RunRefusedException refused)
         {
@@ -79,7 +86,8 @@ internal sealed partial class ForecastRunExecutor(
             await heartbeat.ConfigureAwait(false);
         }
 
-        if (!await runs.FinishAsync(runId, owner, error, cancellationToken).ConfigureAwait(false))
+        var finished = await runs.FinishAsync(runId, owner, error, cancellationToken).ConfigureAwait(false);
+        if (!finished)
         {
             LogLeaseLost(runId);
         }
@@ -87,6 +95,7 @@ internal sealed partial class ForecastRunExecutor(
         // The retention of the try-a-series records (8g2d): 90 days, applied by every run.
         var purged = await runs.PurgePredictionTriesAsync(cancellationToken).ConfigureAwait(false);
         LogTriesPurged(purged);
+        return finished && error is not null ? new FailedRun(runId, error) : null;
     }
 
     private async Task HeartbeatAsync(string connectionString, long runId, string owner, CancellationTokenSource lost, CancellationToken stop)

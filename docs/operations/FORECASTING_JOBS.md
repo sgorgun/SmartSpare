@@ -81,6 +81,10 @@ the asynchronous request-reply of ADR 0035:
   demo dataset ([DEMO_REFRESH.md](DEMO_REFRESH.md)). Until PR 8k2 this page documented the single host's `--job`, but only
   the service images had it (STAGE_8_PLAN 12.1 F27).
 - **Services topology:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
+- **Exit code:** a job ends with exit code 1 when it fails. `forecasting.forecast-run` and `forecasting.run-pending` also
+  fail when a run they executed ended Failed, with the run's id and error in the log (STAGE_8_PLAN 15.41 item 4). So a
+  Container Apps job execution, `run-job.yml` and `--demo-pipeline` show the failure. Before, the job succeeded and only the
+  run's status and the `ss-forecast-run-failed` alert did.
 - Each job is safe to run again: the publishers send full state with revisions, so a repeated event changes nothing; a new
   training adds new versions and never changes an old one.
 

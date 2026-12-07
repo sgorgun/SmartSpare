@@ -18,6 +18,7 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Added
 
+- `forecasting.forecast-run` and `forecasting.run-pending` fail (exit code 1) when a forecast run they executed ends Failed, naming the run and its error (STAGE_8_PLAN 15.41 item 4). Before, the Container Apps job and `--demo-pipeline` reported success after a failed run, which hid F29.
 - E1's reproduction check compares the model hash too (STAGE_8_PLAN 15.42): the recorded hash had been stale since 4 December and the job only printed a note. The backtest job's limit is 75 minutes on scheduled and manual runs, which add the ablation and the demo smoke check (F33, #471).
 - The pre-registered final test's results (stage 8, PR 8l1, #339, ML_REPORT 7.1): run once on E1's test origins 7–8 in CI run 47865185043. H1 inconclusive; H1a supported in intermittent and inconclusive in lumpy; H1b supported; H2 contradicted overall (contradicted in intermittent, supported in lumpy); H2a supported. The raw output is in `db/evaluation/E1/results/FinalTest`.
 - Fleet and Forecasting wake on their event queues in Azure like Inventory (F29, STAGE_8_PLAN 12.1): a forecast run or a training that finds them at zero no longer waits for answers and copies nothing applies; a parked dead letter no longer keeps an app up.

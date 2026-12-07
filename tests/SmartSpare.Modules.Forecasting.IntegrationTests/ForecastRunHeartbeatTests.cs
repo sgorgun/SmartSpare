@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using SmartSpare.Infrastructure.Jobs;
+using SmartSpare.Modules.Forecasting.Features.Runs;
+using SmartSpare.Modules.Forecasting.Infrastructure.Monitoring;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 using SmartSpare.Modules.Forecasting.Infrastructure.Runs;
@@ -43,19 +46,7 @@ public sealed class ForecastRunHeartbeatTests(ForecastingDatabaseFixture databas
     {
         new NpgsqlConnectionStringBuilder(database.MigratorConnectionString).Password.ShouldNotBeNullOrEmpty("the login needs a password, as in Azure");
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddMetrics();
-        services.AddSingleton<TimeProvider>(time);
-        ForecastingDatabase.Instance.AddTo(services, typeof(ForecastingModuleInstaller).Assembly, database.MigratorConnectionString, ForecastingDbContext.HistorySchema);
-        services.AddScoped<Domain.LeadTimes.ILeadTimes, LeadTimes>();
-        services.AddScoped<IModelStore, DatabaseModelStore>();
-        services.AddSingleton<ForecastingMetrics>();
-        services.AddScoped<ForecastComputation>();
-        services.AddScoped<PlanningSnapshotStore>();
-        services.AddScoped<ForecastRunStore>();
-        services.AddScoped<ForecastRunExecutor>();
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = Services(time);
         await using var scope = provider.CreateAsyncScope();
         var run = await database.ScalarAsync<long>("SELECT forecast.schedule_forecast_run('all')");
 
@@ -77,10 +68,52 @@ public sealed class ForecastRunHeartbeatTests(ForecastingDatabaseFixture databas
             await Task.Delay(20, Ct);
         }
 
-        (await drain).ShouldBe(1, "the run ends instead of failing on a renewal");
+        var outcome = await drain;
+        outcome.Executed.ShouldBe(1, "the run ends instead of failing on a renewal");
+        outcome.Failed.ShouldHaveSingleItem().RunId.ShouldBe(run);
         (await database.ScalarAsync<string>("SELECT status::text FROM forecast.forecast_run WHERE id = @id", ("id", run))).ShouldBe("failed");
         (await database.ScalarAsync<string>("SELECT error_message FROM forecast.forecast_run WHERE id = @id", ("id", run)))
             .ShouldContain("did not answer the planning snapshot");
+    }
+
+    /// <summary>
+    /// The weekly job exits with <see cref="JobRunner.Failed"/> when its run ends Failed (STAGE_8_PLAN 15.41 item 4). Before, it
+    /// returned success after a snapshot timeout, so the cold Azure run of F29 showed as a succeeded job.
+    /// </summary>
+    [Fact]
+    public async Task The_weekly_job_fails_when_its_run_ends_failed()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var provider = Services(time);
+
+        var job = JobRunner.RunAsync(provider, ForecastRunJob.JobName, Ct);
+        for (var i = 0; i < 400 && !job.IsCompleted; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(5));
+            await Task.Delay(20, Ct);
+        }
+
+        (await job).ShouldBe(JobRunner.Failed, "the run timed out waiting for the planning snapshot, so the job must not succeed");
+        (await database.ScalarAsync<string>("SELECT status::text FROM forecast.forecast_run ORDER BY id DESC LIMIT 1")).ShouldBe("failed");
+    }
+
+    private ServiceProvider Services(FakeTimeProvider time)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddMetrics();
+        services.AddSingleton<TimeProvider>(time);
+        ForecastingDatabase.Instance.AddTo(services, typeof(ForecastingModuleInstaller).Assembly, database.MigratorConnectionString, ForecastingDbContext.HistorySchema);
+        services.AddScoped<Domain.LeadTimes.ILeadTimes, LeadTimes>();
+        services.AddScoped<IModelStore, DatabaseModelStore>();
+        services.AddSingleton<ForecastingMetrics>();
+        services.AddSingleton<ForecastingMonitor>();
+        services.AddScoped<ForecastComputation>();
+        services.AddScoped<PlanningSnapshotStore>();
+        services.AddScoped<ForecastRunStore>();
+        services.AddScoped<ForecastRunExecutor>();
+        services.AddJob<ForecastRunJob>();
+        return services.BuildServiceProvider();
     }
 
     private async Task<DateTime?> LeaseAsync(long run)
