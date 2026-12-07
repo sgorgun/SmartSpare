@@ -4,7 +4,7 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38). **Next: 8l1 (#339, the owner's answers recorded in 15.38)**, then #454 and the Azure demo refresh (15.39), 8l2 (#356), stage
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38), #454 (the Azure demo-decisions job, 15.40). **Next: the Azure demo refresh (15.39, 15.40)**, then 8l1 (#339, the owner's answers recorded in 15.38; the checklist shown and the owner's go before the run), 8l2 (#356), stage
 docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
@@ -1666,3 +1666,19 @@ With both answered, every element of the table is decided; 8l1 builds the compar
    always-on review window).
 3. **Coverage target: 77 % at the freeze.**
 4. **Grafana Cloud:** the owner applies 8m's alert rules and dashboard together with the hourly uptime check.
+
+### 15.40 The order of the remaining work (product owner, 7 December 2026)
+
+1. **Order:** #454 (the Azure job for the demo decisions), then the full Azure demo refresh through the workflows from `main`
+   (`run-job.yml`: `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`,
+   `demo-decisions`) with the screens checked for the new story, before 10 December; then 8l1, 8l2 and 8n with v0.8.0 if the
+   exit criteria are met.
+2. **8l1:** the pre-registration was checked against the code again at the start of the session (every existing element
+   matches the table of 15.38; the H1 comparison, its sensitivity by the origin-1 class and the paired bootstrap are built in
+   8l1). Before the run, the finished checklist goes to the owner, and the test origins are opened only on the owner's go,
+   exactly once.
+3. **#454 as built:** a manually triggered Container Apps job `demo-decisions` from the MigrationRunner image
+   (`demo-decisions --confirm`, `SMARTSPARE_DEMO_ENVIRONMENT=true` on this job alone, the migrator's login, no broker or
+   password secrets), beside `demo-refresh` in `infra/modules/apps.bicep`, and an option of `run-job.yml`; the five steps stay
+   separate runs, so a failed step is seen and repeated on its own. The job is created by `images.yml` and `infra.yml`
+   (`phase=apps`) at one commit, as in the first deployment.

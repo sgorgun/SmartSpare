@@ -385,6 +385,55 @@ resource demoRefresh 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
+// #454 (STAGE_8_PLAN 15.37 item 7, 15.39): the demo decisions, started by hand only, after the refresh and the forecasting
+// pipeline (inventory-demand-publish, forecasting-train, forecasting-forecast-run): the demo users decide the latest run's
+// proposals (db/testdata/T002__demo_decisions.sql). Like the refresh, the demo flag is set on this job alone and it connects
+// as smartspare_migrator; it needs neither the broker nor any password.
+resource demoDecisions 'Microsoft.App/jobs@2024-03-01' = {
+  name: 'demo-decisions'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${identities.migrations.id}': {} }
+  }
+  properties: {
+    environmentId: environmentId
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Manual'
+      replicaTimeout: 1800
+      replicaRetryLimit: 0
+      manualTriggerConfig: {
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      registries: [{ server: registryServer, identity: identities.migrations.id }]
+      secrets: [
+        secret(keyVaultUri, 'db-migrator', identities.migrations.id)
+        secret(keyVaultUri, 'otlp-endpoint', identities.migrations.id)
+        secret(keyVaultUri, 'otlp-headers', identities.migrations.id)
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'demo-decisions'
+          image: '${registryServer}/smartspare/migrations:${imageTag}'
+          args: ['demo-decisions', '--confirm']
+          resources: {
+            cpu: json('0.5')
+            memory: '1Gi'
+          }
+          env: concat(telemetry('demo-decisions', imageTag), [
+            { name: 'Migrations__ConnectionString', secretRef: 'db-migrator' }
+            { name: 'SMARTSPARE_DEMO_ENVIRONMENT', value: 'true' }
+          ])
+        }
+      ]
+    }
+  }
+}
+
 // STAGE_4_PLAN 6.2: every 15 minutes (UTC), in the Reporting image; the job itself comes with 4j and its schedule with #85.
 resource brokerMetrics 'Microsoft.App/jobs@2024-03-01' = if (deployBrokerMetricsJob) {
   name: 'broker-metrics'

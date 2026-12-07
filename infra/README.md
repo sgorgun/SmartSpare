@@ -8,7 +8,7 @@ that group only (ADR 0009 amendment 2).
 |---|---|
 | `main.bicep` | Resource-group scope: the platform, the apps and jobs (phase 2, `deployApps`) and the budget |
 | `modules/platform.bicep` | One managed identity per app and job; ACR Basic; Key Vault (RBAC) with the gateway's Data Protection key; storage for the gateway's key ring; PostgreSQL 17 B1ms (TLS required, four allow-listed extensions); the Container Apps environment (Consumption, no Log Analytics) |
-| `modules/apps.bicep` | The gateway (external ingress, 0–3 replicas on HTTP concurrency) and six services (internal ingress, 0–1 replicas), 0.25 vCPU / 0.5 GiB; the KEDA queue rule for consumers; the `migrations` job; the production cron jobs; the manual `demo-refresh` job; the `broker-metrics` job (off) |
+| `modules/apps.bicep` | The gateway (external ingress, 0–3 replicas on HTTP concurrency) and six services (internal ingress, 0–1 replicas), 0.25 vCPU / 0.5 GiB; the KEDA queue rule for consumers; the `migrations` job; the production cron jobs; the manual `demo-refresh` and `demo-decisions` jobs; the `broker-metrics` job (off) |
 | `modules/budget.bicep` | The €40 monthly budget with alerts at 50, 80 and 100 % and at a 100 % forecast |
 | `always-on-windows.txt` | The days on which the gateway and Identity keep one replica running (ADR 0009 amendment 3) |
 | `main.prod.bicepparam` | Production parameters; the image tag, the admin password, the budget address and the phase come from the environment |
@@ -37,7 +37,7 @@ line); the apps read them as Key Vault references with their own identities.
 | Secret | Value | Read by |
 |---|---|---|
 | `db-identity` … `db-forecasting`, `db-reporting` | connection string of each service's login (`smartspare_identity` …; Reporting uses `smartspare_reporting`) | the service and its cron jobs |
-| `db-migrator` | connection string of `smartspare_migrator` | the `migrations` and `demo-refresh` jobs |
+| `db-migrator` | connection string of `smartspare_migrator` | the `migrations`, `demo-refresh` and `demo-decisions` jobs |
 | `db-admin`, `pwd-<login>` | the server admin's connection and the password of every login | the `migrations` job's bootstrap only |
 | `messaging`, `rabbitmq-management` | CloudAMQP's AMQPS URL and management URL with the vhost (KEDA http mode, BROKER.md) | services, cron jobs, `demo-refresh` |
 | `internal-token-signing-key`, `internal-token-jwks` | the gateway's ES256 key (PEM) and its public JWKS (ADR 0016) | the gateway; the services and jobs |
@@ -56,6 +56,7 @@ line); the apps read them as Key Vault references with their own identities.
 | `forecasting-train` | forecasting, `forecasting.train` (2 vCPU, 4 GiB) | Sunday 03:00 |
 | `forecasting-forecast-run` | forecasting, `forecasting.forecast-run` | Monday 05:00 |
 | `demo-refresh` | migrations, `refresh-demo-data --parts 2000 --confirm` | manual only |
+| `demo-decisions` | migrations, `demo-decisions --confirm` (after the refresh and the forecasting pipeline, #454) | manual only |
 | `migrations` | migrations, `migrate [--module <name>]` | manual, by the deploy workflows |
 
 `run-job.yml` starts any of them by hand and waits for the result.
@@ -110,7 +111,7 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
    image, smoke test through `/warmup`).
 8. **Demo data and the first forecast:** `run-job.yml` with `demo-refresh`, then `inventory-demand-publish` (the dataset
     does not fill Forecasting's demand copy; the job sends it as events), then `forecasting-train`, then
-    `forecasting-forecast-run`.
+    `forecasting-forecast-run`, then `demo-decisions` (the demo users decide the run's proposals, #454).
 9. **Check:** the gateway URL answers, sign-in works, every module's page opens, a forecast run succeeds, and every cron job
     has a successful execution.
 

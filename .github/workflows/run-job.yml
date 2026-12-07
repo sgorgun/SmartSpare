@@ -1,7 +1,7 @@
 name: Run a job
 
 # Starts one execution of a Container Apps job in Azure and waits for its result (ADR 0009 amendment 2, ADR 0032): the demo
-# refresh, the first training and forecast run after a deployment, or any scheduled job out of its schedule. The pipeline's
+# refresh and its demo decisions (#454), the first training and forecast run after a deployment, or any scheduled job out of its schedule. The pipeline's
 # identity starts it (Contributor on the resource group); the job runs with its own identity, login and secrets. Manual only.
 on:
   workflow_dispatch:
@@ -11,6 +11,7 @@ on:
         type: choice
         options:
           - demo-refresh
+          - demo-decisions
           - forecasting-train
           - forecasting-forecast-run
           - inventory-demand-publish
