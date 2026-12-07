@@ -21,9 +21,9 @@ on:
       - 'Directory.Build.props'
       - 'global.json'
       - 'src/Bootstrapper/Directory.Build.props'
-      - '.github/actions/gates/**'
       - 'tools/check.sh'
       - 'tools/build-images.sh'
+      - 'tools/wait-for-ci.sh'
       - 'tools/run-migration-job.sh'
       - 'tools/update-jobs.sh'
       - '.github/workflows/deploy-migrations.yml'
@@ -32,6 +32,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  actions: read
 
 concurrency:
   group: deploy-migrations
@@ -48,13 +49,24 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_ON_PUSH == 'true'
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 40
+    # Up to 80 minutes waiting for CI (the push run with the ablation takes about 35), then about 15 to deploy.
+    timeout-minutes: 110
 
     steps:
       - uses: actions/checkout@v7
 
-      # The same gates as every pull request (#63, #64): nothing is pushed that fails them.
-      - uses: ./.github/actions/gates
+      # Nothing is deployed that failed CI (#63, #64): the deploy waits for this commit's green CI run on main instead of
+      # re-running the gates in every deploy workflow (STAGE_8_PLAN 15.43, #444 item a).
+      - name: Wait for this commit's green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/wait-for-ci.sh "${{ github.sha }}" 80
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
 
       # OIDC with a federated credential: no long-lived secret in the repository (ADR 0009).
       - uses: azure/login@v3
