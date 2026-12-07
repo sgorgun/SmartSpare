@@ -4,8 +4,9 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
-15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38), #454 (the Azure demo-decisions job, 15.40). **Next: the Azure demo refresh (15.39, 15.40)**, then 8l1 (#339, the owner's answers recorded in 15.38; the checklist shown and the owner's go before the run), 8l2 (#356), stage
-docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
+15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38), #454 (the Azure demo-decisions job, 15.40), the Azure demo refresh with F29-F32 (#459, #461-#463, 15.40), 8l1's evaluator
+(#464) and the final test, run once (15.41, ML_REPORT 7.1). **Next:** the forecast run's exit code (15.41 item 4), the three
+Dependabot PRs one at a time, then the rest of 8l1 (#339), 8l2 (#356), stage docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
 stage 8 PR (15.35 item 5).
 
 **Overnight run, 3–4 December (summary; details on #329):**
@@ -795,6 +796,7 @@ Every real finding of the stage, with its fix (the standing rule of STAGE_7_PLAN
 | F30 | 7 Dec, the Azure demo refresh (15.40) | **`demo-decisions` failed once in Azure** (run 47784523613, 40 s) with no trace in Grafana Loki (F32), and T002 had been tested at 200 SKUs only (the host tests, E2E). | The full-size demo job runs the pipeline and T002 on today's date at 2,000 SKUs (`DECISIONS=1 tools/demo_dates.sh 2000`): green (3,647 accepted, 383 overridden, 262 rejected, 677 open), so T002 itself works at full size. T002 opens one connection from the configured migrator string (not the F31 pattern). The Azure job succeeded on its rerun (run 47790038539); the first failure's cause is unknown, and F32 makes the next one visible. |
 | F31 | 7 Dec, the owner's reading of the forecast run's log in Grafana Loki | **The forecast run's heartbeat connected without a password.** `ForecastRunStore.RenewAsync` opened its own connection from `db.Database.GetConnectionString()`; Npgsql removes the password from an opened connection's string (Persist Security Info off), so the first renewal threw "No password has been provided but the backend requires one (in SASL/SCRAM-SHA-256-PLUS)" (08:47:29 UTC), surfaced when the run ended, and the job failed. A run shorter than one heartbeat (30 s) succeeded. No test renewed a lease: the host tests' `FakeTimeProvider` never advances, the real-clock demo run at 200 SKUs ends before its first heartbeat, and the CI backtest computes the run without the executor. | `ModuleConnectionString<TContext>` (BuildingBlocks) holds the configured string the context uses in that scope (the jobs login inside a job); the heartbeat takes it. Persist Security Info stays off. A search of `src/`, `tools/` and the MigrationRunner found no other string read back from a connection or a context. `ForecastRunHeartbeatTests` runs the real executor on the SCRAM migrator login with a fake clock past several heartbeats and the snapshot timeout: it fails on the old code (no renewal) and passes on the fix. |
 | F32 | 7 Dec, F30 | **A MigrationRunner job's failure left no log in Grafana Cloud.** Only `migrate` logged its exception; `demo-decisions`, `refresh-demo-data` and `set-demo-passwords` let it escape to stderr, which Container Apps does not keep without Log Analytics. The service images' jobs already log through `JobRunner` (that is how F31 was found). | Every MigrationRunner command logs its start, its end, a refusal and a failure with its exception through `ILogger` (event ids 9001-9005), exported over OTLP with `service_name` = the job name (`OTEL_SERVICE_NAME`, set per job in `apps.bicep`). Azure runs after the deployment: `demo-decisions` 47819843064 (12:27 UTC) and 47828299273 (13:16 UTC); their records under `service_name` `demo-decisions` in Grafana Loki are checked by the owner. |
+| F33 | 7 Dec, the final test's run (15.41) | **The backtest job does not fit its 45-minute limit on manual and scheduled runs.** These runs add the ablation (about 19 min) and the smoke check on demo data (about 13 min) to the E1 training. The final-test run 47865185043 was cancelled at 45 min in the smoke check: the E1 step, with the final test, had taken 32 min 14 s and passed, and the results had been uploaded. On `main`'s push run 47839387067 the E1 step alone took 30 min 44 s, so the weekly scheduled run would hit the same limit. | No test figure was lost, and there was no rerun (the owner's rule). The fix is to raise the job's limit for the runs that add the smoke check; it waits for the owner's order after the results PR (15.41). |
 
 ## 13. Schedule, cut order and exit criteria
 
@@ -1658,7 +1660,7 @@ point 4, ML_REPORT 3.1):
 3. **H2** has three outcomes per judged class: supported if both 95 % intervals (against TSB and against SES) lie entirely below
    0; contradicted if any interval lies entirely above 0; otherwise inconclusive. The per-class verdicts and the overall one are
    reported (overall, as built: supported if supported in both judged classes, contradicted if contradicted in either, otherwise
-   inconclusive; shown to the owner with the finished checklist before the run).
+   inconclusive; shown to the owner with the finished checklist and confirmed by the owner before the run, 15.41).
 4. **The clean-weeks rule applies to H1, H1a and H1b.**
 
 The evaluator is built (ML_REPORT 3.1 "As built"); the finished checklist goes to the owner, and the test origins are opened
@@ -1698,3 +1700,33 @@ only after the owner's go, once.
    password secrets), beside `demo-refresh` in `infra/modules/apps.bicep`, and an option of `run-job.yml`; the five steps stay
    separate runs, so a failed step is seen and repeated on its own. The job is created by `images.yml` and `infra.yml`
    (`phase=apps`) at one commit, as in the first deployment.
+
+### 15.41 The final test, run once (product owner, 7 December 2026)
+
+1. **The go.** The owner gave the go after the finished checklist. Before the run, the owner also confirmed the overall H2 rule:
+   supported only if both judged classes support it, contradicted if either contradicts it, otherwise inconclusive (ADR 0034
+   amendment 9 point 4). The owner's rule for the run: one run from `main` as it was, nothing else merged until the results
+   are recorded. A rerun on the same commit is allowed only if it fails for an infrastructure reason before any test figure
+   exists; once a figure exists, there is no rerun.
+2. **The run.** CI run 47865185043, started at 16:20 UTC on 7 December 2026 from `main` at `372e119` (`final_test=true`,
+   `search=false`).
+   - The E1 step reproduced every recorded validation figure exactly, then wrote `final-test.md` and `final-test.csv`.
+     The artefact `ml-backtest` keeps them until 7 March 2027, and they are copied unchanged to
+     `db/evaluation/E1/results/FinalTest`.
+   - The run ended *cancelled*: the job reached its 45-minute limit in the smoke check that follows (F33). Test figures
+     existed, so there was no rerun.
+3. **The results**, recorded exactly as measured in ML_REPORT 7.1, ML_SUMMARY, ML_CRITERIA (Min 8, Max 9) and the CHANGELOG:
+   - H1 (primary): inconclusive.
+   - H1a: supported in intermittent, inconclusive in lumpy.
+   - H1b: supported.
+   - H2: contradicted in intermittent, supported in lumpy, so contradicted overall.
+   - H2a: supported in both classes.
+   - The sensitivity by the origin-1 class gives the same figures as the primary, since every class maps to the same method.
+   - The framing of ML_REPORT 1.1 is unchanged: its figures are validation figures, and this run reproduced them exactly.
+4. **Approved next** (owner, 7 December 2026): `forecasting-forecast-run`, and any job that runs a forecast, exits non-zero
+   when its run ends Failed, with a test.
+5. **Dependabot.** #465 (Aspire 17.0.1), #467 (xunit patch) and #469 (Playwright 1.65.2) wait until these results are recorded.
+   Then they merge one at a time (rebased, full CI), after the results PR and before 8l2.
+6. **For #444** (noted on the issue): `Directory.Packages.props` is in every service's deploy path filter, so a test-only or
+   AppHost-only package bump redeploys all seven services. The deploy filters should follow each service's own resolved
+   dependencies (its `packages.lock.json`) instead of the central version file.

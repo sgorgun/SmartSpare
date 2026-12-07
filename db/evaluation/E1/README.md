@@ -25,4 +25,6 @@ Files (CSV with a header row, UTF-8, comma-separated, gzipped; dates ISO 8601, q
 | `warehouse_copy.csv.gz` | warehouse_id, code, name, is_central_hub, is_archived |
 | `part_snapshot.csv.gz` | part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, category_code |
 
-The recorded results the CI job reproduces exactly are in `results/`.
+The recorded results the CI job reproduces exactly are in `results/` (`FullBacktest`, `HyperparameterSearch`).
+`results/FinalTest` holds the raw output of the pre-registered final test. It was run once, in CI run 47865185043
+(ML_REPORT 7.1), and no other run reproduces it or writes it.

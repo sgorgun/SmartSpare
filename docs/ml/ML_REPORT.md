@@ -12,7 +12,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2), grouped importance (8g1b3) and inference measured before and after (8g2c) written |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | follows in 8l1 |
-| 7. Results and comparison | follows in 8l1 (synthetic) and 8l2 (Car Parts) |
+| 7. Results and comparison | the pre-registered final test on E1 (7.1, run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December); Car Parts follows in 8l2 |
 | 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
 | 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); 9.3 trying a series through the API (8g2d); the screens follow in 8j |
 | 10. Future improvements | follows in 8l1 |
@@ -240,7 +240,8 @@ plan 15.38):
 - **H2's three outcomes** (owner, 7 December 2026, amendment 9 point 4): per judged class, *supported* if both 95 %
   intervals (against TSB and against SES) lie entirely below 0, *contradicted* if any interval lies entirely above 0, otherwise
   *inconclusive*. The per-class verdicts are reported with the overall one: supported if H2 is supported in both judged
-  classes, contradicted if it is contradicted in either, otherwise inconclusive.
+  classes, contradicted if it is contradicted in either, otherwise inconclusive (the overall rule confirmed by the owner on
+  7 December 2026, before the run started).
 - **The clean-weeks rule applies to H1, H1a and H1b** (owner, 7 December 2026): each counts as supported only if its interval
   is also below 0 on the clean weeks 96–101; otherwise it is reported as not robust to the overlap.
 
@@ -550,6 +551,103 @@ it is undefined on zero periods, which are three quarters of the data. Code: `Ac
 The **80 % interval** comes from the 10 % and 90 % quantiles of the chosen methods' backtest errors per demand class and horizon
 band (weeks 1–4, 5–8, 9–12); **σ** for the safety stock is a series' one-step-ahead RMSE, never below its class median; safety
 stock is z · σ · √(L + R) and the reorder point d̄ · L + SS (`ForecastUncertainty`, `StockPolicy`; tests: `PlanningMathTests`).
+
+## 7. Results and comparison
+
+### 7.1 The final test on E1 (pre-registered, section 3.1)
+
+**The run.** Run once on 7 December 2026, on the owner's go: CI run
+[47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), started manually at 16:20 UTC from `main` at
+commit `372e119` with the input `final_test` (and `search=false`). Nothing else merged to `main` until these results were
+recorded. The raw output, unchanged: the run's `ml-backtest` artefact (`final-test.md`, `final-test.csv`, kept by GitHub until 7
+March 2027) and its copy in [`db/evaluation/E1/results/FinalTest`](../../db/evaluation/E1/results/FinalTest/final-test.md).
+Every figure below comes from that output; the intervals are given to four decimals as printed, and `final-test.csv` has six.
+
+- **The model.** E1's training data `5ef7e393dd7b0dd96142a9787d065c78f3b5b27b4a4085f344c31791b4436c9c`, model hash
+  `13abaeaf4bc40e9dcf0afa489425cba3a8647e1bd04432a2945f90f8660e6507`, model versions 1–4 (one per class: smooth, erratic,
+  intermittent, lumpy) in the job's database, trial 21, seed 2026. The model hash matches `main`'s previous push run
+  (47839387067).
+- **Reproduction first.** In the same job, before the test origins were read, every recorded validation figure of E1
+  reproduced exactly (`backtest.csv`, `choices.csv`, `policy.csv`, `importance.csv`, `importance-groups.csv`, `ablation.csv`
+  and the data hash).
+- **The run's status.** The run as a whole shows *cancelled*. The job reached its 45-minute limit in the step after the final
+  test: the smoke check on demo data, which only manual and scheduled runs add (STAGE_8_PLAN 12.1 F33). By then the E1 step had
+  passed and the results had been uploaded. Test figures existed, so under the owner's rule there was no rerun.
+
+**What was compared.** These choices were fixed before the run (section 3.1):
+- The best single method per class, from the validation table (classes as of origin 1), is the TSB + model mean in every
+  class, and it is also the "no history" rule.
+- Classes are taken as of origin 7. Of the 7,219 series:
+  - smooth 50, erratic 16, intermittent 5,287, lumpy 1,764 (7,117 in all; every one has a score);
+  - "no history" 102, of which 75 have no scale and are left out of every comparison, and 27 are reported beside Δ₁.
+- Δ₁ = per-series choice − best single method (mean test RMSSE); a negative Δ₁ favours the per-series choice.
+- Δ₂ = |the mean's class test bias| − |the class test bias of TSB or SES|; a negative Δ₂ means the mean's bias is smaller.
+- Intervals: a paired bootstrap over series, 10,000 resamples, seed 2026, 95 % percentile.
+
+**Verdicts.** These are on the primary scoring: weeks 102–103 not scored, single method by the class as of origin 7.
+
+| Hypothesis | Group | Estimate [95 %] | Clean weeks 96–101 [95 %] | Every week [95 %] | Verdict |
+|---|---|---|---|---|---|
+| **H1 (primary)** | All classes (n = 7,117) | −0.0017 [−0.0036, +0.0005] | −0.0067 [−0.0092, −0.0040] | −0.0001 [−0.0020, +0.0020] | **Inconclusive** |
+| H1a | Intermittent (n = 5,287) | −0.0026 [−0.0046, −0.0003] | −0.0067 [−0.0093, −0.0038] | −0.0010 [−0.0029, +0.0012] | **Supported** |
+| H1a | Lumpy (n = 1,764) | +0.0006 [−0.0039, +0.0061] | −0.0071 [−0.0132, −0.0002] | +0.0022 [−0.0023, +0.0076] | **Inconclusive** |
+| H1b | ML-served (n = 4,190) | −0.0048 [−0.0055, −0.0042] | −0.0108 [−0.0120, −0.0096] | −0.0030 [−0.0036, −0.0024] | **Supported** |
+| H2 | Intermittent (n = 5,287) | vs TSB +0.0389 [+0.0339, +0.0441]; vs SES +0.0576 [+0.0483, +0.0685] | — | vs TSB +0.0527 [+0.0477, +0.0578]; vs SES +0.0714 [+0.0621, +0.0823] | **Contradicted** |
+| H2 | Lumpy (n = 1,764) | vs TSB −0.0308 [−0.0383, −0.0237]; vs SES −0.0169 [−0.0317, −0.0034] | — | vs TSB −0.0471 [−0.0545, −0.0400]; vs SES −0.0331 [−0.0480, −0.0197] | **Supported** |
+| **H2 (overall)** | Intermittent and lumpy | | | | **Contradicted** |
+| H2a | Intermittent (n = 5,287) | test bias −0.167; reference −0.259 ± 0.10 | — | −0.164 | **Supported** |
+| H2a | Lumpy (n = 1,764) | test bias +0.044; reference −0.018 ± 0.10 | — | +0.034 | **Supported** |
+
+How each verdict follows from the pre-registered rules (section 3.1, ADR 0034 amendments 7 and 9):
+- **H1.** The primary interval contains 0: *inconclusive*.
+- **H1a, intermittent.** The primary interval is below 0, and so is the clean-weeks one: *supported*.
+- **H1a, lumpy.** The primary interval contains 0: *inconclusive*.
+- **H1b.** The primary interval is below 0, and so is the clean-weeks one: *supported*.
+- **H2.**
+  - Intermittent: both intervals are above 0, *contradicted*.
+  - Lumpy: both intervals are below 0, *supported*.
+  - Overall: contradicted in one judged class, so *contradicted*.
+- **H2a.** Each class's test bias lies within ±0.10 of its reference: *supported* in both.
+
+The every-week column is the pre-registered sensitivity without the exclusion; it is reported, not judged.
+
+**The sensitivity by the origin-1 class** gives the same figures as the primary in every table (`final-test.md`, the three
+"class as of origin 1" sections). The validation mapping takes the same method, the TSB + model mean, for every class and for
+"no history". So a series compares with the same single method whichever class it is assigned.
+
+**Δ₁ per class.** In each cell: per-series choice RMSSE / single method RMSSE; then Δ₁ [95 %]. The single method is chosen
+by the class as of origin 7.
+
+| Group | Series | Primary (weeks 102–103 not scored) | Clean weeks 96–101 | Every week |
+|---|---:|---|---|---|
+| All classes | 7,117 | 0.5807 / 0.5824; −0.0017 [−0.0036, +0.0005] | 0.4474 / 0.4540; −0.0067 [−0.0092, −0.0040] | 0.5837 / 0.5838; −0.0001 [−0.0020, +0.0020] |
+| Smooth | 50 | 0.4914 / 0.4823; +0.0091 [−0.0000, +0.0212] | 0.4874 / 0.4812; +0.0061 [−0.0019, +0.0157] | 0.5275 / 0.5186; +0.0088 [+0.0004, +0.0202] |
+| Erratic (n < 30, indicative) | 16 | 0.5765 / 0.5685; +0.0080 [−0.0063, +0.0231] | 0.5881 / 0.5816; +0.0065 [−0.0127, +0.0279] | 0.6068 / 0.5967; +0.0101 [−0.0053, +0.0267] |
+| Intermittent | 5,287 | 0.5867 / 0.5893; −0.0026 [−0.0046, −0.0003] | 0.4428 / 0.4494; −0.0067 [−0.0093, −0.0038] | 0.5887 / 0.5896; −0.0010 [−0.0029, +0.0012] |
+| Lumpy | 1,764 | 0.5654 / 0.5647; +0.0006 [−0.0039, +0.0061] | 0.4587 / 0.4659; −0.0071 [−0.0132, −0.0002] | 0.5701 / 0.5679; +0.0022 [−0.0023, +0.0076] |
+| ML-served | 4,190 | 0.6085 / 0.6133; −0.0048 [−0.0055, −0.0042] | 0.4495 / 0.4603; −0.0108 [−0.0120, −0.0096] | 0.6121 / 0.6151; −0.0030 [−0.0036, −0.0024] |
+| No history (beside Δ₁, not in it) | 27 | 0.0632 / 0.0632; 0.0000 [0.0000, 0.0000] | 0.0099 / 0.0099; 0.0000 [0.0000, 0.0000] | 0.0581 / 0.0581; 0.0000 [0.0000, 0.0000] |
+
+Smooth's primary lower bound prints as 0.0000 in `final-test.md`; the CSV gives −0.000022.
+
+**Bias per class.** Mean scaled test bias of each method, and Δ₂ [95 %]. Smooth and erratic are reported but not judged.
+
+| Class | Series | Primary: mean / TSB / SES | Δ₂ vs TSB | Δ₂ vs SES | Every week: mean / TSB / SES | Δ₂ vs TSB | Δ₂ vs SES | H2a reference |
+|---|---:|---|---|---|---|---|---|---:|
+| Smooth | 50 | +0.120 / +0.117 / +0.180 | +0.0038 [−0.0239, +0.0297] | −0.0594 [−0.1010, −0.0180] | +0.075 / +0.091 / +0.154 | −0.0155 [−0.0419, +0.0092] | −0.0787 [−0.1186, −0.0382] | — |
+| Erratic (n < 30, indicative) | 16 | +0.226 / +0.269 / +0.289 | −0.0424 [−0.0901, +0.0033] | −0.0626 [−0.1306, −0.0005] | +0.196 / +0.250 / +0.270 | −0.0544 [−0.1010, −0.0096] | −0.0746 [−0.1419, −0.0132] | — |
+| Intermittent | 5,287 | −0.167 / −0.128 / −0.109 | +0.0389 [+0.0339, +0.0441] | +0.0576 [+0.0483, +0.0685] | −0.164 / −0.111 / −0.093 | +0.0527 [+0.0477, +0.0578] | +0.0714 [+0.0621, +0.0823] | −0.259 |
+| Lumpy | 1,764 | +0.044 / +0.075 / +0.061 | −0.0308 [−0.0383, −0.0237] | −0.0169 [−0.0317, −0.0034] | +0.034 / +0.081 / +0.067 | −0.0471 [−0.0545, −0.0400] | −0.0331 [−0.0480, −0.0197] | −0.018 |
+
+**Not pre-registered** (observations from the same output; no verdict rests on them):
+- **Lumpy's H2a.** The lumpy class's test bias of the mean is positive (+0.044), while its validation reference is negative
+  (−0.018). H2a is measured only as the distance to the reference (0.062, within 0.10), so the sign is not part of its verdict.
+- **Clean weeks.** On the clean weeks 96–101, the per-series choice's intervals for H1 (all classes) and for lumpy lie below 0.
+  The clean-weeks rule decides only whether a favourable primary result stands, so neither changes a verdict.
+
+### 7.2 Car Parts (real data)
+
+*Follows in 8l2.*
 
 ## 9. Usage guide
 
