@@ -66,6 +66,19 @@ serves each series' best baseline, and the policy would serve the model (alone o
 104 weeks of ERP history. Synthetic because a dealer's real ledger is confidential. Every figure of this report comes from the
 frozen export E1 (2.1), whose counts are given there; the demo data change with the day they are loaded.
 
+**Where real demand comes from** (an assumption of the scope, owner, 7 December 2026):
+- Counter sales are recorded in the dealer's ERP or POS. SmartSpare receives them as demand history through the
+  `demandHistory` CSV import (TR-01, `HISTORICAL_DEMAND` movements).
+- Parts issued for service come from SmartSpare's service orders (`ISSUE_SERVICE`).
+- `inventory.demand_week_lines` splits each hub × part × week three ways for the weekly demand copy:
+  - sales: every demand movement but `ISSUE_SERVICE`;
+  - the planned kit of a service order;
+  - repairs: the rest of `ISSUE_SERVICE`.
+
+  The model trains on sales + repairs; the planned kits enter through the maintenance projection.
+- `ISSUE_SALE` exists as a movement type, but no API or screen records a single counter sale; the demo generator below writes
+  it directly. A counter sale in SmartSpare is #479, a scheduled pull from an ERP API #480.
+
 **How the demand is generated** (T001 sections 4 and 5, as the code builds it):
 - **Series.** Every part is stocked at Vilnius and at each other hub with probability 0.45; each hub × part is one series.
 - **Rate and size, per series.** A rate λ = 0.01 + 1.2 · U³ and a size scale 0.3 + 2.5 · U (U uniform on [0, 1)), drawn for
