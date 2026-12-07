@@ -399,6 +399,13 @@ Seed parts of the migrations (`db/sql/platform/seed_ref.sql`, `db/sql/identity/s
 * 12 users with real Identity V3 hashes (personas Tomas and Mantas, keepers per hub, planner, sponsor, administrator, one former employee who is anonymised);
 * 2,032 SKUs imported via CSV pipeline; supplier conditions and two price periods; analogue link;
 * 7,594 SKU-hub series; **186,659 rows of ERP demand history** imported via raw → staging → core with ≈ 75 % zero weeks and seasonal peaks (matches BA finding F1: 98.8 % intermittent/lumpy; here 99.4 %);
+* the forecasting demo story (STAGE_8_PLAN section 8, PR 8k1): four seasonal profiles by part category (winter workshop
+  overhaul, weeks 1–9: belts, bearings, seals; spring sowing and tillage, 10–19: tines, coulters, metering parts; harvest,
+  26–35: chopper blades, knives, rasp bars; autumn tillage, 36–44: shares, discs) with about 6 % showcase parts at 3–5 × their
+  base in their season; a CLAAS filter superseded 10 weeks before go-live; an OEM part and its Baltic AP aftermarket
+  equivalent (interchangeable); 12 Lexion combines at Panevėžys due for their 500 h service in 2–6 weeks; the last 52 weeks of
+  the ERP service history with their kits issued as `ISSUE_SERVICE` and the planned share recorded; a guard that the 12-week
+  horizon from next Monday overlaps a peak or the cluster on every date;
 * edge cases: invalid dates, unknown hub/part, negative and non-numeric quantities, 150 duplicate rows, a rejected catalogue file, one-off bulk orders flagged as exceptional (3σ);
 * go-live opening balances, 2 weeks of counter sales, 500 machines with engine-hour histories, UC02 (512 h → 500 h service, kit soft-reserved), 87 drafted service orders, 10 completed;
 * purchase orders: four-eyes approval > €5,000, self-approved small PO, urgent harvest PO, partial receipt;
