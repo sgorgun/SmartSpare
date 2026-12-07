@@ -38,6 +38,12 @@ public class HostFactory : WebApplicationFactory<Program>
     /// <summary>Keeps the Quartz scheduler of the single host (off by default: tests run jobs themselves).</summary>
     public bool WithJobScheduler { get; init; }
 
+    /// <summary>
+    /// Keeps the system clock instead of <see cref="Time"/>: for jobs that wait on the clock, such as the forecast run's planning
+    /// snapshot (the demo pipeline of the demo fixture), which a fake clock that nobody advances would block.
+    /// </summary>
+    public bool WithSystemClock { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -66,7 +72,11 @@ public class HostFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton<TimeProvider>(Time);
+            if (!WithSystemClock)
+            {
+                services.AddSingleton<TimeProvider>(Time);
+            }
+
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, TestClientIp>();
             if (Verifier is not null)
             {

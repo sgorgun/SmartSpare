@@ -196,7 +196,7 @@ def main() -> int:
         [relative((ROOT / MIGRATIONS).parent) + "/**", "src/Bootstrapper/SmartSpare.ModuleCatalog/**", "db/bootstrap/**",
          "db/sql/platform/**", "src/BuildingBlocks/SmartSpare.Infrastructure/Persistence/Platform/**",
          # The demo refresh (ADR 0032) runs from this image, which embeds the demo dataset and the seed snapshot.
-         "db/testdata/T001__demo_dataset.sql", "db/demo/**"]
+         "db/testdata/T001__demo_dataset.sql", "db/testdata/T002__demo_decisions.sql", "db/demo/**"]
         + SHARED + ["tools/run-migration-job.sh", "tools/update-jobs.sh", ".github/workflows/deploy-migrations.yml"],
         MIGRATIONS_BODY)
 

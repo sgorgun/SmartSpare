@@ -60,7 +60,8 @@ var migrations = builder.AddDotnetProject("migrations", MigrationRunnerProject)
 // "Load demo data" on the postgres resource: T001 + set-demo-passwords with the connection and
 // passwords Aspire already holds, so nothing has to be copied from the dashboard (issue #33).
 var migrationRunner = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, MigrationRunnerProject));
-DemoDataCommand.Add(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner);
+var pipeline = new DemoDataCommand.PipelineSettings(apiPassword.Resource, jobsPassword.Resource, Path.GetFullPath(Path.Combine(builder.AppHostDirectory, HostProject)));
+DemoDataCommand.Add(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, pipeline);
 
 var endpoint = postgres.Resource.PrimaryEndpoint;
 
@@ -73,11 +74,11 @@ if (ServicesTopology.IsRequested(builder.Configuration))
     var (messaging, management) = ServicesTopology.Add(builder, endpoint, serviceLogins, migrations, mlflow);
 
     // "Refresh demo data" (ADR 0032): also purges the broker's queues, local RabbitMQ or CloudAMQP.
-    DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, messaging.Resource, management);
+    DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, pipeline, messaging.Resource, management);
 }
 else
 {
-    DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, messaging: null, management: null);
+    DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, pipeline, messaging: null, management: null);
 
     // The single host (default): connects as smartspare_api (role app_write), never as owner or superuser.
     var database = builder.AddConnectionString("smartspare", ReferenceExpression.Create(

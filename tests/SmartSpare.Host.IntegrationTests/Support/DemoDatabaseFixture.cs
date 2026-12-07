@@ -9,9 +9,10 @@ using runner::SmartSpare.MigrationRunner;
 namespace SmartSpare.Host.IntegrationTests.Support;
 
 /// <summary>
-/// PostgreSQL 17 migrated exactly as the migration runner does it, loaded with the T001 demo dataset ("Load demo data")
-/// and with the demo users' passwords set by <c>MigrationRunner set-demo-passwords</c>. The host connects as
-/// <c>smartspare_api</c>.
+/// PostgreSQL 17 migrated exactly as the migration runner does it and loaded as "Load demo data" does: the T001 demo
+/// dataset, the demo users' passwords set by <c>MigrationRunner set-demo-passwords</c>, the forecasting pipeline
+/// (<see cref="DemoPipeline"/> in the real host, jobs as <c>smartspare_jobs</c>) and the demo decisions of T002. The host
+/// connects as <c>smartspare_api</c>.
 /// </summary>
 public sealed class DemoDatabaseFixture : IAsyncLifetime
 {
@@ -45,17 +46,35 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
             Password = options.Passwords.Api,
         }.ConnectionString;
 
-        var script = await File.ReadAllBytesAsync(Path.Combine(RepositoryRoot(), "db", "testdata", "T001__demo_dataset.sql"), ct);
-        await _container.CopyAsync(script, "/tmp/T001__demo_dataset.sql", ct: ct);
+        await RunScriptAsync("T001__demo_dataset.sql", options.Passwords.Migrator!, ct);
+        await DemoPasswords.SetAsync(MigratorConnectionString, Password, ct, superadministratorPassword: Password);
+
+        // The pipeline "Load demo data" runs after T001 (STAGE_8_PLAN 15.37), then the demo decisions.
+        var jobs = new NpgsqlConnectionStringBuilder(ApiConnectionString) { Username = "smartspare_jobs", Password = options.Passwords.Jobs }.ConnectionString;
+        await using (var host = new HostFactory { ConnectionString = ApiConnectionString, JobsConnectionString = jobs, WithSystemClock = true })
+        {
+            var exitCode = await DemoPipeline.RunAsync(host.Services, ct);
+            if (exitCode != 0)
+            {
+                throw new InvalidOperationException($"The demo pipeline failed with exit code {exitCode}.");
+            }
+        }
+
+        // Through PsqlScript, as MigrationRunner demo-decisions runs it in Azure.
+        await DemoRefresh.RunDecisionsAsync(MigratorConnectionString, ct);
+    }
+
+    private async Task RunScriptAsync(string file, string migratorPassword, CancellationToken ct)
+    {
+        var script = await File.ReadAllBytesAsync(Path.Combine(RepositoryRoot(), "db", "testdata", file), ct);
+        await _container.CopyAsync(script, $"/tmp/{file}", ct: ct);
         var result = await _container.ExecAsync(
-            ["bash", "-c", $"PGPASSWORD='{options.Passwords.Migrator}' psql -X -q -v ON_ERROR_STOP=1 -h localhost -U smartspare_migrator -d smartspare -v parts={DemoParts} -f /tmp/T001__demo_dataset.sql"],
+            ["bash", "-c", $"PGPASSWORD='{migratorPassword}' psql -X -q -v ON_ERROR_STOP=1 -h localhost -U smartspare_migrator -d smartspare -v parts={DemoParts} -f /tmp/{file}"],
             ct);
         if (result.ExitCode != 0)
         {
-            throw new InvalidOperationException($"T001 failed: {result.Stderr}");
+            throw new InvalidOperationException($"{file} failed: {result.Stderr}");
         }
-
-        await DemoPasswords.SetAsync(MigratorConnectionString, Password, ct, superadministratorPassword: Password);
     }
 
     public async Task<T> ScalarAsync<T>(string sql)

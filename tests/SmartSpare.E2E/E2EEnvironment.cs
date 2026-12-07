@@ -13,6 +13,7 @@ using Microsoft.Playwright;
 using Npgsql;
 using SmartSpare.Bff;
 using runner::SmartSpare.MigrationRunner;
+using SmartSpare.Host;
 using Testcontainers.PostgreSql;
 
 namespace SmartSpare.E2E;
@@ -65,13 +66,24 @@ public sealed class E2EEnvironment : IAsyncLifetime
         await DemoPasswords.SetAsync(options.BuildMigratorConnectionString(), DemoPassword, ct);
         DatabaseConnectionString = options.BuildMigratorConnectionString();
 
-        _host = new HostOnKestrel(new NpgsqlConnectionStringBuilder(_database.GetConnectionString())
+        var api = new NpgsqlConnectionStringBuilder(_database.GetConnectionString())
         {
             Database = "smartspare",
             Username = "smartspare_api",
             Password = options.Passwords.Api,
-        }.ConnectionString);
+        }.ConnectionString;
+        var jobs = new NpgsqlConnectionStringBuilder(api) { Username = "smartspare_jobs", Password = options.Passwords.Jobs }.ConnectionString;
+        _host = new HostOnKestrel(api, jobs);
         BaseAddress = _host.Start();
+
+        // As "Load demo data": the forecasting pipeline after T001, then the demo decisions (STAGE_8_PLAN 15.37).
+        var pipeline = await DemoPipeline.RunAsync(_host.Services, ct);
+        if (pipeline != 0)
+        {
+            throw new InvalidOperationException($"The demo pipeline failed with exit code {pipeline}.");
+        }
+
+        await DemoRefresh.RunDecisionsAsync(DatabaseConnectionString, ct);
 
         // Idempotent; CI installs Chromium with its system dependencies before the test (ci.yml, job E2E).
         if (Microsoft.Playwright.Program.Main(["install", "chromium"]) != 0)
@@ -147,11 +159,13 @@ public sealed class E2EEnvironment : IAsyncLifetime
     private sealed class HostOnKestrel : WebApplicationFactory<Program>
     {
         private readonly string _connectionString;
+        private readonly string _jobsConnectionString;
         private readonly X509Certificate2 _certificate = SelfSignedCertificate();
 
-        public HostOnKestrel(string connectionString)
+        public HostOnKestrel(string connectionString, string jobsConnectionString)
         {
             _connectionString = connectionString;
+            _jobsConnectionString = jobsConnectionString;
             UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(_certificate)));
         }
 
@@ -168,6 +182,7 @@ public sealed class E2EEnvironment : IAsyncLifetime
         {
             ArgumentNullException.ThrowIfNull(builder);
             builder.UseSetting("ConnectionStrings:smartspare", _connectionString);
+            builder.UseSetting("ConnectionStrings:smartspare-jobs", _jobsConnectionString);
 
             // Every browser of the suite signs in from the same loopback address, about 14 times in a run that can take
             // little more than a minute; the production limit (10 a minute per IP) made fast runs fail with 429.

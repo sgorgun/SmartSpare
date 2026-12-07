@@ -45,6 +45,9 @@ public static partial class DemoRefresh
 
     public const string DemoDatasetResource = "demo/T001__demo_dataset.sql";
 
+    /// <summary>The demo decisions, run after the forecasting pipeline (STAGE_8_PLAN 15.37, docs/operations/DEMO_REFRESH.md).</summary>
+    public const string DemoDecisionsResource = "demo/T002__demo_decisions.sql";
+
     public const string SeedSnapshotResource = "demo/migration_seed.sql";
 
     /// <summary>The tables a refresh keeps: they belong to the deployment, not to the demo.</summary>
@@ -114,6 +117,20 @@ public static partial class DemoRefresh
     }
 
     /// <summary>Truncates every application table but the kept ones and loads the seed snapshot, in one transaction.</summary>
+    /// <summary>
+    /// Runs the demo decisions (<c>T002__demo_decisions.sql</c>) through <see cref="PsqlScript"/>: the demo users decide the
+    /// latest run's recommendations. Needs a succeeded forecast run, so it follows the pipeline of a refresh or a load.
+    /// </summary>
+    public static async Task RunDecisionsAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        var connection = await OpenAsync(connectionString, cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            await PsqlScript.RunAsync(connection, await ResourceAsync(DemoDecisionsResource).ConfigureAwait(false), new Dictionary<string, string>(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
     private static async Task<int> WipeAsync(string connectionString, CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(connectionString, cancellationToken).ConfigureAwait(false);
