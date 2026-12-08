@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The backtest job's limit on manual and scheduled runs is 110 minutes (STAGE_8_PLAN 12.1 F37): the v0.8.0 release run took
+  over 75 minutes on a slower runner (E1's backtest 42.5 minutes instead of 32) and was cancelled in the smoke check.
 - The gateway's warm-up no longer logs the expected refusals of sleeping services at Error (STAGE_8_PLAN 15.44 item 5): the
   resilience pipelines of the `/warmup` client and the session wake-up log them at Warning at most; every other client
   keeps the library's severities (`WarmupLoggingTests`). No alert rule reads log levels; "Warm-up failed" counts only the

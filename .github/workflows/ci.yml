@@ -320,9 +320,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backtest == 'true'
     runs-on: ubuntu-latest
-    # Manual and scheduled runs add the ablation and the smoke check on demo data (45 minutes measured, STAGE_8_PLAN 12.1 F33),
-    # and push, nightly and manual runs the Car Parts check: 75 leaves a margin. A pull request keeps 45 unless it runs Car Parts.
-    timeout-minutes: ${{ (github.event_name == 'pull_request' && needs.changes.outputs.carparts != 'true') && 45 || 75 }}
+    # Manual and scheduled runs add the ablation and the smoke check on demo data, and push, nightly and manual runs the Car
+    # Parts check (STAGE_8_PLAN 12.1 F33, F37). The same manual run took 66 minutes at night and over 75 in the morning (E1
+    # 32 -> 42.5 minutes on a slower runner), so manual and scheduled runs get 110; a push keeps 75 and a pull request 45
+    # unless it runs Car Parts.
+    timeout-minutes: ${{ (github.event_name == 'pull_request' && needs.changes.outputs.carparts != 'true') && 45 || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 110 || 75) }}
 
     # The full rolling-origin backtest of the eight baselines and the FastTree model on the demonstrated size (STAGE_8_PLAN
     # 4.2, ADR 0034 amendments 4 and 5): its own job with a time budget, never on a developer's machine; unit and integration
