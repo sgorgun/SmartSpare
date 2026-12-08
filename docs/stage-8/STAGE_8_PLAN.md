@@ -5,9 +5,10 @@ Status: **approved** (1 December 2026; questions Q1–Q7 approved as proposed, s
 **Progress** (kept current after every merge): merged 8a–8g1b3, E1 (#378), the F7/F8 fixes (#381), 8ci-a (#388), 8ci-b (#389), 8f3 (#390), 8g2a (#394), the F10 fix (#396), MLflow 3.18.0 (#399), 8g2p (#401), 8g2b1 (#403), 8g2b2 (#404), the docs consistency PR (#407), 8g2q1 (#409), 8g2q2 (#410), ML_SUMMARY and ML_CRITERIA (#412), 8g2q3 (#411, F12 and trial 21), the Azure first deployment (#413, #415–#422, #424; the application is live, 15.32–15.33),
 the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI speed-up PR (#441, 15.35), 8g2c (#443,
 15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38), #454 (the Azure demo-decisions job, 15.40), the Azure demo refresh with F29-F32 (#459, #461-#463, 15.40), 8l1's evaluator
-(#464) and the final test, run once (15.41, ML_REPORT 7.1). **Next:** the forecast run's exit code (15.41 item 4), the three
-Dependabot PRs one at a time, then the rest of 8l1 (#339), 8l2 (#356), stage docs and v0.8.0; the CI items 2b–2d, 3 (#375) and 4 of 15.35 wait until v0.8.0 is released, and item 8 goes into a suitable
-stage 8 PR (15.35 item 5).
+(#464) and the final test, run once (15.41, ML_REPORT 7.1), then the forecast run's exit code (#473), the CI speed-up (#474, #475, #477, #482), the sign-in-page wake-up
+(#478), the sales assumption (#481), the approved bumps (#487), the rest of 8l1 (#483, #484), 8l2 (#486) and 8n.
+**Next:** the owner's decision on the 20,000-SKU cut (#488), then the release v0.8.0 (13.3a). The CI items not done in 15.43 (the rest of #375 and #444) follow after v0.8.0, and item 8 went into
+#478 (ADR 0009 amendment 5).
 
 **Overnight run, 3–4 December (summary; details on #329):**
 - *Pipelines:* main was red on two independent tests (F7 demo refresh at midnight, F8 due-list paging); both were fixed in one PR (#381) after a GitHub Actions incident delayed it. Main stayed green after every later merge; every post-merge run was watched to the end.
@@ -852,6 +853,24 @@ Item 3 below (the exceptional-demand screen) is done (8d). The assessment items 
 11. API documentation, OpenAPI examples, smoke samples, DB twins with T03 assertions, schema diff, SQL suite and coverage (gate 74, figure ≥ 76 % reported in two lines) are green; TRACEABILITY rows are updated.
 12. FORECASTING.md with the evaluation figures and timings from CI; ADR 0034; CHANGELOG with the breaking changes; release v0.8.0 published.
 13. **Documentation** (section 15.13), with evidence per document: README (the "Forecasting (ML)" section, "For reviewers" and the quality lines at stage 8, install and launch verified from a clean clone), `docs/ml/ML_REPORT.md`, API_DOCUMENTATION.md and OpenAPI for every new endpoint, ARCHITECTURE_DECISIONS, MODULE_MAPPING and the event-flow diagrams, DATA_DICTIONARY, ERD and DDL regenerated, FRONTEND.md, REQUIREMENTS.md and TRACEABILITY.md (US07–US10, NFR02, NFR08 and the ML rubric; the drift test green), the forecasting jobs and MLflow in docs/operations, CHANGELOG 0.8.0.
+
+### 13.3a Exit criteria with evidence (8n, 8 December 2026)
+
+| # | Met | Evidence |
+|---|---|---|
+| 1 | yes | #218 measured: `catalog.v_part_demand_key` takes 4–6 ms at 2,000 SKUs and 65–80 ms at 20,000, so no materialized view (F0). The mixed-case test `PartAnalogueTests.The_mixed_case_resolves_to_the_end_of_the_chain_then_pools_by_its_group_and_counts_demand_once` is green. |
+| 2 | yes | Forecasting reads only `forecast`: event-fed copies (demand weeks, demand keys, parts, warehouses, routes, supplier terms) and the planning snapshot per run (ADR 0034; MODULE_MAPPING X15–X17 and X21 done). The architecture tests and the broker budget are green on every CI run. |
+| 3 | yes | `ModelTrainer`: the eight baselines and the model on every origin, results per class × method and per series (RMSSE, MASE, bias), the choice on validation scored on held-out origins. Promotion goes through `promote_policy` on the served policy (ADR 0034 amendment 6; `promote_model` is recorded for information); KPI-02 is reported. The maintenance projection is backtested with and without the attach rate (`forecast.maintenance_backtest`). |
+| 4 | yes | `ForecastComputation`: per hub × part a 12-week forecast with its 80 % interval, method and class, plus safety stock and reorder point (`StockPolicy`, `PlanningMathTests`). |
+| 5 | **partly** | 2,000 SKUs: every CI backtest times the run per phase (about 2.5 s on E1, budget 6 s, asserted at 15 s; `FullBacktestTests`). **20,000 SKUs: not measured.** Cut to stage 11 (#488), decided overnight on 8 December, to be confirmed by the owner (15.43). |
+| 6 | yes | (a)–(d), the inputs, model, method and route or supplier terms in the API and on the card (NFR08: `ck_recommendation_net_position`, `ForecastingPagesTests.Every_recommendation_card_shows_all_four_drivers_with_their_numbers`). Transfers respect surplus, at most 24 h and the lowest cost; purchases respect MOQ and pack (`RecommendationEngineTests`). |
+| 7 | yes | Decisions are brand-scoped in the API and in `forecast.record_recommendation_decision` (T03). UC01 runs as events in both topologies, with compensation on `TransferRejected` (8i). #14 is closed. |
+| 8 | yes | US08: candidates, flag and unflag through the API and the screen (#104, PR 8d). A flag leaves the line out of Forecasting's copy. |
+| 9 | yes | The demo story comes from the real pipeline (8k): T001 holds no ML output, and "Load demo data", the refresh and the Azure jobs run the pipeline and T002 (ADR 0032 amendment 1). Date-proof on every checked date; the full-size job runs the pipeline and T002 at 2,000 SKUs (F30). |
+| 10 | yes | The forecasting screens have layout checks at 390, 820 and 1280 px. E2E scenario D (`ForecastingScenarioTest`) is green. |
+| 11 | yes | API_DOCUMENTATION rows, OpenAPI examples and smoke samples for every new endpoint; DB twins with T03 assertions; the schema diff and the SQL suite (398 assertions) green. Unit coverage of business logic 77.1 % (gate 74 %), reported in two lines in every PR. TRACEABILITY rows updated (US07, US10, US13, US15 built; NFR02 partial). |
+| 12 | **partly** | The evaluation figures and timings from CI are in ML_REPORT and FORECASTING_JOBS (FORECASTING.md is not a separate document, 15.14a item 2). ADR 0034 has amendments 1–10. The CHANGELOG lists the breaking changes. **Release v0.8.0 not published:** it waits for criterion 5 (owner's decision on #488), then the manual hyperparameter search on the release commit (`tools/release-gate.sh`). |
+| 13 | yes | Documentation, per document:<br>- README: "Forecasting (ML)", "For reviewers" with the state since the release, the quality lines. Install and launch: CI's clean checkout builds the solution, and the E2E job launches the real host and signs in.<br>- ML_REPORT 1–10, ML_SUMMARY and ML_CRITERIA (every criterion met except where stage 11 is named).<br>- API_DOCUMENTATION and OpenAPI; ARCHITECTURE_DECISIONS §9 and §13; MODULE_MAPPING and MODULE_INTEGRATION (8i).<br>- DATA_DICTIONARY, the ERDs and the DDL regenerated (8n, 166 relations, 202 routines); FRONTEND (8j and the ethical-use note).<br>- REQUIREMENTS and TRACEABILITY (summary: 27 built, 22 partial, 0 planned of 52 BA requirements); FORECASTING_JOBS and MLflow in docs/operations; ADR 0032 amendment 1.<br>- The CHANGELOG `[Unreleased]` holds stage 8, to become 0.8.0 at the tag. |
 
 ---
 

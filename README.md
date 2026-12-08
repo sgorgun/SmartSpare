@@ -17,6 +17,16 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
   - Stages 1–7 are released. Stage 7 ([plan](docs/stage-7/STAGE_7_PLAN.md), exit criteria with evidence in section 13.4): employee-derived rights, the master-data mechanism and its catalogues, suppliers and price history, purchase orders with four-eyes approval and the supplier's CSV, goods receipts, the Fleet master data.
   - Requirements of the BA document are traced in [TRACEABILITY.md](docs/requirements/TRACEABILITY.md): what is built, and the stage and issue of what is planned.
   - Stage 8 (Forecasting) is next, 7–11 December.
+- **Since the release, on `main` (8 December 2026):**
+  - Stage 8 is built ([plan](docs/stage-8/STAGE_8_PLAN.md), exit criteria with evidence in section 13.3):
+    - the forecasting pipeline on event-fed copies;
+    - the weekly training with the gate on the served policy;
+    - forecast runs, recommendations with their explanation, decisions as events (UC01), the forecasting screens and the
+      demo story from the real pipeline;
+    - the pre-registered final test on E1 and the real-data check on Car Parts ([ML_SUMMARY](docs/ml/ML_SUMMARY.md),
+      [ML_CRITERIA](docs/ml/ML_CRITERIA.md)).
+  - The release v0.8.0 waits for the owner's confirmation of one cut (the 20,000-SKU measurement, #488).
+  - Unit coverage of business logic 77.1 % (gate 74 %); 398 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
   - Unit coverage of business logic is 75.0 % (gate 74 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
@@ -119,8 +129,10 @@ a counter sale is #479 (v0.9.0), a scheduled pull from an ERP API #480 (v0.11.0)
 | Hyperparameter search and learning curve | done (8f2b1) |
 | Feature importance and the reproducibility record | done (8f2b2) |
 | Experiment tracking in MLflow (local container; [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)) | done (8f3) |
-| Forecast runs, recommendations with their explanation, prediction for a new series | stage 8 (8g2–8i) |
-| Model comparison screen, real-data backtest (Car Parts), the full report | stage 8 (8j, 8l1, 8l2) |
+| Forecast runs, recommendations with their explanation, prediction for a new series, decisions as events | done (8g2–8i) |
+| The forecasting screens with the model comparison, the demo story from the real pipeline, monitoring and alerts | done (8j, 8k, 8m) |
+| The pre-registered final test on E1, the real-data check on Car Parts, the full report | done (8l1, 8l2; [ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
+| NFR02 at 20,000 SKUs | stage 11 (#488) |
 
 ## Cloud (Azure)
 
