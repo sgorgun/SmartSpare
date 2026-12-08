@@ -1867,4 +1867,18 @@ the backtest took 8.3–10.4 minutes.
      orders' first visit 26.2 s -> 2.8 s.
    - ML_CRITERIA: Min 8 and Max 6 are met; Max 9 waits only for the real-data comparison (8l2).
 6. **8l2** (Car Parts): exceptional-demand cleaning measured on its real outliers if cheap, otherwise stated why not.
+
+   **8l2 as decided and built (owner, 8 December 2026):**
+   - **The E1 route:** the archive is committed (CC BY 4.0, checked on the Zenodo record) and run by the CI backtest job;
+     storage, the carparts job and the evaluation endpoint are #485.
+   - **The protocol** (ADR 0034 amendment 10) was committed and pushed in `a989238` before any code that could produce a
+     figure.
+   - **The first run** is CI run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574), results recorded unchanged; later runs only reproduce.
+   - **Results (ML_REPORT 7.2):**
+     - FastTree is the best method on test in every class;
+     - the gate promotes no class (+3.1 % intermittent, +4.6 % lumpy, 10.0 % rounded smooth, −7.5 % erratic);
+     - per-series choice: Δ₁ −0.0043 [−0.0065, −0.0020] overall;
+     - the mean's bias pattern is E1's;
+     - cleaning removes 171 months and moves RMSSE by less than 3 %.
+   - **The owner's cross-check** (`carparts_analysis.py`) waits for the script.
 7. **8n** and v0.8.0. Report when v0.8.0 is tagged, or if anything stops.

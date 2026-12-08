@@ -74,6 +74,16 @@ Verdicts by the pre-registered rules:
   - Lumpy: supported, −0.0308 [−0.0383, −0.0237] and −0.0169 [−0.0317, −0.0034].
 - **H2a:** supported in both classes (test bias −0.167 against −0.259; +0.044 against −0.018; tolerance ±0.10).
 
+**Real data (Car Parts, 2,509 complete monthly series; ML_REPORT 7.2).** The protocol was fixed before the first run (ADR
+0034 amendment 10), with the frozen configuration and no tuning; the results are descriptive.
+- The standalone model is the most accurate method on test in every class (intermittent RMSSE 0.623 against 0.643 for the
+  zero forecast).
+- The served policy beats the best benchmark by 3.1 % (intermittent) to 10.0 % rounded (smooth) on validation, so the gate
+  still promotes no class.
+- Per-series choice beats one method per class by about 0.7 % of RMSSE.
+- The combination's bias repeats E1's pattern: larger than TSB's and SES's in the intermittent class, smaller in the lumpy
+  class.
+
 ## Reproducibility and tracking
 
 - Training is single-threaded and seeded; every model version records the git commit, the SHA-256 of its training data and

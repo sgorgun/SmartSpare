@@ -7,12 +7,12 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | Section | State |
 |---|---|
 | 1. Task | written (8e) |
-| 2. Datasets | the synthetic generator as built and what it can teach a model (2.2); E1 (2.1); Car Parts follows in 8l2 |
+| 2. Datasets | the synthetic generator as built and what it can teach a model (2.2); E1 (2.1); Car Parts, real data (2.3, 8l2) |
 | 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December); the gate on the served policy (3.2, 4 December); open finding F11 (3.3) |
 | 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2), grouped importance (8g1b3) and inference measured before and after (8g2c) written |
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | written (8l1): the cleaning steps stated, encoding and feature selection measured, the descriptive figures from validation origins 5–6 |
-| 7. Results and comparison | the pre-registered final test on E1 (7.1, run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December); Car Parts follows in 8l2 |
+| 7. Results and comparison | the pre-registered final test on E1 (7.1, run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December); Car Parts, real data (7.2, run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574), 8 December) |
 | 8. Explainability, data bias and ethical use | written (8l1): the explanation at three levels, the data bias and the ethical-use note (also on the model screen) |
 | 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); 9.3 trying a series through the API (8g2d); the screens follow in 8j |
 | 10. Future improvements | written (8l1) |
@@ -124,6 +124,21 @@ The CI job "Forecast backtest at 2,000 SKUs" trains on E1 on every pull request 
 the search job does the same for its trial table and learning curve. On E1 the search without the F12 defect picks trial 21
 (validation RMSSE 0.6390), the final configuration (ADR 0034 amendment 8); the distorted searches before it picked trial 1, so the earlier pick of trial 21 on the drifting demo data was the drift (plan 15.20). Training on the demo data
 remains a weekly smoke check within a sane band and gives no figure.
+
+### 2.3 Car Parts, real data (8l2)
+
+The public **Car Parts** dataset is the real-data check (STAGE_8_PLAN 15.10, ADR 0034 amendment 10):
+- **What:** 2,674 monthly series of a US car-parts retailer, January 1998 to March 2002 (51 months), mostly intermittent.
+- **Source:** Godahewa, Bergmeir, Webb, Hyndman and Montero-Manso, *Car Parts Dataset (with Missing Values)*, Monash Time Series
+  Forecasting Archive, Zenodo, doi:10.5281/zenodo.4656022, licence **CC BY 4.0** as the record states. The licence allows
+  redistribution with attribution, so the archive is committed unchanged in `db/evaluation/CarParts` with its SHA-256;
+  `tools/carparts_backtest.sh --download` fetches it again and checks it.
+- **Missing months:** 165 series have missing months (6,122 values, 4.5 %). The primary figures use the 2,509 complete series;
+  all 2,674 with a missing month as 0 are a sensitivity.
+- **What it can add:** real monthly sales with their own seasonality and part-to-part differences, which E1's single seasonal
+  curve lacks (2.2). What it cannot add: hubs, brands, categories or a fleet; those features are constant here.
+
+The results are in section 7.2.
 
 ### 2.2 What the synthetic data can teach a model
 
@@ -765,9 +780,101 @@ Every supported effect on the primary scoring is below 1 % of RMSSE:
   In absolute terms each difference is 0.017–0.058 of a series' in-sample naive one-step error. What such a bias does to
   stock is the subject of the optional inventory simulation of section 3.1, not of this test.
 
-### 7.2 Car Parts (real data)
+### 7.2 Car Parts (real data, external validity)
 
-*Follows in 8l2.*
+**The run.** The protocol of ADR 0034 amendment 10 was committed before any code that could produce a figure. The first run is
+CI run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574) (8 December 2026); its results are recorded unchanged in `db/evaluation/CarParts/results`, and every later run only
+reproduces them exactly.
+- **Dataset:** Car Parts, 2,674 monthly series of a US car-parts retailer, January 1998 to March 2002 (Godahewa et al., Monash
+  Forecasting Archive, doi:10.5281/zenodo.4656022, CC BY 4.0; `db/evaluation/CarParts/README.md`).
+- **Primary:** the 2,509 series without a missing month. **Sensitivity:** all 2,674 with a missing month as 0.
+- **Configuration:** E1's frozen configuration (trial 21), every feature group but the agricultural calendar, monthly design
+  (origins at months 25–39, horizon 12, validation origins 1–6, test origins 7–8).
+- **Descriptive only:** nothing is judged here (H1 and H2 were judged once, on E1), and nothing was tuned on Car Parts.
+
+**Class mix** (`classes.csv`, primary):
+
+| Classes as of | Intermittent | Lumpy | Smooth | Erratic | No history |
+|---|---:|---:|---:|---:|---:|
+| The whole series | 2,159 | 333 | 13 | 4 | — |
+| Origin 1 (validation tables) | 1,817 | 175 | 211 | 31 | 275 |
+| Origin 7 (test tables) | 2,173 | 264 | 37 | 16 | 19 |
+
+Like E1, the data are mostly intermittent; the smooth and erratic classes are small samples (n < 30 at origin 7 for erratic).
+
+**Test RMSSE and scaled bias of the best methods per class** (`backtest.csv`, primary; classes as of origin 7):
+
+| Class (series) | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| Intermittent (2,173) | FastTree 0.6229 (bias −0.337) | TSB + model mean 0.6266 (−0.188) | Zero 0.6425 (−0.582) | SES 0.6456 (−0.069) |
+| Lumpy (264) | FastTree 0.3793 (−0.139) | TSB + model mean 0.3848 (+0.049) | Zero 0.3984 (−0.361) | SES 0.4020 (+0.122) |
+| Smooth (37) | FastTree 0.6169 (+0.005) | TSB + model mean 0.6224 (+0.141) | SES 0.6680 (+0.167) | TSB 0.6714 (+0.277) |
+| Erratic (16, indicative) | FastTree 0.3754 (−0.001) | MA(3) 0.3942 (+0.094) | SES 0.3994 (+0.197) | TSB + model mean 0.4049 (+0.177) |
+
+On real data the standalone model is the most accurate method on test in every class. The zero-filled sensitivity agrees in
+the large classes: intermittent FastTree 0.5905, the mean 0.5918, zero 0.5997; lumpy 0.3761, 0.3801, 0.3838.
+
+**The gate on the served policy** (`policy.csv`, validation, chosen on 1–4 and scored on 5–6):
+
+| Class | Series | Policy RMSSE | Best benchmark | Benchmark RMSSE | Improvement | Passes the 10 % gate |
+|---|---:|---:|---|---:|---:|---|
+| Intermittent | 2,162 | 0.6554 | SES | 0.6762 | 3.1 % | no |
+| Lumpy | 234 | 0.3800 | Zero | 0.3981 | 4.6 % | no |
+| Smooth | 62 | 0.6966 | SBA | 0.7740 | 10.0 % (rounded) | no |
+| Erratic (indicative) | 23 | 0.4592 | Zero | 0.4274 | −7.5 % | no |
+
+The policy improves more on the best benchmark than on E1 (−1.8 % to +1.5 %, section 3.2), but the gate still promotes no
+class. Smooth lies at the threshold: its improvement rounds to 10.0 %, and the gate, comparing the unrounded figures, did not
+pass it. The policy would serve the model (alone or in the mean) for **67.6 % of the series** (1,697 of 2,509, `choices.csv`).
+
+**Per-series choice against the best single method per class** (`selection.csv`; the method of the validation table by the
+class as of origin 1, applied by the class as of origin 7; paired bootstrap, 10,000 resamples, seed 2026, 95 %):
+
+| Group | Series | Every test month: Δ₁ [95 %] | Clean months 47–50: Δ₁ [95 %] |
+|---|---:|---|---|
+| All classes | 2,490 | −0.0043 [−0.0065, −0.0020] | −0.0049 [−0.0084, −0.0014] |
+| Intermittent | 2,173 | −0.0051 [−0.0074, −0.0028] | −0.0054 [−0.0090, −0.0015] |
+| Lumpy | 264 | −0.0000 [−0.0084, +0.0098] | −0.0053 [−0.0154, +0.0047] |
+| Model-served | 1,678 | −0.0023 [−0.0034, −0.0013] | −0.0079 [−0.0099, −0.0060] |
+| Zero-filled, all classes | 2,655 | −0.0061 [−0.0085, −0.0036] | +0.0091 [+0.0050, +0.0133] |
+
+The primary figures repeat E1's pattern with intervals below 0 overall and in the intermittent class, about 0.7 % of the
+single method's RMSSE (0.5993). In the zero-filled sensitivity the clean months favour the single method.
+
+**The mean's test bias against TSB and SES** (`bias.csv`; Δ₂ = |mean's bias| − |other's bias|, negative: the mean's bias is
+smaller):
+
+| Class | Mean | TSB | SES | Δ₂ vs TSB [95 %] | Δ₂ vs SES [95 %] |
+|---|---:|---:|---:|---|---|
+| Intermittent | −0.188 | −0.039 | −0.069 | +0.149 [+0.143, +0.154] | +0.119 [+0.106, +0.132] |
+| Lumpy | +0.049 | +0.237 | +0.122 | −0.188 [−0.207, −0.169] | −0.073 [−0.113, −0.037] |
+| Smooth | +0.141 | +0.277 | +0.167 | −0.136 [−0.184, −0.076] | −0.026 [−0.088, +0.033] |
+| Erratic (indicative) | +0.177 | +0.354 | +0.197 | −0.178 [−0.217, −0.136] | −0.021 [−0.116, +0.076] |
+
+This is the same pattern as E1's test (section 7.1). The mean's absolute bias is larger than TSB's and SES's in the
+intermittent class, where it under-forecasts, and smaller in the lumpy class.
+
+**Exceptional-demand cleaning on real outliers** (`cleaning.csv`, `cleaning-removed.csv`; the US08 rule on the history before
+each origin, scored on the raw actuals). Before the last origin it removes 171 months, one in each of 171 series. Test RMSSE
+with against without cleaning:
+- **Statistical baselines gain a little:** in the intermittent class −0.0010 to −0.0014 (TSB, SES, Croston, SBA); in the lumpy
+  class −0.0027 to −0.0112, most for Croston and SBA.
+- **The model and the mean lose a little:** +0.0012 to +0.0025.
+- **The zero forecast is unchanged.**
+
+Removing the outliers helps the methods that average the history and slightly hurts the model, which already damps single
+large values (maximum tree output 1, Tweedie loss). In every case the effect is below 3 % of RMSSE, small against the
+differences between the methods.
+
+**Not pre-registered (observations).**
+- On Car Parts the standalone model beats the combination with TSB in every class on test, while on E1 the combination was
+  the best single method in all four classes on validation (section 1.1). Real monthly sales give the model more to learn
+  than E1's single seasonal curve (section 2.2).
+- Even so, the served policy stays short of the gate's 10 % in every class, so in production the statistical methods would
+  still serve these series.
+- The cross-check with the owner's single-holdout analysis (`carparts_analysis.py`) waits for the script (amendment 10
+  point 6).
+
 
 ## 8. Explainability, data bias and ethical use
 

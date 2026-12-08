@@ -1,0 +1,5 @@
+demand_class,series,policy_rmsse,benchmark,benchmark_rmsse,improvement,passed,served_share
+SMOOTH,62,0.6966,sba,0.7740,0.1000,False,0.6452
+ERRATIC,23,0.4592,zero,0.4274,-0.0745,False,0.5652
+INTERMITTENT,2162,0.6554,ses,0.6762,0.0307,False,0.6795
+LUMPY,234,0.3800,zero,0.3981,0.0456,False,0.6282
