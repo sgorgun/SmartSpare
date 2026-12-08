@@ -1858,5 +1858,13 @@ the backtest took 8.3–10.4 minutes.
      are drawn as SVG with the learning curve (`tools/ml_figures.py`, checked in the docs step).
    - Not built: forecast against actual on the model screen (15.6). The figure is in the report, and the series screen shows
      history and forecast.
+
+   **Part B as built:**
+   - ML_REPORT 8 covers explainability at three levels, the data's bias and the rules of use; the model screen repeats the
+     rules as a note (bUnit).
+   - ML_REPORT 10 lists the future improvements.
+   - ADR 0009 amendment 5 and the README record the cold start after the sign-in-page wake-up (run 47948656974): Purchase
+     orders' first visit 26.2 s -> 2.8 s.
+   - ML_CRITERIA: Min 8 and Max 6 are met; Max 9 waits only for the real-data comparison (8l2).
 6. **8l2** (Car Parts): exceptional-demand cleaning measured on its real outliers if cheap, otherwise stated why not.
 7. **8n** and v0.8.0. Report when v0.8.0 is tagged, or if anything stops.
