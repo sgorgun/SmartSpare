@@ -1043,6 +1043,32 @@ SELECT pg_temp.expect_error(
     $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, external_doc_ref)
       SELECT now(), r.warehouse_id, r.part_id, 'ISSUE_SALE', 1, 'T03-POS-1' FROM t03_ledger_row r$$,
     'SS301', 'R4: no application role inserts a non-adjustment movement directly (each has its function)');
+-- STAGE_9_PLAN 8 R5: a direct insert of a transfer or a purchase order needs the create permission and starts in its first
+-- state (a proposal; a draft of the session's user), so no application role inserts an order already approved.
+SELECT pg_temp.act_as('mantas.petrauskas');               -- SERVICE_ENGINEER: neither create permission
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Transfer.Create') AND (SELECT count(*) FROM inventory.warehouse WHERE code IN ('KLP', 'PNV')) = 2,
+    $$INSERT INTO inventory.transfer_order (from_warehouse_id, to_warehouse_id, requested_by)
+      SELECT (SELECT id FROM inventory.warehouse WHERE code = 'KLP'), (SELECT id FROM inventory.warehouse WHERE code = 'PNV'), util.current_app_user()$$,
+    'SS301', 'R5: a direct transfer insert needs Inventory.Transfer.Create');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Procurement.PurchaseOrder.Create') AND EXISTS (SELECT 1 FROM procurement.supplier WHERE NOT is_archived),
+    $$INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
+      SELECT (SELECT min(id) FROM procurement.supplier WHERE NOT is_archived), (SELECT id FROM inventory.warehouse WHERE code = 'KLP'), util.current_app_user()$$,
+    'SS301', 'R5: a direct purchase order insert needs Procurement.PurchaseOrder.Create');
+SELECT pg_temp.act_as('ignas.zukauskas');                 -- INVENTORY_PLANNER: creates transfers and purchase orders
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Inventory.Transfer.Create') AND (SELECT count(*) FROM inventory.warehouse WHERE code IN ('KLP', 'PNV')) = 2,
+    $$INSERT INTO inventory.transfer_order (from_warehouse_id, to_warehouse_id, status, requested_by, approved_by, approved_at)
+      SELECT (SELECT id FROM inventory.warehouse WHERE code = 'KLP'), (SELECT id FROM inventory.warehouse WHERE code = 'PNV'), 'approved',
+             util.current_app_user(), '00000000-0000-4000-8000-0000000000bb', now()$$,
+    'SS301', 'R5: no transfer is inserted already approved, whatever the role holds');
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Procurement.PurchaseOrder.Create') AND EXISTS (SELECT 1 FROM procurement.supplier WHERE NOT is_archived),
+    $$INSERT INTO procurement.purchase_order (supplier_id, warehouse_id, created_by)
+      SELECT (SELECT min(id) FROM procurement.supplier WHERE NOT is_archived), (SELECT id FROM inventory.warehouse WHERE code = 'KLP'),
+             '00000000-0000-4000-8000-0000000000bb'$$,
+    'SS301', 'R5: a new purchase order is created by the session''s user, never a forged creator (the four-eyes rule)');
 -- PR 9e (STAGE_9_PLAN 4, #479): a counter sale needs Inventory.Sale.Record in the database too, and a keeper's sale posts
 -- one ISSUE_SALE with its receipt number through the ledger.
 SELECT pg_temp.act_as('ignas.zukauskas');                 -- INVENTORY_PLANNER: no Inventory.Sale.Record

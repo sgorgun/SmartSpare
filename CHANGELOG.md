@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Breaking changes
 
+- SQL (STAGE_9_PLAN 8 R5): a direct insert into `inventory.transfer_order` or `procurement.purchase_order` by an application
+  role needs `Inventory.Transfer.Create` or `Procurement.PurchaseOrder.Create` (SS301) and starts as a proposal, or as a draft
+  created by the session's user; later states go through their functions, as the API already required.
 - SQL (STAGE_9_PLAN 8 R4): `inventory.stock_movement` checks every direct insert by an application role. A stock
   adjustment (`ADJUSTMENT_IN`, `ADJUSTMENT_OUT`) needs `Inventory.Stock.Adjust` and write access to the hub (SS301,
   SS302), as the API already required; any other movement type is refused (SS301) and is posted only by its function.
