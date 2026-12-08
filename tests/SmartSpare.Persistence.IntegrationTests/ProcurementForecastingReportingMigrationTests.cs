@@ -103,7 +103,7 @@ public sealed class ReportingMigrationTests(MigratedDatabaseFixture db) : Module
         (await Db.ScalarAsync<long>("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'forecast' AND p.proname = 'fn_stock_position'"))
             .ShouldBe(0, "forecasting/0024 drops the transitional function");
         // InitialReporting, TransitionalCrossModuleObjects and DataQualityParkedOutboxEvents (#31).
-        (await Db.ScalarAsync<long>("SELECT count(*) FROM mart.__ef_migrations_history")).ShouldBe(11, "InitialReporting, the transitional objects, the data-quality outbox view, the one-time legacy access copy (STAGE_7_PLAN 1.6), the audit actor from the employee, the drop of the account's personal columns, the part archive in the data-quality view (PR 7i1), the personal-data privilege check, the TRUNCATE privilege check (ADR 0032), the stage 7 catalogue checks of the data-quality view (#317) and the KPI dashboard function (PR 9b)");
+        (await Db.ScalarAsync<long>("SELECT count(*) FROM mart.__ef_migrations_history")).ShouldBe(12, "InitialReporting, the transitional objects, the data-quality outbox view, the one-time legacy access copy (STAGE_7_PLAN 1.6), the audit actor from the employee, the drop of the account's personal columns, the part archive in the data-quality view (PR 7i1), the personal-data privilege check, the TRUNCATE privilege check (ADR 0032), the stage 7 catalogue checks of the data-quality view (#317), the KPI dashboard function (PR 9b) and the audit ledger in mart (PR 9d)");
     }
 
     [Fact]

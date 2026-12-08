@@ -124,7 +124,7 @@ public sealed class AccessMigrationTests : IAsyncLifetime
         (await ScalarAsync<long>(
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'iam' AND table_name = 'app_user' AND column_name IN ('full_name', 'email', 'phone')"))
             .ShouldBe(0, "the person's data lives on the employee only; the account's copy is dropped, not kept empty");
-        (await ScalarAsync<string>("SELECT pg_get_viewdef('audit.v_audit_log_masked'::regclass)"))
+        (await ScalarAsync<string>("SELECT pg_get_viewdef('mart.v_audit_log_masked'::regclass)"))   // 9d: moved to mart; the audit name is its alias
             .ShouldContain("employee", Case.Insensitive, "the masked audit trail names actors from the employee");
         (await RolesAsync(fromPositions: true)).ShouldBe(before, "no account gained or lost a role on the way");
         (await ScalarAsync<long>("SELECT count(*) FROM iam.employee_responsibility")).ShouldBe(projection);
