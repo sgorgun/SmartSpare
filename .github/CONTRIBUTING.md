@@ -102,6 +102,25 @@ gh release create v0.2.0 --generate-notes
   ([DEPLOYMENT.md](../docs/operations/DEPLOYMENT.md)); the tag is never moved. The stage's release evidence (as on #329)
   names the release deploy run, and the app's footer and `GET /bff/version` show the tag.
 
+## Updating the .NET SDK
+
+`global.json` pins the SDK exactly (`rollForward: disable`; STAGE_9_PLAN 8, R6). The SDK adds implicit packages of its own
+runtime version (Microsoft.NET.ILLink.Tasks, Microsoft.AspNetCore.App.Internal.Assets), and the lock files record them, so a
+different SDK breaks the locked restore with NU1004. A new SDK (a servicing release, or an SDK the machine updated by itself)
+is taken deliberately, in one pull request:
+
+```
+# install the new SDK (Visual Studio or https://dotnet.microsoft.com), then:
+#   set "version" in global.json to it
+dotnet restore SmartSpare.slnx --force-evaluate   # refreshes every packages.lock.json
+python tools/sdk_check.py                        # the SDK is installed and matches the lock files
+tools/check.sh restore build quick
+```
+
+The pull request holds `global.json` and the lock files only (the SDK's implicit packages change, nothing else), and its CI
+installs exactly that SDK. `tools/check.sh restore` runs `tools/sdk_check.py` first, so a missing SDK or lock files made with
+another runtime fail with a message that names both versions and points here, not with a restore error.
+
 ## Dependencies
 
 Dependabot opens one grouped weekly pull request for all NuGet packages and one for GitHub Actions. A bump that changes only test or AppHost packages runs the build and the tests, never the backtest, the search, the demo dataset or a service deploy: `Directory.Packages.props` alone triggers only the build, and a lock file maps like its project (`tools/ci_changes.py`; the deploy filters follow the lock files, not the central version file). They follow the same rules: every required check green, then rebase and merge. Packages versioned with the runtime (`Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, EF Core, Npgsql) only get updates within the .NET 10 line (ADR 0007).

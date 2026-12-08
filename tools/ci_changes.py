@@ -36,7 +36,7 @@ SCENARIO_MODULES = "Identity|Inventory|Fleet|Procurement"
 # (pattern, jobs): a path triggers the union of the jobs of every rule it matches.
 RULES: list[tuple[str, set[str]]] = [
     # Shared: everything.
-    (r"^\.github/workflows/ci\.yml$|^\.github/actions/|^tools/check\.sh$|^tools/ci_changes\.py$"
+    (r"^\.github/workflows/ci\.yml$|^\.github/actions/|^tools/check\.sh$|^tools/ci_changes\.py$|^tools/sdk_check\.py$"
      r"|^Directory\.Build\.props$|^Directory\.Build\.targets$|^global\.json$|^dotnet-tools\.json$"
      r"|^SmartSpare\.slnx$|^\.editorconfig$|^tests/Directory\.Build\.props$", EVERYTHING),
 
