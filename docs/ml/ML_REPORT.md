@@ -551,6 +551,29 @@ forecasts (largest difference 0), so every recorded figure reproduces. The run u
 fails if either stops being the faster one. For NFR02 this means that a run with the model on every series would add about
 0.7 s to the 2.05 s the run takes on E1 today (read 1.02 s, plan 0.06 s, write 0.97 s), within the 6 s budget at 2,000 SKUs.
 
+**NFR02 at 20,000 SKUs** (9c, #488). NFR02 asks for one forecast run at 20,000 SKUs within 60 s. It was measured once (owner, 8 December 2026; a 4-hour box, no
+model or configuration change) by the manual CI job "Forecast run at 20,000 SKUs" (input `scale_20000`, `ScaleRunTests`,
+`tools/ml_backtest.sh` with `CATEGORY=ScaleRun`), run [48051416284](https://github.com/sgorgun/SmartSpare/actions/runs/48051416284)
+on a GitHub-hosted Linux runner with 4 processors:
+
+- **Data:** T001 at 20,000 SKUs (2,024,040 weekly demand rows, 70,311 hub × part pairs) in a freshly migrated database.
+- **Training**, as the weekly job runs it (`FastTreeSettings.Chosen`, backtest and gate included): 70,228 series, 65.6 minutes,
+  peak working set 6,431 MB. No demand class passes the gate on the demo data.
+- **One forecast run**, in its own process so its memory is its own:
+
+  | Series | Read | Features | Inference | Plan | Write | **Total** | Budget |
+  |---:|---:|---:|---:|---:|---:|---:|---|
+  | 70,228 | 10.17 s | 0 | 0 | 0.54 s | 6.68 s | **17.39 s** | 60 s, met |
+
+  Peak working set **437 MB** (132 MB of it before the run: the test host, EF's model and the connection); 1,418 MB allocated
+  during the run.
+
+**What this does not show.** Because no class passes the gate, every series is served by its baseline, so the features and
+inference phases are empty. With the model forced on every series, the 2,000-SKU measurement above (43 ms features and 628 ms
+inference for 7,219 series) scales to about 7 s for 70,228 series, which would give about 24 s. That is an extrapolation, not a
+measurement. Read and write grow about linearly with the series (×9.7 against E1's run at 2,000 SKUs). The figure is one run
+on one runner, a measurement, never a recorded figure.
+
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
 interchangeable parts pool into one series; the pooled forecast is split back by the members' shares of the last 52 periods.
 A group is pooled only where pooling wins on validation (`Pooling`).

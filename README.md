@@ -133,7 +133,7 @@ a counter sale is #479 (v0.9.0), a scheduled pull from an ERP API #480 (v0.11.0)
 | Forecast runs, recommendations with their explanation, prediction for a new series, decisions as events | done (8g2–8i) |
 | The forecasting screens with the model comparison, the demo story from the real pipeline, monitoring and alerts | done (8j, 8k, 8m) |
 | The pre-registered final test on E1, the real-data check on Car Parts, the full report | done (8l1, 8l2; [ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
-| NFR02 at 20,000 SKUs | v0.9.0, a measurement (#488) |
+| NFR02 at 20,000 SKUs: one run 17.4 s against 60 s, peak 437 MB ([ML_REPORT 4](docs/ml/ML_REPORT.md#4-methods)) | done (9c, #488) |
 
 ## Cloud (Azure)
 

@@ -4,7 +4,7 @@ Status: **approved** by the product owner on 8 December 2026: the outline ("stag
 item 7), then P1–P5 of section 7, two of them changed (P2, P5). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
 tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early on 8 December after v0.8.0.
 
-**Progress** (kept current after every merge): 9a (this plan).
+**Progress** (kept current after every merge): 9a (this plan); 9c measured (#505: 17.4 s against 60 s, peak 437 MB).
 
 ## 0. Scope
 
