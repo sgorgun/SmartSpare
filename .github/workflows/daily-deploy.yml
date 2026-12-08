@@ -1,0 +1,45 @@
+name: Daily deploy
+
+# The batched deploy of the review and defence windows (owner, 8 December 2026; ADR 0009 amendment 6, STAGE_9_PLAN 7.2):
+# from 10 December pushes to main no longer deploy (DEPLOY_ON_PUSH is not 'true'), and this one command deploys every
+# service changed since its last successful deployment, once a day around 20:00 Vilnius after main's CI is green:
+#   gh workflow run daily-deploy.yml --ref main            (add -f dry_run=true to see the plan only)
+# It dispatches the generated deploy-<service>.yml workflows on main; each waits for main's green CI on its commit,
+# migrates, deploys, smoke-tests and moves the jobs, exactly as on a push (docs/operations/DEPLOYMENT.md).
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list what would be deployed
+        type: boolean
+        default: false
+      all:
+        description: Deploy every service, changed or not
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: daily-deploy
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Deploy the changed services
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Dispatch the deploy of each changed service
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          ALL: ${{ inputs.all && '--all' || '' }}
+        run: python3 -I tools/deploy_changed.py $DRY_RUN $ALL | tee -a "$GITHUB_STEP_SUMMARY"
