@@ -6,6 +6,7 @@ using Azure.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Polly.Telemetry;
 
 namespace SmartSpare.Gateway;
 
@@ -121,8 +122,31 @@ public static class WarmupEndpoint
         services.AddHttpClient(HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(90));
         services.AddRateLimiter(options => options.AddPolicy(RateLimitPolicy, _ =>
             RateLimitPartition.GetFixedWindowLimiter("warmup", _ => new FixedWindowRateLimiterOptions { PermitLimit = 2, Window = TimeSpan.FromMinutes(1) })));
+
+        // A warm-up's calls reach services that are asleep by design, so a refused connection or a timed-out attempt is
+        // expected there. The resilience pipelines of the two warm-up clients log such events at Warning at most; every
+        // other client keeps the library's severities. The "Warm-up failed" alert counts only services still not ready
+        // at the end of a /warmup call (the metric above), never log lines.
+        services.PostConfigureAll<TelemetryOptions>(options =>
+        {
+            var previous = options.SeverityProvider;
+            options.SeverityProvider = args => ExpectedFailureSeverity(args.Source.PipelineName, previous?.Invoke(args) ?? args.Event.Severity);
+        });
         return services;
     }
+
+    /// <summary>
+    /// The severity a resilience event is logged at: Warning at most for the pipelines of the warm-up clients (this
+    /// endpoint's and <see cref="ServiceWakeUp"/>'s, named <c>&lt;client&gt;-standard</c> by the standard handler),
+    /// unchanged for every other pipeline.
+    /// </summary>
+    public static ResilienceEventSeverity ExpectedFailureSeverity(string? pipelineName, ResilienceEventSeverity severity) =>
+        severity > ResilienceEventSeverity.Warning && IsWarmupPipeline(pipelineName) ? ResilienceEventSeverity.Warning : severity;
+
+    private static bool IsWarmupPipeline(string? pipelineName) =>
+        pipelineName is not null
+        && (pipelineName.StartsWith(HttpClientName + "-", StringComparison.Ordinal)
+            || pipelineName.StartsWith(ServiceWakeUp.HttpClientName + "-", StringComparison.Ordinal));
 
     public static void MapWarmup(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/warmup", async (IHttpClientFactory clients, CancellationToken cancellationToken) =>

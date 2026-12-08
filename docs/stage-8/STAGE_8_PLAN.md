@@ -1932,6 +1932,10 @@ the backtest took 8.3–10.4 minutes.
 4. **Scheduled workflows** made robust to dropped schedule events: crons off the hour, idempotent repeats, a watchdog, the
    manual fallback documented (its own PR, before 10 December).
 5. **The warm-up client** logs its expected failures at Warning, and the alert rules are checked against it.
+   **As done:** the two warm-up clients' resilience pipelines (`warmup-standard`, `service-wake-up-standard`) log at
+   Warning at most, through Polly's severity provider; every other pipeline keeps Error (`WarmupLoggingTests`, which fails
+   without the rule). Checked: none of the 11 alert rules reads log levels; "Warm-up failed" counts the services still not
+   ready at the end of a `/warmup` call, so a cold start that answers within the call fires nothing.
 6. **Dependabot:** #490 merges after the tag if green. For #476: an ignore rule for Quartz major versions until after
    16 February 2027, #476 closed with the reason, a future issue "Quartz 4 migration".
 7. **Then stage 9** as proposed, tag v0.9.0 by 12 December; every stage 9 PR ships its own tests (coverage 77.1 % against a
