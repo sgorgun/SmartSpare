@@ -1,6 +1,6 @@
 # SmartSpare — Data Dictionary
 
-_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-01. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
+_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-08. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
 
 The database is built by the EF Core migrations of each module (ADR 0004, ADR 0011); references between modules are plain ids, not foreign keys. Row counts are those of the synthetic demo dataset (`db/testdata/T001`, 2,000 SKUs).
 
@@ -13,10 +13,10 @@ The database is built by the EF Core migrations of each module (ADR 0004, ADR 00
 | `ref` | Platform — reference data | 10 | 0 | 0 |
 | `iam` | Identity | 15 | 2 | 0 |
 | `catalog` | Inventory — catalogue | 7 | 3 | 0 |
-| `inventory` | Inventory — stock & transfers | 19 | 4 | 0 |
+| `inventory` | Inventory — stock & transfers | 23 | 4 | 0 |
 | `fleet` | Fleet | 18 | 4 | 0 |
-| `procurement` | Procurement — suppliers & purchase orders | 18 | 2 | 0 |
-| `forecast` | Forecasting (ML) | 10 | 1 | 0 |
+| `procurement` | Procurement — suppliers & purchase orders | 19 | 2 | 0 |
+| `forecast` | Forecasting (ML) | 35 | 1 | 0 |
 | `audit` | Platform — audit | 2 | 1 | 0 |
 | `raw` | Inventory — import layer 1 (raw) | 3 | 0 | 0 |
 | `staging` | Inventory — import layer 2 (staging) | 3 | 0 | 0 |
@@ -264,7 +264,7 @@ Rows (demo): **5**
 
 ### `iam.__ef_migrations_history` (table)
 
-Rows (demo): **34**
+Rows (demo): **37**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -485,7 +485,7 @@ Rows (demo): **0**
 
 The fixed permission catalogue defined in code (<Module>.<Resource>.<Action>, ADR 0028); roles bundle these.
 
-Rows (demo): **92**
+Rows (demo): **98**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -613,7 +613,7 @@ Rows (demo): **7**
 
 Role bundles: a role grants exactly these permissions (additive, no deny rules; ADR 0028).
 
-Rows (demo): **313**
+Rows (demo): **334**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -724,7 +724,7 @@ Rows (demo): **8**
 - `uq_brand_code` — `btree (code)`
 - `uq_brand_name` — `btree (name)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_brand_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_brand_catalogue_guard: catalog.trg_brand_catalogue_guard`, `trg_brand_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `catalog.brand_responsible` (table)
 
@@ -790,7 +790,7 @@ Rows (demo): **3**
 - `pk_manufacturer` — `btree (id)`
 - `uq_manufacturer_code` — `btree (code)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_manufacturer_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_manufacturer_catalogue_guard: catalog.trg_manufacturer_catalogue_guard`, `trg_manufacturer_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
 
 ### `catalog.manufacturer_responsible` (table)
 
@@ -877,7 +877,7 @@ Rows (demo): **2,032**
 
 Typed link between two parts (ADR 0027): interchangeable (stored once, smaller id first) or supersedes (new part -> old part), with a demand scaling factor (US15).
 
-Rows (demo): **1**
+Rows (demo): **3**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -909,7 +909,7 @@ Rows (demo): **1**
 - `uq_part_analogue_one_successor` — `btree (analogue_part_id) WHERE (link_type = 'supersedes'::catalog.analogue_link_type)`
 - `uq_part_analogue_pair` — `btree (LEAST(part_id, analogue_part_id), GREATEST(part_id, analogue_part_id))`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_part_analogue_rules: catalog.trg_part_analogue_rules`, `trg_part_analogue_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_part_analogue_demand_keys: inventory.trg_part_analogue_demand_keys`, `trg_part_analogue_rules: catalog.trg_part_analogue_rules`, `trg_part_analogue_updated_at: util.trg_set_updated_at`
 
 ### `catalog.part_responsible` (table)
 
@@ -977,7 +977,7 @@ ADR 0027: each part resolved to the end of its supersession chain (current_part_
 
 ### `inventory.__ef_migrations_history` (table)
 
-Rows (demo): **38**
+Rows (demo): **45**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1115,7 +1115,55 @@ Rows (demo): **12**
 - `ix_demand_exception_flagged_by` — `btree (flagged_by)`
 - `pk_demand_exception` — `btree (movement_id, movement_occurred_at)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_demand_exception_validate: inventory.trg_demand_exception_validate`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_demand_exception_demand_week: inventory.trg_demand_exception_demand_week`, `trg_demand_exception_validate: inventory.trg_demand_exception_validate`
+
+### `inventory.demand_key_publication` (table)
+
+Publication state of the catalogue's demand keys (ADR 0034): one row, dirty since an analogue link changed; published as PartDemandKeysChanged with the next revision by inventory.demand-publish.
+
+Rows (demo): **1**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN |  | Always 1: the catalogue has one set of demand keys. |
+| `revision` | `bigint` | NN | `0` | Revision of the last published set; the copy applies only a newer one. |
+| `dirty_since` | `timestamp with time zone` |  |  | Since when the keys have changes not yet published; NULL = published. |
+| `published_at` | `timestamp with time zone` |  |  | Time of the last publication. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demand_key_publication`: `PRIMARY KEY (id)`
+- Check `ck_demand_key_publication_revision`: `CHECK ((revision >= 0))`
+- Check `ck_demand_key_publication_single`: `CHECK ((id = 1))`
+
+**Indexes**
+
+- `pk_demand_key_publication` — `btree (id)`
+
+### `inventory.demand_week_publication` (table)
+
+Publication state of each hub x ISO week of demand (ADR 0034): dirty since a demand movement, an exception flag or a planned-kit share changed it; published as DemandWeekChanged with the next revision by inventory.demand-publish.
+
+Rows (demo): **749**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Hub of the week's demand. |
+| `week_start` | `date` | PK, NN |  | Monday of the ISO week (Europe/Vilnius). |
+| `revision` | `bigint` | NN | `0` | Revision of the last published state; the copy applies only a newer one. |
+| `dirty_since` | `timestamp with time zone` |  |  | Since when the week has changes not yet published; NULL = published. |
+| `published_at` | `timestamp with time zone` |  |  | Time of the last publication. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demand_week_publication`: `PRIMARY KEY (warehouse_id, week_start)`
+- Check `ck_demand_week_publication_monday`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
+- Check `ck_demand_week_publication_revision`: `CHECK ((revision >= 0))`
+
+**Indexes**
+
+- `ix_demand_week_publication_dirty` — `btree (dirty_since) WHERE (dirty_since IS NOT NULL)`
+- `pk_demand_week_publication` — `btree (warehouse_id, week_start)`
 
 ### `inventory.employee_snapshot` (table)
 
@@ -1146,7 +1194,7 @@ Rows (demo): **21**
 
 Open lines of released purchase orders by hub and part (X13). Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.
 
-Rows (demo): **23**
+Rows (demo): **5**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1175,7 +1223,7 @@ Rows (demo): **23**
 
 Read-only record of the purchase orders Inventory follows, fed by Procurement's events; the newest revision wins. Written only by inventory.apply_purchase_order_released and apply_purchase_order_closed.
 
-Rows (demo): **13**
+Rows (demo): **2**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1203,7 +1251,7 @@ Rows (demo): **13**
 
 Read-only projection of the Fleet records that hold a hub, fed by HubReferencesChanged. Written only by inventory.apply_fleet_hub_references.
 
-Rows (demo): **1,343**
+Rows (demo): **1,355**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1306,11 +1354,54 @@ Rows (demo): **0**
 - `ix_outbox_message_pending` — `btree (occurred_at) WHERE ((processed_at IS NULL) AND (exhausted_at IS NULL))`
 - `pk_outbox_message` — `btree (id)`
 
+### `inventory.route_publication` (table)
+
+Warehouses whose routes changed (ADR 0034): dirty since a route of the warehouse was written; published with the warehouse as WarehouseCatalogChanged by inventory.demand-publish.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Origin warehouse of the changed routes. |
+| `dirty_since` | `timestamp with time zone` |  |  | Since when the routes have changes not yet published; NULL = published. |
+| `published_at` | `timestamp with time zone` |  |  | Time of the last publication. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_route_publication`: `PRIMARY KEY (warehouse_id)`
+
+**Indexes**
+
+- `pk_route_publication` — `btree (warehouse_id)`
+
+### `inventory.service_line_plan` (table)
+
+Part of a service order line that the maintenance plan's kit prescribes (ADR 0034 amendment), from ServiceOrderCompleted; that part of the line's ISSUE_SERVICE is a planned kit, the rest repair demand.
+
+Rows (demo): **1,537**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `service_order_line_id` | `bigint` | PK, NN |  | Fleet service order line; no cross-module FK. |
+| `planned_qty` | `numeric(12,3)` | NN |  | Quantity of the line the plan's kit prescribes; 0 for a repair or a part added beyond the kit. |
+| `recorded_at` | `timestamp with time zone` | NN | `now()` | Time the share was recorded. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_service_line_plan`: `PRIMARY KEY (service_order_line_id)`
+- Check `ck_service_line_plan_qty`: `CHECK ((planned_qty >= (0)::numeric))`
+
+**Indexes**
+
+- `pk_service_line_plan` — `btree (service_order_line_id)`
+
+**Triggers:** `trg_service_line_plan_demand_week: inventory.trg_service_line_plan_demand_week`
+
 ### `inventory.stock_balance` (table)
 
 Current stock per warehouse and part. Controlled redundancy: = SUM of the ledger, kept in sync by triggers for O(1) reads (NFR01).
 
-Rows (demo): **7,103**
+Rows (demo): **7,054**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1339,7 +1430,7 @@ Rows (demo): **7,103**
 
 Append-only stock ledger (single source of truth for stock and demand history). Partitioned by month; corrections only via compensating movements.
 
-Rows (demo): **197,837** · Partitioning: `RANGE (occurred_at)`, 61 partitions
+Rows (demo): **216,520** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1384,13 +1475,13 @@ Rows (demo): **197,837** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 - `ix_stock_movement_transfer_line` — `btree (transfer_order_line_id) WHERE (transfer_order_line_id IS NOT NULL)`
 - `pk_stock_movement` — `btree (id, occurred_at)`
 
-**Triggers:** `trg_stock_adjustment_references_active: inventory.trg_stock_adjustment_references_active`, `trg_stock_movement_adjustment_reason: inventory.trg_stock_movement_adjustment_reason`, `trg_stock_movement_apply: inventory.trg_stock_movement_apply`, `trg_stock_movement_immutable: util.trg_forbid_modification`
+**Triggers:** `trg_stock_adjustment_references_active: inventory.trg_stock_adjustment_references_active`, `trg_stock_movement_adjustment_reason: inventory.trg_stock_movement_adjustment_reason`, `trg_stock_movement_apply: inventory.trg_stock_movement_apply`, `trg_stock_movement_demand_week: inventory.trg_stock_movement_demand_week`, `trg_stock_movement_immutable: util.trg_forbid_modification`
 
 ### `inventory.stock_reservation` (table)
 
 Stock holds. Active (soft/firm) quantities are summed into stock_balance.reserved_qty by trigger.
 
-Rows (demo): **318**
+Rows (demo): **266**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1431,7 +1522,7 @@ Rows (demo): **318**
 
 Inter-warehouse transfer order (TR-YYYY-NNNNNN). Status changes only through inventory.approve/dispatch/receive/cancel_transfer().
 
-Rows (demo): **52**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1451,6 +1542,7 @@ Rows (demo): **52**
 | `cancel_reason` | `character varying(300)` |  |  |  |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `recommendation_id` | `bigint` |  |  | The Forecasting recommendation this order fulfils (TransferRequested, #14); no cross-module FK; NULL for a transfer created by hand. |
 
 **Data quality expectations / integrity rules**
 
@@ -1476,6 +1568,7 @@ Rows (demo): **52**
 - `ix_transfer_order_to_wh` — `btree (to_warehouse_id)`
 - `pk_transfer_order` — `btree (id)`
 - `uq_transfer_order_number` — `btree (number)`
+- `ux_transfer_order_recommendation` — `btree (recommendation_id) WHERE (recommendation_id IS NOT NULL)`
 
 **Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_order_number: util.trg_assign_document_number`, `trg_transfer_order_status_guard: inventory.trg_transfer_order_status_guard`, `trg_transfer_order_updated_at: util.trg_set_updated_at`, `trg_transfer_order_warehouses_active: inventory.trg_transfer_order_warehouses_active`, `trg_transfer_route_not_archived: inventory.trg_transfer_route_not_archived`
 
@@ -1483,7 +1576,7 @@ Rows (demo): **52**
 
 Parts and quantities of a transfer; proposed_qty keeps the system proposal for KPI-04 (acceptance rate).
 
-Rows (demo): **52**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1630,6 +1723,8 @@ Rows (demo): **7,602**
 | `max_stock_qty` | `numeric(12,3)` |  |  |  |
 | `is_stocked` | `boolean` | NN | `true` | Flag: stocked. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+| `levels_set_by` | `uuid` |  |  | Account (iam.app_user) that saved the levels: marked "set by planner", so the planner's safety stock wins over the computed one (STAGE_8_PLAN 14.2); NULL after "Revert to computed". Stamped by trg_warehouse_part_levels. |
+| `levels_set_at` | `timestamp with time zone` |  |  | When the levels were set by the planner (stamped by trg_warehouse_part_levels). |
 
 **Data quality expectations / integrity rules**
 
@@ -1637,6 +1732,7 @@ Rows (demo): **7,602**
 - Foreign key `fk_warehouse_part_warehouse`: `FOREIGN KEY (warehouse_id) REFERENCES inventory.warehouse(id) ON DELETE RESTRICT`
 - Primary key `pk_warehouse_part`: `PRIMARY KEY (warehouse_id, part_id)`
 - Check `ck_warehouse_part_bin`: `CHECK (((bin_location IS NULL) OR ((bin_location)::text ~ '^[A-Z0-9-]{2,20}$'::text)))`
+- Check `ck_warehouse_part_levels_set`: `CHECK (((levels_set_by IS NULL) = (levels_set_at IS NULL)))`
 - Check `ck_warehouse_part_max`: `CHECK (((max_stock_qty IS NULL) OR (max_stock_qty >= safety_stock_qty)))`
 - Check `ck_warehouse_part_safety`: `CHECK ((safety_stock_qty >= (0)::numeric))`
 
@@ -1645,7 +1741,7 @@ Rows (demo): **7,602**
 - `ix_warehouse_part_part` — `btree (part_id)`
 - `pk_warehouse_part` — `btree (warehouse_id, part_id)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_warehouse_part_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_warehouse_part_levels: inventory.trg_warehouse_part_levels`, `trg_warehouse_part_updated_at: util.trg_set_updated_at`
 
 ### `inventory.warehouse_responsible` (table)
 
@@ -1712,13 +1808,13 @@ Rows (demo): **42**
 - `ix_warehouse_route_to` — `btree (to_warehouse_id)`
 - `pk_warehouse_route` — `btree (from_warehouse_id, to_warehouse_id)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_warehouse_route_guard: inventory.trg_warehouse_route_guard`, `trg_warehouse_route_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_require_write_permission: util.trg_require_write_permission`, `trg_warehouse_route_guard: inventory.trg_warehouse_route_guard`, `trg_warehouse_route_publication: inventory.trg_warehouse_route_publication`, `trg_warehouse_route_updated_at: util.trg_set_updated_at`
 
 ## 6. Schema `fleet` — Fleet
 
 ### `fleet.__ef_migrations_history` (table)
 
-Rows (demo): **26**
+Rows (demo): **27**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1830,7 +1926,7 @@ Rows (demo): **0**
 
 Odometer history (US05). Monotonic and physically plausible readings are enforced by trigger.
 
-Rows (demo): **2,078**
+Rows (demo): **2,114**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1882,7 +1978,7 @@ Rows (demo): **0**
 
 Registered machine (installed base). current_engine_hours is maintained by the engine-hour reading trigger; archived = decommissioned.
 
-Rows (demo): **505**
+Rows (demo): **517**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2136,13 +2232,13 @@ Rows (demo): **838**
 - `uq_service_order_machine_plan_due` — `btree (machine_id, maintenance_plan_id, due_engine_hours) WHERE ((status <> 'cancelled'::fleet.service_order_status) AND (maintenance_plan_id IS NOT NULL))`
 - `uq_service_order_number` — `btree (number)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_service_order_hub_not_archived: fleet.trg_service_order_hub_not_archived`, `trg_service_order_machine_active: fleet.trg_service_order_machine_active`, `trg_service_order_number: util.trg_assign_document_number`, `trg_service_order_status_guard: fleet.trg_service_order_status_guard`, `trg_service_order_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_service_order_hub_not_archived: fleet.trg_service_order_hub_not_archived`, `trg_service_order_machine_active: fleet.trg_service_order_machine_active`, `trg_service_order_number: util.trg_assign_document_number`, `trg_service_order_planned_kit: fleet.trg_service_order_planned_kit`, `trg_service_order_status_guard: fleet.trg_service_order_status_guard`, `trg_service_order_updated_at: util.trg_set_updated_at`
 
 ### `fleet.service_order_line` (table)
 
 Parts required by a service order (copied from the kit, editable for repairs).
 
-Rows (demo): **267**
+Rows (demo): **1,776**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2152,6 +2248,7 @@ Rows (demo): **267**
 | `qty_required` | `numeric(12,3)` | NN |  | Quantity in the unit of measure of the part. |
 | `qty_issued` | `numeric(12,3)` | NN | `0` | Quantity already issued from stock (ISSUE_SERVICE). |
 | `qty_reserved` | `numeric(12,3)` | NN | `0` | Fleet's copy of the quantity Inventory holds for the line (ServiceKitReserved; MODULE_MAPPING 3.5). |
+| `qty_planned` | `numeric(12,3)` | NN | `0` | Part of the line the maintenance plan's kit prescribes, set at completion (ADR 0034 amendment); 0 for a repair or an added part. |
 
 **Data quality expectations / integrity rules**
 
@@ -2159,6 +2256,7 @@ Rows (demo): **267**
 - Primary key `pk_service_order_line`: `PRIMARY KEY (id)`
 - Unique `uq_service_order_line_part`: `UNIQUE (service_order_id, part_id)`
 - Check `ck_service_order_line_issued`: `CHECK (((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required)))`
+- Check `ck_service_order_line_planned`: `CHECK ((qty_planned >= (0)::numeric))`
 - Check `ck_service_order_line_required`: `CHECK ((qty_required > (0)::numeric))`
 - Check `ck_service_order_line_reserved`: `CHECK (((qty_reserved >= (0)::numeric) AND (qty_reserved <= qty_required)))`
 
@@ -2346,7 +2444,7 @@ Rows (demo): **7**
 
 ### `procurement.__ef_migrations_history` (table)
 
-Rows (demo): **21**
+Rows (demo): **22**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2603,7 +2701,7 @@ Rows (demo): **2,032**
 
 Supplier purchase order (PO-YYYY-NNNNNN). Drafts are generated from recommendations and approved by management (US14).
 
-Rows (demo): **31**
+Rows (demo): **3**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2665,7 +2763,7 @@ Rows (demo): **31**
 
 PO line. MOQ / pack-size rules of procurement.supplier_part are enforced by trigger.
 
-Rows (demo): **58**
+Rows (demo): **7**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2696,6 +2794,28 @@ Rows (demo): **58**
 - `uq_purchase_order_line_part` — `btree (purchase_order_id, part_id)`
 
 **Triggers:** `trg_audit: audit.trg_row_audit`, `trg_po_line_total: procurement.trg_po_line_total`, `trg_po_line_validate: procurement.trg_po_line_validate`
+
+### `procurement.purchase_request` (table)
+
+One row per Forecasting recommendation whose purchase was requested (#14): the draft order its line went into. Written only by procurement.fulfil_purchase_request.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `recommendation_id` | `bigint` | PK, NN |  | The Forecasting recommendation; no cross-module FK. |
+| `purchase_order_id` | `bigint` | FK → `procurement.purchase_order`, NN |  | The draft order the requested line went into. |
+| `created_at` | `timestamp with time zone` | NN | `now()` | Time of the request. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_purchase_request_order`: `FOREIGN KEY (purchase_order_id) REFERENCES procurement.purchase_order(id) ON DELETE CASCADE`
+- Primary key `pk_purchase_request`: `PRIMARY KEY (recommendation_id)`
+
+**Indexes**
+
+- `ix_purchase_request_order` — `btree (purchase_order_id)`
+- `pk_purchase_request` — `btree (recommendation_id)`
 
 ### `procurement.supplier` (table)
 
@@ -2742,7 +2862,7 @@ Rows (demo): **7**
 
 Contact persons of suppliers. PERSONAL DATA (GDPR): left out of the audit trail, erased by procurement.anonymise_supplier_contact.
 
-Rows (demo): **0**
+Rows (demo): **3**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2944,7 +3064,7 @@ Rows (demo): **7**
 
 ### `forecast.__ef_migrations_history` (table)
 
-Rows (demo): **6**
+Rows (demo): **26**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2959,11 +3079,42 @@ Rows (demo): **6**
 
 - `pk___ef_migrations_history` — `btree (migration_id)`
 
+### `forecast.backtest_series` (table)
+
+Per series (hub x demand key) of a training: the method chosen on the validation origins and its scores on the held-out test origins (STAGE_8_PLAN 4.2).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `model_version_id` | `integer` | PK, FK → `forecast.ml_model_version`, NN |  | Model version of the series' demand class. |
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory hub id; no cross-module FK. |
+| `group_id` | `bigint` | PK, NN |  | Demand key: the series' group (a part id). |
+| `demand_class_code` | `character varying(15)` | NN |  | Demand class of the series. |
+| `selected_method` | `forecast.forecast_method` | NN |  | Method with the lowest mean validation RMSSE, or the class's best. |
+| `by_class_fallback` | `boolean` | NN |  | TRUE when the series had too little history and took its class's best method. |
+| `validation_rmsse` | `numeric(10,4)` |  |  | Mean RMSSE of the selected method on the validation origins. |
+| `test_rmsse` | `numeric(10,4)` |  |  | Mean RMSSE of the selected method on the test origins. |
+| `test_mase` | `numeric(10,4)` |  |  | Mean MASE on the test origins. |
+| `test_bias` | `numeric(10,4)` |  |  | Mean scaled bias on the test origins. |
+| `fallback_method` | `forecast.forecast_method` |  |  | Best of the eight baselines on the validation origins: what the series serves when its class fails the gate on the served policy (ADR 0034 amendment 6). |
+| `sigma_choice` | `numeric(12,4)` |  |  | σ of the selected method: one-step-ahead RMSE on the validation origins, floored at the class median (STAGE_8_PLAN 5.1). |
+| `sigma_fallback` | `numeric(12,4)` |  |  | σ of the fallback baseline, likewise: used when the class fails the gate on the served policy. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_backtest_series_model`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id) ON DELETE CASCADE`
+- Primary key `pk_backtest_series`: `PRIMARY KEY (model_version_id, warehouse_id, group_id)`
+
+**Indexes**
+
+- `pk_backtest_series` — `btree (model_version_id, warehouse_id, group_id)`
+
 ### `forecast.benchmark_result` (table)
 
 Holdout accuracy of a candidate model and of the 5 benchmarks per demand class (KPI-02: ML must have >= 10% lower RMSSE).
 
-Rows (demo): **48**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2973,25 +3124,28 @@ Rows (demo): **48**
 | `series_count` | `integer` | NN |  |  |
 | `rmsse` | `numeric(8,4)` | NN |  |  |
 | `mase` | `numeric(8,4)` | NN |  |  |
+| `origin_set` | `character varying(10)` | PK, NN | `'validation'::character varying` | Backtest set of the figures (STAGE_8_PLAN 4.2): validation = origins 1-6, where choices are made; test = origins 7-8, reported only; nested = origins 5-6, where the served policy chosen on 1-4 is judged (ADR 0034 amendment 6). |
+| `bias` | `numeric(8,4)` |  |  | Series-weighted scaled bias (forecast - actual over the naive scale); positive over-forecasts. |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_benchmark_result_class`: `FOREIGN KEY (demand_class_code) REFERENCES ref.demand_class(code)`
 - Foreign key `fk_benchmark_result_model`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id) ON DELETE CASCADE`
-- Primary key `pk_benchmark_result`: `PRIMARY KEY (model_version_id, method, demand_class_code)`
+- Primary key `pk_benchmark_result`: `PRIMARY KEY (model_version_id, method, demand_class_code, origin_set)`
 - Check `ck_benchmark_result_metrics`: `CHECK (((rmsse >= (0)::numeric) AND (mase >= (0)::numeric)))`
+- Check `ck_benchmark_result_origin_set`: `CHECK (((origin_set)::text = ANY (ARRAY['validation'::text, 'test'::text, 'nested'::text])))`
 - Check `ck_benchmark_result_series`: `CHECK ((series_count > 0))`
 
 **Indexes**
 
 - `ix_benchmark_result_class` — `btree (demand_class_code)`
-- `pk_benchmark_result` — `btree (model_version_id, method, demand_class_code)`
+- `pk_benchmark_result` — `btree (model_version_id, method, demand_class_code, origin_set)`
 
 ### `forecast.demand_forecast` (table)
 
 Weekly forecast quantity per run, warehouse and part (ternary relationship run x warehouse x part, plus week).
 
-Rows (demo): **115,536**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3000,12 +3154,18 @@ Rows (demo): **115,536**
 | `part_id` | `bigint` | PK, NN |  | Reference to inventory.warehouse_part. |
 | `week_start` | `date` | PK, NN |  | Monday of the forecast ISO week. |
 | `forecast_qty` | `numeric(12,3)` | NN |  |  |
+| `base_qty` | `numeric(12,3)` |  |  | Stochastic base: the served method's forecast, split to the part by its 52-week share (STAGE_8_PLAN 5.1); NULL for the demo's synthetic rows. |
+| `lower_qty` | `numeric(12,3)` |  |  | Lower bound of the 80 % interval of forecast_qty (the 90 % error quantile of the served methods, floored at zero). |
+| `maintenance_qty` | `numeric(12,3)` |  |  | Deterministic maintenance demand from the run's planning snapshot; forecast_qty = base_qty + maintenance_qty. |
+| `upper_qty` | `numeric(12,3)` |  |  | Upper bound of the 80 % interval of forecast_qty (the 10 % error quantile); maintenance adds no width. |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_demand_forecast_run`: `FOREIGN KEY (forecast_run_id) REFERENCES forecast.forecast_run(id) ON DELETE CASCADE`
 - Primary key `pk_demand_forecast`: `PRIMARY KEY (forecast_run_id, warehouse_id, part_id, week_start)`
+- Check `ck_demand_forecast_interval`: `CHECK (((lower_qty IS NULL) OR ((lower_qty >= (0)::numeric) AND (lower_qty <= upper_qty))))`
 - Check `ck_demand_forecast_monday`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
+- Check `ck_demand_forecast_parts`: `CHECK (((base_qty IS NULL) OR ((base_qty >= (0)::numeric) AND (maintenance_qty >= (0)::numeric) AND (forecast_qty = (base_qty + maintenance_qty)))))`
 - Check `ck_demand_forecast_qty`: `CHECK ((forecast_qty >= (0)::numeric))`
 
 **Indexes**
@@ -3013,33 +3173,160 @@ Rows (demo): **115,536**
 - `ix_demand_forecast_part_wh_week` — `btree (part_id, warehouse_id, week_start)`
 - `pk_demand_forecast` — `btree (forecast_run_id, warehouse_id, part_id, week_start)`
 
+### `forecast.demand_key_copy` (table)
+
+Read-only copy of the non-trivial rows of Inventory's catalog.v_part_demand_key (ADR 0027 decision 5, ADR 0034), fed by PartDemandKeysChanged; a part without a row maps to itself. Written only by forecast.apply_demand_keys.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` | PK, NN |  | Inventory part id; no cross-module FK. |
+| `current_part_id` | `bigint` | NN |  | End of the part's supersession chain. |
+| `group_id` | `bigint` | NN |  | Interchangeability group of the current part (its smallest part id): the series the demand belongs to. |
+| `factor` | `numeric` | NN |  | Units of the current part per unit of the part's demand (product of the chain's scaling factors). |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demand_key_copy`: `PRIMARY KEY (part_id)`
+- Check `ck_demand_key_copy_factor`: `CHECK ((factor > (0)::numeric))`
+
+**Indexes**
+
+- `ix_demand_key_copy_group` — `btree (group_id)`
+- `pk_demand_key_copy` — `btree (part_id)`
+
+### `forecast.demand_key_revision` (table)
+
+Newest PartDemandKeysChanged revision applied (one row); an older or repeated event is ignored. Written only by forecast.apply_demand_keys.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN |  | Always 1. |
+| `revision` | `bigint` | NN |  | Revision of the applied set. |
+| `applied_at` | `timestamp with time zone` | NN | `now()` | Time the revision was applied. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demand_key_revision`: `PRIMARY KEY (id)`
+- Check `ck_demand_key_revision_single`: `CHECK ((id = 1))`
+
+**Indexes**
+
+- `pk_demand_key_revision` — `btree (id)`
+
+### `forecast.demand_week_copy` (table)
+
+Read-only copy of Inventory's weekly demand per hub and part (ADR 0034), fed by DemandWeekChanged; the statistical series is sale + repair, planned kits come from the maintenance projection. Written only by forecast.apply_demand_week.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory hub id; no cross-module FK. |
+| `week_start` | `date` | PK, NN |  | Monday of the ISO week (Europe/Vilnius). |
+| `part_id` | `bigint` | PK, NN |  | Inventory part id; no cross-module FK. |
+| `sale_qty` | `numeric(14,3)` | NN |  | Demand other than service issues: counter sales and imported ERP history. |
+| `repair_qty` | `numeric(14,3)` | NN |  | Service issues of repair orders and of parts added beyond a plan's kit. |
+| `planned_kit_qty` | `numeric(14,3)` | NN |  | Service issues a maintenance plan's kit prescribes; never part of the statistical series. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demand_week_copy`: `PRIMARY KEY (warehouse_id, week_start, part_id)`
+- Check `ck_demand_week_copy_monday`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
+- Check `ck_demand_week_copy_qty`: `CHECK (((sale_qty >= (0)::numeric) AND (repair_qty >= (0)::numeric) AND (planned_kit_qty >= (0)::numeric)))`
+
+**Indexes**
+
+- `ix_demand_week_copy_part` — `btree (part_id, warehouse_id, week_start)`
+- `pk_demand_week_copy` — `btree (warehouse_id, week_start, part_id)`
+
+### `forecast.demand_week_revision` (table)
+
+Newest DemandWeekChanged revision applied per hub x week; an older or repeated event is ignored. Written only by forecast.apply_demand_week.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory hub id; no cross-module FK. |
+| `week_start` | `date` | PK, NN |  | Monday of the ISO week (Europe/Vilnius). |
+| `revision` | `bigint` | NN |  | Revision of the applied state. |
+| `applied_at` | `timestamp with time zone` | NN | `now()` | Time the revision was applied. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_demand_week_revision`: `PRIMARY KEY (warehouse_id, week_start)`
+- Check `ck_demand_week_revision_monday`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
+
+**Indexes**
+
+- `pk_demand_week_revision` — `btree (warehouse_id, week_start)`
+
+### `forecast.feature_importance` (table)
+
+Permutation feature importance of a model version on the validation rows of its demand class: RMSE rise when a feature is shuffled (STAGE_8_PLAN 15.3).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `model_version_id` | `integer` | PK, FK → `forecast.ml_model_version`, NN |  | Model version. |
+| `feature` | `character varying(40)` | PK, NN |  | Feature as the model reads it (a categorical feature is shuffled as a whole). |
+| `rank` | `integer` | NN |  | 1 for the most important feature. |
+| `rmse_increase` | `numeric(12,4)` | NN |  | Mean rise of the validation RMSE in units over the seeded permutations. |
+| `rmse_increase_std` | `numeric(12,4)` | NN |  | Standard deviation of the rise over the permutations. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_feature_importance_model`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id) ON DELETE CASCADE`
+- Primary key `pk_feature_importance`: `PRIMARY KEY (model_version_id, feature)`
+
+**Indexes**
+
+- `pk_feature_importance` — `btree (model_version_id, feature)`
+
 ### `forecast.forecast_run` (table)
 
 One execution of the forecasting pipeline (Quartz.NET weekly or user-triggered, horizon 4-12 weeks).
 
-Rows (demo): **2**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
-| `model_version_id` | `integer` | FK → `forecast.ml_model_version`, NN |  | Reference to forecast.ml_model_version. |
+| `model_version_id` | `integer` | FK → `forecast.ml_model_version` |  | A class version of the training the run served (every class version of a training shares its model file); NULL until the run has computed. |
 | `status` | `forecast.run_status` | NN | `'running'::forecast.run_status` | Workflow status (state machine guarded by trigger). |
 | `horizon_weeks` | `smallint` | NN |  |  |
 | `first_week` | `date` | NN |  |  |
 | `triggered_by` | `character varying(10)` | NN |  |  |
 | `requested_by` | `uuid` |  |  | User who created the record (iam.app_user). |
-| `started_at` | `timestamp with time zone` | NN | `now()` | Time of the started event. |
+| `started_at` | `timestamp with time zone` |  | `now()` | Time the run was first claimed; NULL while it is pending (ADR 0035). |
 | `finished_at` | `timestamp with time zone` |  |  | Time of the finished event. |
 | `error_message` | `text` |  |  |  |
+| `planning_snapshot_id` | `bigint` | FK → `forecast.planning_snapshot` |  | The planning snapshot whose stock and maintenance inputs the run used (ADR 0034 decision 1). |
+| `series_count` | `integer` |  |  | Series (hub x demand key) the run forecast. |
+| `timings` | `jsonb` |  |  | Phase timings in milliseconds (read, features, inference, plan, write; NFR02, STAGE_8_PLAN 7). |
+| `attempts` | `smallint` | NN | `0` | Times the run was claimed; a run interrupted three times is failed (ADR 0035). |
+| `lease_expires_at` | `timestamp with time zone` |  |  | When the lease ends unless the worker's heartbeat renews it; an expired lease lets the run be claimed again. |
+| `lease_owner` | `character varying(100)` |  |  | The worker that holds the running run's lease (ADR 0035). |
+| `requested_at` | `timestamp with time zone` | NN | `now()` | Time the run was requested. |
+| `scope` | `character varying(20)` | NN | `'all'::character varying` | What the run covers: all hubs today. At most one pending or running run per scope (uq_forecast_run_active, ADR 0035). |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_forecast_run_model`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id)`
+- Foreign key `fk_forecast_run_snapshot`: `FOREIGN KEY (planning_snapshot_id) REFERENCES forecast.planning_snapshot(id)`
 - Primary key `pk_forecast_run`: `PRIMARY KEY (id)`
+- Check `ck_forecast_run_attempts`: `CHECK ((attempts >= 0))`
 - Check `ck_forecast_run_error`: `CHECK (((status = 'failed'::forecast.run_status) = (error_message IS NOT NULL)))`
-- Check `ck_forecast_run_finished`: `CHECK (((status = 'running'::forecast.run_status) = (finished_at IS NULL)))`
+- Check `ck_forecast_run_finished`: `CHECK (((status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status])) = (finished_at IS NULL)))`
 - Check `ck_forecast_run_first_week_monday`: `CHECK ((EXTRACT(isodow FROM first_week) = (1)::numeric))`
 - Check `ck_forecast_run_horizon`: `CHECK (((horizon_weeks >= 4) AND (horizon_weeks <= 12)))`
+- Check `ck_forecast_run_lease`: `CHECK (((status = 'running'::forecast.run_status) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL))))`
+- Check `ck_forecast_run_started`: `CHECK (((status = 'pending'::forecast.run_status) = (started_at IS NULL)))`
 - Check `ck_forecast_run_timeline`: `CHECK (((finished_at IS NULL) OR (finished_at >= started_at)))`
 - Check `ck_forecast_run_trigger`: `CHECK (((triggered_by)::text = ANY ((ARRAY['scheduler'::character varying, 'user'::character varying])::text[])))`
 - Check `ck_forecast_run_user`: `CHECK ((((triggered_by)::text = 'scheduler'::text) OR (requested_by IS NOT NULL)))`
@@ -3050,6 +3337,60 @@ Rows (demo): **2**
 - `ix_forecast_run_model` — `btree (model_version_id)`
 - `ix_forecast_run_user` — `btree (requested_by)`
 - `pk_forecast_run` — `btree (id)`
+- `uq_forecast_run_active` — `btree (scope) WHERE (status = ANY (ARRAY['pending'::forecast.run_status, 'running'::forecast.run_status]))`
+
+### `forecast.hyperparameter_search` (table)
+
+A run of the seeded random search over the FastTree hyperparameters, scored on the validation origins (STAGE_8_PLAN 15.1).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `integer` | PK, NN, ID | `identity` | Search id. |
+| `seed` | `integer` | NN |  | Seed of the trial draw and of every training. |
+| `trial_count` | `integer` | NN |  | Trials run; trial 0 is ADR 0034's set. |
+| `chosen_trial` | `integer` |  |  | Trial with the lowest validation RMSSE (ties to fewer trees); NULL while running. |
+| `series_count` | `integer` | NN |  | Series the trials were scored on. |
+| `started_at` | `timestamp with time zone` | NN |  | When the search started. |
+| `finished_at` | `timestamp with time zone` |  |  | When it finished; NULL while running. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_hyperparameter_search`: `PRIMARY KEY (id)`
+- Check `ck_hyperparameter_search_trials`: `CHECK ((trial_count >= 1))`
+
+**Indexes**
+
+- `pk_hyperparameter_search` — `btree (id)`
+
+### `forecast.hyperparameter_trial` (table)
+
+One trial of a hyperparameter search with its scores on the validation origins 1-6 (STAGE_8_PLAN 15.1, 15.15).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `search_id` | `integer` | PK, FK → `forecast.hyperparameter_search`, NN |  | Search. |
+| `trial` | `integer` | PK, NN |  | Trial number; 0 is ADR 0034's set. |
+| `trees` | `integer` | NN |  | Number of trees. |
+| `leaves` | `integer` | NN |  | Leaves per tree. |
+| `min_examples_per_leaf` | `integer` | NN |  | Minimum examples per leaf. |
+| `learning_rate` | `numeric(8,4)` | NN |  | Learning rate. |
+| `tweedie_power` | `numeric(4,2)` | NN |  | Tweedie variance power. |
+| `validation_rmsse` | `numeric(10,4)` | NN |  | Series-weighted mean RMSSE on the validation origins. |
+| `validation_mase` | `numeric(10,4)` | NN |  | Series-weighted mean MASE on the validation origins. |
+| `seconds` | `numeric(10,1)` | NN |  | Time the trial took. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_hyperparameter_trial_search`: `FOREIGN KEY (search_id) REFERENCES forecast.hyperparameter_search(id) ON DELETE CASCADE`
+- Primary key `pk_hyperparameter_trial`: `PRIMARY KEY (search_id, trial)`
+
+**Indexes**
+
+- `pk_hyperparameter_trial` — `btree (search_id, trial)`
 
 ### `forecast.inbox_message` (table)
 
@@ -3071,11 +3412,37 @@ Rows (demo): **0**
 
 - `pk_inbox_message` — `btree (message_id, consumer)`
 
+### `forecast.interval_calibration` (table)
+
+Error quantiles of the served methods per class version, serving policy and horizon band: the 80 % interval of a forecast run (STAGE_8_PLAN 5.1).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `model_version_id` | `integer` | PK, FK → `forecast.ml_model_version`, NN |  | The class version. |
+| `policy` | `character varying(8)` | PK, NN |  | choice = each series' selected method (a class that passed the gate); fallback = each series' best baseline. |
+| `band` | `smallint` | PK, NN |  | Horizon band: 1 = weeks 1-4, 2 = 5-8, 3 = 9-12. |
+| `lower_error` | `numeric(12,4)` | NN |  | 10 % quantile of forecast - actual. |
+| `upper_error` | `numeric(12,4)` | NN |  | 90 % quantile of forecast - actual. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_interval_calibration_model`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id) ON DELETE CASCADE`
+- Primary key `pk_interval_calibration`: `PRIMARY KEY (model_version_id, policy, band)`
+- Check `ck_interval_calibration_band`: `CHECK (((band >= 1) AND (band <= 3)))`
+- Check `ck_interval_calibration_order`: `CHECK ((lower_error <= upper_error))`
+- Check `ck_interval_calibration_policy`: `CHECK (((policy)::text = ANY (ARRAY['choice'::text, 'fallback'::text])))`
+
+**Indexes**
+
+- `pk_interval_calibration` — `btree (model_version_id, policy, band)`
+
 ### `forecast.lead_time_default_copy` (table)
 
 Read-only copy of Procurement's default lead time, fed by LeadTimeDefaultChanged. Written only by forecast.apply_lead_time_default.
 
-Rows (demo): **0**
+Rows (demo): **1**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3094,11 +3461,114 @@ Rows (demo): **0**
 
 - `pk_lead_time_default_copy` — `btree (id)`
 
+### `forecast.learning_curve` (table)
+
+Learning curve of a search's chosen set per tree count: validation RMSSE and RMSE, and RMSE on the training rows (STAGE_8_PLAN 15.1).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `search_id` | `integer` | PK, FK → `forecast.hyperparameter_search`, NN |  | Search. |
+| `trees` | `integer` | PK, NN |  | Number of trees. |
+| `validation_rmsse` | `numeric(10,4)` | NN |  | Series-weighted mean RMSSE on the validation origins. |
+| `training_rmse` | `numeric(12,4)` | NN |  | RMSE on the training rows of the last validation origin, in units. |
+| `validation_rmse` | `numeric(12,4)` | NN |  | RMSE on the forecast rows of the last validation origin, in units. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_learning_curve_search`: `FOREIGN KEY (search_id) REFERENCES forecast.hyperparameter_search(id) ON DELETE CASCADE`
+- Primary key `pk_learning_curve`: `PRIMARY KEY (search_id, trees)`
+
+**Indexes**
+
+- `pk_learning_curve` — `btree (search_id, trees)`
+
+### `forecast.maintenance_backtest` (table)
+
+The maintenance projection made as of each rolling origin against the planned kits that followed, with and without the attach rate (STAGE_8_PLAN 2.3, 14.3): RMSSE, MASE and scaled bias per origin, hub and variant, for the thesis (8l).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `run_id` | `integer` | PK, FK → `forecast.maintenance_backtest_run`, NN |  | Reference to forecast.maintenance_backtest_run. |
+| `origin_number` | `smallint` | PK, NN |  | Origin 1-8 of the weekly design; 1-6 validation, 7-8 test. |
+| `origin_week` | `date` | NN |  | Monday of the origin week: the snapshot's as-of and the first forecast week. |
+| `origin_set` | `character varying(10)` | NN |  | validation or test. |
+| `warehouse_id` | `smallint` | PK, NN |  | Hub; no cross-module FK. |
+| `variant` | `character varying(12)` | PK, NN |  | uncalibrated or attach_rate. |
+| `rmsse` | `numeric(10,4)` |  |  | Mean RMSSE over the scored series; NULL when none had a scale. |
+| `mase` | `numeric(10,4)` |  |  | Mean MASE over the scored series. |
+| `bias` | `numeric(10,4)` |  |  | Mean scaled bias (positive over-forecasts). |
+| `series_scored` | `integer` | NN |  | Parts scored (a planned kit before the origin gives the scale). |
+| `weeks_scored` | `integer` | NN |  | Planned-kit weeks scored: series x horizon. |
+| `snapshot_id` | `bigint` | FK → `forecast.planning_snapshot`, NN |  | The backtest snapshot the projection came from. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_maintenance_backtest_run`: `FOREIGN KEY (run_id) REFERENCES forecast.maintenance_backtest_run(id) ON DELETE CASCADE`
+- Foreign key `fk_maintenance_backtest_snapshot`: `FOREIGN KEY (snapshot_id) REFERENCES forecast.planning_snapshot(id) ON DELETE RESTRICT`
+- Primary key `pk_maintenance_backtest`: `PRIMARY KEY (run_id, origin_number, warehouse_id, variant)`
+- Check `ck_maintenance_backtest_origin_set`: `CHECK (((origin_set)::text = ANY ((ARRAY['validation'::character varying, 'test'::character varying])::text[])))`
+- Check `ck_maintenance_backtest_scored`: `CHECK (((series_scored >= 0) AND (weeks_scored >= 0) AND ((series_scored = 0) = (rmsse IS NULL))))`
+- Check `ck_maintenance_backtest_variant`: `CHECK (((variant)::text = ANY ((ARRAY['uncalibrated'::character varying, 'attach_rate'::character varying])::text[])))`
+
+**Indexes**
+
+- `pk_maintenance_backtest` — `btree (run_id, origin_number, warehouse_id, variant)`
+
+### `forecast.maintenance_backtest_run` (table)
+
+A run of the maintenance projection's backtest at the base's rolling origins (STAGE_8_PLAN 2.3, 14.3).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `integer` | PK, NN, ID | `identity` | Run id. |
+| `first_week` | `date` | NN |  | First week of the 104-week window the origins index. |
+| `started_at` | `timestamp with time zone` | NN |  | When the run asked for its snapshots. |
+| `finished_at` | `timestamp with time zone` |  |  | When its results were stored; NULL while running or after a failure. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_maintenance_backtest_run`: `PRIMARY KEY (id)`
+
+**Indexes**
+
+- `pk_maintenance_backtest_run` — `btree (id)`
+
+### `forecast.ml_model_artifact` (table)
+
+Trained ML.NET models (ADR 0034 amendment 4): the zip of a model version with its hash over the zip's entries; written by the training job in the version's transaction, loaded only if the hash matches.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `model_version_id` | `integer` | PK, FK → `forecast.ml_model_version`, NN |  | Reference to forecast.ml_model_version. |
+| `content` | `bytea` | NN |  | The ML.NET model zip. |
+| `sha256` | `character(64)` | NN |  | SHA-256 over the zip's entry names and contents in name order (not the container, whose timestamps change). |
+| `size_bytes` | `integer` | NN |  | Size of the zip in bytes. |
+| `created_at` | `timestamp with time zone` | NN | `now()` | Time the model was stored. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_ml_model_artifact_version`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id) ON DELETE CASCADE`
+- Primary key `pk_ml_model_artifact`: `PRIMARY KEY (model_version_id)`
+- Check `ck_ml_model_artifact_sha`: `CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))`
+- Check `ck_ml_model_artifact_size`: `CHECK (((size_bytes > 0) AND (size_bytes = octet_length(content))))`
+
+**Indexes**
+
+- `pk_ml_model_artifact` — `btree (model_version_id)`
+
 ### `forecast.ml_model_version` (table)
 
 Versioned ML / benchmark models. A candidate is promoted to active only if it beats the best benchmark (forecast.promote_model).
 
-Rows (demo): **2**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3122,6 +3592,12 @@ Rows (demo): **2**
 | `promoted_at` | `timestamp with time zone` |  |  | Time of the promoted event. |
 | `retired_at` | `timestamp with time zone` |  |  | Time of the retired event. |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
+| `is_pinned` | `boolean` | NN | `false` | Pinned: the artefact is never deleted by the retention rule (ADR 0034 amendment 4); set with Forecasting.Model.Manage. |
+| `pinned_at` | `timestamp with time zone` |  |  | When the model was pinned. |
+| `pinned_by` | `uuid` |  |  | Who pinned the model; no cross-module FK. |
+| `data_sha256` | `character(64)` |  |  | SHA-256 of the training snapshot: the ordered series, the window and the demand-key revision (15.7). |
+| `git_commit` | `character varying(40)` |  |  | Commit the training code was built from (STAGE_8_PLAN 15.7); NULL when the build had no git history. |
+| `seed` | `integer` |  |  | Seed of the training (15.7); the same commit, data and seed give the same model hash. |
 
 **Data quality expectations / integrity rules**
 
@@ -3178,11 +3654,155 @@ Rows (demo): **0**
 - `ix_outbox_message_pending` — `btree (occurred_at) WHERE ((processed_at IS NULL) AND (exhausted_at IS NULL))`
 - `pk_outbox_message` — `btree (id)`
 
+### `forecast.part_snapshot` (table)
+
+Read-only copy of Inventory's catalogue parts (MODULE_MAPPING X17, ADR 0034), fed by PartCatalogChanged, newest event per part wins; the brand id scopes decisions. Written only by forecast.apply_parts.
+
+Rows (demo): **2,032**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `part_id` | `bigint` | PK, NN |  | Inventory part id; no cross-module FK. |
+| `brand_id` | `smallint` |  |  | Inventory brand id; NULL until an event that carries it arrives. |
+| `brand_code` | `character varying(10)` | NN |  | Brand code. |
+| `oem_part_number` | `character varying(40)` | NN |  | OEM part number. |
+| `description` | `character varying(300)` | NN |  | Part description. |
+| `unit_of_measure` | `character varying(10)` | NN |  | Unit of measure code. |
+| `is_active` | `boolean` | NN |  | False for an archived part. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event the row came from; an older event is ignored. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time the row was last applied. |
+| `category_code` | `character varying(30)` |  |  | Part category code (a feature of the model, PR 8f2a); NULL until an event that carries it arrives. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_part_snapshot`: `PRIMARY KEY (part_id)`
+
+**Indexes**
+
+- `ix_part_snapshot_brand` — `btree (brand_id)`
+- `pk_part_snapshot` — `btree (part_id)`
+
+### `forecast.planning_policy` (table)
+
+The planning policy of the forecast runs (one row): the service level, the review period and the horizon.
+
+Rows (demo): **1**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `smallint` | PK, NN |  | Always 1: the table holds the one policy (the audit trail names the record by it). |
+| `service_level` | `numeric(4,3)` | NN |  | Target cycle service level (0.800-0.999): the probability of no stock-out within a cover period; z follows from it. |
+| `review_weeks` | `smallint` | NN |  | Review period R in weeks: the time until the next forecast run, covered by the order-up-to level. |
+| `horizon_weeks` | `smallint` | NN |  | Forecast horizon of a run in weeks (4-12). |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change (maintained by trigger). |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_planning_policy`: `PRIMARY KEY (id)`
+- Check `ck_planning_policy_horizon_weeks`: `CHECK (((horizon_weeks >= 4) AND (horizon_weeks <= 12)))`
+- Check `ck_planning_policy_review_weeks`: `CHECK (((review_weeks >= 1) AND (review_weeks <= 4)))`
+- Check `ck_planning_policy_service_level`: `CHECK (((service_level >= 0.800) AND (service_level <= 0.999)))`
+- Check `ck_planning_policy_single_row`: `CHECK ((id = 1))`
+
+**Indexes**
+
+- `pk_planning_policy` — `btree (id)`
+
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_planning_policy_updated_at: util.trg_set_updated_at`, `trg_require_write_permission: util.trg_require_write_permission`
+
+### `forecast.planning_snapshot` (table)
+
+A planning snapshot asked of Inventory (stock) and Fleet (maintenance) by PlanningSnapshotRequested (STAGE_8_PLAN 2.2); complete when every hub active at the request has answered, timed out after 10 minutes with the missing answers named.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` | Snapshot id, carried by the request and every answer. |
+| `as_of` | `timestamp with time zone` | NN |  | The moment the inputs describe (a past rolling origin for a backtest snapshot). |
+| `horizon_weeks` | `smallint` | NN |  | Weeks the maintenance projection covers. |
+| `is_backtest` | `boolean` | NN |  | TRUE for a backtest snapshot: maintenance only, no stock answer. |
+| `expected_hubs` | `smallint[]` | NN |  | Hubs active in the warehouse copy at the request; each must answer. |
+| `status` | `character varying(10)` | NN |  | awaiting, complete or timed_out. |
+| `requested_at` | `timestamp with time zone` | NN |  | When the snapshot was asked for; the timeout counts from here. |
+| `finished_at` | `timestamp with time zone` |  |  | When it was found complete or timed out. |
+| `missing` | `text` |  |  | The answers still missing at the timeout, e.g. 'KLP (stock)'. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_planning_snapshot`: `PRIMARY KEY (id)`
+- Check `ck_planning_snapshot_finished`: `CHECK ((((status)::text = 'awaiting'::text) = (finished_at IS NULL)))`
+- Check `ck_planning_snapshot_horizon`: `CHECK (((horizon_weeks >= 1) AND (horizon_weeks <= 52)))`
+- Check `ck_planning_snapshot_missing`: `CHECK ((((status)::text = 'timed_out'::text) = (missing IS NOT NULL)))`
+- Check `ck_planning_snapshot_status`: `CHECK (((status)::text = ANY ((ARRAY['awaiting'::character varying, 'complete'::character varying, 'timed_out'::character varying])::text[])))`
+
+**Indexes**
+
+- `ix_planning_snapshot_awaiting` — `btree (requested_at) WHERE ((status)::text = 'awaiting'::text)`
+- `pk_planning_snapshot` — `btree (id)`
+
+### `forecast.policy_gate` (table)
+
+The gate on the served per-series policy of a class version (ADR 0034 amendment 6): chosen on validation origins 1-4, judged on 5-6 against the best of the BA's five.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `model_version_id` | `integer` | PK, FK → `forecast.ml_model_version`, NN |  | The class version the gate decides. |
+| `series_count` | `integer` | NN |  | Series of the class scored on origins 5-6: the base of the policy's figure (two origins of 12 weeks each). |
+| `policy_rmsse` | `numeric(10,4)` | NN |  | Mean RMSSE on origins 5-6 of each series' method chosen on origins 1-4. |
+| `served_share` | `numeric(5,4)` | NN |  | Share of the class's series whose method chosen on origins 1-6 uses the model (alone or in the TSB + model mean): served after a pass. |
+| `benchmark_method` | `forecast.forecast_method` |  |  | The best of the BA's five on origins 5-6 (set by promote_policy). |
+| `benchmark_rmsse` | `numeric(10,4)` |  |  | Its mean RMSSE on origins 5-6 (set by promote_policy). |
+| `passed` | `boolean` |  |  | TRUE when the policy is at least 10 % below the benchmark: the class serves each series' choice; else each series' best baseline. |
+| `model_passed` | `boolean` |  |  | The standalone model's own gate on validation origins 1-6 (the rule of promote_model), information only. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_policy_gate_model`: `FOREIGN KEY (model_version_id) REFERENCES forecast.ml_model_version(id) ON DELETE CASCADE`
+- Primary key `pk_policy_gate`: `PRIMARY KEY (model_version_id)`
+- Check `ck_policy_gate_decided`: `CHECK (((passed IS NULL) = (benchmark_rmsse IS NULL)))`
+- Check `ck_policy_gate_rmsse`: `CHECK (((policy_rmsse >= (0)::numeric) AND ((benchmark_rmsse IS NULL) OR (benchmark_rmsse >= (0)::numeric))))`
+- Check `ck_policy_gate_series`: `CHECK ((series_count > 0))`
+- Check `ck_policy_gate_share`: `CHECK (((served_share >= (0)::numeric) AND (served_share <= (1)::numeric)))`
+
+**Indexes**
+
+- `pk_policy_gate` — `btree (model_version_id)`
+
+### `forecast.prediction_try` (table)
+
+One row per call of POST /api/v1/forecasting/predictions (8g2d): who, when, the number of weeks, the class and the method served; never the series. Written only by forecast.record_prediction_try; rows older than 90 days are purged by the forecast run.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` | PK, NN, ID | `identity` | Surrogate primary key. |
+| `user_id` | `uuid` | NN |  | The user who tried the series (iam.app_user); no cross-module FK. |
+| `tried_at` | `timestamp with time zone` | NN | `now()` | Time of the call. |
+| `weeks` | `smallint` | NN |  | Number of weeks of history sent (1 to 260). |
+| `demand_class_code` | `character varying(20)` | NN |  | Demand class of the series (SBC: SMOOTH, ERRATIC, INTERMITTENT, LUMPY). |
+| `method` | `forecast.forecast_method` | NN |  | The method that served the forecast. |
+| `model_compared` | `boolean` | NN |  | Whether the model's forecast was shown beside it for comparison. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_prediction_try`: `PRIMARY KEY (id)`
+- Check `ck_prediction_try_class`: `CHECK (((demand_class_code)::text = ANY (ARRAY['SMOOTH'::text, 'ERRATIC'::text, 'INTERMITTENT'::text, 'LUMPY'::text])))`
+- Check `ck_prediction_try_weeks`: `CHECK (((weeks >= 1) AND (weeks <= 260)))`
+
+**Indexes**
+
+- `ix_prediction_try_tried_at` — `btree (tried_at)`
+- `pk_prediction_try` — `btree (id)`
+
 ### `forecast.primary_supplier_copy` (table)
 
 Read-only copy of each part's primary supplier and lead time in Procurement, fed by PrimarySupplierChanged. Written only by forecast.apply_primary_suppliers.
 
-Rows (demo): **0**
+Rows (demo): **2,032**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3191,6 +3811,10 @@ Rows (demo): **0**
 | `lead_time_days` | `smallint` |  |  | Lead time of the primary supplier in days; NULL = none (the default applies). |
 | `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the row; older events are ignored. |
 | `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+| `currency_code` | `character(3)` |  |  | Currency of unit_price (ISO 4217). |
+| `moq` | `numeric(12,3)` |  |  | Minimum order quantity of the primary supplier (PR 8c2b); NULL = none or not yet stated. |
+| `pack_size` | `numeric(12,3)` |  |  | Pack size of the primary supplier (PR 8c2b); NULL = none or not yet stated. |
+| `unit_price` | `numeric(12,2)` |  |  | Price of the primary supplier in effect when the event was written, an estimate for the recommendation (PR 8c2b, ADR 0030); NULL = no price in effect. |
 
 **Data quality expectations / integrity rules**
 
@@ -3205,7 +3829,7 @@ Rows (demo): **0**
 
 Explainable transfer / purchase proposal. Stores every driver of the calculation (NFR08) and the human decision (KPI-04).
 
-Rows (demo): **120**
+Rows (demo): **0**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3224,7 +3848,7 @@ Rows (demo): **120**
 | `in_transit_qty` | `numeric(12,3)` | NN |  |  |
 | `net_position_qty` | `numeric(12,3)` | NN |  | Available + in transit - (a + b + c + d); negative = shortage. |
 | `recommended_qty` | `numeric(12,3)` | NN |  |  |
-| `estimated_cost_eur` | `numeric(12,2)` | NN |  |  |
+| `estimated_cost_eur` | `numeric(12,2)` |  |  | Cost of the proposal: the route's transport cost, or quantity x the supplier's EUR price; NULL when the price is unknown (8h). |
 | `alternative_cost_eur` | `numeric(12,2)` |  |  | Cost of the alternative (e.g. emergency supplier order EUR 280 vs. transfer EUR 45, UC01 step 9). |
 | `status` | `forecast.recommendation_status` | NN | `'open'::forecast.recommendation_status` | Workflow status (state machine guarded by trigger). |
 | `final_qty` | `numeric(12,3)` |  |  | Quantity decided by the user (KPI-04: accepted when equal to recommended_qty). |
@@ -3234,6 +3858,12 @@ Rows (demo): **120**
 | `transfer_order_id` | `bigint` |  |  | Reference to inventory.transfer_order. |
 | `purchase_order_id` | `bigint` |  |  | Reference to procurement.purchase_order. |
 | `created_at` | `timestamp with time zone` | NN | `now()` | Time the record was created. |
+| `moq` | `numeric(12,3)` |  |  | A purchase's minimum order quantity from the primary supplier's terms as of the run. |
+| `no_supplier` | `boolean` | NN | `false` | A purchase with no primary supplier for the part: flagged and kept (STAGE_8_PLAN 5.3). |
+| `pack_size` | `numeric(12,3)` |  |  | A purchase's pack size: the quantity is rounded up to whole packs. |
+| `shortage_qty` | `numeric(12,3)` |  |  | The hub's shortage, ceil(-net), that the proposal covers in whole or part (8h, STAGE_8_PLAN 5.3); NULL for proposals before 8h. |
+| `transit_hours` | `numeric(6,2)` |  |  | A transfer's route transit time as of the run (at most 24 h, US10). |
+| `unit_price_eur` | `numeric(12,4)` |  |  | The primary supplier's unit price in EUR as of the run; NULL when unknown or in another currency. |
 
 **Data quality expectations / integrity rules**
 
@@ -3244,9 +3874,10 @@ Rows (demo): **120**
 - Check `ck_recommendation_decided`: `CHECK (((status = ANY (ARRAY['open'::forecast.recommendation_status, 'expired'::forecast.recommendation_status])) = (decided_at IS NULL)))`
 - Check `ck_recommendation_drivers`: `CHECK (((base_demand_qty >= (0)::numeric) AND (maintenance_demand_qty >= (0)::numeric) AND (lead_time_buffer_qty >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (available_qty >= (0)::numeric) AND (in_transit_qty >= (0)::numeric)))`
 - Check `ck_recommendation_final_qty`: `CHECK (((status <> ALL (ARRAY['accepted'::forecast.recommendation_status, 'overridden'::forecast.recommendation_status])) OR ((final_qty > (0)::numeric) AND (decided_by IS NOT NULL))))`
-- Check `ck_recommendation_kind_purchase`: `CHECK (((kind <> 'purchase'::forecast.recommendation_kind) OR ((supplier_id IS NOT NULL) AND (donor_warehouse_id IS NULL))))`
+- Check `ck_recommendation_kind_purchase`: `CHECK (((kind <> 'purchase'::forecast.recommendation_kind) OR (((supplier_id IS NOT NULL) <> no_supplier) AND (donor_warehouse_id IS NULL))))`
 - Check `ck_recommendation_kind_transfer`: `CHECK (((kind <> 'transfer'::forecast.recommendation_kind) OR ((donor_warehouse_id IS NOT NULL) AND (supplier_id IS NULL) AND (donor_warehouse_id <> warehouse_id))))`
 - Check `ck_recommendation_net_position`: `CHECK ((net_position_qty = ((available_qty + in_transit_qty) - (((base_demand_qty + maintenance_demand_qty) + lead_time_buffer_qty) + safety_stock_qty))))`
+- Check `ck_recommendation_no_supplier`: `CHECK (((NOT no_supplier) OR (kind = 'purchase'::forecast.recommendation_kind)))`
 - Check `ck_recommendation_override`: `CHECK (((status <> ALL (ARRAY['overridden'::forecast.recommendation_status, 'rejected'::forecast.recommendation_status])) OR (decision_reason IS NOT NULL)))`
 - Check `ck_recommendation_override_qty`: `CHECK (((status <> 'overridden'::forecast.recommendation_status) OR (final_qty <> recommended_qty)))`
 - Check `ck_recommendation_qty`: `CHECK ((recommended_qty > (0)::numeric))`
@@ -3265,22 +3896,203 @@ Rows (demo): **120**
 
 **Triggers:** `trg_audit: audit.trg_row_audit`
 
+### `forecast.route_copy` (table)
+
+Read-only copy of Inventory's active routes (ADR 0034), replaced per origin warehouse by an event that states them. Written only by forecast.apply_warehouses.
+
+Rows (demo): **42**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `from_warehouse_id` | `smallint` | PK, NN |  | Origin warehouse. |
+| `to_warehouse_id` | `smallint` | PK, NN |  | Destination warehouse. |
+| `distance_km` | `numeric(6,1)` | NN |  | Road distance in km. |
+| `transit_hours` | `numeric(5,1)` | NN |  | Transit time in hours. |
+| `transport_cost_eur` | `numeric(10,2)` | NN |  | Transport cost per shipment in EUR. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_route_copy`: `PRIMARY KEY (from_warehouse_id, to_warehouse_id)`
+
+**Indexes**
+
+- `pk_route_copy` — `btree (from_warehouse_id, to_warehouse_id)`
+
+### `forecast.run_issue` (table)
+
+Per forecast run: the series it skipped because of invalid or unknown input, and a fallback from a missing or corrupt model file, each with a code (STAGE_8_PLAN 15.8). Written only by the run (app_ml).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `forecast_run_id` | `bigint` | PK, FK → `forecast.forecast_run`, NN |  | The forecast run. |
+| `issue_no` | `integer` | PK, NN |  | Number of the issue within its run, from 1. |
+| `code` | `character varying(20)` | NN |  | NEGATIVE_QUANTITY, MISSING_QUANTITY, EMPTY_SERIES, UNKNOWN_HUB, UNKNOWN_PART and UNKNOWN_KEY_PART skip a series; MODEL_UNAVAILABLE: the series the model would serve took their best baseline. |
+| `warehouse_id` | `smallint` |  |  | Inventory hub id of the series; no cross-module FK; NULL for MODEL_UNAVAILABLE. |
+| `part_id` | `bigint` |  |  | The unknown part (UNKNOWN_PART, UNKNOWN_KEY_PART); no cross-module FK. |
+| `group_id` | `bigint` |  |  | Demand key of the series; no cross-module FK. |
+| `detail` | `character varying(500)` | NN |  | What was found and what the run did, in plain language. |
+| `created_at` | `timestamp with time zone` | NN | `now()` | Time the issue was recorded. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_run_issue_run`: `FOREIGN KEY (forecast_run_id) REFERENCES forecast.forecast_run(id) ON DELETE CASCADE`
+- Primary key `pk_run_issue`: `PRIMARY KEY (forecast_run_id, issue_no)`
+- Check `ck_run_issue_code`: `CHECK (((code)::text = ANY (ARRAY['NEGATIVE_QUANTITY'::text, 'MISSING_QUANTITY'::text, 'EMPTY_SERIES'::text, 'UNKNOWN_HUB'::text, 'UNKNOWN_PART'::text, 'UNKNOWN_KEY_PART'::text, 'MODEL_UNAVAILABLE'::text])))`
+- Check `ck_run_issue_no`: `CHECK ((issue_no >= 1))`
+
+**Indexes**
+
+- `pk_run_issue` — `btree (forecast_run_id, issue_no)`
+
+### `forecast.series_plan` (table)
+
+Per forecast run, hub and part: the served method, sigma, lead time and policy, safety stock, reorder point and the NFR08 drivers (STAGE_8_PLAN 5.1-5.2).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `forecast_run_id` | `bigint` | PK, FK → `forecast.forecast_run`, NN |  | The forecast run. |
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory hub id; no cross-module FK. |
+| `part_id` | `bigint` | PK, NN |  | Part id; no cross-module FK. |
+| `group_id` | `bigint` |  |  | Demand key of the series that served the part; NULL for a part with maintenance demand only. |
+| `pooled` | `boolean` | NN |  | TRUE when the series pools several parts (ADR 0027). |
+| `method` | `character varying(15)` |  |  | The served method (forecast_method's names); NULL for maintenance only. |
+| `demand_class_code` | `character varying(15)` |  |  | Demand class of the series. |
+| `mean_weekly_demand` | `numeric(12,3)` | NN |  | Mean weekly total forecast (base + maintenance) over the lead time. |
+| `sigma` | `numeric(12,3)` | NN |  | σ: the series' one-step RMSE floored at its class median, scaled by the part's share. |
+| `lead_time_weeks` | `numeric(12,3)` | NN |  | Lead time L in weeks. |
+| `lead_time_source` | `character varying(8)` | NN |  | supplier = the primary supplier's lead time; default = the dealer's default; none = no lead time known yet. |
+| `z` | `numeric(5,3)` | NN |  | Safety factor of the policy's service level. |
+| `review_weeks` | `smallint` | NN |  | Review period R of the policy. |
+| `safety_stock_qty` | `numeric(12,3)` | NN |  | SS = z · σ · √(L + R), or the planner's level (safety_stock_source = planner). |
+| `safety_stock_source` | `character varying(8)` | NN |  | computed, or planner when a planner set the level (STAGE_8_PLAN 14.2). |
+| `reorder_point_qty` | `numeric(12,3)` | NN |  | ROP = mean weekly demand · L + SS. |
+| `base_over_review` | `numeric(12,3)` | NN |  | (a) base demand over R. |
+| `maintenance_over_cover` | `numeric(12,3)` | NN |  | (b) maintenance demand over R + L. |
+| `lead_time_buffer` | `numeric(12,3)` | NN |  | (c) base demand over L. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_series_plan_run`: `FOREIGN KEY (forecast_run_id) REFERENCES forecast.forecast_run(id) ON DELETE CASCADE`
+- Primary key `pk_series_plan`: `PRIMARY KEY (forecast_run_id, warehouse_id, part_id)`
+- Check `ck_series_plan_lead_time_source`: `CHECK (((lead_time_source)::text = ANY (ARRAY['supplier'::text, 'default'::text, 'none'::text])))`
+- Check `ck_series_plan_quantities`: `CHECK (((mean_weekly_demand >= (0)::numeric) AND (sigma >= (0)::numeric) AND (lead_time_weeks >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (reorder_point_qty >= (0)::numeric) AND (base_over_review >= (0)::numeric) AND (maintenance_over_cover >= (0)::numeric) AND (lead_time_buffer >= (0)::numeric)))`
+- Check `ck_series_plan_review`: `CHECK (((review_weeks >= 1) AND (review_weeks <= 4)))`
+- Check `ck_series_plan_safety_stock_source`: `CHECK (((safety_stock_source)::text = ANY (ARRAY['computed'::text, 'planner'::text])))`
+
+**Indexes**
+
+- `pk_series_plan` — `btree (forecast_run_id, warehouse_id, part_id)`
+
+### `forecast.snapshot_answer` (table)
+
+Each hub's answer to a planning snapshot per source (stock, maintenance). Written only by forecast.apply_stock_positions (and the maintenance twin of 8g1b).
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `snapshot_id` | `bigint` | PK, FK → `forecast.planning_snapshot`, NN |  | Reference to forecast.planning_snapshot. |
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory warehouse id; no cross-module FK. |
+| `source` | `character varying(12)` | PK, NN |  | stock or maintenance. |
+| `captured_at` | `timestamp with time zone` | NN |  | When the answering module read its data. |
+| `line_count` | `integer` | NN |  | Lines in the answer. |
+| `answered_at` | `timestamp with time zone` | NN | `now()` | When the answer was applied. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_snapshot_answer_snapshot`: `FOREIGN KEY (snapshot_id) REFERENCES forecast.planning_snapshot(id) ON DELETE CASCADE`
+- Primary key `pk_snapshot_answer`: `PRIMARY KEY (snapshot_id, warehouse_id, source)`
+- Check `ck_snapshot_answer_lines`: `CHECK ((line_count >= 0))`
+- Check `ck_snapshot_answer_source`: `CHECK (((source)::text = ANY ((ARRAY['stock'::character varying, 'maintenance'::character varying])::text[])))`
+
+**Indexes**
+
+- `pk_snapshot_answer` — `btree (snapshot_id, warehouse_id, source)`
+
+### `forecast.snapshot_maintenance_input` (table)
+
+Maintenance demand per hub, part and ISO week as Fleet projected it for a planning snapshot (MaintenanceDemandCaptured, STAGE_8_PLAN 2.3): the additive maintenance part of the forecast. Written only by forecast.apply_maintenance_demand.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `snapshot_id` | `bigint` | PK, FK → `forecast.planning_snapshot`, NN |  | Reference to forecast.planning_snapshot. |
+| `warehouse_id` | `smallint` | PK, NN |  | Home hub of the machines; no cross-module FK. |
+| `part_id` | `bigint` | PK, NN |  | Kit part; no cross-module FK. |
+| `week_start` | `date` | PK, NN |  | Monday of the ISO week the services fall due in. |
+| `source` | `character varying(12)` | PK, NN |  | projected (plans, calibrated) or open_order (unheld kit of an open order, rate 1). |
+| `quantity` | `numeric(12,3)` | NN |  | Calibrated quantity: kit x due services x attach rate. |
+| `uncalibrated_qty` | `numeric(12,3)` | NN |  | Kit x due services, before the attach rate. |
+| `attach_rate` | `numeric(5,4)` | NN |  | Quantity / uncalibrated quantity (14.3). |
+| `machine_count` | `integer` | NN |  | Machines behind the line (the installed base). |
+| `machine_model_ids` | `integer[]` | NN |  | Fleet machine model ids behind the line; never customers. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_snapshot_maintenance_input_snapshot`: `FOREIGN KEY (snapshot_id) REFERENCES forecast.planning_snapshot(id) ON DELETE CASCADE`
+- Primary key `pk_snapshot_maintenance_input`: `PRIMARY KEY (snapshot_id, warehouse_id, part_id, week_start, source)`
+- Check `ck_snapshot_maintenance_input_rate`: `CHECK (((attach_rate >= (0)::numeric) AND (attach_rate <= (1)::numeric)))`
+- Check `ck_snapshot_maintenance_input_source`: `CHECK (((source)::text = ANY ((ARRAY['projected'::character varying, 'open_order'::character varying])::text[])))`
+- Check `ck_snapshot_maintenance_input_week_monday`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
+
+**Indexes**
+
+- `pk_snapshot_maintenance_input` — `btree (snapshot_id, warehouse_id, part_id, week_start, source)`
+
+### `forecast.snapshot_stock_input` (table)
+
+Stock positions and levels per hub and part as Inventory reported them for a planning snapshot (StockPositionsCaptured, STAGE_8_PLAN 2.2); a run and its explanation use them as of the snapshot (NFR08). Written only by forecast.apply_stock_positions.
+
+Rows (demo): **0**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `snapshot_id` | `bigint` | PK, FK → `forecast.planning_snapshot`, NN |  | Reference to forecast.planning_snapshot. |
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory warehouse id; no cross-module FK. |
+| `part_id` | `bigint` | PK, NN |  | Inventory part id; no cross-module FK. |
+| `available_qty` | `numeric(12,3)` | NN |  | On hand minus reserved. |
+| `in_transit_qty` | `numeric(12,3)` | NN |  | Transfers dispatched to the hub plus open purchase receipts expected there. |
+| `safety_stock_qty` | `numeric(12,3)` | NN |  | Inventory's safety stock; used only when levels_set_by_planner (14.2). |
+| `max_stock_qty` | `numeric(12,3)` |  |  | Maximum stock; caps the order-up-to level whenever set. |
+| `levels_set_by_planner` | `boolean` | NN |  | TRUE = a planner set the levels: the manual safety stock wins over the computed one. |
+| `levels_set_by` | `character varying(200)` |  |  | The planner as named in record history (e.g. Rasa K.). |
+| `levels_set_at` | `timestamp with time zone` |  |  | When the planner set the levels. |
+
+**Data quality expectations / integrity rules**
+
+- Foreign key `fk_snapshot_stock_input_snapshot`: `FOREIGN KEY (snapshot_id) REFERENCES forecast.planning_snapshot(id) ON DELETE CASCADE`
+- Primary key `pk_snapshot_stock_input`: `PRIMARY KEY (snapshot_id, warehouse_id, part_id)`
+
+**Indexes**
+
+- `pk_snapshot_stock_input` — `btree (snapshot_id, warehouse_id, part_id)`
+
 ### `forecast.v_recommendation_explained` (view)
 
-NFR08: decomposition (a) base demand, (b) maintenance, (c) lead-time buffer, (d) safety stock, stock position and economics of each proposal.
+NFR08, US09: each proposal with its drivers (a) base demand, (b) maintenance, (c) lead-time buffer, (d) safety stock and their shares, the position, the economics and the run's plan for the hub and part; from Forecasting's own tables only (8h).
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
 | `id` | `bigint` |  |  |  |
-| `kind` | `forecast.recommendation_kind` |  |  |  |
-| `status` | `forecast.recommendation_status` |  |  |  |
+| `forecast_run_id` | `bigint` |  |  |  |
+| `kind` | `text` |  |  |  |
+| `status` | `text` |  |  |  |
 | `created_at` | `timestamp with time zone` |  |  |  |
+| `warehouse_id` | `smallint` |  |  |  |
+| `warehouse_code` | `character varying(10)` |  |  |  |
+| `part_id` | `bigint` |  |  |  |
 | `oem_part_number` | `character varying(40)` |  |  |  |
 | `description` | `character varying(300)` |  |  |  |
 | `brand_code` | `character varying(10)` |  |  |  |
-| `warehouse_code` | `character varying(10)` |  |  |  |
+| `donor_warehouse_id` | `smallint` |  |  |  |
 | `donor_warehouse_code` | `character varying(10)` |  |  |  |
-| `supplier_name` | `character varying(200)` |  |  |  |
+| `supplier_id` | `integer` |  |  |  |
+| `no_supplier` | `boolean` |  |  |  |
 | `a_base_demand` | `numeric(12,3)` |  |  |  |
 | `b_maintenance_demand` | `numeric(12,3)` |  |  |  |
 | `c_lead_time_buffer` | `numeric(12,3)` |  |  |  |
@@ -3289,18 +4101,63 @@ NFR08: decomposition (a) base demand, (b) maintenance, (c) lead-time buffer, (d)
 | `available_qty` | `numeric(12,3)` |  |  |  |
 | `in_transit_qty` | `numeric(12,3)` |  |  |  |
 | `net_position_qty` | `numeric(12,3)` |  |  |  |
+| `shortage_qty` | `numeric(12,3)` |  |  |  |
 | `recommended_qty` | `numeric(12,3)` |  |  |  |
 | `a_share_pct` | `numeric` |  |  |  |
 | `b_share_pct` | `numeric` |  |  |  |
+| `c_share_pct` | `numeric` |  |  |  |
+| `d_share_pct` | `numeric` |  |  |  |
+| `transit_hours` | `numeric(6,2)` |  |  |  |
+| `moq` | `numeric(12,3)` |  |  |  |
+| `pack_size` | `numeric(12,3)` |  |  |  |
+| `unit_price_eur` | `numeric(12,4)` |  |  |  |
 | `estimated_cost_eur` | `numeric(12,2)` |  |  |  |
 | `alternative_cost_eur` | `numeric(12,2)` |  |  |  |
 | `saving_vs_alternative_eur` | `numeric` |  |  |  |
 | `final_qty` | `numeric(12,3)` |  |  |  |
 | `decision_reason` | `character varying(300)` |  |  |  |
-| `decided_by_user` | `citext` |  |  |  |
+| `decided_by` | `uuid` |  |  |  |
 | `decided_at` | `timestamp with time zone` |  |  |  |
-| `algorithm` | `forecast.forecast_method` |  |  |  |
+| `method` | `character varying(15)` |  |  |  |
+| `demand_class_code` | `character varying(15)` |  |  |  |
+| `sigma` | `numeric(12,3)` |  |  |  |
+| `z` | `numeric(5,3)` |  |  |  |
+| `review_weeks` | `smallint` |  |  |  |
+| `lead_time_weeks` | `numeric(12,3)` |  |  |  |
+| `lead_time_source` | `character varying(8)` |  |  |  |
+| `safety_stock_source` | `character varying(8)` |  |  |  |
+| `group_id` | `bigint` |  |  |  |
+| `pooled` | `boolean` |  |  |  |
+| `model_version_id` | `integer` |  |  |  |
 | `model_version` | `character varying(30)` |  |  |  |
+| `version` | `text` |  |  |  |
+| `transfer_order_id` | `bigint` |  |  |  |
+| `purchase_order_id` | `bigint` |  |  |  |
+
+### `forecast.warehouse_copy` (table)
+
+Read-only copy of Inventory's warehouses (ADR 0034, X17), fed by WarehouseCatalogChanged, newest event per warehouse wins; routes_occurred_at gates the routes, which only some events state. Written only by forecast.apply_warehouses.
+
+Rows (demo): **7**
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `warehouse_id` | `smallint` | PK, NN |  | Inventory warehouse id; no cross-module FK. |
+| `code` | `character varying(10)` | NN |  | Warehouse code. |
+| `name` | `character varying(120)` | NN |  | Warehouse name. |
+| `is_central_hub` | `boolean` | NN |  | TRUE for the central hub. |
+| `is_archived` | `boolean` | NN |  | TRUE = archived; not planned. |
+| `source_occurred_at` | `timestamp with time zone` | NN |  | OccurredAt of the event that wrote the warehouse fields; older events are ignored. |
+| `routes_occurred_at` | `timestamp with time zone` |  |  | OccurredAt of the event that wrote the routes; NULL = none stated yet. |
+| `updated_at` | `timestamp with time zone` | NN | `now()` | Time of the last change. |
+
+**Data quality expectations / integrity rules**
+
+- Primary key `pk_warehouse_copy`: `PRIMARY KEY (warehouse_id)`
+
+**Indexes**
+
+- `pk_warehouse_copy` — `btree (warehouse_id)`
 
 ## 9. Schema `audit` — Platform — audit
 
@@ -3308,7 +4165,7 @@ NFR08: decomposition (a) base demand, (b) maintenance, (c) lead-time buffer, (d)
 
 Immutable audit trail of state-changing operations: timestamp, user, action, previous and new values, reason (US18).
 
-Rows (demo): **28,395** · Partitioning: `RANGE (occurred_at)`, 49 partitions
+Rows (demo): **27,839** · Partitioning: `RANGE (occurred_at)`, 49 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3346,7 +4203,7 @@ Rows (demo): **28,395** · Partitioning: `RANGE (occurred_at)`, 49 partitions
 
 Catalogue tables whose per-record change history the application may show (audit.record_history).
 
-Rows (demo): **13**
+Rows (demo): **14**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3386,7 +4243,7 @@ Audit trail for the sponsor / auditors with the actor's name (from the employee)
 
 Raw layer: historical demand (ERP sales/service issues) CSV rows as text.
 
-Rows (demo): **186,835**
+Rows (demo): **203,302**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3482,7 +4339,7 @@ Rows (demo): **2,070**
 
 Staging layer: typed historical demand rows; duplicates (same row_hash as an earlier loaded row) are flagged, not loaded.
 
-Rows (demo): **186,835**
+Rows (demo): **203,302**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3569,7 +4426,7 @@ Rows (demo): **2,070**
 
 ### `mart.__ef_migrations_history` (table)
 
-Rows (demo): **9**
+Rows (demo): **10**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3588,7 +4445,7 @@ Rows (demo): **9**
 
 Data mart: ADI / CV² demand classification per series (intermittent, lumpy, smooth, erratic).
 
-Rows (demo): **7,221**
+Rows (demo): **7,226**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3614,7 +4471,7 @@ Rows (demo): **7,221**
 
 Data mart: weekly demand (only non-zero weeks) per warehouse and part; source for ML training and accuracy.
 
-Rows (demo): **189,695**
+Rows (demo): **207,583**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3634,7 +4491,7 @@ Rows (demo): **189,695**
 
 Monitoring of data mart refreshes (duration, row count, failures).
 
-Rows (demo): **4**
+Rows (demo): **2**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3659,7 +4516,7 @@ Rows (demo): **4**
 
 ### `mart.v_data_quality` (view)
 
-Automated reconciliation checks (ledger vs. balance, reservations, PO totals, odometer, duplicates, parked outbox events). Expected: all failed_rows = 0.
+Automated reconciliation checks (ledger vs. balance, reservations, PO totals, odometer, duplicates, parked outbox events, primary suppliers, analogue rules). Expected: all failed_rows = 0.
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3754,7 +4611,7 @@ ML.NET training/inference features: dense weekly series with season, lags (1,2,4
 
 ### `util.__ef_migrations_history` (table)
 
-Rows (demo): **15**
+Rows (demo): **16**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3800,7 +4657,7 @@ Rows (demo): **0**
 
 Last issued business document number per prefix and year (gap-less numbering).
 
-Rows (demo): **6**
+Rows (demo): **5**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3840,6 +4697,10 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `iam.grant_default_permission(text,text,text)` | function (plpgsql) | invoker | `void` | For migrations: grants a permission to a seeded role, audited as the system user ("granted by upgrade &lt;version&gt;"); a customised role is marked upgrade_pending (#211). |
 | `iam.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `iam.user_has_role(uuid,text[])` | function (sql) | invoker | `boolean` | TRUE if the active user's employee holds a position whose role template has at least one of the given roles (ADR 0026). |
+| `catalog.brand_archive_reasons(smallint)` | function (plpgsql) | invoker | `text[]` | What still uses a brand, in the API's words; empty when it may be archived. Used by the API guard and trg_brand_catalogue_guard (SS501). |
+| `catalog.manufacturer_archive_reasons(smallint)` | function (plpgsql) | invoker | `text[]` | What still uses a manufacturer, in the API's words; empty when it may be archived. Used by the API guard and trg_manufacturer_catalogue_guard (SS501). |
+| `catalog.trg_brand_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Brands: archiving is refused while catalog.brand_archive_reasons lists anything (SS501 with every reason). |
+| `catalog.trg_manufacturer_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Manufacturers: archiving is refused while catalog.manufacturer_archive_reasons lists anything (SS501 with every reason). |
 | `catalog.trg_part_analogue_rules()` | trigger function (plpgsql) | invoker | `trigger` | ADR 0027: no self-link, one link per pair, one successor, no supersession cycle (SS502), no archived part (SS500); serialised by an advisory lock. |
 | `catalog.trg_part_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Parts: an archived brand or manufacturer cannot be chosen (SS500); a part with stock, open transfers, kit holds, responsible employees, interchangeable links or that is another part's successor cannot be archived (SS501 with every reason). |
 | `inventory.apply_employees(timestamp with time zone,uuid[],text[],text[],boolean[],uuid[])` | function (plpgsql) | DEFINER | `integer` | Applies one EmployeeDirectoryChanged to the employee copy, newest event wins; the only write path of inventory.employee_snapshot. |
@@ -3848,23 +4709,37 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `inventory.apply_purchase_order_released(timestamp with time zone,bigint,text,integer,smallint,date,integer,bigint[],bigint[],numeric[])` | function (plpgsql) | DEFINER | `boolean` | Applies PurchaseOrderReleased if its revision is newer than the last handled for the order (14.14); a release for an archived hub is parked with its reason, not raised (14.10 item 3, ADR 0029 amendment 4). A write path of inventory.expected_receipt. |
 | `inventory.approve_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | UC01 step 10-11: approves a proposed transfer and places firm reservations at the donor (atomic, all lines or none). |
 | `inventory.cancel_transfer(bigint,text)` | function (plpgsql) | DEFINER | `void` |  |
+| `inventory.claim_demand_keys()` | function (plpgsql) | DEFINER | `bigint` | ADR 0034: claims the changed demand keys for inventory.demand-publish with their next revision; NULL if unchanged. |
+| `inventory.claim_demand_weeks(integer)` | function (plpgsql) | DEFINER | `TABLE(warehouse_id smallint, week_start date, revision bigint)` | ADR 0034: claims dirty hub x weeks for inventory.demand-publish, oldest first, each with its next revision. |
+| `inventory.claim_route_warehouses()` | function (plpgsql) | DEFINER | `TABLE(warehouse_id smallint)` | ADR 0034: claims the warehouses whose routes changed, for inventory.demand-publish. |
+| `inventory.demand_keys()` | function (sql) | DEFINER | `TABLE(part_id bigint, current_part_id bigint, group_id bigint, factor numeric)` | ADR 0034: the non-trivial rows of catalog.v_part_demand_key (a part without a row maps to itself); the state PartDemandKeysChanged carries. |
+| `inventory.demand_week_lines(smallint,date)` | function (sql) | DEFINER | `TABLE(part_id bigint, sale_qty numeric, repair_qty numeric, planned_kit_qty numeric)` | ADR 0034: one hub x week of demand per part, split into sale, repair and planned kit (exceptional demand left out); the state DemandWeekChanged carries. |
+| `inventory.demand_week_of(timestamp with time zone)` | function (sql) | invoker | `date` | ADR 0034: the Monday of the ISO week (Europe/Vilnius) a demand movement belongs to, as mart.mv_weekly_demand counts it. |
 | `inventory.dispatch_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | US11: consumes the firm reservations, posts TRANSFER_OUT movements, status -&gt; dispatched (stock is now in transit). |
 | `inventory.expire_soft_reservations(timestamp with time zone)` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, quantity numeric)` | Expires soft holds overdue at the given time and returns their service order lines (STAGE_6_PLAN 5.5); the job publishes ServiceKitReservationExpired. |
 | `inventory.find_exceptional_demand_candidates(numeric,interval,integer)` | function (sql) | invoker | `TABLE(movement_id bigint, occurred_at timestamp with time zone, warehouse_id smallint, part_id bigint, quantity numeric, mean_qty numeric, stddev_qty numeric, z_score numeric)` | US08: demand lines above mean + 3 sigma of the SKU (window functions), not yet flagged. |
 | `inventory.flag_exceptional_demand(bigint,timestamp with time zone,text,text)` | function (plpgsql) | DEFINER | `void` |  |
 | `inventory.fn_in_transit_qty(smallint,bigint)` | function (sql) | invoker | `numeric` | Inbound quantity: dispatched transfers + expected receipts of released purchase orders (inventory.expected_receipt, X13). |
+| `inventory.fulfil_transfer_request(bigint,smallint,smallint,bigint,numeric,numeric,text)` | function (plpgsql) | DEFINER | `TABLE(transfer_order_id bigint, error_code text, message text)` | #14: the TransferRequested consumer creates and approves the transfer of a recommendation as the deciding user (attribution only, ADR 0024); a business refusal (SS code) comes back as a row for TransferRejected; idempotent per recommendation. |
 | `inventory.issue_service_kit(smallint,bigint[],bigint[],numeric[])` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, issued_qty numeric, shortfall_qty numeric)` | Consumes the holds of a completed service order and issues its kit up to the available stock, idempotent per line; returns issued and shortfall (STAGE_6_PLAN 5.4, F7). |
+| `inventory.mark_demand_weeks_dirty(smallint[],date[])` | function (sql) | DEFINER | `void` | ADR 0034: marks hub x weeks as changed, for inventory.demand-publish; called by the demand triggers only. |
 | `inventory.post_goods_receipt(timestamp with time zone,bigint,text,smallint,bigint[],bigint[],bigint[],numeric[],numeric[])` | function (plpgsql) | DEFINER | `integer` | Posts a GoodsReceiptPosted into stock: one RECEIPT_PO per receipt line, guaranteed by inventory.goods_receipt_posting (ADR 0031); balances locked in (part, hub) order. Returns the movements written. |
 | `inventory.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `inventory.receive_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | US11: posts TRANSFER_IN movements at the recipient hub, status -&gt; received. |
+| `inventory.record_planned_kit(bigint[],numeric[])` | function (plpgsql) | DEFINER | `integer` | ADR 0034 amendment: records the part of each service order line the plan's kit prescribes; the only write path of inventory.service_line_plan. |
 | `inventory.release_service_kit(bigint[])` | function (plpgsql) | DEFINER | `integer` | Releases the open holds of service order lines (cancellation, or a reservation that reached a closed order); ordered locks, idempotent (STAGE_6_PLAN 5.5). |
 | `inventory.reserve_service_kit(smallint,bigint[],bigint[],numeric[],timestamp with time zone)` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, reserved_qty numeric)` | Soft-reserves a service kit at one hub, partially if stock is short, idempotent per line; balances locked in (part_id, warehouse_id) order (STAGE_6_PLAN 5.3, 5.7). |
+| `inventory.reserve_transfer(bigint,uuid)` | function (plpgsql) | invoker | `void` | The reservation core of a transfer approval (US10 safety rule, firm reservations in part order, status approved); called by approve_transfer and fulfil_transfer_request only (#14). |
+| `inventory.trg_demand_exception_demand_week()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `inventory.trg_demand_exception_validate()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `inventory.trg_no_self_grant()` | trigger function (plpgsql) | invoker | `trigger` | Row trigger of the rights-bearing responsibles: the acting account's employee (from the employee copy) cannot gain or lose a rights-bearing assignment (SS301, ADR 0028); the table owner is exempt. |
+| `inventory.trg_part_analogue_demand_keys()` | trigger function (plpgsql) | DEFINER | `trigger` | ADR 0034: marks the demand keys changed after an analogue write, for inventory.demand-publish. |
 | `inventory.trg_require_assignment_permission()` | trigger function (plpgsql) | invoker | `trigger` | Statement trigger of the responsibles tables: the session must hold the permission given as argument (SS301); the table owner is exempt (ADR 0028). |
+| `inventory.trg_service_line_plan_demand_week()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `inventory.trg_stock_adjustment_references_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new stock adjustment cannot use an archived warehouse, part or adjustment reason (SS500, STAGE_7_PLAN 4.1); the API checks the same (StockMovement.Adjust). |
 | `inventory.trg_stock_movement_adjustment_reason()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT on the ledger: a new adjustment names a reason that allows its direction; other movements have none (ADR 0025). |
 | `inventory.trg_stock_movement_apply()` | trigger function (plpgsql) | DEFINER | `trigger` | AFTER INSERT on the ledger: applies +/- quantity to stock_balance with a row lock; rejects issues exceeding available stock (SS200). |
+| `inventory.trg_stock_movement_demand_week()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `inventory.trg_stock_reservation_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `inventory.trg_stock_reservation_sync()` | trigger function (plpgsql) | DEFINER | `trigger` | Keeps stock_balance.reserved_qty equal to the sum of active (soft/firm) reservations. |
 | `inventory.trg_transfer_line_editable()` | trigger function (plpgsql) | invoker | `trigger` |  |
@@ -3873,12 +4748,16 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `inventory.trg_transfer_order_warehouses_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new transfer, or a changed hub on one, cannot use an archived source or destination warehouse (SS500, STAGE_7_PLAN 4.1); the API checks the same (TransferReferences). |
 | `inventory.trg_transfer_route_not_archived()` | trigger function (plpgsql) | invoker | `trigger` | A new transfer cannot use an archived route (SS500, PR 7j2b). |
 | `inventory.trg_warehouse_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Warehouses: archiving is refused while inventory.warehouse_archive_reasons lists anything (SS501 with every reason). |
+| `inventory.trg_warehouse_part_levels()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE UPDATE on warehouse_part: changing the levels or the "set by planner" mark needs Inventory.Stock.EditLevels (SS301); a level change marks them with the session user and now(), clearing the mark alone reverts to computed (STAGE_8_PLAN 14.2). The table owner is exempt. |
 | `inventory.trg_warehouse_route_guard()` | trigger function (plpgsql) | invoker | `trigger` | Routes: no route between archived warehouses (SS500); no change or archiving while open transfers run between the pair in this direction (SS501). |
+| `inventory.trg_warehouse_route_publication()` | trigger function (plpgsql) | DEFINER | `trigger` | ADR 0034: marks the origin warehouse of a written route, for inventory.demand-publish. |
+| `inventory.unflag_exceptional_demand(bigint,timestamp with time zone,text)` | function (plpgsql) | DEFINER | `void` | US08: removes an exceptional-demand flag with the user's reason (audit trail); needs Inventory.Demand.Flag; no_data_found if the line is not flagged. |
 | `inventory.warehouse_archive_reasons(smallint)` | function (plpgsql) | invoker | `text[]` | What still uses a warehouse, in the API's words; empty when it may be archived. Used by the API guard and trg_warehouse_catalogue_guard (SS501). |
 | `fleet.anonymise_customer(bigint)` | function (plpgsql) | DEFINER | `void` | GDPR Art. 17: erases a private farmer's name and ERP hash (the row, its code and its machines stay for history); a company is refused (SS504); idempotent. Needs Fleet.Customer.Anonymise. |
 | `fleet.apply_brands(timestamp with time zone,smallint[],text[],text[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one BrandCatalogChanged to the brand copy, newest event wins; the only write path of fleet.brand_snapshot. |
 | `fleet.apply_employees(timestamp with time zone,uuid[],text[],text[],boolean[],uuid[])` | function (plpgsql) | DEFINER | `integer` | Applies one EmployeeDirectoryChanged to the employee copy, newest event wins; the only write path of fleet.employee_snapshot. |
 | `fleet.apply_warehouses(timestamp with time zone,smallint[],text[],text[],boolean[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one WarehouseCatalogChanged to the warehouse copy, newest event wins; the only write path of fleet.warehouse_snapshot. |
+| `fleet.backfill_planned_kit()` | function (plpgsql) | DEFINER | `integer` | ADR 0034 amendment: sets qty_planned on the lines of orders completed before PR 8c1; fleet.planned-kit-publish then sends them to Inventory. |
 | `fleet.cancel_service_order(bigint,text)` | function (plpgsql) | DEFINER | `void` |  |
 | `fleet.complete_service_order(bigint,numeric)` | function (plpgsql) | DEFINER | `void` | Closes an open service order; Inventory issues the kit on ServiceOrderCompleted (ISSUE_SERVICE = demand). |
 | `fleet.create_service_order_draft(bigint,integer,numeric)` | function (plpgsql) | DEFINER | `bigint` |  |
@@ -3889,6 +4768,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `fleet.machine_model_archive_reasons(integer)` | function (plpgsql) | invoker | `text[]` | What still uses a machine model, in the API's words; empty when it may be archived. Used by the API guard and trg_machine_model_catalogue_guard (SS501). |
 | `fleet.machine_model_default_code(smallint,text,integer)` | function (plpgsql) | DEFINER | `text` | A machine model code from the brand code and the model name (CLAAS-LEXION-8700), with the id appended when it would repeat; for the backfill and SQL writers that give no code. |
 | `fleet.plan_service_work(integer)` | function (plpgsql) | DEFINER | `integer` | The plan's own service work (code PLAN-&lt;id&gt;), created on first use: norm hours of the two known plan kinds, otherwise a placeholder marked for review (ADR 0025 amendment, PR 7m2). |
+| `fleet.planned_kit_share(boolean,numeric,numeric,numeric)` | function (sql) | invoker | `numeric` | ADR 0034 amendment: the part of a service order line's open quantity the maintenance plan's kit prescribes; the rule of PlannedKitShare. |
 | `fleet.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `fleet.require_hub_not_archived(smallint,text)` | function (plpgsql) | DEFINER | `void` | Raises SS500 when the warehouse copy says the hub is archived; a hub missing from the copy is allowed. |
 | `fleet.sees_customer_personal_data()` | function (sql) | DEFINER | `boolean` | Whether the session holds Fleet.Customer.ViewPersonalData (plan 14.5); fleet.v_customer masks the name otherwise. |
@@ -3911,6 +4791,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `fleet.trg_service_order_hub_not_archived()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
 | `fleet.trg_service_order_line_part_active()` | trigger function (plpgsql) | invoker | `trigger` | A new service-order line, or a changed part on one, cannot use a part that Fleet's copy marks inactive (SS500); a part missing from the copy passes (Inventory checks the real part). The table owner is exempt. |
 | `fleet.trg_service_order_machine_active()` | trigger function (plpgsql) | invoker | `trigger` | A new service order, or one moved to another machine, needs a machine that is not decommissioned (SS102) and an active customer (SS500); the API checks the same (OrderReferences). The table owner is exempt. |
+| `fleet.trg_service_order_planned_kit()` | trigger function (plpgsql) | DEFINER | `trigger` | ADR 0034 amendment: sets qty_planned on every line of an order when it is completed (fleet.planned_kit_share). |
 | `fleet.trg_service_order_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `fleet.trg_service_order_work_valid()` | trigger function (plpgsql) | DEFINER | `trigger` | An order's service work is active and applies to the machine's model or brand, or to any machine (SS500); the API checks the same (RepairWorks). |
 | `fleet.trg_service_work_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Service works: archiving is refused while fleet.service_work_archive_reasons lists anything (SS501 with every reason). |
@@ -3926,6 +4807,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `procurement.cancel_purchase_order(bigint,text)` | function (plpgsql) | DEFINER | `void` |  |
 | `procurement.expected_arrival(bigint)` | function (sql) | invoker | `date` | Today plus the longest supplier lead time of the order's lines. |
 | `procurement.export_purchase_order(bigint)` | function (plpgsql) | DEFINER | `void` |  |
+| `procurement.fulfil_purchase_request(bigint,integer,smallint,bigint,numeric,numeric,text)` | function (plpgsql) | DEFINER | `TABLE(purchase_order_id bigint, purchase_order_number text, error_code text, message text)` | #14: the PurchaseRequested consumer adds a recommendation's line to the consolidated draft order of the supplier and hub as the deciding user (attribution only, ADR 0024); a refusal (SS code) comes back as a row; idempotent per recommendation. |
 | `procurement.post_goods_receipt(integer,smallint,text,bigint[],numeric[])` | function (plpgsql) | DEFINER | `bigint` | Creates and posts a goods receipt (ADR 0031): Receive permission and the hub; lines of released orders of the supplier and hub; no over-receipt (SS403); raises received_qty and the order status. The only write path of procurement.goods_receipt. |
 | `procurement.price_at(bigint,date)` | function (sql) | invoker | `procurement.supplier_price` | The price of a supplier-part at a date: the row with the latest valid_from on or before it (ADR 0030); NULL if none. |
 | `procurement.purchase_order_brand_ids(bigint)` | function (sql) | DEFINER | `smallint[]` | The brands of an order's lines by id (part copy, brand copy); -1 for a brand not copied yet, which no one manages (#53). |
@@ -3946,16 +4828,36 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `procurement.trg_supplier_part_guard()` | trigger function (plpgsql) | invoker | `trigger` | Part suppliers: a new or primary one needs an active supplier and part (SS500); archiving is refused while procurement.supplier_part_archive_reasons lists anything (SS501). |
 | `procurement.trg_supplier_price_immutable()` | trigger function (plpgsql) | invoker | `trigger` | Prices are immutable (ADR 0030): no UPDATE, no DELETE of a price in effect (SS503); a future price may be withdrawn. |
 | `procurement.trg_supplier_price_new()` | trigger function (plpgsql) | invoker | `trigger` | A new price starts today or later (SS503; the table owner, i.e. seed and tests, may back-date) and never on an archived part supplier (SS500). |
+| `forecast.apply_demand_keys(bigint,bigint[],bigint[],bigint[],numeric[])` | function (plpgsql) | DEFINER | `boolean` | Applies one PartDemandKeysChanged (the whole non-trivial set) to the copy if its revision is newer; the only write path of forecast.demand_key_copy and forecast.demand_key_revision. |
+| `forecast.apply_demand_week(smallint,date,bigint,bigint[],numeric[],numeric[],numeric[])` | function (plpgsql) | DEFINER | `boolean` | Applies one DemandWeekChanged (full state of a hub x week) to the copy if its revision is newer; the only write path of forecast.demand_week_copy and forecast.demand_week_revision. |
 | `forecast.apply_lead_time_default(timestamp with time zone,smallint)` | function (plpgsql) | DEFINER | `integer` | Applies one LeadTimeDefaultChanged to the copy, newest event wins; the only write path of forecast.lead_time_default_copy. |
-| `forecast.apply_primary_suppliers(timestamp with time zone,bigint[],integer[],smallint[])` | function (plpgsql) | DEFINER | `integer` | Applies one PrimarySupplierChanged to the copy, newest event wins; the only write path of forecast.primary_supplier_copy. |
-| `forecast.decide_recommendation(bigint,text,numeric,text)` | function (plpgsql) | DEFINER | `bigint` | Accept / override (with reason) / reject a recommendation; creates and approves a transfer or adds a line to a consolidated draft PO, in one transaction. |
+| `forecast.apply_maintenance_demand(bigint,smallint,timestamp with time zone,bigint[],date[],numeric[],numeric[],numeric[],text[],integer[],text[])` | function (plpgsql) | DEFINER | `boolean` | Applies one MaintenanceDemandCaptured (a hub's full maintenance answer) to a planning snapshot that still waits; false for an unknown or finished snapshot. The only write path of forecast.snapshot_maintenance_input and of the maintenance answers in forecast.snapshot_answer. |
+| `forecast.apply_parts(timestamp with time zone,bigint[],smallint[],text[],text[],text[],text[],boolean[],text[])` | function (plpgsql) | DEFINER | `integer` | Applies one PartCatalogChanged to the part copy, newest event per part wins; an event without categories keeps the copied one; the only write path of forecast.part_snapshot. |
+| `forecast.apply_primary_suppliers(timestamp with time zone,bigint[],integer[],smallint[],numeric[],numeric[],numeric[],text[])` | function (plpgsql) | DEFINER | `integer` | Applies one PrimarySupplierChanged (primary supplier, lead time, order terms and price in effect) to the copy, newest event wins; the only write path of forecast.primary_supplier_copy. |
+| `forecast.apply_routes(timestamp with time zone,smallint,smallint[],numeric[],numeric[],numeric[])` | function (plpgsql) | DEFINER | `boolean` | Replaces the routes of one warehouse from a WarehouseCatalogChanged that states them, if newer than the routes copied; the only write path of forecast.route_copy. |
+| `forecast.apply_stock_positions(bigint,smallint,timestamp with time zone,bigint[],numeric[],numeric[],numeric[],numeric[],boolean[],text[],timestamp with time zone[])` | function (plpgsql) | DEFINER | `boolean` | Applies one StockPositionsCaptured (a hub's full stock answer) to a planning snapshot that still waits; false for an unknown or finished snapshot. The only write path of forecast.snapshot_stock_input and of the stock answers in forecast.snapshot_answer. |
+| `forecast.apply_warehouses(timestamp with time zone,smallint[],text[],text[],boolean[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies the warehouses of one WarehouseCatalogChanged to the copy, newest event per warehouse wins; the only write path of forecast.warehouse_copy. |
+| `forecast.claim_forecast_run(text,integer,integer)` | function (plpgsql) | DEFINER | `bigint` | ADR 0035: claims the oldest pending run, or a running run whose lease expired, for one worker (FOR UPDATE SKIP LOCKED); fails a run interrupted p_max_attempts times; NULL when nothing is left. |
+| `forecast.clear_run_recommendations(bigint)` | function (plpgsql) | DEFINER | `integer` | ADR 0035: a run computed again after an interruption removes its own open proposals first; decided ones are never removed. |
+| `forecast.enqueue_forecast_run(text,text,uuid)` | function (plpgsql) | DEFINER | `bigint` | ADR 0035: stores a pending run of the scope, or returns the scope's active run (one per scope); called by start_forecast_run and schedule_forecast_run only. |
 | `forecast.expire_open_recommendations(interval)` | procedure (sql) | invoker | `procedure` |  |
+| `forecast.expire_superseded_recommendations(bigint)` | function (plpgsql) | DEFINER | `integer` | STAGE_8_PLAN 5.3: expires the open proposals of earlier runs for every hub x part the run planned; returns how many. |
+| `forecast.finish_forecast_run(bigint,text,text)` | function (sql) | DEFINER | `boolean` | ADR 0035: ends a running run as succeeded, or failed with p_error; only the lease's owner can; FALSE when the lease was lost. |
 | `forecast.fn_classify_demand(numeric,numeric)` | function (sql) | invoker | `character varying` | Syntetos-Boylan class from ADI and CV² using the ranges in ref.demand_class. |
-| `forecast.fn_stock_position(smallint,bigint,bigint,numeric)` | function (sql) | invoker | `TABLE(available_qty numeric, in_transit_qty numeric, base_demand_qty numeric, maintenance_demand_qty numeric, lead_time_buffer_qty numeric, safety_stock_qty numeric, net_position_qty numeric)` | Net = Available + InTransit - (ML forecast + unreserved maintenance demand + lead-time buffer + safety stock). Used by the recommendation engine. |
-| `forecast.promote_model(integer,numeric)` | function (plpgsql) | DEFINER | `boolean` | Promotes a candidate only if its weighted RMSSE is &gt;= 10 % lower than the best of the 5 benchmarks; retires the previous active model atomically. |
+| `forecast.link_recommendation_document(bigint,bigint,bigint)` | function (plpgsql) | DEFINER | `boolean` | #14: TransferApproved or an accepted PurchaseRequestAnswered names the document of an accepted or overridden recommendation; false when it is no longer decided. |
+| `forecast.promote_model(integer,numeric)` | function (plpgsql) | DEFINER | `boolean` | Promotes a candidate only if its weighted RMSSE on the validation origins is &gt;= 10 % lower than the best of the BA's five benchmarks; retires the previous active model atomically (STAGE_8_PLAN 4.2, 12.1 F4). |
+| `forecast.promote_policy(integer,numeric)` | function (plpgsql) | DEFINER | `boolean` | ADR 0034 amendment 6: activates a class version only if its served policy (chosen on validation origins 1-4) is &gt;= 10 % below the best of the BA's five on origins 5-6; records the standalone model's gate for information; retires the previous active version atomically. |
+| `forecast.purge_prediction_tries(integer)` | function (plpgsql) | DEFINER | `integer` | STAGE_8_PLAN 15.36: deletes the records of try-a-series calls older than p_days (never fewer than 90); called by every forecast run. |
 | `forecast.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
+| `forecast.record_prediction_try(integer,text,forecast.forecast_method,boolean)` | function (plpgsql) | DEFINER | `bigint` | STAGE_8_PLAN 15.36: records one call of POST /predictions for the signed-in user; needs Forecasting.Prediction.Try (the DB twin of the endpoint). |
+| `forecast.record_recommendation_decision(bigint,text,numeric,text)` | function (plpgsql) | DEFINER | `void` | #14: accept, override (quantity and reason) or reject an open recommendation; needs Forecasting.Recommendation.Decide and the part's brand in the user's scope unless DecideAnyBrand (the DB twin of the decide endpoints). |
+| `forecast.renew_forecast_lease(bigint,text,integer)` | function (sql) | DEFINER | `boolean` | ADR 0035: the heartbeat; renews the lease only for its owner while the run is running; FALSE when the lease was lost. |
+| `forecast.reopen_recommendation(bigint,text)` | function (plpgsql) | DEFINER | `boolean` | #14: TransferRejected, TransferCancelled or a refused PurchaseRequestAnswered returns an accepted or overridden recommendation to open; the reason is kept in the audit trail. |
+| `forecast.schedule_forecast_run(text)` | function (sql) | DEFINER | `bigint` | ADR 0035: the weekly job's request for a forecast run (no user); returns the scope's active run if there is one. |
+| `forecast.set_model_pinned(integer,boolean,text)` | function (plpgsql) | DEFINER | `boolean` | ADR 0034 amendment 4: pins or unpins a model version (a pinned model keeps its file); needs Forecasting.Model.Manage; audited. |
+| `forecast.start_forecast_run(text)` | function (plpgsql) | DEFINER | `bigint` | ADR 0035: a user's request for a forecast run; needs Forecasting.Run.Start (the DB twin of POST /runs); returns the scope's active run if there is one. |
 | `forecast.trg_model_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
-| `audit.purge_expired(interval)` | procedure (plpgsql) | invoker | `procedure` | Drops audit partitions older than the retention period (default 180 days). Run monthly by Quartz.NET. |
+| `audit.purge_expired(interval)` | procedure (plpgsql) | DEFINER | `procedure` | Drops audit partitions older than the retention period (default and minimum 180 days, BA 2.8). Runs as its owner; called daily by the job reporting.audit-purge. |
 | `audit.record_history(text,text,integer,integer)` | function (plpgsql) | DEFINER | `TABLE(occurred_at timestamp with time zone, action character varying, user_id uuid, changed_columns text[], old_values jsonb, new_values jsonb, reason character varying, total_count bigint)` | Change history of one record of an allow-listed catalogue table (audit.history_table), newest first (ADR 0025). |
 | `audit.trg_row_audit()` | trigger function (plpgsql) | DEFINER | `trigger` | AFTER ROW trigger writing changed columns into audit.audit_log; record_id = id column or the *_id columns of a composite key; arguments = excluded columns (PII, secrets). |
 | `staging.load_demand_history(bigint)` | function (plpgsql) | invoker | `integer` |  |

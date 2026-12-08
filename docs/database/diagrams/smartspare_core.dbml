@@ -44,6 +44,10 @@ Enum forecast.forecast_method {
   "croston"
   "sba"
   "fasttree"
+  "naive"
+  "snaive"
+  "tsb"
+  "tsb_fasttree"
 }
 
 Enum forecast.model_status {
@@ -71,6 +75,7 @@ Enum forecast.run_status {
   "running"
   "succeeded"
   "failed"
+  "pending"
 }
 
 Enum inventory.reservation_status {
@@ -460,6 +465,29 @@ Table inventory.demand_exception [headercolor: #00897B, note: '1:1 annotation of
   Note: 'Integrity rules: ck_demand_exception_method: CHECK (((detection_method)::text = ANY ((ARRAY[\'manual\'::character varying, \'auto_3sigma\'::character varying])::text[]))); ck_demand_exception_reason: CHECK ((length(btrim((reason)::text)) >= 5))'
 }
 
+Table inventory.demand_key_publication [headercolor: #00897B, note: 'Publication state of the catalogue\'s demand keys (ADR 0034): one row, dirty since an analogue link changed; published as PartDemandKeysChanged with the next revision by inventory.demand-publish.'] {
+  "id" "smallint" [pk, note: 'Always 1: the catalogue has one set of demand keys.']
+  "revision" "bigint" [not null, default: `0`, note: 'Revision of the last published set; the copy applies only a newer one.']
+  "dirty_since" "timestamp with time zone" [note: 'Since when the keys have changes not yet published; NULL = published.']
+  "published_at" "timestamp with time zone" [note: 'Time of the last publication.']
+
+  Note: 'Integrity rules: ck_demand_key_publication_revision: CHECK ((revision >= 0)); ck_demand_key_publication_single: CHECK ((id = 1))'
+}
+
+Table inventory.demand_week_publication [headercolor: #00897B, note: 'Publication state of each hub x ISO week of demand (ADR 0034): dirty since a demand movement, an exception flag or a planned-kit share changed it; published as DemandWeekChanged with the next revision by inventory.demand-publish.'] {
+  "warehouse_id" "smallint" [not null, note: 'Hub of the week\'s demand.']
+  "week_start" "date" [not null, note: 'Monday of the ISO week (Europe/Vilnius).']
+  "revision" "bigint" [not null, default: `0`, note: 'Revision of the last published state; the copy applies only a newer one.']
+  "dirty_since" "timestamp with time zone" [note: 'Since when the week has changes not yet published; NULL = published.']
+  "published_at" "timestamp with time zone" [note: 'Time of the last publication.']
+
+  indexes {
+    (warehouse_id, week_start) [pk]
+  }
+
+  Note: 'Integrity rules: ck_demand_week_publication_monday: CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric)); ck_demand_week_publication_revision: CHECK ((revision >= 0))'
+}
+
 Table inventory.employee_snapshot [headercolor: #00897B, note: 'Read-only copy of the Identity employees, fed by EmployeeDirectoryChanged. Written only by inventory.apply_employees. Holds a display name (personal data, anonymised with the employee).'] {
   "employee_id" "uuid" [pk, note: 'Identity employee id (iam.employee.id); no cross-module FK.']
   "code" "character varying(20)" [not null, note: 'Employee number.']
@@ -524,6 +552,20 @@ Table inventory.goods_receipt_posting [headercolor: #00897B, note: 'One row per 
   "posted_at" "timestamp with time zone" [not null, default: `now()`, note: 'When Inventory posted the line.']
 
   Note: 'Integrity rules: ck_goods_receipt_posting_qty: CHECK ((quantity > (0)::numeric))'
+}
+
+Table inventory.route_publication [headercolor: #00897B, note: 'Warehouses whose routes changed (ADR 0034): dirty since a route of the warehouse was written; published with the warehouse as WarehouseCatalogChanged by inventory.demand-publish.'] {
+  "warehouse_id" "smallint" [pk, note: 'Origin warehouse of the changed routes.']
+  "dirty_since" "timestamp with time zone" [note: 'Since when the routes have changes not yet published; NULL = published.']
+  "published_at" "timestamp with time zone" [note: 'Time of the last publication.']
+}
+
+Table inventory.service_line_plan [headercolor: #00897B, note: 'Part of a service order line that the maintenance plan\'s kit prescribes (ADR 0034 amendment), from ServiceOrderCompleted; that part of the line\'s ISSUE_SERVICE is a planned kit, the rest repair demand.'] {
+  "service_order_line_id" "bigint" [pk, note: 'Fleet service order line; no cross-module FK.']
+  "planned_qty" "numeric(12,3)" [not null, note: 'Quantity of the line the plan\'s kit prescribes; 0 for a repair or a part added beyond the kit.']
+  "recorded_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the share was recorded.']
+
+  Note: 'Integrity rules: ck_service_line_plan_qty: CHECK ((planned_qty >= (0)::numeric))'
 }
 
 Table inventory.stock_balance [headercolor: #00897B, note: 'Current stock per warehouse and part. Controlled redundancy: = SUM of the ledger, kept in sync by triggers for O(1) reads (NFR01).'] {
@@ -600,6 +642,7 @@ Table inventory.transfer_order [headercolor: #00897B, note: 'Inter-warehouse tra
   "cancel_reason" "character varying(300)"
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "recommendation_id" "bigint" [note: 'The Forecasting recommendation this order fulfils (TransferRequested, #14); no cross-module FK; NULL for a transfer created by hand.']
 
   Note: 'Integrity rules: ck_transfer_order_approved: CHECK (((status = ANY (ARRAY[\'proposed\'::inventory.transfer_status, \'cancelled\'::inventory.transfer_status])) OR (approved_at IS NOT NULL))); ck_transfer_order_cancel: CHECK (((status = \'cancelled\'::inventory.transfer_status) = (cancel_reason IS NOT NULL))); ck_transfer_order_dispatched: CHECK (((status <> ALL (ARRAY[\'dispatched\'::inventory.transfer_status, \'received\'::inventory.transfer_status])) OR (dispatched_at IS NOT NULL))); ck_transfer_order_distinct: CHECK ((from_warehouse_id <> to_warehouse_id)); ck_transfer_order_number: CHECK (((number)::text ~ \'^TR-\\d{4}-\\d{6}$\'::text)); ck_transfer_order_received: CHECK (((status = \'received\'::inventory.transfer_status) = (received_at IS NOT NULL))); ck_transfer_order_timeline: CHECK (((dispatched_at IS NULL) OR (dispatched_at >= approved_at))); ck_transfer_order_timeline2: CHECK (((received_at IS NULL) OR (received_at >= dispatched_at)))'
 }
@@ -645,12 +688,14 @@ Table inventory.warehouse_part [headercolor: #00897B, note: 'Stocking policy of 
   "max_stock_qty" "numeric(12,3)"
   "is_stocked" "boolean" [not null, default: `true`, note: 'Flag: stocked.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+  "levels_set_by" "uuid" [note: 'Account (iam.app_user) that saved the levels: marked "set by planner", so the planner\'s safety stock wins over the computed one (STAGE_8_PLAN 14.2); NULL after "Revert to computed". Stamped by trg_warehouse_part_levels.']
+  "levels_set_at" "timestamp with time zone" [note: 'When the levels were set by the planner (stamped by trg_warehouse_part_levels).']
 
   indexes {
     (warehouse_id, part_id) [pk]
   }
 
-  Note: 'Integrity rules: ck_warehouse_part_bin: CHECK (((bin_location IS NULL) OR ((bin_location)::text ~ \'^[A-Z0-9-]{2,20}$\'::text))); ck_warehouse_part_max: CHECK (((max_stock_qty IS NULL) OR (max_stock_qty >= safety_stock_qty))); ck_warehouse_part_safety: CHECK ((safety_stock_qty >= (0)::numeric))'
+  Note: 'Integrity rules: ck_warehouse_part_bin: CHECK (((bin_location IS NULL) OR ((bin_location)::text ~ \'^[A-Z0-9-]{2,20}$\'::text))); ck_warehouse_part_levels_set: CHECK (((levels_set_by IS NULL) = (levels_set_at IS NULL))); ck_warehouse_part_max: CHECK (((max_stock_qty IS NULL) OR (max_stock_qty >= safety_stock_qty))); ck_warehouse_part_safety: CHECK ((safety_stock_qty >= (0)::numeric))'
 }
 
 Table inventory.warehouse_responsible [headercolor: #00897B, note: 'Responsible employees of a warehouse with their assignment role (ADR 0026); the employee is an id of the Identity module.'] {
@@ -836,12 +881,13 @@ Table fleet.service_order_line [headercolor: #FB8C00, note: 'Parts required by a
   "qty_required" "numeric(12,3)" [not null, note: 'Quantity in the unit of measure of the part.']
   "qty_issued" "numeric(12,3)" [not null, default: `0`, note: 'Quantity already issued from stock (ISSUE_SERVICE).']
   "qty_reserved" "numeric(12,3)" [not null, default: `0`, note: 'Fleet\'s copy of the quantity Inventory holds for the line (ServiceKitReserved; MODULE_MAPPING 3.5).']
+  "qty_planned" "numeric(12,3)" [not null, default: `0`, note: 'Part of the line the maintenance plan\'s kit prescribes, set at completion (ADR 0034 amendment); 0 for a repair or an added part.']
 
   indexes {
     (service_order_id, part_id) [unique, name: 'uq_service_order_line_part']
   }
 
-  Note: 'Integrity rules: ck_service_order_line_issued: CHECK (((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required))); ck_service_order_line_required: CHECK ((qty_required > (0)::numeric)); ck_service_order_line_reserved: CHECK (((qty_reserved >= (0)::numeric) AND (qty_reserved <= qty_required)))'
+  Note: 'Integrity rules: ck_service_order_line_issued: CHECK (((qty_issued >= (0)::numeric) AND (qty_issued <= qty_required))); ck_service_order_line_planned: CHECK ((qty_planned >= (0)::numeric)); ck_service_order_line_required: CHECK ((qty_required > (0)::numeric)); ck_service_order_line_reserved: CHECK (((qty_reserved >= (0)::numeric) AND (qty_reserved <= qty_required)))'
 }
 
 Table fleet.service_order_work [headercolor: #FB8C00, note: 'The service works of a service order with their norm hours when it was drafted; a later change of the work never changes the order.'] {
@@ -1012,6 +1058,12 @@ Table procurement.purchase_order_line [headercolor: #D81B60, note: 'PO line. MOQ
   Note: 'Integrity rules: ck_purchase_order_line_override: CHECK (((proposed_qty IS NULL) OR (quantity = proposed_qty) OR (override_reason IS NOT NULL))); ck_purchase_order_line_price: CHECK ((unit_price > (0)::numeric)); ck_purchase_order_line_qty: CHECK ((quantity > (0)::numeric)); ck_purchase_order_line_received: CHECK (((received_qty >= (0)::numeric) AND (received_qty <= quantity)))'
 }
 
+Table procurement.purchase_request [headercolor: #D81B60, note: 'One row per Forecasting recommendation whose purchase was requested (#14): the draft order its line went into. Written only by procurement.fulfil_purchase_request.'] {
+  "recommendation_id" "bigint" [pk, note: 'The Forecasting recommendation; no cross-module FK.']
+  "purchase_order_id" "bigint" [not null, note: 'The draft order the requested line went into.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the request.']
+}
+
 Table procurement.supplier [headercolor: #D81B60, note: 'OEM suppliers and distributors. Company data only; their contact persons are personal data in procurement.supplier_contact.'] {
   "id" "integer" [pk, increment, note: 'Surrogate primary key.']
   "code" "character varying(20)" [not null, note: 'Business key, e.g. CLAAS-PL; never changes after creation.']
@@ -1099,6 +1151,26 @@ Table procurement.warehouse_snapshot [headercolor: #D81B60, note: 'Read-only cop
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
+Table forecast.backtest_series [headercolor: #3949AB, note: 'Per series (hub x demand key) of a training: the method chosen on the validation origins and its scores on the held-out test origins (STAGE_8_PLAN 4.2).'] {
+  "model_version_id" "integer" [not null, note: 'Model version of the series\' demand class.']
+  "warehouse_id" "smallint" [not null, note: 'Inventory hub id; no cross-module FK.']
+  "group_id" "bigint" [not null, note: 'Demand key: the series\' group (a part id).']
+  "demand_class_code" "character varying(15)" [not null, note: 'Demand class of the series.']
+  "selected_method" forecast.forecast_method [not null, note: 'Method with the lowest mean validation RMSSE, or the class\'s best.']
+  "by_class_fallback" "boolean" [not null, note: 'TRUE when the series had too little history and took its class\'s best method.']
+  "validation_rmsse" "numeric(10,4)" [note: 'Mean RMSSE of the selected method on the validation origins.']
+  "test_rmsse" "numeric(10,4)" [note: 'Mean RMSSE of the selected method on the test origins.']
+  "test_mase" "numeric(10,4)" [note: 'Mean MASE on the test origins.']
+  "test_bias" "numeric(10,4)" [note: 'Mean scaled bias on the test origins.']
+  "fallback_method" forecast.forecast_method [note: 'Best of the eight baselines on the validation origins: what the series serves when its class fails the gate on the served policy (ADR 0034 amendment 6).']
+  "sigma_choice" "numeric(12,4)" [note: 'σ of the selected method: one-step-ahead RMSE on the validation origins, floored at the class median (STAGE_8_PLAN 5.1).']
+  "sigma_fallback" "numeric(12,4)" [note: 'σ of the fallback baseline, likewise: used when the class fails the gate on the served policy.']
+
+  indexes {
+    (model_version_id, warehouse_id, group_id) [pk]
+  }
+}
+
 Table forecast.benchmark_result [headercolor: #3949AB, note: 'Holdout accuracy of a candidate model and of the 5 benchmarks per demand class (KPI-02: ML must have >= 10% lower RMSSE).'] {
   "model_version_id" "integer" [not null, note: 'Reference to forecast.ml_model_version.']
   "method" forecast.forecast_method [not null]
@@ -1106,12 +1178,14 @@ Table forecast.benchmark_result [headercolor: #3949AB, note: 'Holdout accuracy o
   "series_count" "integer" [not null]
   "rmsse" "numeric(8,4)" [not null]
   "mase" "numeric(8,4)" [not null]
+  "origin_set" "character varying(10)" [not null, default: `'validation'::character varying`, note: 'Backtest set of the figures (STAGE_8_PLAN 4.2): validation = origins 1-6, where choices are made; test = origins 7-8, reported only; nested = origins 5-6, where the served policy chosen on 1-4 is judged (ADR 0034 amendment 6).']
+  "bias" "numeric(8,4)" [note: 'Series-weighted scaled bias (forecast - actual over the naive scale); positive over-forecasts.']
 
   indexes {
-    (model_version_id, method, demand_class_code) [pk]
+    (model_version_id, method, demand_class_code, origin_set) [pk]
   }
 
-  Note: 'Integrity rules: ck_benchmark_result_metrics: CHECK (((rmsse >= (0)::numeric) AND (mase >= (0)::numeric))); ck_benchmark_result_series: CHECK ((series_count > 0))'
+  Note: 'Integrity rules: ck_benchmark_result_metrics: CHECK (((rmsse >= (0)::numeric) AND (mase >= (0)::numeric))); ck_benchmark_result_origin_set: CHECK (((origin_set)::text = ANY (ARRAY[\'validation\'::text, \'test\'::text, \'nested\'::text]))); ck_benchmark_result_series: CHECK ((series_count > 0))'
 }
 
 Table forecast.demand_forecast [headercolor: #3949AB, note: 'Weekly forecast quantity per run, warehouse and part (ternary relationship run x warehouse x part, plus week).'] {
@@ -1120,27 +1194,139 @@ Table forecast.demand_forecast [headercolor: #3949AB, note: 'Weekly forecast qua
   "part_id" "bigint" [not null, note: 'Reference to inventory.warehouse_part.']
   "week_start" "date" [not null, note: 'Monday of the forecast ISO week.']
   "forecast_qty" "numeric(12,3)" [not null]
+  "base_qty" "numeric(12,3)" [note: 'Stochastic base: the served method\'s forecast, split to the part by its 52-week share (STAGE_8_PLAN 5.1); NULL for the demo\'s synthetic rows.']
+  "lower_qty" "numeric(12,3)" [note: 'Lower bound of the 80 % interval of forecast_qty (the 90 % error quantile of the served methods, floored at zero).']
+  "maintenance_qty" "numeric(12,3)" [note: 'Deterministic maintenance demand from the run\'s planning snapshot; forecast_qty = base_qty + maintenance_qty.']
+  "upper_qty" "numeric(12,3)" [note: 'Upper bound of the 80 % interval of forecast_qty (the 10 % error quantile); maintenance adds no width.']
 
   indexes {
     (forecast_run_id, warehouse_id, part_id, week_start) [pk]
   }
 
-  Note: 'Integrity rules: ck_demand_forecast_monday: CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric)); ck_demand_forecast_qty: CHECK ((forecast_qty >= (0)::numeric))'
+  Note: 'Integrity rules: ck_demand_forecast_interval: CHECK (((lower_qty IS NULL) OR ((lower_qty >= (0)::numeric) AND (lower_qty <= upper_qty)))); ck_demand_forecast_monday: CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric)); ck_demand_forecast_parts: CHECK (((base_qty IS NULL) OR ((base_qty >= (0)::numeric) AND (maintenance_qty >= (0)::numeric) AND (forecast_qty = (base_qty + maintenance_qty))))); ck_demand_forecast_qty: CHECK ((forecast_qty >= (0)::numeric))'
+}
+
+Table forecast.demand_key_copy [headercolor: #3949AB, note: 'Read-only copy of the non-trivial rows of Inventory\'s catalog.v_part_demand_key (ADR 0027 decision 5, ADR 0034), fed by PartDemandKeysChanged; a part without a row maps to itself. Written only by forecast.apply_demand_keys.'] {
+  "part_id" "bigint" [pk, note: 'Inventory part id; no cross-module FK.']
+  "current_part_id" "bigint" [not null, note: 'End of the part\'s supersession chain.']
+  "group_id" "bigint" [not null, note: 'Interchangeability group of the current part (its smallest part id): the series the demand belongs to.']
+  "factor" "numeric" [not null, note: 'Units of the current part per unit of the part\'s demand (product of the chain\'s scaling factors).']
+
+  Note: 'Integrity rules: ck_demand_key_copy_factor: CHECK ((factor > (0)::numeric))'
+}
+
+Table forecast.demand_key_revision [headercolor: #3949AB, note: 'Newest PartDemandKeysChanged revision applied (one row); an older or repeated event is ignored. Written only by forecast.apply_demand_keys.'] {
+  "id" "smallint" [pk, note: 'Always 1.']
+  "revision" "bigint" [not null, note: 'Revision of the applied set.']
+  "applied_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the revision was applied.']
+
+  Note: 'Integrity rules: ck_demand_key_revision_single: CHECK ((id = 1))'
+}
+
+Table forecast.demand_week_copy [headercolor: #3949AB, note: 'Read-only copy of Inventory\'s weekly demand per hub and part (ADR 0034), fed by DemandWeekChanged; the statistical series is sale + repair, planned kits come from the maintenance projection. Written only by forecast.apply_demand_week.'] {
+  "warehouse_id" "smallint" [not null, note: 'Inventory hub id; no cross-module FK.']
+  "week_start" "date" [not null, note: 'Monday of the ISO week (Europe/Vilnius).']
+  "part_id" "bigint" [not null, note: 'Inventory part id; no cross-module FK.']
+  "sale_qty" "numeric(14,3)" [not null, note: 'Demand other than service issues: counter sales and imported ERP history.']
+  "repair_qty" "numeric(14,3)" [not null, note: 'Service issues of repair orders and of parts added beyond a plan\'s kit.']
+  "planned_kit_qty" "numeric(14,3)" [not null, note: 'Service issues a maintenance plan\'s kit prescribes; never part of the statistical series.']
+
+  indexes {
+    (warehouse_id, week_start, part_id) [pk]
+  }
+
+  Note: 'Integrity rules: ck_demand_week_copy_monday: CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric)); ck_demand_week_copy_qty: CHECK (((sale_qty >= (0)::numeric) AND (repair_qty >= (0)::numeric) AND (planned_kit_qty >= (0)::numeric)))'
+}
+
+Table forecast.demand_week_revision [headercolor: #3949AB, note: 'Newest DemandWeekChanged revision applied per hub x week; an older or repeated event is ignored. Written only by forecast.apply_demand_week.'] {
+  "warehouse_id" "smallint" [not null, note: 'Inventory hub id; no cross-module FK.']
+  "week_start" "date" [not null, note: 'Monday of the ISO week (Europe/Vilnius).']
+  "revision" "bigint" [not null, note: 'Revision of the applied state.']
+  "applied_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the revision was applied.']
+
+  indexes {
+    (warehouse_id, week_start) [pk]
+  }
+
+  Note: 'Integrity rules: ck_demand_week_revision_monday: CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))'
+}
+
+Table forecast.feature_importance [headercolor: #3949AB, note: 'Permutation feature importance of a model version on the validation rows of its demand class: RMSE rise when a feature is shuffled (STAGE_8_PLAN 15.3).'] {
+  "model_version_id" "integer" [not null, note: 'Model version.']
+  "feature" "character varying(40)" [not null, note: 'Feature as the model reads it (a categorical feature is shuffled as a whole).']
+  "rank" "integer" [not null, note: '1 for the most important feature.']
+  "rmse_increase" "numeric(12,4)" [not null, note: 'Mean rise of the validation RMSE in units over the seeded permutations.']
+  "rmse_increase_std" "numeric(12,4)" [not null, note: 'Standard deviation of the rise over the permutations.']
+
+  indexes {
+    (model_version_id, feature) [pk]
+  }
 }
 
 Table forecast.forecast_run [headercolor: #3949AB, note: 'One execution of the forecasting pipeline (Quartz.NET weekly or user-triggered, horizon 4-12 weeks).'] {
   "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
-  "model_version_id" "integer" [not null, note: 'Reference to forecast.ml_model_version.']
+  "model_version_id" "integer" [note: 'A class version of the training the run served (every class version of a training shares its model file); NULL until the run has computed.']
   "status" forecast.run_status [not null, default: `'running'::forecast.run_status`, note: 'Workflow status (state machine guarded by trigger).']
   "horizon_weeks" "smallint" [not null]
   "first_week" "date" [not null]
   "triggered_by" "character varying(10)" [not null]
   "requested_by" "uuid" [note: 'User who created the record (iam.app_user).']
-  "started_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the started event.']
+  "started_at" "timestamp with time zone" [default: `now()`, note: 'Time the run was first claimed; NULL while it is pending (ADR 0035).']
   "finished_at" "timestamp with time zone" [note: 'Time of the finished event.']
   "error_message" "text"
+  "planning_snapshot_id" "bigint" [note: 'The planning snapshot whose stock and maintenance inputs the run used (ADR 0034 decision 1).']
+  "series_count" "integer" [note: 'Series (hub x demand key) the run forecast.']
+  "timings" "jsonb" [note: 'Phase timings in milliseconds (read, features, inference, plan, write; NFR02, STAGE_8_PLAN 7).']
+  "attempts" "smallint" [not null, default: `0`, note: 'Times the run was claimed; a run interrupted three times is failed (ADR 0035).']
+  "lease_expires_at" "timestamp with time zone" [note: 'When the lease ends unless the worker\'s heartbeat renews it; an expired lease lets the run be claimed again.']
+  "lease_owner" "character varying(100)" [note: 'The worker that holds the running run\'s lease (ADR 0035).']
+  "requested_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the run was requested.']
+  "scope" "character varying(20)" [not null, default: `'all'::character varying`, note: 'What the run covers: all hubs today. At most one pending or running run per scope (uq_forecast_run_active, ADR 0035).']
 
-  Note: 'Integrity rules: ck_forecast_run_error: CHECK (((status = \'failed\'::forecast.run_status) = (error_message IS NOT NULL))); ck_forecast_run_finished: CHECK (((status = \'running\'::forecast.run_status) = (finished_at IS NULL))); ck_forecast_run_first_week_monday: CHECK ((EXTRACT(isodow FROM first_week) = (1)::numeric)); ck_forecast_run_horizon: CHECK (((horizon_weeks >= 4) AND (horizon_weeks <= 12))); ck_forecast_run_timeline: CHECK (((finished_at IS NULL) OR (finished_at >= started_at))); ck_forecast_run_trigger: CHECK (((triggered_by)::text = ANY ((ARRAY[\'scheduler\'::character varying, \'user\'::character varying])::text[]))); ck_forecast_run_user: CHECK ((((triggered_by)::text = \'scheduler\'::text) OR (requested_by IS NOT NULL)))'
+  Note: 'Integrity rules: ck_forecast_run_attempts: CHECK ((attempts >= 0)); ck_forecast_run_error: CHECK (((status = \'failed\'::forecast.run_status) = (error_message IS NOT NULL))); ck_forecast_run_finished: CHECK (((status = ANY (ARRAY[\'pending\'::forecast.run_status, \'running\'::forecast.run_status])) = (finished_at IS NULL))); ck_forecast_run_first_week_monday: CHECK ((EXTRACT(isodow FROM first_week) = (1)::numeric)); ck_forecast_run_horizon: CHECK (((horizon_weeks >= 4) AND (horizon_weeks <= 12))); ck_forecast_run_lease: CHECK (((status = \'running\'::forecast.run_status) = ((lease_owner IS NOT NULL) AND (lease_expires_at IS NOT NULL)))); ck_forecast_run_started: CHECK (((status = \'pending\'::forecast.run_status) = (started_at IS NULL))); ck_forecast_run_timeline: CHECK (((finished_at IS NULL) OR (finished_at >= started_at))); ck_forecast_run_trigger: CHECK (((triggered_by)::text = ANY ((ARRAY[\'scheduler\'::character varying, \'user\'::character varying])::text[]))); ck_forecast_run_user: CHECK ((((triggered_by)::text = \'scheduler\'::text) OR (requested_by IS NOT NULL)))'
+}
+
+Table forecast.hyperparameter_search [headercolor: #3949AB, note: 'A run of the seeded random search over the FastTree hyperparameters, scored on the validation origins (STAGE_8_PLAN 15.1).'] {
+  "id" "integer" [pk, increment, note: 'Search id.']
+  "seed" "integer" [not null, note: 'Seed of the trial draw and of every training.']
+  "trial_count" "integer" [not null, note: 'Trials run; trial 0 is ADR 0034\'s set.']
+  "chosen_trial" "integer" [note: 'Trial with the lowest validation RMSSE (ties to fewer trees); NULL while running.']
+  "series_count" "integer" [not null, note: 'Series the trials were scored on.']
+  "started_at" "timestamp with time zone" [not null, note: 'When the search started.']
+  "finished_at" "timestamp with time zone" [note: 'When it finished; NULL while running.']
+
+  Note: 'Integrity rules: ck_hyperparameter_search_trials: CHECK ((trial_count >= 1))'
+}
+
+Table forecast.hyperparameter_trial [headercolor: #3949AB, note: 'One trial of a hyperparameter search with its scores on the validation origins 1-6 (STAGE_8_PLAN 15.1, 15.15).'] {
+  "search_id" "integer" [not null, note: 'Search.']
+  "trial" "integer" [not null, note: 'Trial number; 0 is ADR 0034\'s set.']
+  "trees" "integer" [not null, note: 'Number of trees.']
+  "leaves" "integer" [not null, note: 'Leaves per tree.']
+  "min_examples_per_leaf" "integer" [not null, note: 'Minimum examples per leaf.']
+  "learning_rate" "numeric(8,4)" [not null, note: 'Learning rate.']
+  "tweedie_power" "numeric(4,2)" [not null, note: 'Tweedie variance power.']
+  "validation_rmsse" "numeric(10,4)" [not null, note: 'Series-weighted mean RMSSE on the validation origins.']
+  "validation_mase" "numeric(10,4)" [not null, note: 'Series-weighted mean MASE on the validation origins.']
+  "seconds" "numeric(10,1)" [not null, note: 'Time the trial took.']
+
+  indexes {
+    (search_id, trial) [pk]
+  }
+}
+
+Table forecast.interval_calibration [headercolor: #3949AB, note: 'Error quantiles of the served methods per class version, serving policy and horizon band: the 80 % interval of a forecast run (STAGE_8_PLAN 5.1).'] {
+  "model_version_id" "integer" [not null, note: 'The class version.']
+  "policy" "character varying(8)" [not null, note: 'choice = each series\' selected method (a class that passed the gate); fallback = each series\' best baseline.']
+  "band" "smallint" [not null, note: 'Horizon band: 1 = weeks 1-4, 2 = 5-8, 3 = 9-12.']
+  "lower_error" "numeric(12,4)" [not null, note: '10 % quantile of forecast - actual.']
+  "upper_error" "numeric(12,4)" [not null, note: '90 % quantile of forecast - actual.']
+
+  indexes {
+    (model_version_id, policy, band) [pk]
+  }
+
+  Note: 'Integrity rules: ck_interval_calibration_band: CHECK (((band >= 1) AND (band <= 3))); ck_interval_calibration_order: CHECK ((lower_error <= upper_error)); ck_interval_calibration_policy: CHECK (((policy)::text = ANY (ARRAY[\'choice\'::text, \'fallback\'::text])))'
 }
 
 Table forecast.lead_time_default_copy [headercolor: #3949AB, note: 'Read-only copy of Procurement\'s default lead time, fed by LeadTimeDefaultChanged. Written only by forecast.apply_lead_time_default.'] {
@@ -1150,6 +1336,56 @@ Table forecast.lead_time_default_copy [headercolor: #3949AB, note: 'Read-only co
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 
   Note: 'Integrity rules: ck_lead_time_default_copy_days: CHECK (((default_lead_time_days >= 1) AND (default_lead_time_days <= 365))); ck_lead_time_default_copy_single: CHECK ((id = 1))'
+}
+
+Table forecast.learning_curve [headercolor: #3949AB, note: 'Learning curve of a search\'s chosen set per tree count: validation RMSSE and RMSE, and RMSE on the training rows (STAGE_8_PLAN 15.1).'] {
+  "search_id" "integer" [not null, note: 'Search.']
+  "trees" "integer" [not null, note: 'Number of trees.']
+  "validation_rmsse" "numeric(10,4)" [not null, note: 'Series-weighted mean RMSSE on the validation origins.']
+  "training_rmse" "numeric(12,4)" [not null, note: 'RMSE on the training rows of the last validation origin, in units.']
+  "validation_rmse" "numeric(12,4)" [not null, note: 'RMSE on the forecast rows of the last validation origin, in units.']
+
+  indexes {
+    (search_id, trees) [pk]
+  }
+}
+
+Table forecast.maintenance_backtest [headercolor: #3949AB, note: 'The maintenance projection made as of each rolling origin against the planned kits that followed, with and without the attach rate (STAGE_8_PLAN 2.3, 14.3): RMSSE, MASE and scaled bias per origin, hub and variant, for the thesis (8l).'] {
+  "run_id" "integer" [not null, note: 'Reference to forecast.maintenance_backtest_run.']
+  "origin_number" "smallint" [not null, note: 'Origin 1-8 of the weekly design; 1-6 validation, 7-8 test.']
+  "origin_week" "date" [not null, note: 'Monday of the origin week: the snapshot\'s as-of and the first forecast week.']
+  "origin_set" "character varying(10)" [not null, note: 'validation or test.']
+  "warehouse_id" "smallint" [not null, note: 'Hub; no cross-module FK.']
+  "variant" "character varying(12)" [not null, note: 'uncalibrated or attach_rate.']
+  "rmsse" "numeric(10,4)" [note: 'Mean RMSSE over the scored series; NULL when none had a scale.']
+  "mase" "numeric(10,4)" [note: 'Mean MASE over the scored series.']
+  "bias" "numeric(10,4)" [note: 'Mean scaled bias (positive over-forecasts).']
+  "series_scored" "integer" [not null, note: 'Parts scored (a planned kit before the origin gives the scale).']
+  "weeks_scored" "integer" [not null, note: 'Planned-kit weeks scored: series x horizon.']
+  "snapshot_id" "bigint" [not null, note: 'The backtest snapshot the projection came from.']
+
+  indexes {
+    (run_id, origin_number, warehouse_id, variant) [pk]
+  }
+
+  Note: 'Integrity rules: ck_maintenance_backtest_origin_set: CHECK (((origin_set)::text = ANY ((ARRAY[\'validation\'::character varying, \'test\'::character varying])::text[]))); ck_maintenance_backtest_scored: CHECK (((series_scored >= 0) AND (weeks_scored >= 0) AND ((series_scored = 0) = (rmsse IS NULL)))); ck_maintenance_backtest_variant: CHECK (((variant)::text = ANY ((ARRAY[\'uncalibrated\'::character varying, \'attach_rate\'::character varying])::text[])))'
+}
+
+Table forecast.maintenance_backtest_run [headercolor: #3949AB, note: 'A run of the maintenance projection\'s backtest at the base\'s rolling origins (STAGE_8_PLAN 2.3, 14.3).'] {
+  "id" "integer" [pk, increment, note: 'Run id.']
+  "first_week" "date" [not null, note: 'First week of the 104-week window the origins index.']
+  "started_at" "timestamp with time zone" [not null, note: 'When the run asked for its snapshots.']
+  "finished_at" "timestamp with time zone" [note: 'When its results were stored; NULL while running or after a failure.']
+}
+
+Table forecast.ml_model_artifact [headercolor: #3949AB, note: 'Trained ML.NET models (ADR 0034 amendment 4): the zip of a model version with its hash over the zip\'s entries; written by the training job in the version\'s transaction, loaded only if the hash matches.'] {
+  "model_version_id" "integer" [pk, note: 'Reference to forecast.ml_model_version.']
+  "content" "bytea" [not null, note: 'The ML.NET model zip.']
+  "sha256" "character(64)" [not null, note: 'SHA-256 over the zip\'s entry names and contents in name order (not the container, whose timestamps change).']
+  "size_bytes" "integer" [not null, note: 'Size of the zip in bytes.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the model was stored.']
+
+  Note: 'Integrity rules: ck_ml_model_artifact_sha: CHECK ((sha256 ~ \'^[0-9a-f]{64}$\'::text)); ck_ml_model_artifact_size: CHECK (((size_bytes > 0) AND (size_bytes = octet_length(content))))'
 }
 
 Table forecast.ml_model_version [headercolor: #3949AB, note: 'Versioned ML / benchmark models. A candidate is promoted to active only if it beats the best benchmark (forecast.promote_model).'] {
@@ -1173,6 +1409,12 @@ Table forecast.ml_model_version [headercolor: #3949AB, note: 'Versioned ML / ben
   "promoted_at" "timestamp with time zone" [note: 'Time of the promoted event.']
   "retired_at" "timestamp with time zone" [note: 'Time of the retired event.']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
+  "is_pinned" "boolean" [not null, default: `false`, note: 'Pinned: the artefact is never deleted by the retention rule (ADR 0034 amendment 4); set with Forecasting.Model.Manage.']
+  "pinned_at" "timestamp with time zone" [note: 'When the model was pinned.']
+  "pinned_by" "uuid" [note: 'Who pinned the model; no cross-module FK.']
+  "data_sha256" "character(64)" [note: 'SHA-256 of the training snapshot: the ordered series, the window and the demand-key revision (15.7).']
+  "git_commit" "character varying(40)" [note: 'Commit the training code was built from (STAGE_8_PLAN 15.7); NULL when the build had no git history.']
+  "seed" "integer" [note: 'Seed of the training (15.7); the same commit, data and seed give the same model hash.']
 
   indexes {
     (algorithm, version_label) [unique, name: 'uq_ml_model_version_label']
@@ -1181,12 +1423,78 @@ Table forecast.ml_model_version [headercolor: #3949AB, note: 'Versioned ML / ben
   Note: 'Integrity rules: ck_ml_model_version_active: CHECK (((status <> \'active\'::forecast.model_status) OR (promoted_at IS NOT NULL))); ck_ml_model_version_artifact: CHECK (((algorithm <> \'fasttree\'::forecast.forecast_method) OR (status = \'training\'::forecast.model_status) OR (artifact_uri IS NOT NULL))); ck_ml_model_version_chronological_holdout: CHECK (((holdout_from > training_to) AND (holdout_to >= holdout_from))); ck_ml_model_version_evaluated: CHECK (((status = ANY (ARRAY[\'training\'::forecast.model_status, \'rejected\'::forecast.model_status])) OR ((rmsse IS NOT NULL) AND (trained_at IS NOT NULL)))); ck_ml_model_version_hyperparameters: CHECK ((jsonb_typeof(hyperparameters) = \'object\'::text)); ck_ml_model_version_label: CHECK (((version_label)::text ~ \'^v\\d+\\.\\d+(\\.\\d+)?$\'::text)); ck_ml_model_version_metrics: CHECK ((((rmsse IS NULL) OR (rmsse >= (0)::numeric)) AND ((mase IS NULL) OR (mase >= (0)::numeric)) AND ((mae IS NULL) OR (mae >= (0)::numeric)) AND ((rmse IS NULL) OR (rmse >= (0)::numeric)))); ck_ml_model_version_sha: CHECK (((artifact_sha256 IS NULL) OR (artifact_sha256 ~ \'^[0-9a-f]{64}$\'::text))); ck_ml_model_version_training: CHECK ((training_to > training_from))'
 }
 
+Table forecast.part_snapshot [headercolor: #3949AB, note: 'Read-only copy of Inventory\'s catalogue parts (MODULE_MAPPING X17, ADR 0034), fed by PartCatalogChanged, newest event per part wins; the brand id scopes decisions. Written only by forecast.apply_parts.'] {
+  "part_id" "bigint" [pk, note: 'Inventory part id; no cross-module FK.']
+  "brand_id" "smallint" [note: 'Inventory brand id; NULL until an event that carries it arrives.']
+  "brand_code" "character varying(10)" [not null, note: 'Brand code.']
+  "oem_part_number" "character varying(40)" [not null, note: 'OEM part number.']
+  "description" "character varying(300)" [not null, note: 'Part description.']
+  "unit_of_measure" "character varying(10)" [not null, note: 'Unit of measure code.']
+  "is_active" "boolean" [not null, note: 'False for an archived part.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event the row came from; an older event is ignored.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the row was last applied.']
+  "category_code" "character varying(30)" [note: 'Part category code (a feature of the model, PR 8f2a); NULL until an event that carries it arrives.']
+}
+
+Table forecast.planning_policy [headercolor: #3949AB, note: 'The planning policy of the forecast runs (one row): the service level, the review period and the horizon.'] {
+  "id" "smallint" [pk, note: 'Always 1: the table holds the one policy (the audit trail names the record by it).']
+  "service_level" "numeric(4,3)" [not null, note: 'Target cycle service level (0.800-0.999): the probability of no stock-out within a cover period; z follows from it.']
+  "review_weeks" "smallint" [not null, note: 'Review period R in weeks: the time until the next forecast run, covered by the order-up-to level.']
+  "horizon_weeks" "smallint" [not null, note: 'Forecast horizon of a run in weeks (4-12).']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change (maintained by trigger).']
+
+  Note: 'Integrity rules: ck_planning_policy_horizon_weeks: CHECK (((horizon_weeks >= 4) AND (horizon_weeks <= 12))); ck_planning_policy_review_weeks: CHECK (((review_weeks >= 1) AND (review_weeks <= 4))); ck_planning_policy_service_level: CHECK (((service_level >= 0.800) AND (service_level <= 0.999))); ck_planning_policy_single_row: CHECK ((id = 1))'
+}
+
+Table forecast.planning_snapshot [headercolor: #3949AB, note: 'A planning snapshot asked of Inventory (stock) and Fleet (maintenance) by PlanningSnapshotRequested (STAGE_8_PLAN 2.2); complete when every hub active at the request has answered, timed out after 10 minutes with the missing answers named.'] {
+  "id" "bigint" [pk, increment, note: 'Snapshot id, carried by the request and every answer.']
+  "as_of" "timestamp with time zone" [not null, note: 'The moment the inputs describe (a past rolling origin for a backtest snapshot).']
+  "horizon_weeks" "smallint" [not null, note: 'Weeks the maintenance projection covers.']
+  "is_backtest" "boolean" [not null, note: 'TRUE for a backtest snapshot: maintenance only, no stock answer.']
+  "expected_hubs" "smallint[]" [not null, note: 'Hubs active in the warehouse copy at the request; each must answer.']
+  "status" "character varying(10)" [not null, note: 'awaiting, complete or timed_out.']
+  "requested_at" "timestamp with time zone" [not null, note: 'When the snapshot was asked for; the timeout counts from here.']
+  "finished_at" "timestamp with time zone" [note: 'When it was found complete or timed out.']
+  "missing" "text" [note: 'The answers still missing at the timeout, e.g. \'KLP (stock)\'.']
+
+  Note: 'Integrity rules: ck_planning_snapshot_finished: CHECK ((((status)::text = \'awaiting\'::text) = (finished_at IS NULL))); ck_planning_snapshot_horizon: CHECK (((horizon_weeks >= 1) AND (horizon_weeks <= 52))); ck_planning_snapshot_missing: CHECK ((((status)::text = \'timed_out\'::text) = (missing IS NOT NULL))); ck_planning_snapshot_status: CHECK (((status)::text = ANY ((ARRAY[\'awaiting\'::character varying, \'complete\'::character varying, \'timed_out\'::character varying])::text[])))'
+}
+
+Table forecast.policy_gate [headercolor: #3949AB, note: 'The gate on the served per-series policy of a class version (ADR 0034 amendment 6): chosen on validation origins 1-4, judged on 5-6 against the best of the BA\'s five.'] {
+  "model_version_id" "integer" [pk, note: 'The class version the gate decides.']
+  "series_count" "integer" [not null, note: 'Series of the class scored on origins 5-6: the base of the policy\'s figure (two origins of 12 weeks each).']
+  "policy_rmsse" "numeric(10,4)" [not null, note: 'Mean RMSSE on origins 5-6 of each series\' method chosen on origins 1-4.']
+  "served_share" "numeric(5,4)" [not null, note: 'Share of the class\'s series whose method chosen on origins 1-6 uses the model (alone or in the TSB + model mean): served after a pass.']
+  "benchmark_method" forecast.forecast_method [note: 'The best of the BA\'s five on origins 5-6 (set by promote_policy).']
+  "benchmark_rmsse" "numeric(10,4)" [note: 'Its mean RMSSE on origins 5-6 (set by promote_policy).']
+  "passed" "boolean" [note: 'TRUE when the policy is at least 10 % below the benchmark: the class serves each series\' choice; else each series\' best baseline.']
+  "model_passed" "boolean" [note: 'The standalone model\'s own gate on validation origins 1-6 (the rule of promote_model), information only.']
+
+  Note: 'Integrity rules: ck_policy_gate_decided: CHECK (((passed IS NULL) = (benchmark_rmsse IS NULL))); ck_policy_gate_rmsse: CHECK (((policy_rmsse >= (0)::numeric) AND ((benchmark_rmsse IS NULL) OR (benchmark_rmsse >= (0)::numeric)))); ck_policy_gate_series: CHECK ((series_count > 0)); ck_policy_gate_share: CHECK (((served_share >= (0)::numeric) AND (served_share <= (1)::numeric)))'
+}
+
+Table forecast.prediction_try [headercolor: #3949AB, note: 'One row per call of POST /api/v1/forecasting/predictions (8g2d): who, when, the number of weeks, the class and the method served; never the series. Written only by forecast.record_prediction_try; rows older than 90 days are purged by the forecast run.'] {
+  "id" "bigint" [pk, increment, note: 'Surrogate primary key.']
+  "user_id" "uuid" [not null, note: 'The user who tried the series (iam.app_user); no cross-module FK.']
+  "tried_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the call.']
+  "weeks" "smallint" [not null, note: 'Number of weeks of history sent (1 to 260).']
+  "demand_class_code" "character varying(20)" [not null, note: 'Demand class of the series (SBC: SMOOTH, ERRATIC, INTERMITTENT, LUMPY).']
+  "method" forecast.forecast_method [not null, note: 'The method that served the forecast.']
+  "model_compared" "boolean" [not null, note: 'Whether the model\'s forecast was shown beside it for comparison.']
+
+  Note: 'Integrity rules: ck_prediction_try_class: CHECK (((demand_class_code)::text = ANY (ARRAY[\'SMOOTH\'::text, \'ERRATIC\'::text, \'INTERMITTENT\'::text, \'LUMPY\'::text]))); ck_prediction_try_weeks: CHECK (((weeks >= 1) AND (weeks <= 260)))'
+}
+
 Table forecast.primary_supplier_copy [headercolor: #3949AB, note: 'Read-only copy of each part\'s primary supplier and lead time in Procurement, fed by PrimarySupplierChanged. Written only by forecast.apply_primary_suppliers.'] {
   "part_id" "bigint" [pk, note: 'Inventory part id; no cross-module FK.']
   "supplier_id" "integer" [note: 'Procurement supplier id of the primary supplier; NULL = none.']
   "lead_time_days" "smallint" [note: 'Lead time of the primary supplier in days; NULL = none (the default applies).']
   "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the row; older events are ignored.']
   "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
+  "currency_code" "character(3)" [note: 'Currency of unit_price (ISO 4217).']
+  "moq" "numeric(12,3)" [note: 'Minimum order quantity of the primary supplier (PR 8c2b); NULL = none or not yet stated.']
+  "pack_size" "numeric(12,3)" [note: 'Pack size of the primary supplier (PR 8c2b); NULL = none or not yet stated.']
+  "unit_price" "numeric(12,2)" [note: 'Price of the primary supplier in effect when the event was written, an estimate for the recommendation (PR 8c2b, ADR 0030); NULL = no price in effect.']
 
   Note: 'Integrity rules: ck_primary_supplier_copy_lead_time: CHECK (((lead_time_days IS NULL) OR ((lead_time_days >= 1) AND (lead_time_days <= 365))))'
 }
@@ -1207,7 +1515,7 @@ Table forecast.recommendation [headercolor: #3949AB, note: 'Explainable transfer
   "in_transit_qty" "numeric(12,3)" [not null]
   "net_position_qty" "numeric(12,3)" [not null, note: 'Available + in transit - (a + b + c + d); negative = shortage.']
   "recommended_qty" "numeric(12,3)" [not null]
-  "estimated_cost_eur" "numeric(12,2)" [not null]
+  "estimated_cost_eur" "numeric(12,2)" [note: 'Cost of the proposal: the route\'s transport cost, or quantity x the supplier\'s EUR price; NULL when the price is unknown (8h).']
   "alternative_cost_eur" "numeric(12,2)" [note: 'Cost of the alternative (e.g. emergency supplier order EUR 280 vs. transfer EUR 45, UC01 step 9).']
   "status" forecast.recommendation_status [not null, default: `'open'::forecast.recommendation_status`, note: 'Workflow status (state machine guarded by trigger).']
   "final_qty" "numeric(12,3)" [note: 'Quantity decided by the user (KPI-04: accepted when equal to recommended_qty).']
@@ -1217,8 +1525,133 @@ Table forecast.recommendation [headercolor: #3949AB, note: 'Explainable transfer
   "transfer_order_id" "bigint" [note: 'Reference to inventory.transfer_order.']
   "purchase_order_id" "bigint" [note: 'Reference to procurement.purchase_order.']
   "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the record was created.']
+  "moq" "numeric(12,3)" [note: 'A purchase\'s minimum order quantity from the primary supplier\'s terms as of the run.']
+  "no_supplier" "boolean" [not null, default: `false`, note: 'A purchase with no primary supplier for the part: flagged and kept (STAGE_8_PLAN 5.3).']
+  "pack_size" "numeric(12,3)" [note: 'A purchase\'s pack size: the quantity is rounded up to whole packs.']
+  "shortage_qty" "numeric(12,3)" [note: 'The hub\'s shortage, ceil(-net), that the proposal covers in whole or part (8h, STAGE_8_PLAN 5.3); NULL for proposals before 8h.']
+  "transit_hours" "numeric(6,2)" [note: 'A transfer\'s route transit time as of the run (at most 24 h, US10).']
+  "unit_price_eur" "numeric(12,4)" [note: 'The primary supplier\'s unit price in EUR as of the run; NULL when unknown or in another currency.']
 
-  Note: 'Integrity rules: ck_recommendation_accepted: CHECK (((status <> \'accepted\'::forecast.recommendation_status) OR (final_qty = recommended_qty))); ck_recommendation_cost: CHECK (((estimated_cost_eur >= (0)::numeric) AND ((alternative_cost_eur IS NULL) OR (alternative_cost_eur >= (0)::numeric)))); ck_recommendation_decided: CHECK (((status = ANY (ARRAY[\'open\'::forecast.recommendation_status, \'expired\'::forecast.recommendation_status])) = (decided_at IS NULL))); ck_recommendation_drivers: CHECK (((base_demand_qty >= (0)::numeric) AND (maintenance_demand_qty >= (0)::numeric) AND (lead_time_buffer_qty >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (available_qty >= (0)::numeric) AND (in_transit_qty >= (0)::numeric))); ck_recommendation_final_qty: CHECK (((status <> ALL (ARRAY[\'accepted\'::forecast.recommendation_status, \'overridden\'::forecast.recommendation_status])) OR ((final_qty > (0)::numeric) AND (decided_by IS NOT NULL)))); ck_recommendation_kind_purchase: CHECK (((kind <> \'purchase\'::forecast.recommendation_kind) OR ((supplier_id IS NOT NULL) AND (donor_warehouse_id IS NULL)))); ck_recommendation_kind_transfer: CHECK (((kind <> \'transfer\'::forecast.recommendation_kind) OR ((donor_warehouse_id IS NOT NULL) AND (supplier_id IS NULL) AND (donor_warehouse_id <> warehouse_id)))); ck_recommendation_net_position: CHECK ((net_position_qty = ((available_qty + in_transit_qty) - (((base_demand_qty + maintenance_demand_qty) + lead_time_buffer_qty) + safety_stock_qty)))); ck_recommendation_override: CHECK (((status <> ALL (ARRAY[\'overridden\'::forecast.recommendation_status, \'rejected\'::forecast.recommendation_status])) OR (decision_reason IS NOT NULL))); ck_recommendation_override_qty: CHECK (((status <> \'overridden\'::forecast.recommendation_status) OR (final_qty <> recommended_qty))); ck_recommendation_qty: CHECK ((recommended_qty > (0)::numeric))'
+  Note: 'Integrity rules: ck_recommendation_accepted: CHECK (((status <> \'accepted\'::forecast.recommendation_status) OR (final_qty = recommended_qty))); ck_recommendation_cost: CHECK (((estimated_cost_eur >= (0)::numeric) AND ((alternative_cost_eur IS NULL) OR (alternative_cost_eur >= (0)::numeric)))); ck_recommendation_decided: CHECK (((status = ANY (ARRAY[\'open\'::forecast.recommendation_status, \'expired\'::forecast.recommendation_status])) = (decided_at IS NULL))); ck_recommendation_drivers: CHECK (((base_demand_qty >= (0)::numeric) AND (maintenance_demand_qty >= (0)::numeric) AND (lead_time_buffer_qty >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (available_qty >= (0)::numeric) AND (in_transit_qty >= (0)::numeric))); ck_recommendation_final_qty: CHECK (((status <> ALL (ARRAY[\'accepted\'::forecast.recommendation_status, \'overridden\'::forecast.recommendation_status])) OR ((final_qty > (0)::numeric) AND (decided_by IS NOT NULL)))); ck_recommendation_kind_purchase: CHECK (((kind <> \'purchase\'::forecast.recommendation_kind) OR (((supplier_id IS NOT NULL) <> no_supplier) AND (donor_warehouse_id IS NULL)))); ck_recommendation_kind_transfer: CHECK (((kind <> \'transfer\'::forecast.recommendation_kind) OR ((donor_warehouse_id IS NOT NULL) AND (supplier_id IS NULL) AND (donor_warehouse_id <> warehouse_id)))); ck_recommendation_net_position: CHECK ((net_position_qty = ((available_qty + in_transit_qty) - (((base_demand_qty + maintenance_demand_qty) + lead_time_buffer_qty) + safety_stock_qty)))); ck_recommendation_no_supplier: CHECK (((NOT no_supplier) OR (kind = \'purchase\'::forecast.recommendation_kind))); ck_recommendation_override: CHECK (((status <> ALL (ARRAY[\'overridden\'::forecast.recommendation_status, \'rejected\'::forecast.recommendation_status])) OR (decision_reason IS NOT NULL))); ck_recommendation_override_qty: CHECK (((status <> \'overridden\'::forecast.recommendation_status) OR (final_qty <> recommended_qty))); ck_recommendation_qty: CHECK ((recommended_qty > (0)::numeric))'
+}
+
+Table forecast.route_copy [headercolor: #3949AB, note: 'Read-only copy of Inventory\'s active routes (ADR 0034), replaced per origin warehouse by an event that states them. Written only by forecast.apply_warehouses.'] {
+  "from_warehouse_id" "smallint" [not null, note: 'Origin warehouse.']
+  "to_warehouse_id" "smallint" [not null, note: 'Destination warehouse.']
+  "distance_km" "numeric(6,1)" [not null, note: 'Road distance in km.']
+  "transit_hours" "numeric(5,1)" [not null, note: 'Transit time in hours.']
+  "transport_cost_eur" "numeric(10,2)" [not null, note: 'Transport cost per shipment in EUR.']
+
+  indexes {
+    (from_warehouse_id, to_warehouse_id) [pk]
+  }
+}
+
+Table forecast.run_issue [headercolor: #3949AB, note: 'Per forecast run: the series it skipped because of invalid or unknown input, and a fallback from a missing or corrupt model file, each with a code (STAGE_8_PLAN 15.8). Written only by the run (app_ml).'] {
+  "forecast_run_id" "bigint" [not null, note: 'The forecast run.']
+  "issue_no" "integer" [not null, note: 'Number of the issue within its run, from 1.']
+  "code" "character varying(20)" [not null, note: 'NEGATIVE_QUANTITY, MISSING_QUANTITY, EMPTY_SERIES, UNKNOWN_HUB, UNKNOWN_PART and UNKNOWN_KEY_PART skip a series; MODEL_UNAVAILABLE: the series the model would serve took their best baseline.']
+  "warehouse_id" "smallint" [note: 'Inventory hub id of the series; no cross-module FK; NULL for MODEL_UNAVAILABLE.']
+  "part_id" "bigint" [note: 'The unknown part (UNKNOWN_PART, UNKNOWN_KEY_PART); no cross-module FK.']
+  "group_id" "bigint" [note: 'Demand key of the series; no cross-module FK.']
+  "detail" "character varying(500)" [not null, note: 'What was found and what the run did, in plain language.']
+  "created_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time the issue was recorded.']
+
+  indexes {
+    (forecast_run_id, issue_no) [pk]
+  }
+
+  Note: 'Integrity rules: ck_run_issue_code: CHECK (((code)::text = ANY (ARRAY[\'NEGATIVE_QUANTITY\'::text, \'MISSING_QUANTITY\'::text, \'EMPTY_SERIES\'::text, \'UNKNOWN_HUB\'::text, \'UNKNOWN_PART\'::text, \'UNKNOWN_KEY_PART\'::text, \'MODEL_UNAVAILABLE\'::text]))); ck_run_issue_no: CHECK ((issue_no >= 1))'
+}
+
+Table forecast.series_plan [headercolor: #3949AB, note: 'Per forecast run, hub and part: the served method, sigma, lead time and policy, safety stock, reorder point and the NFR08 drivers (STAGE_8_PLAN 5.1-5.2).'] {
+  "forecast_run_id" "bigint" [not null, note: 'The forecast run.']
+  "warehouse_id" "smallint" [not null, note: 'Inventory hub id; no cross-module FK.']
+  "part_id" "bigint" [not null, note: 'Part id; no cross-module FK.']
+  "group_id" "bigint" [note: 'Demand key of the series that served the part; NULL for a part with maintenance demand only.']
+  "pooled" "boolean" [not null, note: 'TRUE when the series pools several parts (ADR 0027).']
+  "method" "character varying(15)" [note: 'The served method (forecast_method\'s names); NULL for maintenance only.']
+  "demand_class_code" "character varying(15)" [note: 'Demand class of the series.']
+  "mean_weekly_demand" "numeric(12,3)" [not null, note: 'Mean weekly total forecast (base + maintenance) over the lead time.']
+  "sigma" "numeric(12,3)" [not null, note: 'σ: the series\' one-step RMSE floored at its class median, scaled by the part\'s share.']
+  "lead_time_weeks" "numeric(12,3)" [not null, note: 'Lead time L in weeks.']
+  "lead_time_source" "character varying(8)" [not null, note: 'supplier = the primary supplier\'s lead time; default = the dealer\'s default; none = no lead time known yet.']
+  "z" "numeric(5,3)" [not null, note: 'Safety factor of the policy\'s service level.']
+  "review_weeks" "smallint" [not null, note: 'Review period R of the policy.']
+  "safety_stock_qty" "numeric(12,3)" [not null, note: 'SS = z · σ · √(L + R), or the planner\'s level (safety_stock_source = planner).']
+  "safety_stock_source" "character varying(8)" [not null, note: 'computed, or planner when a planner set the level (STAGE_8_PLAN 14.2).']
+  "reorder_point_qty" "numeric(12,3)" [not null, note: 'ROP = mean weekly demand · L + SS.']
+  "base_over_review" "numeric(12,3)" [not null, note: '(a) base demand over R.']
+  "maintenance_over_cover" "numeric(12,3)" [not null, note: '(b) maintenance demand over R + L.']
+  "lead_time_buffer" "numeric(12,3)" [not null, note: '(c) base demand over L.']
+
+  indexes {
+    (forecast_run_id, warehouse_id, part_id) [pk]
+  }
+
+  Note: 'Integrity rules: ck_series_plan_lead_time_source: CHECK (((lead_time_source)::text = ANY (ARRAY[\'supplier\'::text, \'default\'::text, \'none\'::text]))); ck_series_plan_quantities: CHECK (((mean_weekly_demand >= (0)::numeric) AND (sigma >= (0)::numeric) AND (lead_time_weeks >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (reorder_point_qty >= (0)::numeric) AND (base_over_review >= (0)::numeric) AND (maintenance_over_cover >= (0)::numeric) AND (lead_time_buffer >= (0)::numeric))); ck_series_plan_review: CHECK (((review_weeks >= 1) AND (review_weeks <= 4))); ck_series_plan_safety_stock_source: CHECK (((safety_stock_source)::text = ANY (ARRAY[\'computed\'::text, \'planner\'::text])))'
+}
+
+Table forecast.snapshot_answer [headercolor: #3949AB, note: 'Each hub\'s answer to a planning snapshot per source (stock, maintenance). Written only by forecast.apply_stock_positions (and the maintenance twin of 8g1b).'] {
+  "snapshot_id" "bigint" [not null, note: 'Reference to forecast.planning_snapshot.']
+  "warehouse_id" "smallint" [not null, note: 'Inventory warehouse id; no cross-module FK.']
+  "source" "character varying(12)" [not null, note: 'stock or maintenance.']
+  "captured_at" "timestamp with time zone" [not null, note: 'When the answering module read its data.']
+  "line_count" "integer" [not null, note: 'Lines in the answer.']
+  "answered_at" "timestamp with time zone" [not null, default: `now()`, note: 'When the answer was applied.']
+
+  indexes {
+    (snapshot_id, warehouse_id, source) [pk]
+  }
+
+  Note: 'Integrity rules: ck_snapshot_answer_lines: CHECK ((line_count >= 0)); ck_snapshot_answer_source: CHECK (((source)::text = ANY ((ARRAY[\'stock\'::character varying, \'maintenance\'::character varying])::text[])))'
+}
+
+Table forecast.snapshot_maintenance_input [headercolor: #3949AB, note: 'Maintenance demand per hub, part and ISO week as Fleet projected it for a planning snapshot (MaintenanceDemandCaptured, STAGE_8_PLAN 2.3): the additive maintenance part of the forecast. Written only by forecast.apply_maintenance_demand.'] {
+  "snapshot_id" "bigint" [not null, note: 'Reference to forecast.planning_snapshot.']
+  "warehouse_id" "smallint" [not null, note: 'Home hub of the machines; no cross-module FK.']
+  "part_id" "bigint" [not null, note: 'Kit part; no cross-module FK.']
+  "week_start" "date" [not null, note: 'Monday of the ISO week the services fall due in.']
+  "source" "character varying(12)" [not null, note: 'projected (plans, calibrated) or open_order (unheld kit of an open order, rate 1).']
+  "quantity" "numeric(12,3)" [not null, note: 'Calibrated quantity: kit x due services x attach rate.']
+  "uncalibrated_qty" "numeric(12,3)" [not null, note: 'Kit x due services, before the attach rate.']
+  "attach_rate" "numeric(5,4)" [not null, note: 'Quantity / uncalibrated quantity (14.3).']
+  "machine_count" "integer" [not null, note: 'Machines behind the line (the installed base).']
+  "machine_model_ids" "integer[]" [not null, note: 'Fleet machine model ids behind the line; never customers.']
+
+  indexes {
+    (snapshot_id, warehouse_id, part_id, week_start, source) [pk]
+  }
+
+  Note: 'Integrity rules: ck_snapshot_maintenance_input_rate: CHECK (((attach_rate >= (0)::numeric) AND (attach_rate <= (1)::numeric))); ck_snapshot_maintenance_input_source: CHECK (((source)::text = ANY ((ARRAY[\'projected\'::character varying, \'open_order\'::character varying])::text[]))); ck_snapshot_maintenance_input_week_monday: CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))'
+}
+
+Table forecast.snapshot_stock_input [headercolor: #3949AB, note: 'Stock positions and levels per hub and part as Inventory reported them for a planning snapshot (StockPositionsCaptured, STAGE_8_PLAN 2.2); a run and its explanation use them as of the snapshot (NFR08). Written only by forecast.apply_stock_positions.'] {
+  "snapshot_id" "bigint" [not null, note: 'Reference to forecast.planning_snapshot.']
+  "warehouse_id" "smallint" [not null, note: 'Inventory warehouse id; no cross-module FK.']
+  "part_id" "bigint" [not null, note: 'Inventory part id; no cross-module FK.']
+  "available_qty" "numeric(12,3)" [not null, note: 'On hand minus reserved.']
+  "in_transit_qty" "numeric(12,3)" [not null, note: 'Transfers dispatched to the hub plus open purchase receipts expected there.']
+  "safety_stock_qty" "numeric(12,3)" [not null, note: 'Inventory\'s safety stock; used only when levels_set_by_planner (14.2).']
+  "max_stock_qty" "numeric(12,3)" [note: 'Maximum stock; caps the order-up-to level whenever set.']
+  "levels_set_by_planner" "boolean" [not null, note: 'TRUE = a planner set the levels: the manual safety stock wins over the computed one.']
+  "levels_set_by" "character varying(200)" [note: 'The planner as named in record history (e.g. Rasa K.).']
+  "levels_set_at" "timestamp with time zone" [note: 'When the planner set the levels.']
+
+  indexes {
+    (snapshot_id, warehouse_id, part_id) [pk]
+  }
+}
+
+Table forecast.warehouse_copy [headercolor: #3949AB, note: 'Read-only copy of Inventory\'s warehouses (ADR 0034, X17), fed by WarehouseCatalogChanged, newest event per warehouse wins; routes_occurred_at gates the routes, which only some events state. Written only by forecast.apply_warehouses.'] {
+  "warehouse_id" "smallint" [pk, note: 'Inventory warehouse id; no cross-module FK.']
+  "code" "character varying(10)" [not null, note: 'Warehouse code.']
+  "name" "character varying(120)" [not null, note: 'Warehouse name.']
+  "is_central_hub" "boolean" [not null, note: 'TRUE for the central hub.']
+  "is_archived" "boolean" [not null, note: 'TRUE = archived; not planned.']
+  "source_occurred_at" "timestamp with time zone" [not null, note: 'OccurredAt of the event that wrote the warehouse fields; older events are ignored.']
+  "routes_occurred_at" "timestamp with time zone" [note: 'OccurredAt of the event that wrote the routes; NULL = none stated yet.']
+  "updated_at" "timestamp with time zone" [not null, default: `now()`, note: 'Time of the last change.']
 }
 
 Table audit.audit_log [headercolor: #546E7A, note: 'Immutable audit trail of state-changing operations: timestamp, user, action, previous and new values, reason (US18).'] {
@@ -1314,6 +1747,7 @@ Ref fk_goods_receipt_line_receipt: procurement.goods_receipt_line.goods_receipt_
 Ref fk_purchase_order_currency: procurement.purchase_order.currency_code > ref.currency.code
 Ref fk_purchase_order_supplier: procurement.purchase_order.supplier_id > procurement.supplier.id
 Ref fk_purchase_order_line_order: procurement.purchase_order_line.purchase_order_id > procurement.purchase_order.id [delete: cascade]
+Ref fk_purchase_request_order: procurement.purchase_request.purchase_order_id > procurement.purchase_order.id [delete: cascade]
 Ref fk_supplier_currency: procurement.supplier.currency_code > ref.currency.code
 Ref fk_supplier_contact_supplier: procurement.supplier_contact.supplier_id > procurement.supplier.id [delete: restrict]
 Ref fk_supplier_part_supplier: procurement.supplier_part.supplier_id > procurement.supplier.id [delete: restrict]
@@ -1321,12 +1755,27 @@ Ref fk_supplier_price_currency: procurement.supplier_price.currency_code > ref.c
 Ref fk_supplier_price_supplier_part: procurement.supplier_price.supplier_part_id > procurement.supplier_part.id [delete: cascade]
 Ref fk_supplier_responsible_role: procurement.supplier_responsible.(record_kind, assignment_role) > ref.assignment_role.(record_kind, code) [delete: restrict]
 Ref fk_supplier_responsible_supplier: procurement.supplier_responsible.supplier_id > procurement.supplier.id [delete: restrict]
+Ref fk_backtest_series_model: forecast.backtest_series.model_version_id > forecast.ml_model_version.id [delete: cascade]
 Ref fk_benchmark_result_class: forecast.benchmark_result.demand_class_code > ref.demand_class.code
 Ref fk_benchmark_result_model: forecast.benchmark_result.model_version_id > forecast.ml_model_version.id [delete: cascade]
 Ref fk_demand_forecast_run: forecast.demand_forecast.forecast_run_id > forecast.forecast_run.id [delete: cascade]
+Ref fk_feature_importance_model: forecast.feature_importance.model_version_id > forecast.ml_model_version.id [delete: cascade]
 Ref fk_forecast_run_model: forecast.forecast_run.model_version_id > forecast.ml_model_version.id
+Ref fk_forecast_run_snapshot: forecast.forecast_run.planning_snapshot_id > forecast.planning_snapshot.id
+Ref fk_hyperparameter_trial_search: forecast.hyperparameter_trial.search_id > forecast.hyperparameter_search.id [delete: cascade]
+Ref fk_interval_calibration_model: forecast.interval_calibration.model_version_id > forecast.ml_model_version.id [delete: cascade]
+Ref fk_learning_curve_search: forecast.learning_curve.search_id > forecast.hyperparameter_search.id [delete: cascade]
+Ref fk_maintenance_backtest_run: forecast.maintenance_backtest.run_id > forecast.maintenance_backtest_run.id [delete: cascade]
+Ref fk_maintenance_backtest_snapshot: forecast.maintenance_backtest.snapshot_id > forecast.planning_snapshot.id [delete: restrict]
+Ref fk_ml_model_artifact_version: forecast.ml_model_artifact.model_version_id - forecast.ml_model_version.id [delete: cascade]
 Ref fk_ml_model_version_class: forecast.ml_model_version.demand_class_code > ref.demand_class.code
+Ref fk_policy_gate_model: forecast.policy_gate.model_version_id - forecast.ml_model_version.id [delete: cascade]
 Ref fk_recommendation_run: forecast.recommendation.forecast_run_id > forecast.forecast_run.id [delete: cascade]
+Ref fk_run_issue_run: forecast.run_issue.forecast_run_id > forecast.forecast_run.id [delete: cascade]
+Ref fk_series_plan_run: forecast.series_plan.forecast_run_id > forecast.forecast_run.id [delete: cascade]
+Ref fk_snapshot_answer_snapshot: forecast.snapshot_answer.snapshot_id > forecast.planning_snapshot.id [delete: cascade]
+Ref fk_snapshot_maintenance_input_snapshot: forecast.snapshot_maintenance_input.snapshot_id > forecast.planning_snapshot.id [delete: cascade]
+Ref fk_snapshot_stock_input_snapshot: forecast.snapshot_stock_input.snapshot_id > forecast.planning_snapshot.id [delete: cascade]
 
 // ---------------------------------------------------------------- modules
 TableGroup ref [color: #777777, note: 'Platform — reference data'] {
@@ -1367,11 +1816,15 @@ TableGroup catalog [color: #1E88E5, note: 'Inventory — catalogue'] {
 TableGroup inventory [color: #00897B, note: 'Inventory — stock & transfers'] {
   inventory.adjustment_reason
   inventory.demand_exception
+  inventory.demand_key_publication
+  inventory.demand_week_publication
   inventory.employee_snapshot
   inventory.expected_receipt
   inventory.expected_receipt_order
   inventory.fleet_hub_reference
   inventory.goods_receipt_posting
+  inventory.route_publication
+  inventory.service_line_plan
   inventory.stock_balance
   inventory.stock_movement
   inventory.stock_reservation
@@ -1409,6 +1862,7 @@ TableGroup procurement [color: #D81B60, note: 'Procurement — suppliers & purch
   procurement.part_snapshot
   procurement.purchase_order
   procurement.purchase_order_line
+  procurement.purchase_request
   procurement.supplier
   procurement.supplier_contact
   procurement.supplier_part
@@ -1417,13 +1871,38 @@ TableGroup procurement [color: #D81B60, note: 'Procurement — suppliers & purch
   procurement.warehouse_snapshot
 }
 TableGroup forecast [color: #3949AB, note: 'Forecasting (ML)'] {
+  forecast.backtest_series
   forecast.benchmark_result
   forecast.demand_forecast
+  forecast.demand_key_copy
+  forecast.demand_key_revision
+  forecast.demand_week_copy
+  forecast.demand_week_revision
+  forecast.feature_importance
   forecast.forecast_run
+  forecast.hyperparameter_search
+  forecast.hyperparameter_trial
+  forecast.interval_calibration
   forecast.lead_time_default_copy
+  forecast.learning_curve
+  forecast.maintenance_backtest
+  forecast.maintenance_backtest_run
+  forecast.ml_model_artifact
   forecast.ml_model_version
+  forecast.part_snapshot
+  forecast.planning_policy
+  forecast.planning_snapshot
+  forecast.policy_gate
+  forecast.prediction_try
   forecast.primary_supplier_copy
   forecast.recommendation
+  forecast.route_copy
+  forecast.run_issue
+  forecast.series_plan
+  forecast.snapshot_answer
+  forecast.snapshot_maintenance_input
+  forecast.snapshot_stock_input
+  forecast.warehouse_copy
 }
 TableGroup audit [color: #546E7A, note: 'Platform — audit'] {
   audit.audit_log

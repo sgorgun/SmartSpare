@@ -1,6 +1,6 @@
 # ADR 0032: Demo refresh
 
-- Status: Accepted
+- Status: Accepted; amended 8 December 2026 (the forecasting pipeline and the demo decisions after a refresh, amendment 1)
 - Date: 2026-12-01
 - Relates to: [STAGE_7_PLAN.md](../stage-7/STAGE_7_PLAN.md) sections 12.1 and 14.18, [ADR 0017](0017-rabbitmq-integration-event-transport.md), [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md), [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), #85, [Refreshing the demo](../operations/DEMO_REFRESH.md)
 
@@ -56,3 +56,32 @@ Shifting every date forward is not an option. The stock ledger, the audit trail 
   - The interpreter's drift risk is covered by the equivalence test against real psql.
 - **Drop the schemas and migrate again.** Rejected: it needs more rights than the owner role and loses the Data Protection keys and the refresh log, and running services would see their schemas disappear.
 - **A refresh that does not wipe the audit trail.** Not possible without keeping rows about records that no longer exist; the refresh log keeps what matters about the refresh.
+
+## Amendment 1 (8 December 2026, stage 8): forecasts, recommendations and decisions after a refresh
+
+**Why.** Since stage 8 the demo dataset holds no forecasting output (STAGE_8_PLAN 14.1 Q5): no model versions, benchmarks,
+forecasts, recommendations or decisions. The demo shows only what the system computes. A refresh therefore leaves the
+forecasting screens empty until the pipeline has run.
+
+**Decision.** A refresh is followed by the forecasting pipeline and then the demo decisions. Each step is a separate run, so
+a failed step is seen and repeated on its own:
+1. `inventory.demand-publish` fills Forecasting's weekly demand copy from the reloaded ledger;
+2. `forecasting.train` trains and backtests the models (the gate decides per class, ADR 0034);
+3. `forecasting.forecast-run` computes the forecasts, the stock policy and the recommendations;
+4. `MigrationRunner demo-decisions --confirm` (T002) records the demo users' decisions on the latest run's proposals through
+   the database's own decision function. It has the same safety as the refresh: refused without
+   `SMARTSPARE_DEMO_ENVIRONMENT=true` and `--confirm`, and logged.
+
+**Where it runs:**
+- **Locally:** "Load demo data" runs all four after T001. The single host's `--demo-pipeline` runs steps 1–3 and stops at the
+  first failing job.
+- **In Azure:** `run-job.yml` runs `demo-refresh`, `inventory-demand-publish`, `forecasting-train`,
+  `forecasting-forecast-run` and `demo-decisions` in that order (#454, `docs/operations/DEMO_REFRESH.md`).
+  - A job process starts only its outbox dispatcher. The planning snapshot is answered by Fleet and Inventory, and applied
+    by Forecasting, which wake on their event queues (STAGE_8_PLAN 12.1 F29).
+  - The forecast-run job exits with code 1 when its run ends Failed (#473), so a failed step shows as a failed job.
+
+**Consequences.**
+- A refresh is complete only after the four steps. The demo-day checklist runs them before the warm-up.
+- The demo story (STAGE_8_PLAN section 8) comes from the real pipeline on every refresh, and is checked in CI at 2,000 SKUs
+  on today's date with T002 (`DECISIONS=1 tools/demo_dates.sh`, F30).
