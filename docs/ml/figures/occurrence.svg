@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400" role="img" aria-label="Demand occurrence: forecast against actual (E1, validation origins 5-6)" font-family="sans-serif" font-size="12" fill="#1f2937">
+<title>Demand occurrence: forecast against actual (E1, validation origins 5-6)</title>
+<rect width="720" height="400" fill="#ffffff"/>
+<text x="80" y="22" font-size="15" font-weight="bold">Demand occurrence: forecast against actual (E1, validation origins 5-6)</text>
+<text x="80" y="40" font-size="11">Demand forecast when the chosen method gives at least 0.5; rows: actual, columns: forecast; FullBacktest/occurrence.csv</text>
+<text x="150" y="76" text-anchor="middle" font-weight="bold">Intermittent</text>
+<text x="115.0" y="92" text-anchor="middle" font-size="9">forecast demand</text>
+<text x="185.0" y="92" text-anchor="middle" font-size="9">forecast none</text>
+<rect x="80" y="100" width="70" height="70" fill="#c5c5ff" stroke="#1f2937"/>
+<text x="115.0" y="131.0" text-anchor="middle" font-weight="bold">26,645</text>
+<text x="115.0" y="147.0" text-anchor="middle" font-size="10">hit</text>
+<rect x="150" y="100" width="70" height="70" fill="#dfdfff" stroke="#1f2937"/>
+<text x="185.0" y="131.0" text-anchor="middle" font-weight="bold">8,160</text>
+<text x="185.0" y="147.0" text-anchor="middle" font-size="10">missed</text>
+<rect x="80" y="170" width="70" height="70" fill="#d0d0ff" stroke="#1f2937"/>
+<text x="115.0" y="201.0" text-anchor="middle" font-weight="bold">18,855</text>
+<text x="115.0" y="217.0" text-anchor="middle" font-size="10">false alarm</text>
+<rect x="150" y="170" width="70" height="70" fill="#8686ff" stroke="#1f2937"/>
+<text x="185.0" y="201.0" text-anchor="middle" font-weight="bold">72,004</text>
+<text x="185.0" y="217.0" text-anchor="middle" font-size="10">correct zero</text>
+<text x="74" y="135.0" text-anchor="end" font-size="10">demand</text>
+<text x="74" y="205.0" text-anchor="end" font-size="10">none</text>
+<text x="150" y="260" text-anchor="middle" font-size="10">precision 0.59, recall 0.77, accuracy 0.79</text>
+<text x="360" y="76" text-anchor="middle" font-weight="bold">Lumpy</text>
+<text x="325.0" y="92" text-anchor="middle" font-size="9">forecast demand</text>
+<text x="395.0" y="92" text-anchor="middle" font-size="9">forecast none</text>
+<rect x="290" y="100" width="70" height="70" fill="#a6a6ff" stroke="#1f2937"/>
+<text x="325.0" y="131.0" text-anchor="middle" font-weight="bold">14,689</text>
+<text x="325.0" y="147.0" text-anchor="middle" font-size="10">hit</text>
+<rect x="360" y="100" width="70" height="70" fill="#e2e2ff" stroke="#1f2937"/>
+<text x="395.0" y="131.0" text-anchor="middle" font-weight="bold">1,722</text>
+<text x="395.0" y="147.0" text-anchor="middle" font-size="10">missed</text>
+<rect x="290" y="170" width="70" height="70" fill="#bcbcff" stroke="#1f2937"/>
+<text x="325.0" y="201.0" text-anchor="middle" font-weight="bold">9,869</text>
+<text x="325.0" y="217.0" text-anchor="middle" font-size="10">false alarm</text>
+<rect x="360" y="170" width="70" height="70" fill="#b6b6ff" stroke="#1f2937"/>
+<text x="395.0" y="201.0" text-anchor="middle" font-weight="bold">11,184</text>
+<text x="395.0" y="217.0" text-anchor="middle" font-size="10">correct zero</text>
+<text x="284" y="135.0" text-anchor="end" font-size="10">demand</text>
+<text x="284" y="205.0" text-anchor="end" font-size="10">none</text>
+<text x="360" y="260" text-anchor="middle" font-size="10">precision 0.60, recall 0.90, accuracy 0.69</text>
+<text x="570" y="76" text-anchor="middle" font-weight="bold">All classes</text>
+<text x="535.0" y="92" text-anchor="middle" font-size="9">forecast demand</text>
+<text x="605.0" y="92" text-anchor="middle" font-size="9">forecast none</text>
+<rect x="500" y="100" width="70" height="70" fill="#bebeff" stroke="#1f2937"/>
+<text x="535.0" y="131.0" text-anchor="middle" font-weight="bold">42,268</text>
+<text x="535.0" y="147.0" text-anchor="middle" font-size="10">hit</text>
+<rect x="570" y="100" width="70" height="70" fill="#e0e0ff" stroke="#1f2937"/>
+<text x="605.0" y="131.0" text-anchor="middle" font-weight="bold">9,908</text>
+<text x="605.0" y="147.0" text-anchor="middle" font-size="10">missed</text>
+<rect x="500" y="170" width="70" height="70" fill="#ccccff" stroke="#1f2937"/>
+<text x="535.0" y="201.0" text-anchor="middle" font-weight="bold">28,906</text>
+<text x="535.0" y="217.0" text-anchor="middle" font-size="10">false alarm</text>
+<rect x="570" y="170" width="70" height="70" fill="#9292ff" stroke="#1f2937"/>
+<text x="605.0" y="201.0" text-anchor="middle" font-weight="bold">83,630</text>
+<text x="605.0" y="217.0" text-anchor="middle" font-size="10">correct zero</text>
+<text x="494" y="135.0" text-anchor="end" font-size="10">demand</text>
+<text x="494" y="205.0" text-anchor="end" font-size="10">none</text>
+<text x="570" y="260" text-anchor="middle" font-size="10">precision 0.59, recall 0.81, accuracy 0.76</text>
+</svg>

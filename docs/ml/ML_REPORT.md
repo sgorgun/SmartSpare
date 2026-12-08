@@ -11,7 +11,7 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December); the gate on the served policy (3.2, 4 December); open finding F11 (3.3) |
 | 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2), grouped importance (8g1b3) and inference measured before and after (8g2c) written |
 | 5. Metrics | written (8e) |
-| 6. Preprocessing and its measured impact | follows in 8l1 |
+| 6. Preprocessing and its measured impact | written (8l1): the cleaning steps stated, encoding and feature selection measured, the descriptive figures from validation origins 5–6 |
 | 7. Results and comparison | the pre-registered final test on E1 (7.1, run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December); Car Parts follows in 8l2 |
 | 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
 | 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); 9.3 trying a series through the API (8g2d); the screens follow in 8j |
@@ -474,6 +474,8 @@ where before the defect cut such trials short (ADR 0034 amendment 8). Trial 1, c
 **Learning curve** of the chosen set (tree count varied, the rest fixed; validation RMSSE over origins 1–6, RMSE in units on
 origin 6's training and forecast rows):
 
+![Learning curve of the FastTree model](figures/learning-curve.svg)
+
 | Trees set | Validation RMSSE | Training RMSE | Validation RMSE | Trees trained (origin 6) | Last tree: leaves, summed split gain |
 |---:|---:|---:|---:|---:|---|
 | 25 | 0.7233 | 4.780 | 4.872 | 25 | 64, 49,832.7 |
@@ -567,6 +569,86 @@ it is undefined on zero periods, which are three quarters of the data. Code: `Ac
 The **80 % interval** comes from the 10 % and 90 % quantiles of the chosen methods' backtest errors per demand class and horizon
 band (weeks 1–4, 5–8, 9–12); **σ** for the safety stock is a series' one-step-ahead RMSE, never below its class median; safety
 stock is z · σ · √(L + R) and the reorder point d̄ · L + SS (`ForecastUncertainty`, `StockPolicy`; tests: `PlanningMathTests`).
+
+## 6. Preprocessing and its measured impact
+
+Each preprocessing step is stated with its effect on validation (STAGE_8_PLAN 15.9, 15.12). The steps E1 cannot show are
+stated with the reason instead of measured (owner, 7 December 2026). Encoding and feature selection are measured as ablation
+variants on validation origins 1–6, only in the runs that also run the ablation (push to `main`, nightly, manual), never on
+a pull request.
+
+**Cleaning: stated, not measured on E1.** Each effect is nil by construction:
+- **Exceptional demand** (US08). Lines a planner flags are left out of Forecasting's demand copy. E1 was exported from that
+  copy after the flagged lines had been removed, so there is nothing to put back. Whether the cleaning helps on real
+  outliers is measured on the Car Parts data in 8l2 if it costs little, otherwise stated there.
+- **The planned-kit split** (ADR 0034 decision 2). The planned kits of service orders leave the series and enter through the
+  maintenance projection. In E1 they are 27 hub-weeks and 338 of 919,703 units (0.04 %).
+- **Pooling by the demand key** (ADR 0027). Superseded and interchangeable parts pool into one series. E1 has one demand-key
+  row and no pooled group.
+
+**Scaling: none, by design.** Trees are invariant to monotone scaling of their inputs. The baselines and the metrics work on
+the raw scale, and RMSSE and MASE scale every series by its own in-sample naive error (section 5).
+
+**Encoding, measured.** Categories (hub, category, brand, demand class, season phase) are one-hot encoded for the served
+model. The variant lets FastTree split on groups of categories itself (`CategoricalSplit`).
+
+**Feature selection, measured.** The variant drops every feature whose permutation importance on the recorded validation
+rows (`importance.csv`), averaged over the classes and weighted by their series as of origin 1, is zero or below:
+`LagSeason`, `Lag13`, `Lag1`, `Brand` and `SeasonPhase`. The rule was fixed before the variant ran.
+
+Model validation RMSSE (origins 1–6), each variant against the served model (the ablation's "All" row). A negative change means
+the variant is better. From `db/evaluation/E1/results/FullBacktest/preprocessing.csv`, reproduced exactly by every run that
+runs the ablation:
+
+| Class | Series | Categorical splits | Without the 5 lowest-importance features |
+|---|---:|---:|---:|
+| Intermittent | 5,236 | 0.6497 (−0.0049) | 0.6567 (+0.0022) |
+| Lumpy | 1,561 | 0.5848 (−0.0026) | 0.5875 (+0.0002) |
+| Smooth | 51 | 0.6346 (−0.0054) | 0.6373 (−0.0027) |
+| Erratic (n < 30, indicative) | 15 | 0.5702 (−0.0045) | 0.5756 (+0.0009) |
+
+- **Categorical splits** lower the model's validation RMSSE slightly in every class: 0.4–0.8 % of the served model's value.
+- **Dropping the five features** changes it by −0.4 % to +0.3 %. They carry no measurable information on this data, which
+  agrees with their importance.
+
+**What this changes: nothing.** The configuration was frozen before the final test (section 3.1, STAGE_8_PLAN 15.15), and the
+gate requires the served policy to beat the strongest benchmark by 10 % while it lies within 1.8 % of it (section 3.2), far
+more than either effect could close. These are
+measurements of the preprocessing, not a new choice on the same validation origins. Adopting categorical splits would be a
+change of the configuration, with a new search, for real data (section 10).
+
+**Demand occurrence, forecast against actual** (validation origins 5–6, for each series' chosen method). A week is
+forecast to have demand when the forecast is at least 0.5. Descriptive only; the test origins were opened once, for the final
+test (section 7.1). From `occurrence.csv`:
+
+| Class | Weeks | Hit | False alarm | Missed | Correct zero | Precision | Recall | Accuracy |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Intermittent | 125,664 | 26,645 | 18,855 | 8,160 | 72,004 | 0.586 | 0.766 | 0.785 |
+| Lumpy | 37,464 | 14,689 | 9,869 | 1,722 | 11,184 | 0.598 | 0.895 | 0.691 |
+| Smooth | 1,224 | 622 | 134 | 26 | 442 | 0.823 | 0.960 | 0.869 |
+| Erratic (n < 30) | 360 | 312 | 48 | 0 | 0 | 0.867 | 1.000 | 0.867 |
+| All classes | 164,712 | 42,268 | 28,906 | 9,908 | 83,630 | 0.594 | 0.810 | 0.764 |
+
+![Demand occurrence, forecast against actual](figures/occurrence.svg)
+
+Reading:
+- **The chosen methods find most weeks with demand** (recall 0.81): a smoothed rate above 0.5 marks the week.
+- **Four in ten weeks they mark have none** (precision 0.59). That is what a forecast of the expected value does on
+  intermittent demand: it spreads a rare demand over the weeks around it.
+- **The forecast is an expected quantity, not a yes/no prediction.** The matrix shows how it behaves, not how it is judged
+  (RMSSE and bias are, section 5).
+
+**Forecast against actual and residuals** (the same origins and methods; `weekly-totals.csv`, `residuals.csv`):
+
+![Forecast against actual demand](figures/forecast-actual.svg)
+
+![Residuals of the chosen methods](figures/residuals.svg)
+
+- **The summed forecast is flatter than the demand** and below it in most weeks of origins 5–6 (the summer and harvest weeks of E1).
+  This is the negative scaled bias of the intermittent class in section 5, seen in units.
+- **Most series-weeks are within one unit of the actual:** 107,249 of 164,712 residuals lie in [0, 1).
+- **The tails are long on both sides:** 2,790 weeks are under-forecast by more than 10 units and 1,901 over-forecast by 10
+  or more. Those are rare large orders, which a forecast of the expected value cannot anticipate.
 
 ## 7. Results and comparison
 

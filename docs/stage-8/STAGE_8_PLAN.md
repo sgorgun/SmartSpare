@@ -1849,5 +1849,14 @@ the backtest took 8.3–10.4 minutes.
      and residuals use validation origins 5–6, labelled with their origins. The test origins stay opened exactly once
      (changes 15.6, 15.12 and 15.39).
    - Descriptive only: no verdict, nothing tuned.
+
+   **Part A as built (#483):**
+   - Encoding and feature selection are measured as variants on validation (`preprocessing.csv`, manual run 47948570195).
+     Categorical splits lower the model's RMSSE by 0.4–0.8 % in every class; dropping the five lowest-importance features
+     changes it by −0.4 % to +0.3 %. The frozen configuration does not change.
+   - The descriptive figures come from validation origins 5–6 (`occurrence.csv`, `residuals.csv`, `weekly-totals.csv`) and
+     are drawn as SVG with the learning curve (`tools/ml_figures.py`, checked in the docs step).
+   - Not built: forecast against actual on the model screen (15.6). The figure is in the report, and the series screen shows
+     history and forecast.
 6. **8l2** (Car Parts): exceptional-demand cleaning measured on its real outliers if cheap, otherwise stated why not.
 7. **8n** and v0.8.0. Report when v0.8.0 is tagged, or if anything stops.
