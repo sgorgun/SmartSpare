@@ -25,6 +25,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "EFCore.NamingConventions"
         update-types: ["version-update:semver-major"]
+      # Quartz 4 is a major migration of the job scheduler (owner, 8 December 2026, STAGE_8_PLAN 15.44): not before the
+      # defence. Remove this entry after 16 February 2027 and do the migration (#495).
+      - dependency-name: "Quartz*"
+        update-types: ["version-update:semver-major"]
     # One grouped pull request per week for every NuGet update (owner, 7 December 2026, STAGE_8_PLAN 15.43): one CI round
     # and one rollout instead of one per group.
     groups:
