@@ -1,6 +1,6 @@
 # ADR 0034: Forecasting pipeline
 
-- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7) and 5 December 2026 (a numerical defect and the configuration chosen without it, amendment 8) and 7 December 2026 (the H1 comparison, amendment 9); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
+- Status: Accepted; amended 2 December 2026 (decisions 2 and 8, see the amendment; decision 2 again and the maintenance projection, see amendment 2; hyperparameters, validation and tracking, see amendment 3; reproducibility, CI cost and model storage, see amendment 4); amended 3 December 2026 (a frozen evaluation dataset, amendment 5) and 4 December 2026 (the gate judges the served policy, amendment 6; test-period data in the choices, amendment 7) and 5 December 2026 (a numerical defect and the configuration chosen without it, amendment 8) and 7 December 2026 (the H1 comparison, amendment 9) and 8 December 2026 (the Car Parts protocol, amendment 10); the run's execution in [ADR 0035](0035-forecast-runs-as-asynchronous-request-reply.md)
 - Date: 2026-12-01
 - Relates to: [STAGE_8_PLAN.md](../stage-8/STAGE_8_PLAN.md) sections 0–7 and 14 (questions Q1–Q7, approved by the product owner on 1 December 2026), [ADR 0008](0008-mlnet-demand-forecasting.md) (amended by this ADR), [ADR 0024](0024-acting-user-of-integration-events-and-jobs.md), [ADR 0027](0027-part-analogue-model.md), [ADR 0029](0029-warehouse-copies-and-fleet-hub-references.md) amendments 2 and 4, [ADR 0030](0030-supplier-prices-currency-and-lead-times.md), [ADR 0031](0031-goods-receipt-as-a-final-document.md), MODULE_MAPPING X15–X17 and X21
 
@@ -376,3 +376,49 @@ hypotheses H1 and H2 do not change.
    either, otherwise inconclusive; the overall rule confirmed by the owner on 7 December 2026 before the test origins were
    opened). The clean-weeks rule of amendment 7 point 4 applies to H1, H1a and H1b alike. The single run: CI run
    47865185043 (7 December 2026), results in ML_REPORT 7.1.
+
+## Amendment 10 (product owner, 8 December 2026, before the first run on Car Parts): the real-data protocol
+
+8l2 checks the pipeline on real data: the public Car Parts dataset (`db/evaluation/CarParts`, CC BY 4.0, doi:10.5281/zenodo.4656022).
+It is an **external-validity check, never a tuning target**. This protocol is written down before the first run, and after
+that run nothing changes; later CI runs only reproduce the recorded figures exactly. A fault found by the run is fixed, the
+whole run is repeated, and the report says so.
+
+1. **Data.**
+   - The committed archive, checked against its SHA-256: 2,674 monthly series, 51 months from January 1998.
+   - **Primary:** the 2,509 series without a missing month.
+   - **Sensitivity:** all 2,674, with a missing month as 0 (the archive's own "without missing values" version).
+2. **Configuration, frozen:**
+   - trial 21's settings (`FastTreeSettings.Chosen`, maximum tree output 1, seed 2026);
+   - every feature group but the agricultural calendar, which is weekly and Lithuanian. Hub, brand and category are constant
+     because Car Parts has none, so they carry no information;
+   - the season position counts 12 months from January.
+
+   No hyperparameter search, ablation or other choice is made on Car Parts.
+3. **Design** (`BacktestDesign.Monthly`):
+   - origins at months 25, 27, …, 39 (from 0), horizon 12, seasonal period 12;
+   - origins 1–6 are validation and choose each series' method (a short series takes its class's best), as on E1;
+   - origins 7–8 report;
+   - every month is scored.
+4. **What is reported,** descriptively. H1 and H2 were judged once, on E1 (amendment 9); on Car Parts nothing is judged.
+   1. The class mix: over the whole series, as of origin 1 and as of origin 7.
+   2. RMSSE, MASE and scaled bias per class and method on validation and on test, for the eight baselines, FastTree and the
+      TSB + model mean.
+   3. The gate on the served policy, nested on validation 1–4 / 5–6: each class's improvement over the best of the BA's
+      benchmarks, and whether the 10 % threshold is met.
+   4. The share of series whose chosen method uses the model.
+   5. Per-series choice against the best single method per class (the validation table by the class as of origin 1, applied
+      by the class as of origin 7), on test. Δ₁ with the paired bootstrap of amendment 9 (10,000 resamples, seed 2026, 95 %
+      percentile), for all classes, per class and on the model-served series, on every test month and on the clean months
+      47–50 (which no validation origin forecast).
+   6. The TSB + model mean's scaled test bias against TSB and SES per class, with the same intervals.
+5. **Sensitivities:**
+   - the zero-filled data: items 1, 2 and 5 (all classes);
+   - **exceptional-demand cleaning** (US08 on real outliers, owner, 7 December 2026). In the history before each origin, a
+     month whose demand exceeds the mean + 3 σ of the series' months with demand is removed (set to 0), when the series has
+     at least 8 such months: the rule of `inventory.find_exceptional_demand_candidates`, with a month as the demand line.
+     It applies to every method's history and the model's training. Scores use the raw actuals and the raw history's scale.
+     Reported: each class and method's validation and test RMSSE with and without cleaning, and the count of months removed.
+6. **The cross-check** with the owner's earlier single-holdout analysis (`carparts_analysis.py`, STAGE_8_PLAN 8l2) is not
+   possible here: the script is not in the repository. The class mix and the baselines' figures can be compared with it when
+   it is provided.
