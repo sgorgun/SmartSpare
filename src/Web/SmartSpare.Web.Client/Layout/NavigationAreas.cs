@@ -24,6 +24,7 @@ public static class NavigationAreas
         new("forecasting", "Nav.Forecasting", "Module.Forecasting", Icons.Material.Filled.Insights, 8,
             [Permissions.Forecasting.Forecast.View]),
         new("reporting", "Nav.Reporting", "Module.Reporting", Icons.Material.Filled.BarChart, 9, [Permissions.Reporting.Kpi.View]),
+        new("reporting/audit", "Nav.AuditLedger", "Module.AuditLedger", Icons.Material.Filled.History, 9, [Permissions.Audit.Log.View]),
         new("admin/employees", "Nav.Organisation", "Module.Organisation", Icons.Material.Filled.ManageAccounts, 7, [Permissions.Organisation.Employee.View]),
     ];
 }

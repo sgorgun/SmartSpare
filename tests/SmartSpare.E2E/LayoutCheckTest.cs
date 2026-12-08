@@ -51,6 +51,9 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
 
         // Stage 9 (9b): the sponsor's KPI dashboard; its main content is the five KPI cards.
         new("vida.mockute", "KPI dashboard", _ => Task.FromResult("/reporting"), "[data-testid=kpi-KPI-05]"),
+
+        // Stage 9 (9d): the sponsor (the BA's auditor) browses the audit ledger; its primary action is the search.
+        new("vida.mockute", "audit ledger", _ => Task.FromResult("/reporting/audit"), "[data-testid=audit-search]"),
     ];
 
     [Fact]

@@ -3384,6 +3384,63 @@
   <data name="KpiStatus.NotMeasured" xml:space="preserve">
     <value>Not measured</value>
   </data>
+  <data name="Nav.AuditLedger" xml:space="preserve">
+    <value>Audit ledger</value>
+  </data>
+  <data name="Module.AuditLedger" xml:space="preserve">
+    <value>Who changed what and when, across every record: the old and new value and the reason.</value>
+  </data>
+  <data name="Audit.Intro" xml:space="preserve">
+    <value>The immutable audit trail, newest first. Names are shown as initials; personal data is never audited.</value>
+  </data>
+  <data name="Audit.Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="Audit.Record" xml:space="preserve">
+    <value>Record id</value>
+  </data>
+  <data name="Audit.Actor" xml:space="preserve">
+    <value>Login</value>
+  </data>
+  <data name="Audit.Action" xml:space="preserve">
+    <value>Operation</value>
+  </data>
+  <data name="Audit.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Audit.To" xml:space="preserve">
+    <value>Until</value>
+  </data>
+  <data name="Audit.Any" xml:space="preserve">
+    <value>Any</value>
+  </data>
+  <data name="Audit.Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Audit.More" xml:space="preserve">
+    <value>Older entries</value>
+  </data>
+  <data name="Audit.When" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="Audit.Who" xml:space="preserve">
+    <value>Who</value>
+  </data>
+  <data name="Audit.What" xml:space="preserve">
+    <value>What</value>
+  </data>
+  <data name="Audit.Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Audit.Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Audit.None" xml:space="preserve">
+    <value>No audit entries match the filters.</value>
+  </data>
+  <data name="Audit.System" xml:space="preserve">
+    <value>System ({0})</value>
+  </data>
   <data name="KpiStatus.PerClass" xml:space="preserve">
     <value>Judged per class</value>
   </data>
