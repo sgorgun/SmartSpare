@@ -163,6 +163,32 @@ public sealed class StockPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void A_keeper_records_a_counter_sale_with_its_receipt_number()
+    {
+        // 9e (#479): the sale form needs the receipt number (the shared validator) and posts the sale for this hub and part.
+        var page = Position(AppRoles.WarehouseKeeper);
+        page.WaitForAssertion(() => page.Find("[data-testid=sale-form]"));
+
+        page.Find("input[data-testid=sale-quantity], [data-testid=sale-quantity] input").Change("2");
+        page.WaitForElement("[data-testid=record-sale]").Click();
+        page.WaitForAssertion(() => page.Find("[data-testid=sale-error]").TextContent.ShouldContain("receipt"));
+        _inventory.Sales.ShouldBeEmpty("the shared validator stops the request");
+
+        page.WaitForElement("input[data-testid=sale-document], [data-testid=sale-document] input").Change("POS-KLP-1");
+        page.WaitForElement("[data-testid=record-sale]").Click();
+        page.WaitForAssertion(() => _inventory.Sales.ShouldHaveSingleItem().ShouldBe(new CounterSaleRequest(3, 1042, 2, "POS-KLP-1")));
+    }
+
+    [Fact]
+    public void A_planner_without_the_sale_permission_sees_no_sale_form()
+    {
+        var page = Position(AppRoles.InventoryPlanner);
+        page.WaitForAssertion(() => page.Find("[data-testid=position-stock], h1"));
+
+        page.FindAll("[data-testid=sale-form]").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void A_position_of_an_archived_part_offers_no_adjustment_and_says_why()
     {
         // STAGE_7_PLAN 4.1 (PR 7n2a): the form is not offered for what the server would refuse; the sentence is the server's.
@@ -266,6 +292,14 @@ public sealed class FakeStockClient() : InventoryClient(new HttpClient())
             new(2, "DAMAGED", "Damaged in storage", AdjustmentDirections.Out),
             new(5, "FOUND", "Found in storage", AdjustmentDirections.In),
         }));
+
+    public List<CounterSaleRequest> Sales { get; } = [];
+
+    public override Task<ApiResult<CounterSaleResponse>> RecordSaleAsync(CounterSaleRequest request, CancellationToken cancellationToken = default)
+    {
+        Sales.Add(request);
+        return Task.FromResult(ApiResult.Success(new CounterSaleResponse(2, Position.Stock)));
+    }
 
     public override Task<ApiResult<StockAdjustmentResponse>> AdjustStockAsync(StockAdjustmentRequest request, CancellationToken cancellationToken = default)
     {

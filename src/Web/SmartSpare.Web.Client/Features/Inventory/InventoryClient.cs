@@ -190,6 +190,11 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
     public virtual Task<ApiResult<List<TransferRouteOption>>> ListTransferRoutesAsync(CancellationToken cancellationToken = default) =>
         SendAsync<List<TransferRouteOption>>(new HttpRequestMessage(HttpMethod.Get, "api/v1/inventory/warehouse-routes/lookup"), cancellationToken);
 
+    /// <summary>Records a counter sale at a hub (9e, #479).</summary>
+    public virtual Task<ApiResult<CounterSaleResponse>> RecordSaleAsync(CounterSaleRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<CounterSaleResponse>(
+            new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/sales") { Content = JsonContent.Create(request) }, cancellationToken);
+
     public virtual Task<ApiResult<StockAdjustmentResponse>> AdjustStockAsync(StockAdjustmentRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<StockAdjustmentResponse>(
             new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/stock-adjustments") { Content = JsonContent.Create(request) }, cancellationToken);

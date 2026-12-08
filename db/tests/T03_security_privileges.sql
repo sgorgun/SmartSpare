@@ -1043,6 +1043,21 @@ SELECT pg_temp.expect_error(
     $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, external_doc_ref)
       SELECT now(), r.warehouse_id, r.part_id, 'ISSUE_SALE', 1, 'T03-POS-1' FROM t03_ledger_row r$$,
     'SS301', 'R4: no application role inserts a non-adjustment movement directly (each has its function)');
+-- PR 9e (STAGE_9_PLAN 4, #479): a counter sale needs Inventory.Sale.Record in the database too, and a keeper's sale posts
+-- one ISSUE_SALE with its receipt number through the ledger.
+SELECT pg_temp.act_as('ignas.zukauskas');                 -- INVENTORY_PLANNER: no Inventory.Sale.Record
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Sale.Record') AND pg_temp.has_rows('t03_ledger_row'),
+    $$SELECT inventory.record_counter_sale(r.warehouse_id, r.part_id, 1, 'T03-POS-2') FROM t03_ledger_row r$$,
+    'SS301', '9e: a counter sale needs Inventory.Sale.Record, in the database too');
+SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER of KLP
+CREATE TEMP TABLE t03_sale ON COMMIT DROP AS
+    SELECT inventory.record_counter_sale(r.warehouse_id, r.part_id, 1, 'T03-POS-3') AS movement_id
+    FROM t03_ledger_row r JOIN inventory.stock_balance b USING (warehouse_id, part_id) WHERE b.on_hand_qty - b.reserved_qty >= 1;
+SELECT pg_temp.ok(pg_temp.holds('Inventory.Sale.Record')
+                  AND (SELECT m.movement_type_code = 'ISSUE_SALE' AND m.external_doc_ref = 'T03-POS-3' AND m.created_by = util.current_app_user()
+                       FROM inventory.stock_movement m JOIN t03_sale s ON s.movement_id = m.id),
+                  '9e: a keeper''s counter sale posts one ISSUE_SALE with its receipt number, attributed to the session user');
 SELECT pg_temp.act_as('egle.stankeviciute');             -- the actor the next block starts from
 
 -- PR 8g1a1 (STAGE_8_PLAN 14.2): the stock levels and their "set by planner" mark need Inventory.Stock.EditLevels in the

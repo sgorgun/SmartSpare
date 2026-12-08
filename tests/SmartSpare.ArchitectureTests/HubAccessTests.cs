@@ -12,6 +12,7 @@ public sealed class HubAccessTests
         "inventory.dispatch_transfer", "inventory.receive_transfer",
         "procurement.post_goods_receipt",   // PR 7q1: a keeper receives goods only at the own hub (ADR 0031)
         "inventory.trg_stock_movement_write_permission",   // STAGE_9_PLAN 8 R4: a keeper adjusts the own hub only
+        "inventory.record_counter_sale",   // 9e: a keeper sells at the own hub only
     ];
 
     [Fact]

@@ -67,8 +67,10 @@ serves each series' best baseline, and the policy would serve the model (alone o
 frozen export E1 (2.1), whose counts are given there; the demo data change with the day they are loaded.
 
 **Where real demand comes from** (an assumption of the scope, owner, 7 December 2026):
-- Counter sales are recorded in the dealer's ERP or POS. SmartSpare receives them as demand history through the
-  `demandHistory` CSV import (TR-01, `HISTORICAL_DEMAND` movements).
+- Counter sales come from the dealer's ERP or POS as demand history, through the `demandHistory` CSV import (TR-01,
+  `HISTORICAL_DEMAND` movements), and, **since v0.9.0, from the app itself** (#479). A counter sale recorded in the app
+  (`POST /api/v1/inventory/sales`, `inventory.record_counter_sale`) is an `ISSUE_SALE` in the stock ledger, and so a sale line
+  of the weekly demand copy that the next forecast run reads (`CounterSaleApiTests`).
 - Parts issued for service come from SmartSpare's service orders (`ISSUE_SERVICE`).
 - `inventory.demand_week_lines` splits each hub × part × week three ways for the weekly demand copy:
   - sales: every demand movement but `ISSUE_SERVICE`;
@@ -76,8 +78,7 @@ frozen export E1 (2.1), whose counts are given there; the demo data change with 
   - repairs: the rest of `ISSUE_SERVICE`.
 
   The model trains on sales + repairs; the planned kits enter through the maintenance projection.
-- `ISSUE_SALE` exists as a movement type, but no API or screen records a single counter sale; the demo generator below writes
-  it directly. A counter sale in SmartSpare is #479, a scheduled pull from an ERP API #480.
+- The demo generator below writes `ISSUE_SALE` directly (as the table owner). A scheduled pull from an ERP API is #480.
 
 **How the demand is generated** (T001 sections 4 and 5, as the code builds it):
 - **Series.** Every part is stocked at Vilnius and at each other hub with probability 0.45; each hub × part is one series.
@@ -1039,5 +1040,5 @@ What the results and the reviews suggest, in order of expected value:
    checked by coverage on validation.
 5. **Hierarchical reconciliation.** Hub and network totals that add up, and pooling decided per group on validation (section 4).
 6. **Adopting a search result without a code change.** An approved hyperparameter set in the database (#379).
-7. **Counter sales recorded in SmartSpare and a scheduled ERP pull** (#479, #480), so demand arrives daily instead of by
-   import.
+7. **A scheduled ERP pull** (#480), so the ERP's demand arrives daily instead of by import; counter sales recorded in
+   SmartSpare arrive at once since v0.9.0 (#479).

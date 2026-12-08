@@ -21,6 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   The table owner (the functions, migrations, T001) is unchanged.
 
 ### Added
+
+- The counter sale (stage 9, PR 9e, #479; STAGE_9_PLAN 4): `POST /api/v1/inventory/sales` and a "Counter sale" form on the stock
+  position page record an `ISSUE_SALE` with its receipt number through the stock ledger. It needs the new permission
+  `Inventory.Sale.Record` (warehouse keepers and administrators, `identity/0035`) and the own hub, checked in the API and by
+  `inventory.record_counter_sale` (`inventory/0046`, T03). The sale counts as demand: it reaches Forecasting's weekly demand
+  copy, which the next forecast run reads.
 - The audit ledger (stage 9, PR 9d, #307, UC08, US18; STAGE_9_PLAN 3): `GET /api/v1/reporting/audit` and the screen
   `/reporting/audit` browse the immutable audit trail across records, newest first: who (initials), when, what, each changed
   column from old to new, and the reason. Filters: table, record, login, operation and time range; keyset paging. The

@@ -122,6 +122,7 @@ INSERT INTO iam.permission VALUES ('Forecasting.Run.Start', 'Forecasting', 'Star
 INSERT INTO iam.permission VALUES ('Forecasting.Policy.Edit', 'Forecasting', 'Change the planning policy: service level, review period and horizon (audited).');
 INSERT INTO iam.permission VALUES ('Forecasting.Prediction.Try', 'Forecasting', 'Forecast a weekly demand history typed in by the user (try a series).');
 INSERT INTO iam.permission VALUES ('Reporting.Kpi.View', 'Reporting', 'See the KPI dashboard: the five business KPIs with their targets.');
+INSERT INTO iam.permission VALUES ('Inventory.Sale.Record', 'Inventory', 'Record a counter sale of a spare part: stock leaves the hub and the sale counts as demand.');
 INSERT INTO iam."position" VALUES (1, 'BRAND_MANAGER', 'Brand manager', 'Responsible for the parts business of one or more brands.', false, NULL, NULL, '2026-12-01 00:00:00+00', '2026-12-01 00:00:00+00', false);
 INSERT INTO iam."position" VALUES (2, 'COMMERCIAL_DIRECTOR', 'Commercial director', 'Brand manager who also sponsors purchasing decisions.', false, NULL, NULL, '2026-12-01 00:00:00+00', '2026-12-01 00:00:00+00', false);
 INSERT INTO iam."position" VALUES (3, 'SERVICE_ENGINEER', 'Service engineer', 'Services customer machines in the field and in the workshop.', false, NULL, NULL, '2026-12-01 00:00:00+00', '2026-12-01 00:00:00+00', false);
@@ -485,6 +486,9 @@ INSERT INTO iam.role_permission VALUES (1, 'Reporting.Kpi.View');
 INSERT INTO iam.role_permission VALUES (4, 'Reporting.Kpi.View');
 INSERT INTO iam.role_permission VALUES (5, 'Reporting.Kpi.View');
 INSERT INTO iam.role_permission VALUES (7, 'Reporting.Kpi.View');
+INSERT INTO iam.role_permission VALUES (6, 'Inventory.Sale.Record');
+INSERT INTO iam.role_permission VALUES (3, 'Inventory.Sale.Record');
+INSERT INTO iam.role_permission VALUES (7, 'Inventory.Sale.Record');
 INSERT INTO inventory.adjustment_reason VALUES (1, 'COUNT_CORRECTION', 'Stock count correction', 'BOTH', true, false, NULL, NULL, '2026-12-01 00:00:00+00', '2026-12-01 00:00:00+00');
 INSERT INTO inventory.adjustment_reason VALUES (2, 'DAMAGED', 'Damaged in storage', 'OUT', false, false, NULL, NULL, '2026-12-01 00:00:00+00', '2026-12-01 00:00:00+00');
 INSERT INTO inventory.adjustment_reason VALUES (3, 'LOST', 'Lost or missing', 'OUT', false, false, NULL, NULL, '2026-12-01 00:00:00+00', '2026-12-01 00:00:00+00');
