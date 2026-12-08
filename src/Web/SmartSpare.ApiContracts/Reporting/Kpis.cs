@@ -13,15 +13,18 @@ public sealed record KpiDashboard(
 public sealed record KpiCard(
     [property: Description("KPI-01 to KPI-05.")] string Code,
     [property: Description("The KPI's name in the BA.")] string Title,
-    [property: Description("Met, NotMet, NoData (nothing to measure yet) or NotMeasured (the system cannot measure it).")] string Status,
-    [property: Description("The figure, in Unit; null for NoData and NotMeasured.")] decimal? Value,
+    [property: Description("Met, NotMet, NoData (nothing to measure yet), NotMeasured (the system cannot measure it) or PerClass (KPI-02: judged per demand class, no overall verdict).")] string Status,
+    [property: Description("The figure, in Unit; null for NoData, NotMeasured and PerClass.")] decimal? Value,
     [property: Description("%, minutes or % lower RMSSE.")] string Unit,
     [property: Description("The BA's target, in Unit.")] decimal Target,
     [property: Description("AtLeast (the figure must reach the target) or AtMost (it must stay at or below it).")] string Comparison,
     [property: Description("What the figure is and where it comes from, in plain language.")] string Basis,
     [property: Description("The moment the figure describes (the training, the run, the last decision); null without data.")] DateTimeOffset? AsOf,
     [property: Description("What the figure rests on: series, decisions or hubs; null without data.")] long? SampleSize,
-    [property: Description("The figure per demand class, month or hub.")] IReadOnlyList<KpiBreakdown> Breakdown);
+    [property: Description("The figure per demand class, month or hub.")] IReadOnlyList<KpiBreakdown> Breakdown,
+    [property: Description("KPI-02 only: the demand classes that pass the 10 % gate; null otherwise.")] int? ClassesPassing = null,
+    [property: Description("KPI-02 only: the demand classes the newest training decided; null otherwise.")] int? ClassesDecided = null,
+    [property: Description("KPI-03 only: the id of the forecast run the figure comes from; null otherwise.")] long? SourceId = null);
 
 /// <summary>One part of a KPI's figure: a demand class (KPI-02), a month (KPI-04) or a hub (KPI-05).</summary>
 [Description("The KPI's figure for one demand class, month or hub.")]
@@ -38,4 +41,5 @@ public static class KpiStatuses
     public const string NotMet = "NotMet";
     public const string NoData = "NoData";
     public const string NotMeasured = "NotMeasured";
+    public const string PerClass = "PerClass";
 }

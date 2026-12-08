@@ -76,10 +76,16 @@ public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAs
         leadTime.SampleSize.ShouldBe(140, "the run's series");
         leadTime.Unit.ShouldBe("minutes");
         leadTime.Comparison.ShouldBe("AtMost");
+        leadTime.SourceId.ShouldBe(_runId, "P3: the card names the run it comes from");
+
+        // P2: forecast accuracy has no overall verdict; with no training on this database it has no data.
+        kpis["KPI-02"].Status.ShouldBeOneOf(KpiStatuses.PerClass, KpiStatuses.NoData);
+        kpis["KPI-02"].Value.ShouldBeNull();
 
         // Every other status is one the API documents; on this database nothing else has data to judge.
         kpis.Values.ShouldAllBe(k => k.Status == KpiStatuses.Met || k.Status == KpiStatuses.NotMet
-                                     || k.Status == KpiStatuses.NoData || k.Status == KpiStatuses.NotMeasured);
+                                     || k.Status == KpiStatuses.NoData || k.Status == KpiStatuses.NotMeasured
+                                     || k.Status == KpiStatuses.PerClass);
     }
 
     private async Task<HttpResponseMessage> GetAsync(TestUser user)

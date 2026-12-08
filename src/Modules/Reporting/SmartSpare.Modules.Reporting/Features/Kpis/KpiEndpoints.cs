@@ -17,10 +17,13 @@ internal static class KpiEndpoints
         new("KPI-01", "Unit fill rate", "NotMeasured", null, "%", 92.0m, "AtLeast",
             "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
             null, null, []),
-        new("KPI-02", "Forecast accuracy", "NotMet", 4.6m, "% lower RMSSE", 10.0m, "AtLeast",
-            "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins, per demand class; met when a class passes the 10 % gate.",
+        new("KPI-02", "Forecast accuracy", "PerClass", null, "% lower RMSSE", 10.0m, "AtLeast",
+            "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins. Judged per demand class only: each class passes the 10 % gate or not, with no overall verdict.",
             new DateTimeOffset(2026, 12, 6, 3, 2, 0, TimeSpan.Zero), 7117,
-            [new("INTERMITTENT", -0.4m, false, null), new("LUMPY", 1.5m, false, null)]),
+            [new("INTERMITTENT", -0.4m, false, null), new("LUMPY", 1.5m, false, null)], ClassesPassing: 0, ClassesDecided: 2),
+        new("KPI-03", "Planning lead time", "Met", 0.04m, "minutes", 15.0m, "AtMost",
+            "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
+            new DateTimeOffset(2026, 12, 7, 5, 0, 3, TimeSpan.Zero), 7219, [], SourceId: 318),
         new("KPI-04", "Recommendation acceptance", "Met", 83.3m, "%", 80.0m, "AtLeast",
             "Share of decided recommendations accepted without change, all time; the last six months below.",
             new DateTimeOffset(2026, 12, 8, 9, 15, 0, TimeSpan.Zero), 24, [new("2026-12", 83.3m, null, 24)]),
@@ -33,11 +36,13 @@ internal static class KpiEndpoints
             .WithName("GetKpiDashboard")
             .WithSummary("Gets the five business KPIs with their targets and status.")
             .WithDescription("KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, "
-                             + "NoData when there is nothing to measure yet, NotMeasured when the system cannot measure it), what the figure "
-                             + "rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). "
-                             + "KPI-01 needs the inventory simulation, which was not built, so it is always NotMeasured. KPI-02 is met when "
-                             + "the gate on the served policy passed for a demand class. The figures come from mart.kpi_dashboard(), which "
-                             + "checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).")
+                             + "NoData when there is nothing to measure yet, NotMeasured when the system cannot measure it, PerClass when it "
+                             + "is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand "
+                             + "class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 needs the inventory simulation, which was not built, "
+                             + "so it is always NotMeasured. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided "
+                             + "classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its "
+                             + "end). The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). "
+                             + "Permission Reporting.Kpi.View (every planning role).")
             .Produces<KpiDashboard>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

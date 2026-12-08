@@ -145,3 +145,5 @@ screen (the API stays). The KPI dashboard and the measurement are never cut.
 
 | # | When | Finding | Fix |
 |---|---|---|---|
+| R1 | 8 Dec, 9b's CI | **`GET /api/v1/reporting/kpis` answered 500 for every user** (SS301 "no application user in session"). The session context (user, permissions) reaches PostgreSQL only when a transaction starts (`SessionContextInterceptor`), and a query runs outside one, so `mart.kpi_dashboard()`'s permission check saw no user. The SQL suite passed because it sets the session itself. | The handler reads in a short transaction under the execution strategy and rolls it back; `KpiDashboardApiTests` (host, real PostgreSQL) covers it (#507). |
+| R2 | 8 Dec, reproducing R1 | **`mart.v_kpi_recommendation_acceptance` divided by zero on a database without decided recommendations:** `GROUP BY ROLLUP` over no rows still gives the grand-total row with `count(*) = 0`. Present since reporting/0001; the dashboard is its first reader that runs on such a database. | `nullif(count(*), 0)` in `CREATE OR REPLACE VIEW` (same columns and grants) in reporting/0012, with its schema-diff entries (#507). |

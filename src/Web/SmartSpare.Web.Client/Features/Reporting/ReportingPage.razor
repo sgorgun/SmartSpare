@@ -41,7 +41,7 @@
                     <MudText Typo="Typo.caption" Class="d-block mt-2">@kpi.Basis</MudText>
                     @if (kpi.AsOf is { } asOf)
                     {
-                        <MudText Typo="Typo.caption" Class="d-block">@AsOf(asOf, kpi.SampleSize)</MudText>
+                        <MudText Typo="Typo.caption" Class="d-block" data-testid="kpi-as-of">@AsOf(kpi, asOf)</MudText>
                     }
                     @if (kpi.Breakdown.Count > 0)
                     {
@@ -86,6 +86,7 @@
     private string Figure(KpiCard kpi) => kpi.Status switch
     {
         KpiStatuses.NotMeasured => Text["KpiStatus.NotMeasured"],
+        KpiStatuses.PerClass => Text["Reporting.ClassesPassing", kpi.ClassesPassing ?? 0, kpi.ClassesDecided ?? 0],
         _ when kpi.Value is null => Text["KpiStatus.NoData"],
         _ => $"{Number(kpi.Value)} {kpi.Unit}",
     };
@@ -93,10 +94,14 @@
     private string Target(KpiCard kpi) =>
         Text[kpi.Comparison == "AtMost" ? "Reporting.TargetAtMost" : "Reporting.TargetAtLeast", $"{Number(kpi.Target)} {kpi.Unit}"];
 
-    private string AsOf(DateTimeOffset asOf, long? sample)
+    // KPI-03 names its run: the date and the id next to the figure (the owner's decision P3).
+    private string AsOf(KpiCard kpi, DateTimeOffset asOf)
     {
-        var text = Text["Reporting.AsOf", asOf.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)].Value;
-        return sample is { } n ? text + " · " + Text["Reporting.Sample", n.ToString("N0", CultureInfo.CurrentCulture)].Value : text;
+        var when = asOf.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        var text = kpi.SourceId is { } run
+            ? Text["Reporting.RunAsOf", run.ToString(CultureInfo.InvariantCulture), when].Value
+            : Text["Reporting.AsOf", when].Value;
+        return kpi.SampleSize is { } n ? text + " · " + Text["Reporting.Sample", n.ToString("N0", CultureInfo.CurrentCulture)].Value : text;
     }
 
     private string PartNote(KpiBreakdown part) => part switch
@@ -114,6 +119,7 @@
         KpiStatuses.Met => Icons.Material.Filled.CheckCircle,
         KpiStatuses.NotMet => Icons.Material.Filled.Cancel,
         KpiStatuses.NotMeasured => Icons.Material.Filled.Block,
+        KpiStatuses.PerClass => Icons.Material.Filled.Rule,
         _ => Icons.Material.Filled.HourglassEmpty,
     };
 
