@@ -359,7 +359,7 @@ A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the fir
 | CloudAMQP, Grafana Cloud | €0 (free plans) |
 | **Total** | **about €22–23** in a month without a window, about €28 in December |
 
-**Registry size.** Every deploy pushes new images, so `registry-cleanup.yml` (weekly, Sundays 05:00 UTC, and by hand as a
+**Registry size.** Every deploy pushes new images, so `registry-cleanup.yml` (Sundays and Wednesdays 10:41 UTC, and by hand as a
 dry run) keeps per repository every image an app or job uses plus the newest five tags, deletes the rest, untagged
 manifests included, and prints the registry's size before and after (Basic includes 10 GiB).
 
@@ -652,6 +652,7 @@ docs/
   database/diagrams/                    logical schema (colour-coded), data flow
   operations/TRACING.md                 from an error reference to its trace
   operations/BROKER.md                  what the CloudAMQP free plan offers, and how to check a broker
+  operations/SCHEDULES.md               every schedule, the watchdog and the manual fallbacks
   stage-3/STAGE_3_PLAN.md               plan and exit criteria of stage 3
 tools/                                  verify_database.sh, schema_diff.sh, DDL / doc / diagram generators
 ```

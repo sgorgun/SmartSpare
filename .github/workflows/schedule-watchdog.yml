@@ -1,0 +1,52 @@
+name: Schedule watchdog
+
+# STAGE_8_PLAN 12.1 F36, docs/operations/SCHEDULES.md: GitHub may delay or drop schedule events under load, and a run that
+# never starts fails nothing. This workflow runs tools/schedule-watchdog.sh, which fails when an expected scheduled run
+# (the nightly CI, Always on, Warm-up, Vulnerable packages, Registry cleanup, Database schedule once enabled) or a
+# production cron job (reservation expiry, demand publish, outbox retention) has not succeeded recently enough, and names
+# the manual fallback. It is started mainly by other workflows finishing on main (a push's CI, Always on, Warm-up), so it
+# does not depend on the schedule it watches; its own two schedule events are a second chance. A failed run notifies the
+# repository owner like any failed workflow.
+on:
+  workflow_run:
+    workflows: [CI, Always on, Warm-up]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '29 10 * * *'
+    - cron: '11 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+concurrency:
+  group: schedule-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check the scheduled runs
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        if: vars.GATEWAY_URL != ''
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GATEWAY_URL: ${{ vars.GATEWAY_URL }}
+          DB_SCHEDULE_ENABLED: ${{ vars.DB_SCHEDULE_ENABLED }}
+          RESOURCE_GROUP: ${{ vars.GATEWAY_URL != '' && vars.RESOURCE_GROUP || '' }}
+        run: bash tools/schedule-watchdog.sh

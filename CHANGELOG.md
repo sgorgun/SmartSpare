@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Scheduled work survives a dropped schedule event (#492, STAGE_8_PLAN 12.1 F36): every GitHub cron is off the top of the
+  hour and, where the work allows, outside 00:00-08:00 UTC (the nightly CI at 20:41). Always on repeats six times a day, and
+  the first success of a UTC day applies the setting, so a manual switch still holds until the next day. Warm-up runs twice
+  a day, the maintenance runs twice a week, and the database stop is idempotent and repeated. `schedule-watchdog.yml`
+  (`tools/schedule-watchdog.sh`), started by CI, Always on and Warm-up finishing on `main`, fails when a scheduled run or a
+  production cron job has not succeeded within twice its gap and names the manual fallback; `run-job.yml` can start the
+  outbox-retention jobs. [SCHEDULES.md](docs/operations/SCHEDULES.md) lists every schedule and fallback.
+
 ## [0.8.0] - 2026-12-08
 
 Stage 8: demand forecasting and recommendations ([STAGE_8_PLAN.md](docs/stage-8/STAGE_8_PLAN.md), exit criteria with evidence

@@ -2,10 +2,12 @@ name: Database schedule
 
 # STAGE_4_PLAN section 9: PostgreSQL B1ms stopped outside sessions costs storage only. A stopped server restarts by itself
 # after seven days, so a scheduled stop keeps it stopped. The schedule acts only once DB_SCHEDULE_ENABLED is 'true'
-# (stage 10, #85); a manual run starts or stops the server at any time.
+# (stage 10, #85); a manual run starts or stops the server at any time. A stop of a stopped server does nothing, so the
+# evening stop repeats (STAGE_8_PLAN 12.1 F36); schedule-watchdog.yml checks it once the schedule is enabled.
 on:
   schedule:
-    - cron: '0 21 * * *'   # every evening, 21:00 UTC: stop
+    - cron: '47 20 * * *'   # every evening: stop
+    - cron: '13 23 * * *'   # the same, in case the first event was dropped
   workflow_dispatch:
     inputs:
       action:
@@ -37,6 +39,13 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Start or stop
-        run: >-
-          az postgres flexible-server ${{ github.event_name == 'schedule' && 'stop' || inputs.action }}
-          --name "psql-smartspare-prod" --resource-group "${{ vars.RESOURCE_GROUP }}"
+        env:
+          ACTION: ${{ github.event_name == 'schedule' && 'stop' || inputs.action }}
+          GROUP: ${{ vars.RESOURCE_GROUP }}
+        run: |
+          state="$(az postgres flexible-server show --name psql-smartspare-prod --resource-group "$GROUP" --query state --output tsv)"
+          if { [ "$ACTION" = stop ] && [ "$state" = Stopped ]; } || { [ "$ACTION" = start ] && [ "$state" = Ready ]; }; then
+            echo "== the server is $state already; nothing to do"
+          else
+            az postgres flexible-server "$ACTION" --name psql-smartspare-prod --resource-group "$GROUP"
+          fi

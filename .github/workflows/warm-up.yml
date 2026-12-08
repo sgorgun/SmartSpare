@@ -1,10 +1,13 @@
 name: Warm-up
 
-# ADR 0009 amendment, STAGE_4_PLAN 8.7: wakes every app from zero before a session (manual run) and once a week, which
+# ADR 0009 amendment, STAGE_4_PLAN 8.7: wakes every app from zero before a session (manual run) and twice a day, which
 # also keeps the free CloudAMQP instance from being deleted for inactivity. Does nothing until GATEWAY_URL is set (#85).
+# Calling /warmup is idempotent; two odd minutes a day, so one dropped schedule event (STAGE_8_PLAN 12.1 F36) does not
+# matter, and schedule-watchdog.yml fails if none succeeded for 30 hours.
 on:
   schedule:
-    - cron: '0 6 * * 1'   # Mondays, 06:00 UTC
+    - cron: '53 8 * * *'
+    - cron: '17 16 * * *'
   workflow_dispatch:
 
 permissions:

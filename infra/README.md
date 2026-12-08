@@ -130,9 +130,11 @@ Every app scales to zero. Measured on the first deployment, after about 40 minut
 On the days in `always-on-windows.txt` (10–23 December 2026, 3 January and 16 February 2027) the gateway and Identity keep one
 replica (`minReplicas: 1`, about €0.36 a day); on other days run `warm-up.yml` before a demo.
 
-- **Schedule:** `always-on.yml` applies the windows daily at 00:05 UTC; every phase-2 deployment applies them too (`alwaysOn`).
-- **Switch by hand:** `gh workflow run always-on.yml -f mode=on` (or `off`); it holds until the next daily run, which applies the
-  windows again. `-f mode=auto` applies the windows at once.
+- **Schedule:** `always-on.yml` applies the windows once a day, from the first of six scheduled runs (00:17 to 19:47 UTC)
+  that succeeds; every phase-2 deployment applies them too (`alwaysOn`). The watchdog and the fallbacks are in
+  [SCHEDULES.md](../docs/operations/SCHEDULES.md).
+- **Switch by hand:** `gh workflow run always-on.yml -f mode=on` (or `off`); it holds until the next day's scheduled run, which
+  applies the windows again. `-f mode=auto` applies the windows at once.
 
 ## Cost control and teardown
 
