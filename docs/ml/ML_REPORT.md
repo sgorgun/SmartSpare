@@ -820,12 +820,21 @@ the large classes: intermittent FastTree 0.5905, the mean 0.5918, zero 0.5997; l
 |---|---:|---:|---|---:|---:|---|
 | Intermittent | 2,162 | 0.6554 | SES | 0.6762 | 3.1 % | no |
 | Lumpy | 234 | 0.3800 | Zero | 0.3981 | 4.6 % | no |
-| Smooth | 62 | 0.6966 | SBA | 0.7740 | 10.0 % (rounded) | no |
+| Smooth | 62 | 0.6966 | SBA | 0.7740 | 9.995 % to just under 10.000 % (0.1000 in the CSV) | no |
 | Erratic (indicative) | 23 | 0.4592 | Zero | 0.4274 | −7.5 % | no |
 
 The policy improves more on the best benchmark than on E1 (−1.8 % to +1.5 %, section 3.2), but the gate still promotes no
-class. Smooth lies at the threshold: its improvement rounds to 10.0 %, and the gate, comparing the unrounded figures, did not
-pass it. The policy would serve the model (alone or in the mean) for **67.6 % of the series** (1,697 of 2,509, `choices.csv`).
+class. Smooth lies at the threshold but below it. `policy.csv` records its improvement with four decimals as 0.1000, so the
+unrounded value is at least 9.995 %. The gate compares the unrounded RMSSEs (the policy must be at most 0.9 × the benchmark's)
+and did not pass it, so the value is below 10.000 %. The run recorded no more digits, and nothing is re-run to find them.
+
+**The model share and the gate.** "Model share 67.6 %" is the share of series whose own validation choice uses the model,
+alone or in the TSB + model mean: 1,697 of 2,509 (`choices.csv`, by the class over the whole series). It measures how often
+the model wins a series' own backtest. It is **not** the share the model serves. A class serves those per-series choices only
+if its policy passes the gate. No class passed here, so in production every Car Parts series would be served its best
+baseline and the model would serve **none** of them. The column `served_share` in `policy.csv` is the share the model would
+serve in each class after a pass. Both statements hold together: the model often wins single series, but the per-series
+policy built from those wins is not 10 % better than the best benchmark in any class.
 
 **Per-series choice against the best single method per class** (`selection.csv`; the method of the validation table by the
 class as of origin 1, applied by the class as of origin 7; paired bootstrap, 10,000 resamples, seed 2026, 95 %):
@@ -839,7 +848,12 @@ class as of origin 1, applied by the class as of origin 7; paired bootstrap, 10,
 | Zero-filled, all classes | 2,655 | −0.0061 [−0.0085, −0.0036] | +0.0091 [+0.0050, +0.0133] |
 
 The primary figures repeat E1's pattern with intervals below 0 overall and in the intermittent class, about 0.7 % of the
-single method's RMSSE (0.5993). In the zero-filled sensitivity the clean months favour the single method.
+single method's RMSSE (0.5993).
+
+**The advantage is not robust to the missing-value treatment.** With the missing months filled with 0, Δ₁ on every test month
+stays below 0 (−0.0061), but on the clean months 47–50 its sign flips: **+0.0091 [+0.0050, +0.0133]**, an interval wholly
+above 0, so there one method per class beats the per-series choice. The advantage on the clean months therefore depends on how
+the missing months are treated, and no claim of a general Car Parts advantage is made.
 
 **The mean's test bias against TSB and SES** (`bias.csv`; Δ₂ = |mean's bias| − |other's bias|, negative: the mean's bias is
 smaller):

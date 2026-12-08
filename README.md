@@ -25,7 +25,8 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
       demo story from the real pipeline;
     - the pre-registered final test on E1 and the real-data check on Car Parts ([ML_SUMMARY](docs/ml/ML_SUMMARY.md),
       [ML_CRITERIA](docs/ml/ML_CRITERIA.md)).
-  - The release v0.8.0 waits for the owner's confirmation of one cut (the 20,000-SKU measurement, #488).
+  - Released as [`v0.8.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.8.0) (8 December 2026); the 20,000-SKU
+    measurement (NFR02) was cut to v0.9.0 (#488).
   - Unit coverage of business logic 77.1 % (gate 74 %); 398 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
@@ -132,7 +133,7 @@ a counter sale is #479 (v0.9.0), a scheduled pull from an ERP API #480 (v0.11.0)
 | Forecast runs, recommendations with their explanation, prediction for a new series, decisions as events | done (8g2–8i) |
 | The forecasting screens with the model comparison, the demo story from the real pipeline, monitoring and alerts | done (8j, 8k, 8m) |
 | The pre-registered final test on E1, the real-data check on Car Parts, the full report | done (8l1, 8l2; [ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
-| NFR02 at 20,000 SKUs | stage 11 (#488) |
+| NFR02 at 20,000 SKUs | v0.9.0, a measurement (#488) |
 
 ## Cloud (Azure)
 
