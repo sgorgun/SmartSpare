@@ -40,9 +40,14 @@ public sealed class ReportingPageTests : ClientTestContext
         leadTime.QuerySelector("[data-testid=kpi-value]")!.TextContent.ShouldContain("2.95 minutes");
         leadTime.QuerySelector("[data-testid=kpi-target]")!.TextContent.ShouldContain("at most 15 minutes");
         leadTime.TextContent.ShouldContain("Target met");
+        leadTime.QuerySelector("[data-testid=kpi-as-of]")!.TextContent.ShouldContain("Run 318 of"); // P3: the run's id and date
 
+        // P2: forecast accuracy per class only, "N of M classes pass the 10 % gate", never "Target met" or "not met".
         var accuracy = page.Find("[data-testid=kpi-KPI-02]");
-        accuracy.TextContent.ShouldContain("Target not met");
+        accuracy.QuerySelector("[data-testid=kpi-value]")!.TextContent.ShouldContain("0 of 2 classes pass the 10 % gate");
+        accuracy.TextContent.ShouldContain("Judged per class");
+        accuracy.TextContent.ShouldNotContain("Target met");
+        accuracy.TextContent.ShouldNotContain("Target not met");
         accuracy.QuerySelector("[data-testid=kpi-target]")!.TextContent.ShouldContain("at least 10 % lower RMSSE");
         var classes = page.Find("[data-testid=kpi-breakdown-KPI-02]").TextContent;
         classes.ShouldContain("LUMPY");
@@ -86,9 +91,9 @@ public sealed class ReportingPageTests : ClientTestContext
             [
                 new("KPI-01", "Unit fill rate", KpiStatuses.NotMeasured, null, "%", 92.0m, "AtLeast",
                     "It needs the inventory simulation, which was not built, so the system does not measure it.", null, null, []),
-                new("KPI-02", "Forecast accuracy", KpiStatuses.NotMet, 1.5m, "% lower RMSSE", 10.0m, "AtLeast", "The gate per class.", At, 7117,
-                    [new("INTERMITTENT", -0.4m, false, null), new("LUMPY", 1.5m, false, null)]),
-                new("KPI-03", "Planning lead time", KpiStatuses.Met, 2.95m, "minutes", 15.0m, "AtMost", "The newest run.", At, 7219, []),
+                new("KPI-02", "Forecast accuracy", KpiStatuses.PerClass, null, "% lower RMSSE", 10.0m, "AtLeast", "The gate per class.", At, 7117,
+                    [new("INTERMITTENT", -0.4m, false, null), new("LUMPY", 1.5m, false, null)], ClassesPassing: 0, ClassesDecided: 2),
+                new("KPI-03", "Planning lead time", KpiStatuses.Met, 2.95m, "minutes", 15.0m, "AtMost", "The newest run.", At, 7219, [], SourceId: 318),
                 new("KPI-04", "Recommendation acceptance", KpiStatuses.Met, 83.3m, "%", 80.0m, "AtLeast", "Decisions, all time.", At, 24,
                     [new("2026-12", 83.3m, null, 24)]),
                 new("KPI-05", "Non-moving stock", KpiStatuses.NoData, null, "% of stock value", 10.0m, "AtMost", "Stock without demand.", null, null, []),
