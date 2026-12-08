@@ -225,5 +225,19 @@ and every uptime probe".
   hour, within the budget of amendment 1.
 
 **Measured.** `cold-start.yml` now does what the app does: it loads the page, asks `/bff/me`, waits while the user types
-(input `typing`, default 8 s), signs in, then opens the module pages after the pause. Purchase orders, the page amendment 4
-did not improve (26.2 s), is re-measured after this change is deployed; the figures follow here.
+(input `typing`, default 8 s), signs in, then opens the module pages after the pause.
+
+Measured on 8 December 2026, all seven apps at zero beforehand (run [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974); pause 10 s, typing 8 s):
+
+| Step | Amendment 4 | Amendment 5 |
+|---|---|---|
+| First page (GET /), the gateway starting | — | 24.8 s |
+| Sign-in, Identity starting | — | 22.9 s |
+| Parts, first visit | 11.1 s | 2.6 s |
+| Stock, first visit | 0.4 s | 1.1 s |
+| **Purchase orders, first visit** | **26.2 s** | **2.8 s** |
+| Service orders, first visit | 3.0 s | 2.4 s |
+| Forecasting, first visit | 2.5 s | 2.2 s |
+
+Every module page now opens within 3 seconds of the sign-in, Purchase orders included. What remains is the start of the
+gateway and Identity themselves when everything was at zero; in the always-on windows both are already running.

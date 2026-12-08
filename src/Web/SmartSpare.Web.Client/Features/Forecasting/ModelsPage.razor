@@ -19,6 +19,8 @@
 }
 
 <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Models.Title"]</MudText>
+@* The bias and ethical-use note (STAGE_8_PLAN 15.3, ML_REPORT 8): what the model may and may not be used for. *@
+<MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="model-ethics">@Text["Models.Ethics"]</MudAlert>
 <MudTable T="ModelVersionSummary" Items="_models" Dense="true" Hover="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" Loading="_loading"
           OnRowClick="args => OpenAsync(args.Item!)" RowStyle="cursor: pointer" Class="mb-4" data-testid="model-versions">
     <HeaderContent>

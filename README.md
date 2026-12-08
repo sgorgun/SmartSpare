@@ -291,17 +291,18 @@ A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the fir
   seconds shows "Starting the service, this can take up to 30 seconds." Measured with `cold-start.yml` after every app had
   been idle:
 
-  | Page (first visit after sign-in) | Before | After |
-  |---|---|---|
-  | Parts | 19.6 s | 11.1 s |
-  | Stock (same service as Parts) | 0.4 s | 0.4 s |
-  | Purchase orders | 25.4 s | 26.2 s |
-  | Service orders | 25.8 s | 3.0 s |
-  | Forecasting | 26.1 s | 2.5 s |
+  | Page (first visit after sign-in) | Before | Wake on sign-in (amendment 4) | Wake on the sign-in page (amendment 5) |
+  |---|---|---|---|
+  | Parts | 19.6 s | 11.1 s | 2.6 s |
+  | Stock (same service as Parts) | 0.4 s | 0.4 s | 1.1 s |
+  | Purchase orders | 25.4 s | 26.2 s | 2.8 s |
+  | Service orders | 25.8 s | 3.0 s | 2.4 s |
+  | Forecasting | 26.1 s | 2.5 s | 2.2 s |
 
-  Started together, the six services need about 45 seconds until all are ready, so a page opened sooner (here Purchase
-  orders, 21 s after the sign-in) still waits for the rest of its start, with the banner shown. Keeping every service always
-  on would cost about €27 a month more (documented in ADR 0009 amendment 4, not built).
+  Since amendment 5 the services start when the sign-in page opens, so after a long pause the wait is at the start instead:
+  with all seven apps at zero, the first page took 24.8 s (the gateway starting) and the sign-in 22.9 s (Identity starting),
+  and every module page then opened in 1.1–2.8 s (run [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974), 8 December). In the always-on windows the gateway and Identity are
+  already up. Keeping every service always on would cost about €27 a month more (ADR 0009 amendment 4, not built).
 - **Health:** every app has startup, liveness and readiness probes on `/health/live` and `/health/ready` (database, broker,
   outbox state); Container Apps restarts a replica whose liveness probe fails.
 - **Fault tolerance:** events are written to the outbox in the same transaction as the data and delivered with retries and

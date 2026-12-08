@@ -3351,6 +3351,9 @@
   <data name="Models.Choices" xml:space="preserve">
     <value>Methods the series chose</value>
   </data>
+  <data name="Models.Ethics" xml:space="preserve">
+    <value>The forecast supports the planners and never decides alone: every transfer or purchase is a person's decision within their brands. The models learned from synthetic data (one seasonal curve, two years), so treat their figures as a demonstration. Do not use them to judge staff or customers, to set prices, or for parts and hubs they were not trained on.</value>
+  </data>
   <data name="Models.Importance" xml:space="preserve">
     <value>Permutation feature importance</value>
   </data>
