@@ -294,7 +294,7 @@ internal sealed partial class ModelTrainer(
     /// what was known at its origin (<paramref name="contextsAt"/>, ADR 0034 amendment 7 R1); and the model of origin
     /// <paramref name="keep"/>, if given (for the importance on the validation rows); and what each origin's ensemble holds.
     /// </summary>
-    private static (Dictionary<(int Series, int Origin), double[]> Predictions, byte[]? Kept, Dictionary<int, EnsembleStats> Trees) BacktestPredictions(
+    internal static (Dictionary<(int Series, int Origin), double[]> Predictions, byte[]? Kept, Dictionary<int, EnsembleStats> Trees) BacktestPredictions(
         IReadOnlyList<IReadOnlyList<double>> values, Func<int, List<SeriesContext>> contextsAt, IReadOnlyList<int> origins, BacktestDesign design,
         FastTreeSettings settings, int? keep = null)
     {
