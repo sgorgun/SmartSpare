@@ -97,6 +97,12 @@ public static class Permissions
             public const string Adjust = "Inventory.Stock.Adjust";
         }
 
+        /// <summary>Counter sales (9e, #479): one spare-part sale through the stock ledger.</summary>
+        public static class Sale
+        {
+            public const string Record = "Inventory.Sale.Record";
+        }
+
         public static class Demand
         {
             public const string Flag = "Inventory.Demand.Flag";
@@ -375,6 +381,7 @@ public static class Permissions
         P(Forecasting.Policy.Edit, 97, "Change the planning policy: service level, review period and horizon (audited)."),
         P(Forecasting.Prediction.Try, 98, "Forecast a weekly demand history typed in by the user (try a series)."),
         P(Reporting.Kpi.View, 99, "See the KPI dashboard: the five business KPIs with their targets."),
+        P(Inventory.Sale.Record, 100, "Record a counter sale of a spare part: stock leaves the hub and the sale counts as demand."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

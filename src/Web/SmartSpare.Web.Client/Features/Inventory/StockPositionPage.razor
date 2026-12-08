@@ -114,6 +114,25 @@ else
             </MudItem>
         }
 
+        @if (_maySell && _position.AdjustBlockedBy is null)
+        {
+            @* 9e (#479): a counter sale at this hub; the sale counts as demand for the forecasts. *@
+            <MudItem xs="12" md="6">
+                <MudPaper Outlined="true" Class="pa-4" data-testid="sale-form">
+                    <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">@Text["Position.Sale"]</MudText>
+                    <MudNumericField T="decimal" @bind-Value="_saleQuantity" Label="@Text["Position.SaleQuantity"]" data-testid="sale-quantity" Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" Min="0" Class="mb-2" />
+                    <MudTextField T="string" @bind-Value="_saleDocument" Label="@Text["Position.SaleDocument"]" data-testid="sale-document" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" MaxLength="InventoryLimits.MaxDocumentRefLength" HelperText="@Text["Position.SaleHelp"]" Class="mb-2" />
+                    @if (_saleError is not null)
+                    {
+                        <MudText Color="Color.Error" Typo="Typo.body2" Class="mb-2" data-testid="sale-error">@_saleError</MudText>
+                    }
+                    <MudButton OnClick="SellAsync" Disabled="_busy" data-testid="record-sale" Variant="Variant.Filled" Color="Color.Primary">@Text["Position.RecordSale"]</MudButton>
+                </MudPaper>
+            </MudItem>
+        }
+
         <MudItem xs="12" md="6">
             <MudText Typo="Typo.h6" HtmlTag="h3" Class="mb-2">@Text["Position.Reservations"]</MudText>
             @if (_position.Reservations.Count == 0)
@@ -187,6 +206,10 @@ else
     private string? _adjustNote;
     private short _adjustReason;
     private string? _adjustError;
+    private bool _maySell;
+    private decimal _saleQuantity;
+    private string? _saleDocument;
+    private string? _saleError;
     private List<CatalogLookupItem> _reasons = [];
 
     /// <summary>The reasons that allow the direction of the entered quantity (all of them while it is zero).</summary>
@@ -208,6 +231,7 @@ else
             var user = (await AuthenticationState).User;
             _mayPlan = (await Authorization.AuthorizeAsync(user, Permissions.Inventory.Stock.EditLevels)).Succeeded;
             _mayMove = (await Authorization.AuthorizeAsync(user, Permissions.Inventory.Stock.Adjust)).Succeeded;
+            _maySell = (await Authorization.AuthorizeAsync(user, Permissions.Inventory.Sale.Record)).Succeeded;
         }
 
         if (_mayMove && _reasons.Count == 0 && await Inventory.LookupAdjustmentReasonsAsync() is { IsSuccess: true } reasons)
@@ -309,6 +333,30 @@ else
         _adjustNote = null;
         _adjustReason = 0;
         Snackbar.Add(Text["Position.Posted"], Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task SellAsync()
+    {
+        var request = new CounterSaleRequest(Warehouse, PartId, _saleQuantity, _saleDocument?.Trim() ?? string.Empty);
+        _saleError = Validate(new CounterSaleRequestValidator(), request);
+        if (_saleError is not null)
+        {
+            return;
+        }
+
+        _busy = true;
+        var result = await Inventory.RecordSaleAsync(request);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _saleError = Messages.Describe(result.Problem!);
+            return;
+        }
+
+        _saleQuantity = 0;
+        _saleDocument = null;
+        Snackbar.Add(Text["Position.SaleRecorded"], Severity.Success);
         await LoadAsync();
     }
 

@@ -1244,3 +1244,11 @@
 # STAGE_9_PLAN 8 R4: the ledger trigger checks a direct adjustment (Inventory.Stock.Adjust, hub) and refuses other types.
 +\binventory\.trg_stock_movement_write_permission\b
 +^RAISE\ EXCEPTION\ 'A\ %\ movement\ is\ posted\ through\ its\ function,\ not\ inserted\ directly',\ NEW\.movement_type_code\ USING\ ERRCODE\ =\ 'SS301';$
+
+# PR 9e (STAGE_9_PLAN 4, #479): the counter sale, inventory.record_counter_sale (checks Inventory.Sale.Record and the hub).
++\binventory\.record_counter_sale\b
++^INSERT\ INTO\ inventory\.stock_movement\ \(occurred_at,\ warehouse_id,\ part_id,\ movement_type_code,\ quantity,\ unit_cost,\ external_doc_ref,\ created_by\)\ SELECT\ now\(\),\ p_warehouse_id,\ p_part_id,\ 'ISSUE_SALE',\ p_quantity,\ p\.unit_cost,\ btrim\(p_document_ref\),\ v_user\ FROM\ catalog\.part\ p\ WHERE\ p\.id\ =\ p_part_id\ RETURNING\ id\ INTO\ v_id;$
++^PERFORM\ 1\ FROM\ inventory\.stock_balance\ b\ WHERE\ b\.warehouse_id\ =\ p_warehouse_id\ AND\ b\.part_id\ =\ p_part_id\ FOR\ UPDATE;$
++^SELECT\ p\.oem_part_number\ INTO\ v_code\ FROM\ catalog\.part\ p\ WHERE\ p\.id\ =\ p_part_id\ AND\ p\.is_archived;$
++^SELECT\ w\.code\ INTO\ v_code\ FROM\ inventory\.warehouse\ w\ WHERE\ w\.id\ =\ p_warehouse_id\ AND\ w\.is_archived;$
++^v_code\ text;$

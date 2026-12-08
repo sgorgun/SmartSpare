@@ -92,6 +92,7 @@ public sealed class AppPoliciesTests
         ("8g2a: edit the planning policy", [AppRoles.Administrator], [Permissions.Forecasting.Policy.Edit]),
         ("8g2d: try a series", [AppRoles.Administrator, AppRoles.InventoryPlanner], [Permissions.Forecasting.Prediction.Try]),
         ("9b: see the KPI dashboard", [AppRoles.Administrator, AppRoles.BrandManager, AppRoles.InventoryPlanner, AppRoles.Sponsor], [Permissions.Reporting.Kpi.View]),
+        ("9e: record a counter sale", [AppRoles.Administrator, AppRoles.WarehouseKeeper], [Permissions.Inventory.Sale.Record]),
     ];
 
     private static readonly IAuthorizationService Authorization = new ServiceCollection()

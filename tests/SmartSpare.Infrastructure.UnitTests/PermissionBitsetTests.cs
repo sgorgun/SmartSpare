@@ -111,6 +111,7 @@ public sealed class PermissionBitsetTests
         [97] = "Forecasting.Policy.Edit",
         [98] = "Forecasting.Prediction.Try",
         [99] = "Reporting.Kpi.View",
+        [100] = "Inventory.Sale.Record",
     };
 
     [Fact]

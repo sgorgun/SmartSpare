@@ -47,6 +47,7 @@ public static class DefaultRoles
             Permissions.Inventory.Transfer.CancelAnyBrand, Permissions.Procurement.PurchaseOrder.CancelAnyBrand,
             Permissions.Inventory.Brand.ManageAssignments, Permissions.Inventory.Warehouse.ManageAssignments,
             Permissions.Inventory.Transfer.Cancel,
+            Permissions.Inventory.Sale.Record,   // 9e, #479
             Permissions.Inventory.Stock.Adjust, Permissions.Inventory.Transfer.Dispatch,
             Permissions.Inventory.Transfer.Receive, Permissions.Procurement.PurchaseOrder.Receive,
             Permissions.Fleet.EngineHours.Record, Permissions.Fleet.ServiceOrder.Start,
@@ -109,6 +110,7 @@ public static class DefaultRoles
         ]),
         [AppRoles.WarehouseKeeper] = Set(
         [
+            Permissions.Inventory.Sale.Record,   // 9e, #479
             Permissions.Inventory.Stock.Adjust, Permissions.Inventory.Transfer.Dispatch,
             Permissions.Inventory.Transfer.Receive, Permissions.Procurement.PurchaseOrder.Receive,
         ]),

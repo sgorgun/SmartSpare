@@ -74,6 +74,7 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
         RevertStockLevelsEndpoint.Map(v1);
         ListMovementsEndpoint.Map(v1);
         AdjustStockEndpoint.Map(v1);
+        Features.Sales.CounterSaleEndpoint.Map(v1);
         TransferQueryEndpoints.Map(v1);
         TransferCommandEndpoints.Map(v1);
         ImportEndpoints.Map(v1);

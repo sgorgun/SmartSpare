@@ -98,6 +98,34 @@ public sealed record StockAdjustmentResponse(
     [property: Description("Ledger id of the movement.")] long MovementId,
     [property: Description("The position after the movement.")] StockRow Stock);
 
+/// <summary>A counter sale (9e, #479): units of one part leave one hub, sold to a walk-in customer.</summary>
+[Description("A counter sale: units of one part sold at one hub, with the POS receipt or invoice number.")]
+public sealed record CounterSaleRequest(
+    [property: Description("Hub id.")] short WarehouseId,
+    [property: Description("Part id.")] long PartId,
+    [property: Description("Units sold, greater than zero.")] decimal Quantity,
+    [property: Description("The POS receipt or invoice number (the sale's source document).")] string DocumentRef);
+
+public sealed class CounterSaleRequestValidator : AbstractValidator<CounterSaleRequest>
+{
+    public CounterSaleRequestValidator()
+    {
+        RuleFor(r => r.WarehouseId).GreaterThan((short)0).WithMessage("Choose a hub.");
+        RuleFor(r => r.PartId).GreaterThan(0).WithMessage("Choose a part.");
+        RuleFor(r => r.Quantity).GreaterThan(0).LessThan(InventoryLimits.MaxQuantity).PrecisionScale(12, 3, true)
+            .WithMessage("The quantity sold is greater than zero, with at most three decimals.");
+        RuleFor(r => r.DocumentRef).NotEmpty().WithMessage("Enter the POS receipt or invoice number.");
+        RuleFor(r => r.DocumentRef).MaximumLength(InventoryLimits.MaxDocumentRefLength)
+            .WithMessage($"The receipt or invoice number is at most {InventoryLimits.MaxDocumentRefLength} characters.");
+    }
+}
+
+/// <summary>The recorded sale: its ledger movement and the position after it.</summary>
+[Description("The recorded counter sale: its ledger movement and the stock position after it.")]
+public sealed record CounterSaleResponse(
+    [property: Description("Ledger id of the ISSUE_SALE movement.")] long MovementId,
+    [property: Description("The position after the sale.")] StockRow Stock);
+
 /// <summary>Limits shared by the Inventory requests (the column types of the database).</summary>
 public static class InventoryLimits
 {
@@ -105,4 +133,7 @@ public static class InventoryLimits
     public const decimal MaxQuantity = 1_000_000_000m;
 
     public const int MaxNoteLength = 300;
+
+    /// <summary>The length of <c>stock_movement.external_doc_ref</c>.</summary>
+    public const int MaxDocumentRefLength = 40;
 }
