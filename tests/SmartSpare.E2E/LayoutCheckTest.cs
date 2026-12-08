@@ -48,6 +48,9 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
         new("ignas.zukauskas", "forecasting models", _ => Task.FromResult("/forecasting/models"), "[data-testid=try-run]"),
         new("ignas.zukauskas", "forecasting series", _ => Task.FromResult("/forecasting/series"), "[data-testid=series-show]"),
         new("tomas.radzevicius", "recommendations", _ => Task.FromResult("/forecasting/recommendations"), "[data-testid=recommendation-status]"),
+
+        // Stage 9 (9b): the sponsor's KPI dashboard; its main content is the five KPI cards.
+        new("vida.mockute", "KPI dashboard", _ => Task.FromResult("/reporting"), "[data-testid=kpi-KPI-05]"),
     ];
 
     [Fact]
