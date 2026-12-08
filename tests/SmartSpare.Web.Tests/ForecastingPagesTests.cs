@@ -95,6 +95,7 @@ public sealed class ForecastingPagesTests : ClientTestContext
     {
         var page = Render<ModelsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
         page.WaitForAssertion(() => page.Find("[data-testid=model-versions]").TextContent.ShouldContain("v7.2"));
+        page.Find("[data-testid=model-ethics]").TextContent.ShouldContain("never decides alone", customMessage: "the ethical-use note (15.3)");
 
         page.Find("[data-testid=model-versions] tbody tr").Click();
         page.WaitForAssertion(() => page.Find("[data-testid=model-benchmarks]").TextContent.ShouldContain("tsb_fasttree"));

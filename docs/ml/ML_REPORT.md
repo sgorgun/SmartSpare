@@ -13,9 +13,9 @@ section 15). A section marked *follows in 8x* is not built yet; every figure in 
 | 5. Metrics | written (8e) |
 | 6. Preprocessing and its measured impact | written (8l1): the cleaning steps stated, encoding and feature selection measured, the descriptive figures from validation origins 5–6 |
 | 7. Results and comparison | the pre-registered final test on E1 (7.1, run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December); Car Parts follows in 8l2 |
-| 8. Explainability, data bias and ethical use | permutation importance computed and described in section 4 (8f2b2); the chart, its reading and the ethics note follow in 8l1 |
+| 8. Explainability, data bias and ethical use | written (8l1): the explanation at three levels, the data bias and the ethical-use note (also on the model screen) |
 | 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); 9.3 trying a series through the API (8g2d); the screens follow in 8j |
-| 10. Future improvements | follows in 8l1 |
+| 10. Future improvements | written (8l1) |
 
 ## 1. Task
 
@@ -769,6 +769,41 @@ Every supported effect on the primary scoring is below 1 % of RMSSE:
 
 *Follows in 8l2.*
 
+## 8. Explainability, data bias and ethical use
+
+**Explainability.** The model's decisions are explained at three levels, all from the pipeline:
+- **Per feature and per group:** permutation importance per class on the validation rows of origin 6, per feature and per
+  feature group (section 4), shown as a bar chart with its table on the model screen. The low-importance features and their
+  measured effect when dropped are in section 6.
+- **Per method:** each series' chosen method, its validation scores and the gate's decision (section 3.2, the model screen).
+- **Per recommendation:** "Explain calculation" shows each proposal's forecast, stock position, lead time, safety stock and
+  the four demand drivers (US09, the recommendation cards).
+
+**Data bias** (what the data can and cannot teach, section 2.2):
+- **Synthetic data.** Every figure comes from E1, a synthetic two-year history. One seasonal curve shapes every part's demand
+  occurrence, and the rate and size of each series are drawn independently of its hub, brand, category and machines. A model
+  cannot learn there what real dealer data might show: category seasons, fleet-driven demand, brand effects.
+- **Skew of the demo.** Vilnius stocks every part, and each other hub about 45 % of them, so the central hub dominates.
+  Intermittent and lumpy series are 98 % of E1; smooth (50 series as of origin 7) and erratic (16) are small samples, cited
+  with that caveat everywhere.
+- **Two years of history.** Seasonality is learned from two seasons only. The real-data check (Car Parts, 8l2) is one US
+  retailer's monthly sales, a different domain.
+- **Measured bias of the forecast itself.** Scaled bias is reported next to RMSSE for every class and method (section 5). On
+  the held-out test origins the TSB + model mean under-forecasts the intermittent class more than TSB and SES (section 7.1,
+  H2), a direction that risks stock-outs.
+
+**Ethical use.** The note on the model screen states the same rules:
+- **The forecast supports planners and never decides alone.** A recommendation becomes a transfer or purchase only by a
+  person's decision, brand-scoped and audited (UC01, ADR 0024). The gate keeps the model out of service unless it clearly beats
+  the benchmarks (section 3.2).
+- **Not for judging people.** Forecasts must not be used to assess staff or customers. Planners' decisions are recorded for
+  accountability, not scored.
+- **Not for pricing.**
+- **Not outside its training scope:** not for parts, hubs or kinds of demand it was not trained on. A new series is served by
+  its class's baseline, or by the model only where the class passed the gate (section 9.3).
+- **Personal data stays out:** customers and staff are never features, the demand copies carry no personal data, and
+  telemetry is filtered (ADR 0018).
+
 ## 9. Usage guide
 
 ### 9.1 Operating on real data
@@ -844,3 +879,19 @@ class, the method served) through `forecast.record_prediction_try`, which checks
 database, and is kept 90 days. The request, the answer, the limits and the error codes are in
 [API_DOCUMENTATION](../architecture/API_DOCUMENTATION.md); the operation (retention, log records) in
 [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md#forecast-runs).
+
+## 10. Future improvements
+
+What the results and the reviews suggest, in order of expected value:
+1. **Real data.** Train and evaluate on a dealer's own ledger, with its category seasons and fleet. The gate decides whether
+   the model then serves (section 3.2); the pipeline needs no code change (section 9.1).
+2. **The installed base as a feature.** Machines at the hub whose plans use the part, their hours and due services (section
+   3.1). It could not be measured on E1, where kits touch about 1.5 % of the series.
+3. **An inventory simulation of bias.** Replay each method's forecasts through the planning policy to show stock-outs, fill
+   rate and average stock (section 3.1, optional).
+4. **Probabilistic forecasts.** Quantile models or conformal intervals instead of the empirical error quantiles per class,
+   checked by coverage on validation.
+5. **Hierarchical reconciliation.** Hub and network totals that add up, and pooling decided per group on validation (section 4).
+6. **Adopting a search result without a code change.** An approved hyperparameter set in the database (#379).
+7. **Counter sales recorded in SmartSpare and a scheduled ERP pull** (#479, #480), so demand arrives daily instead of by
+   import.

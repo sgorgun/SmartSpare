@@ -70,7 +70,7 @@ SmartSpare.Web.Client/
     Forecasting/            ForecastingPage.razor (runs with phase timings, Run now, models per class, planning
                             policy), RecommendationsPage.razor (cards with DriverBar.razor (a)-(d) in numbers and words,
                             RecommendationExplanationPanel.razor, accept / override with reason / reject, awaiting
-                            fulfilment), ModelsPage.razor (versions, evaluation per method, "Try a series"),
+                            fulfilment), ModelsPage.razor (versions, evaluation per method, the ethical-use note, "Try a series"),
                             SeriesPage.razor (history, forecast and band as a chart with the table beside it),
                             ForecastingTabs.razor; ForecastingClient.cs (stage 8, PR 8j)
     Reporting/              area page (placeholder until stage 9)
