@@ -7,7 +7,7 @@ the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI 
 15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38), #454 (the Azure demo-decisions job, 15.40), the Azure demo refresh with F29-F32 (#459, #461-#463, 15.40), 8l1's evaluator
 (#464) and the final test, run once (15.41, ML_REPORT 7.1), then the forecast run's exit code (#473), the CI speed-up (#474, #475, #477, #482), the sign-in-page wake-up
 (#478), the sales assumption (#481), the approved bumps (#487), the rest of 8l1 (#483, #484), 8l2 (#486) and 8n.
-**Released as v0.8.0** (8 December 2026, 15.44); the 20,000-SKU measurement is in v0.9.0 (#488). The CI items not done in 15.43 (the rest of #375 and #444) follow after v0.8.0, and item 8 went into
+**Released as v0.8.0** (8 December 2026, 15.44); the 20,000-SKU measurement is in v0.9.0 (#488). **Handoff for the next session: 15.45.** The CI items not done in 15.43 (the rest of #375 and #444) follow after v0.8.0, and item 8 went into
 #478 (ADR 0009 amendment 5).
 
 **Overnight run, 3–4 December (summary; details on #329):**
@@ -1945,3 +1945,63 @@ the backtest took 8.3–10.4 minutes.
    8.25, and SonarAnalyzer 10.38, whose new rule S2365 fails the build. Dependabot regroups it without Quartz after this.
 7. **Then stage 9** as proposed, tag v0.9.0 by 12 December; every stage 9 PR ships its own tests (coverage 77.1 % against a
    gate of 77).
+
+### 15.45 Handoff (8 December 2026, end of session)
+
+**State.**
+- `main` is at `3036e2e` (ci: give the backtest job 110 minutes on manual and scheduled runs). This handoff PR adds one docs
+  commit on top.
+- **v0.8.0 is released** on `3036e2e`: `tools/release-gate.sh` passed on manual CI run 48020850061 (green, with the
+  hyperparameter search). #341 and #329 are closed, and the v0.8.0 milestone is closed (0 open, 58 closed).
+- Unit coverage of business logic is 77.1 % (gate 74 %); 398 SQL assertions on `main`.
+- **No open PR of mine and no running job of mine.** The only open PR is Dependabot's #497.
+- **9b is not merged.** #501 and #502 were closed; the branch `feature/9b-kpi-dashboard-2` is kept. Its CI (run
+  48037888483) is red because `GET /api/v1/reporting/kpis` answers 500. That one fault fails `KpiDashboardApiTests` (2),
+  `EndpointSmokeTests` and `LayoutCheckTest`.
+  - Locally, the database steps passed: build, check-model, database (400 assertions, including the two new T03 ones that
+    call `mart.kpi_dashboard()`), schema-diff and upgrade, plus the seed-snapshot check. So the fault is most likely
+    between the function and the handler: the `SqlQueryRaw<KpiRow>` mapping or the deserialization of the jsonb breakdown
+    into `KpiPart`.
+  - Start 9b by reproducing it with `KpiDashboardApiTests` locally (Docker).
+
+**v0.9.0, in this order** (the owner, 8 December: #488 first; stage 9 issue #498):
+1. **#488, NFR02 at 20,000 SKUs (9c):** the time and peak memory of one forecast run on 20,000 synthetic SKUs. No model or
+   configuration change; a 4-hour box. The result goes in ML_REPORT and the TRACEABILITY row NFR02.
+2. **9b, the KPI dashboard:** fix the 500 on the kept branch and open a new PR from it. STAGE_9_PLAN 1 describes it.
+3. **#307 and #15's first half (9d):** the audit ledger screen, with the masked view moved to `mart`. #15's second half is
+   closed as superseded by ADR 0034 (P4).
+4. **#479, the counter sale (9e):** about 1.5 PR-days.
+5. **9n:** documentation, CHANGELOG 0.9.0, `tools/release-gate.sh`, and the tag **v0.9.0 by 12 December**.
+- Only if time is left: #58 (its Azure Redis half costs money and needs the owner) and the CSV export.
+- #63: the coverage gate rises to 77 at the freeze (15 December), in 9n if the figure allows.
+- The 10 December expert reviews keep priority over all of the above.
+
+**Decided by the owner, still to carry out:**
+- Every stage 9 PR ships its own tests (coverage 77.1 % against the gate of 77 at the freeze).
+- #488 as the 4-hour measurement described above.
+- Dependabot: merge a grouped PR only when it is green.
+
+**Awaiting the owner:**
+- **STAGE_9_PLAN section 7, P1–P5:**
+  - P1: KPI-01 shown as "not measured";
+  - P2: KPI-02 met when any class passes the gate;
+  - P3: KPI-03 is the newest run's total time;
+  - P4: #15's second half closed as superseded;
+  - P5: the audit view's old name dropped, as a breaking change.
+- **#497 (Dependabot NuGet group):** red, like #490. It adds `VersionOverride` to project files (against Central Package
+  Management), brings back IdentityModel 8.25, and SonarAnalyzer 10.38 adds S2365 errors. Choose between my own PR that
+  takes the bumps with those fixes, or waiting for Dependabot.
+- **`DB_SCHEDULE_ENABLED`** (repository variable, cost and availability): the scheduled database stop is skipped until it
+  is `true`.
+- **`carparts_analysis.py`:** needed for the cross-check of the Car Parts figures (ADR 0034 amendment 10, point 6).
+- **Screen checks on the live app:** the ethics note on the Models page (#484) and the services waking when the sign-in
+  page opens (#478).
+
+**Open findings:**
+- F33–F37 are fixed and none is open on `main`.
+- To watch:
+  - tonight's nightly CI at **20:41 UTC** is the first one on the new schedule (F36);
+  - `schedule-watchdog.yml` fails and notifies if it, Always on (first due 9 December 00:17) or a production cron job is
+    late;
+  - Always on must switch the gateway and Identity on for **10 December**; check the watchdog that morning, and if it is
+    late, run `gh workflow run always-on.yml --ref main`.
