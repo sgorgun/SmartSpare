@@ -82,6 +82,19 @@ public static class BffEndpoints
             .WithResponseExample(StatusCodes.Status401Unauthorized, OpenApiConventions.Problem(
                 StatusCodes.Status401Unauthorized, "Unauthorized", ProblemCodes.Unauthenticated));
 
+        // ADR 0009 amendment 6: which version production runs, set by the deploy (SMARTSPARE_VERSION, SMARTSPARE_COMMIT).
+        group.MapGet("/version", (Microsoft.Extensions.Configuration.IConfiguration configuration) => TypedResults.Ok(new AppVersionResponse(
+                configuration["SMARTSPARE_VERSION"] is { Length: > 0 } version ? version : AppVersionResponse.Development,
+                configuration["SMARTSPARE_COMMIT"] is { Length: > 0 } commit ? commit : null)))
+            .AllowAnonymous()
+            .WithName("BffVersion")
+            .WithSummary("Returns the version this deployment runs.")
+            .WithDescription(
+                "The release tag after a release deploy (for example v0.9.0), otherwise the deployed commit, and the commit; "
+                + "\"development\" and null where no deploy set them. Anonymous, so anyone can see which version production runs; "
+                + "the web app shows it in its footer.")
+            .WithResponseExample(StatusCodes.Status200OK, new AppVersionResponse("v0.9.0", "3036e2e7c1f0a9b8d7e6f5a4b3c2d1e0f9a8b7c6"));
+
         group.MapGet("/me", Me)
             .AllowAnonymous()
             .WithName("BffMe")

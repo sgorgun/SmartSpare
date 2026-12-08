@@ -14,6 +14,9 @@ for run in $runs; do
   search=$(gh run view "$run" --json jobs --jq '.jobs[] | select(.name == "Hyperparameter search at 2,000 SKUs") | .conclusion')
   if [[ "$search" == success ]]; then
     echo "== release gate passed: CI run $run on ${commit:0:7} is green with the hyperparameter search"
+    echo "   after the tag and the release: the release deploy must pass (ADR 0009 amendment 6, docs/operations/DEPLOYMENT.md):"
+    echo "   gh run list --workflow release-deploy.yml --limit 1   (started by the published release; by hand:"
+    echo "   gh workflow run release-deploy.yml --ref main -f tag=<tag>), then GET /bff/version shows the tag"
     exit 0
   fi
 done

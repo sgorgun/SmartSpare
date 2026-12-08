@@ -263,6 +263,20 @@ gateway and Identity themselves when everything was at zero; in the always-on wi
 
 `dry_run` lists the plan; `all` deploys every service. Operation and rollback: [DEPLOYMENT.md](../operations/DEPLOYMENT.md).
 
+3. **Every release is deployed** (owner, 8 December 2026, the same evening), independent of `DEPLOY_ON_PUSH`.
+   - Publishing a stage's release (or `gh workflow run release-deploy.yml --ref main -f tag=<tag>`) deploys the tagged
+     commit to every service, changed or not, so production matches the release exactly.
+   - Each service is smoke-tested, the run ids go into the release notes, and the release counts as done only when the run
+     is green.
+   - The deployed version is visible: `GET /bff/version` and the footer show the tag.
+   - A failed release deploy is fixed forward or rolled back to the previous tag (the same command with that tag); the tag
+     is never moved.
+   - First use: v0.9.0.
+
+   The deploy workflows take an optional `commit` and `version`. A release deploy runs them on `main`, because the
+   production environment's branch policy accepts `main` only. Each run refuses a commit that is not on `main` and waits
+   for its green CI, as on a push.
+
 **Why.** The reviewers should see an application that changes at a known time, once a day, after the day's merges and a
 green CI, not with every merge. The per-service pipelines, the path filters and the smoke test stay as they are; only the
 trigger changes.

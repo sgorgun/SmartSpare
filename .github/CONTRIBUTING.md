@@ -94,6 +94,14 @@ git push origin v0.2.0
 gh release create v0.2.0 --generate-notes
 ```
 
+- **Every release is deployed (owner, 8 December 2026; ADR 0009 amendment 6).** Publishing the release starts
+  `release-deploy.yml`: the tagged commit goes to every service, changed or not, independent of `DEPLOY_ON_PUSH`. Each deploy
+  smoke-tests its service, and the run ids are appended to the release notes. **The release counts as done only when that
+  run is green.** Without a trigger (a release published by a token that starts no workflows), run it by hand:
+  `gh workflow run release-deploy.yml --ref main -f tag=v0.9.0`. If it fails, fix forward or roll back to the previous tag
+  ([DEPLOYMENT.md](../docs/operations/DEPLOYMENT.md)); the tag is never moved. The stage's release evidence (as on #329)
+  names the release deploy run, and the app's footer and `GET /bff/version` show the tag.
+
 ## Dependencies
 
 Dependabot opens one grouped weekly pull request for all NuGet packages and one for GitHub Actions. A bump that changes only test or AppHost packages runs the build and the tests, never the backtest, the search, the demo dataset or a service deploy: `Directory.Packages.props` alone triggers only the build, and a lock file maps like its project (`tools/ci_changes.py`; the deploy filters follow the lock files, not the central version file). They follow the same rules: every required check green, then rebase and merge. Packages versioned with the runtime (`Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, EF Core, Npgsql) only get updates within the .NET 10 line (ADR 0007).

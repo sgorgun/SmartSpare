@@ -3369,6 +3369,9 @@
   <data name="Models.Fallback" xml:space="preserve">
     <value>Best baseline</value>
   </data>
+  <data name="App.Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
   <data name="Reporting.Intro" xml:space="preserve">
     <value>The five business KPIs of the business analysis, each against its target. The system judges them from its own data; what it cannot measure is said, not estimated.</value>
   </data>

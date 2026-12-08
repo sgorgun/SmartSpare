@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.Bff;
@@ -13,6 +14,19 @@ namespace SmartSpare.Host.IntegrationTests;
 /// </summary>
 public sealed class BffTests(FakeIdentityHostFactory factory) : IClassFixture<FakeIdentityHostFactory>
 {
+    [Fact]
+    public async Task The_version_is_public_and_says_development_where_no_deploy_set_it()
+    {
+        // ADR 0009 amendment 6: a deploy sets SMARTSPARE_VERSION and SMARTSPARE_COMMIT; the test host sets neither.
+        using var browser = factory.NewBrowser();
+
+        var version = await browser.Client.GetFromJsonAsync<SmartSpare.ApiContracts.Identity.AppVersionResponse>(
+            "/bff/version", TestContext.Current.CancellationToken);
+
+        version.ShouldBe(new SmartSpare.ApiContracts.Identity.AppVersionResponse(
+            SmartSpare.ApiContracts.Identity.AppVersionResponse.Development, null));
+    }
+
     [Fact]
     public async Task Sign_in_issues_the_session_cookie_with_the_required_flags()
     {

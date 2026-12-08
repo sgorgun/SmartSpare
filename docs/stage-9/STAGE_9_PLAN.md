@@ -155,6 +155,11 @@ screen (the API stays). The KPI dashboard and the measurement are never cut.
    `gh workflow run daily-deploy.yml --ref main` deploys every service changed since its last deployment, once a day around
    20:00 Vilnius after main's CI is green. Operation and rollback: [DEPLOYMENT.md](../operations/DEPLOYMENT.md); the decision
    is ADR 0009 amendment 6 (#511).
+3. **Every stage's release is deployed:** after the tag and the published release, `release-deploy.yml` deploys the tagged
+   commit to every service, independent of `DEPLOY_ON_PUSH`. Each service is smoke-tested, and the run ids go into the
+   release notes and the release evidence. The release is done only when that run is green. The version shows in the
+   footer and `GET /bff/version`. A failure is fixed forward or rolled back to the previous tag; the tag is never moved.
+   First use: v0.9.0 (9n).
 
 ## 8. Found during the stage
 

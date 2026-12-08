@@ -21,6 +21,10 @@ public class IdentityClient(HttpClient http) : ApiClientBase(http)
     public virtual Task<ApiResult<CurrentUserResponse>> MeAsync(CancellationToken cancellationToken = default) =>
         SendAsync<CurrentUserResponse>(new HttpRequestMessage(HttpMethod.Get, "bff/me"), cancellationToken);
 
+    /// <summary>The version this deployment runs (ADR 0009 amendment 6), for the footer.</summary>
+    public virtual Task<ApiResult<AppVersionResponse>> VersionAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<AppVersionResponse>(new HttpRequestMessage(HttpMethod.Get, "bff/version"), cancellationToken);
+
     public virtual Task<ApiResult<PagedResponse<UserSummary>>> ListUsersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         var query = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"page={page}&pageSize={pageSize}");
