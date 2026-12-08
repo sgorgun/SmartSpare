@@ -18,22 +18,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `Reporting.Kpi.View` (every planning role, `identity/0034`); the verdicts are the pure `KpiAssessment`. The Reporting menu
   entry, until now a placeholder for every user, shows only with the permission.
 
-### Fixed
-
-- The backtest job's limit on manual and scheduled runs is 110 minutes (STAGE_8_PLAN 12.1 F37): the v0.8.0 release run took
-  over 75 minutes on a slower runner (E1's backtest 42.5 minutes instead of 32) and was cancelled in the smoke check.
-- The gateway's warm-up no longer logs the expected refusals of sleeping services at Error (STAGE_8_PLAN 15.44 item 5): the
-  resilience pipelines of the `/warmup` client and the session wake-up log them at Warning at most; every other client
-  keeps the library's severities (`WarmupLoggingTests`). No alert rule reads log levels; "Warm-up failed" counts only the
-  services still not ready at the end of a `/warmup` call.
-- Scheduled work survives a dropped schedule event (#492, STAGE_8_PLAN 12.1 F36): every GitHub cron is off the top of the
-  hour and, where the work allows, outside 00:00-08:00 UTC (the nightly CI at 20:41). Always on repeats six times a day, and
-  the first success of a UTC day applies the setting, so a manual switch still holds until the next day. Warm-up runs twice
-  a day, the maintenance runs twice a week, and the database stop is idempotent and repeated. `schedule-watchdog.yml`
-  (`tools/schedule-watchdog.sh`), started by CI, Always on and Warm-up finishing on `main`, fails when a scheduled run or a
-  production cron job has not succeeded within twice its gap and names the manual fallback; `run-job.yml` can start the
-  outbox-retention jobs. [SCHEDULES.md](docs/operations/SCHEDULES.md) lists every schedule and fallback.
-
 ## [0.8.0] - 2026-12-08
 
 Stage 8: demand forecasting and recommendations ([STAGE_8_PLAN.md](docs/stage-8/STAGE_8_PLAN.md), exit criteria with evidence
@@ -129,6 +113,19 @@ API changes an existing client must follow; each merge until the API expert revi
 ### Fixed
 
 - The single host's jobs connect as `smartspare_jobs` (STAGE_8_PLAN 12.1 F10, #395): before, they used the API login (`app_write` only), so the weekly `forecasting.train` and `forecasting.tune` failed in the AppHost when storing their results. Inside a job's scope the module contexts use `ConnectionStrings:smartspare-jobs`, which the AppHost sets; API requests keep `app_write` only, and the service images keep their own logins.
+- The backtest job's limit on manual and scheduled runs is 110 minutes (STAGE_8_PLAN 12.1 F37): the v0.8.0 release run took
+  over 75 minutes on a slower runner (E1's backtest 42.5 minutes instead of 32) and was cancelled in the smoke check.
+- The gateway's warm-up no longer logs the expected refusals of sleeping services at Error (STAGE_8_PLAN 15.44 item 5): the
+  resilience pipelines of the `/warmup` client and the session wake-up log them at Warning at most; every other client
+  keeps the library's severities (`WarmupLoggingTests`). No alert rule reads log levels; "Warm-up failed" counts only the
+  services still not ready at the end of a `/warmup` call.
+- Scheduled work survives a dropped schedule event (#492, STAGE_8_PLAN 12.1 F36): every GitHub cron is off the top of the
+  hour and, where the work allows, outside 00:00-08:00 UTC (the nightly CI at 20:41). Always on repeats six times a day, and
+  the first success of a UTC day applies the setting, so a manual switch still holds until the next day. Warm-up runs twice
+  a day, the maintenance runs twice a week, and the database stop is idempotent and repeated. `schedule-watchdog.yml`
+  (`tools/schedule-watchdog.sh`), started by CI, Always on and Warm-up finishing on `main`, fails when a scheduled run or a
+  production cron job has not succeeded within twice its gap and names the manual fallback; `run-job.yml` can start the
+  outbox-retention jobs. [SCHEDULES.md](docs/operations/SCHEDULES.md) lists every schedule and fallback.
 
 ## [0.7.0] - 2026-12-01
 
