@@ -1240,3 +1240,7 @@
 # and mart.audit_ledger (checks Audit.Log.View).
 +\bmart\.audit_ledger\b
 +\bmart\.v_audit_log_masked\b
+
+# STAGE_9_PLAN 8 R4: the ledger trigger checks a direct adjustment (Inventory.Stock.Adjust, hub) and refuses other types.
++\binventory\.trg_stock_movement_write_permission\b
++^RAISE\ EXCEPTION\ 'A\ %\ movement\ is\ posted\ through\ its\ function,\ not\ inserted\ directly',\ NEW\.movement_type_code\ USING\ ERRCODE\ =\ 'SS301';$

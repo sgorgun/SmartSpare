@@ -1016,6 +1016,33 @@ RESET ROLE;                                               -- the audit trail is 
 SELECT pg_temp.ok(EXISTS (SELECT 1 FROM audit.audit_log WHERE table_name = 'forecast.planning_policy' AND action = 'UPDATE'),
                   'STAGE_8_PLAN 5.1: a change of the planning policy is audited');
 SET LOCAL ROLE smartspare_api;                            -- back to the API login this part of the suite runs as
+-- STAGE_9_PLAN 8 R4: a stock adjustment needs Inventory.Stock.Adjust and the hub in the database too, and no other movement
+-- type is inserted directly by an application role (each has its SECURITY DEFINER function).
+CREATE TEMP TABLE t03_ledger_row ON COMMIT DROP AS
+    SELECT b.warehouse_id, b.part_id FROM inventory.stock_balance b
+    JOIN inventory.warehouse w ON w.id = b.warehouse_id JOIN catalog.part p ON p.id = b.part_id
+    WHERE w.code = 'KLP' AND NOT p.is_archived ORDER BY b.part_id LIMIT 1;
+SELECT pg_temp.act_as('ignas.zukauskas');                 -- INVENTORY_PLANNER: no Inventory.Stock.Adjust
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Inventory.Stock.Adjust') AND pg_temp.has_rows('t03_ledger_row'),
+    $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
+      SELECT now(), r.warehouse_id, r.part_id, 'ADJUSTMENT_IN', 1, (SELECT id FROM inventory.adjustment_reason WHERE code = 'FOUND'), 'T03'
+      FROM t03_ledger_row r$$,
+    'SS301', 'R4: a stock adjustment needs Inventory.Stock.Adjust, in the database too');
+SELECT pg_temp.act_as('egle.stankeviciute');             -- WAREHOUSE_KEEPER of KLP
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Inventory.Stock.Adjust') AND NOT pg_temp.holds('Organisation.Scope.AllHubs')
+    AND EXISTS (SELECT 1 FROM inventory.warehouse WHERE code = 'PNV' AND NOT is_archived) AND pg_temp.has_rows('t03_ledger_row'),
+    $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, adjustment_reason_id, note)
+      SELECT now(), (SELECT id FROM inventory.warehouse WHERE code = 'PNV'), r.part_id, 'ADJUSTMENT_IN', 1,
+             (SELECT id FROM inventory.adjustment_reason WHERE code = 'FOUND'), 'T03'
+      FROM t03_ledger_row r$$,
+    'SS302', 'R4: a keeper adjusts the stock of the own hub only, in the database too');
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Inventory.Stock.Adjust') AND pg_temp.has_rows('t03_ledger_row'),
+    $$INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, external_doc_ref)
+      SELECT now(), r.warehouse_id, r.part_id, 'ISSUE_SALE', 1, 'T03-POS-1' FROM t03_ledger_row r$$,
+    'SS301', 'R4: no application role inserts a non-adjustment movement directly (each has its function)');
 SELECT pg_temp.act_as('egle.stankeviciute');             -- the actor the next block starts from
 
 -- PR 8g1a1 (STAGE_8_PLAN 14.2): the stock levels and their "set by planner" mark need Inventory.Stock.EditLevels in the

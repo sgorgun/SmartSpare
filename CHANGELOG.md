@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `audit.v_audit_log_masked` is now a deprecated alias of `mart.v_audit_log_masked` (9d, the owner's decision P5): the same
   columns and grants, kept until after 16 February 2027 and then dropped (#504). Not a breaking change.
 
+### Breaking changes
+
+- SQL (STAGE_9_PLAN 8 R4): `inventory.stock_movement` checks every direct insert by an application role. A stock
+  adjustment (`ADJUSTMENT_IN`, `ADJUSTMENT_OUT`) needs `Inventory.Stock.Adjust` and write access to the hub (SS301,
+  SS302), as the API already required; any other movement type is refused (SS301) and is posted only by its function.
+  The table owner (the functions, migrations, T001) is unchanged.
+
 ### Added
 - The audit ledger (stage 9, PR 9d, #307, UC08, US18; STAGE_9_PLAN 3): `GET /api/v1/reporting/audit` and the screen
   `/reporting/audit` browse the immutable audit trail across records, newest first: who (initials), when, what, each changed
