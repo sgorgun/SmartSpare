@@ -21,6 +21,10 @@ on:
         description: Open the test origins 7-8 for the pre-registered final test (8l1; the owner's go, once, from main only)
         type: boolean
         default: false
+      scale_20000:
+        description: Measure one forecast run on the demo data at 20,000 SKUs (NFR02, #488; about 2-4 hours)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -411,6 +415,42 @@ jobs:
         with:
           name: ml-search
           path: TestResults/ml-search
+          if-no-files-found: ignore
+
+  nfr02-scale:
+    name: Forecast run at 20,000 SKUs
+    # NFR02 at 20,000 SKUs (#488, STAGE_9_PLAN 2): only on demand, never a required check. T001 at 20,000 SKUs, the training as
+    # the weekly job runs it, then one forecast run timed per phase in its own process with its peak working set. A measurement
+    # with the chosen settings, no model or configuration change; the figures go to ML_REPORT and TRACEABILITY by hand.
+    if: github.event_name == 'workflow_dispatch' && inputs.scale_20000
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: The runner
+        run: |
+          { echo "### Runner"; echo; echo "$(nproc) processors; memory:"; echo; echo '```'; free -m; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Training and one forecast run at 20,000 SKUs
+        run: DATASET=demo CATEGORY=ScaleRun OUTPUT="$PWD/TestResults/nfr02-scale" tools/ml_backtest.sh 20000
+
+      - name: Results in the job summary
+        if: always()
+        run: cat TestResults/nfr02-scale/scale.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No results." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the measurement
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nfr02-scale
+          path: TestResults/nfr02-scale
           if-no-files-found: ignore
 
   coverage:

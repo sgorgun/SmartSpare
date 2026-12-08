@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PARTS="${1:-2000}"
 NAME="ss-ml-backtest-$$"
 PORT="${PORT:-55437}"
-CATEGORY="${CATEGORY:-FullBacktest}"   # FullBacktest (training, backtest, ablation) or HyperparameterSearch (8f2b1)
+CATEGORY="${CATEGORY:-FullBacktest}"   # FullBacktest (training, backtest, ablation), HyperparameterSearch (8f2b1) or ScaleRun (#488, demo data only)
 OUTPUT="${OUTPUT:-$ROOT/TestResults/ml-backtest}"
 DATASET="${DATASET:-E1}"
 # ABLATION=false (a PR without feature or preprocessing changes, CI's changes job) skips the ablation and the tree-stop
@@ -26,6 +26,9 @@ ABLATION="${ABLATION:-true}"
 FINAL_TEST="${FINAL_TEST:-}"
 if [[ -n "$FINAL_TEST" && ( "$FINAL_TEST" != open || "$DATASET" != E1 || "$CATEGORY" != FullBacktest ) ]]; then
   echo "== FAILED: FINAL_TEST=open is for DATASET=E1 and CATEGORY=FullBacktest only"; exit 2
+fi
+if [[ "$CATEGORY" == ScaleRun && "$DATASET" != demo ]]; then
+  echo "== FAILED: CATEGORY=ScaleRun is for DATASET=demo only (T001 at the given size)"; exit 2
 fi
 PY="$(command -v python3 || command -v python)"
 
@@ -112,6 +115,16 @@ echo "== the $CATEGORY test"
 mkdir -p "$OUTPUT"
 FILTER="Category=$CATEGORY"
 if [[ "$ABLATION" == false ]]; then FILTER="$FILTER&FullyQualifiedName!~TreeStopDiagnosticsTests"; fi
+if [[ "$CATEGORY" == ScaleRun ]]; then
+  # NFR02 at 20,000 SKUs (#488): the training and the forecast run each in their own process, so the run's peak memory is its own.
+  for step in Training ForecastRun; do
+    FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" \
+      dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "$FILTER&FullyQualifiedName~ScaleRunTests.$step" \
+        --logger "console;verbosity=normal"
+  done
+  echo "== results in $OUTPUT"
+  exit 0
+fi
 FULL_BACKTEST_CONNECTION="Host=localhost;Port=$PORT;Database=smartspare;Username=smartspare_migrator;Password=$MIGRATOR" \
 FULL_BACKTEST_OUTPUT="$OUTPUT" FULL_BACKTEST_DATASET="$DATASET" FULL_BACKTEST_AS_OF="${AS_OF:-}" FULL_BACKTEST_ABLATION="$ABLATION" FULL_BACKTEST_FINAL_TEST="$FINAL_TEST" \
   dotnet test "$ROOT/tests/SmartSpare.Modules.Forecasting.IntegrationTests" -c Release --filter "$FILTER" \
