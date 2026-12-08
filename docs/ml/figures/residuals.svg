@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400" role="img" aria-label="Residuals of the chosen methods (E1, validation origins 5-6)" font-family="sans-serif" font-size="12" fill="#1f2937">
+<title>Residuals of the chosen methods (E1, validation origins 5-6)</title>
+<rect width="720" height="400" fill="#ffffff"/>
+<text x="80" y="22" font-size="15" font-weight="bold">Residuals of the chosen methods (E1, validation origins 5-6)</text>
+<text x="80" y="40" font-size="11">Forecast minus actual per series and week, in one-unit bins; scored weeks only; FullBacktest/residuals.csv</text>
+<line x1="80" y1="330.0" x2="700" y2="330.0" stroke="#d1d5db"/>
+<text x="74" y="334.0" text-anchor="end">0</text>
+<line x1="80" y1="274.0" x2="700" y2="274.0" stroke="#d1d5db"/>
+<text x="74" y="278.0" text-anchor="end">25,000</text>
+<line x1="80" y1="218.0" x2="700" y2="218.0" stroke="#d1d5db"/>
+<text x="74" y="222.0" text-anchor="end">50,000</text>
+<line x1="80" y1="162.0" x2="700" y2="162.0" stroke="#d1d5db"/>
+<text x="74" y="166.0" text-anchor="end">75,000</text>
+<line x1="80" y1="106.0" x2="700" y2="106.0" stroke="#d1d5db"/>
+<text x="74" y="110.0" text-anchor="end">100,000</text>
+<line x1="80" y1="50.0" x2="700" y2="50.0" stroke="#d1d5db"/>
+<text x="74" y="54.0" text-anchor="end">125,000</text>
+<text x="390" y="364" text-anchor="middle">Forecast minus actual, units (bin starts at the label)</text>
+<text transform="translate(16 190) rotate(-90)" text-anchor="middle">Series-weeks</text>
+<rect x="81.0" y="323.8" width="26.2" height="6.2" fill="#2563eb"><title>&lt; -10: 2790</title></rect>
+<text x="94.1" y="348" text-anchor="middle" font-size="10">&lt; -10</text>
+<rect x="109.2" y="329.6" width="26.2" height="0.4" fill="#2563eb"><title>-10: 197</title></rect>
+<rect x="137.4" y="329.3" width="26.2" height="0.7" fill="#2563eb"><title>-9: 302</title></rect>
+<text x="150.5" y="348" text-anchor="middle" font-size="10">-9</text>
+<rect x="165.5" y="329.0" width="26.2" height="1.0" fill="#2563eb"><title>-8: 431</title></rect>
+<rect x="193.7" y="328.8" width="26.2" height="1.2" fill="#2563eb"><title>-7: 543</title></rect>
+<text x="206.8" y="348" text-anchor="middle" font-size="10">-7</text>
+<rect x="221.9" y="328.1" width="26.2" height="1.9" fill="#2563eb"><title>-6: 860</title></rect>
+<rect x="250.1" y="327.1" width="26.2" height="2.9" fill="#2563eb"><title>-5: 1296</title></rect>
+<text x="263.2" y="348" text-anchor="middle" font-size="10">-5</text>
+<rect x="278.3" y="325.5" width="26.2" height="4.5" fill="#2563eb"><title>-4: 2031</title></rect>
+<rect x="306.5" y="321.7" width="26.2" height="8.3" fill="#2563eb"><title>-3: 3717</title></rect>
+<text x="319.5" y="348" text-anchor="middle" font-size="10">-3</text>
+<rect x="334.6" y="314.0" width="26.2" height="16.0" fill="#2563eb"><title>-2: 7162</title></rect>
+<rect x="362.8" y="286.1" width="26.2" height="43.9" fill="#2563eb"><title>-1: 19603</title></rect>
+<text x="375.9" y="348" text-anchor="middle" font-size="10">-1</text>
+<rect x="391.0" y="89.8" width="26.2" height="240.2" fill="#2563eb"><title>0: 107249</title></rect>
+<rect x="419.2" y="303.1" width="26.2" height="26.9" fill="#2563eb"><title>1: 12010</title></rect>
+<text x="432.3" y="348" text-anchor="middle" font-size="10">1</text>
+<rect x="447.4" y="325.3" width="26.2" height="4.7" fill="#2563eb"><title>2: 2079</title></rect>
+<rect x="475.5" y="328.8" width="26.2" height="1.2" fill="#2563eb"><title>3: 539</title></rect>
+<text x="488.6" y="348" text-anchor="middle" font-size="10">3</text>
+<rect x="503.7" y="329.0" width="26.2" height="1.0" fill="#2563eb"><title>4: 458</title></rect>
+<rect x="531.9" y="329.0" width="26.2" height="1.0" fill="#2563eb"><title>5: 428</title></rect>
+<text x="545.0" y="348" text-anchor="middle" font-size="10">5</text>
+<rect x="560.1" y="329.3" width="26.2" height="0.7" fill="#2563eb"><title>6: 306</title></rect>
+<rect x="588.3" y="329.2" width="26.2" height="0.8" fill="#2563eb"><title>7: 342</title></rect>
+<text x="601.4" y="348" text-anchor="middle" font-size="10">7</text>
+<rect x="616.5" y="329.3" width="26.2" height="0.7" fill="#2563eb"><title>8: 311</title></rect>
+<rect x="644.6" y="329.6" width="26.2" height="0.4" fill="#2563eb"><title>9: 157</title></rect>
+<text x="657.7" y="348" text-anchor="middle" font-size="10">9</text>
+<rect x="672.8" y="325.7" width="26.2" height="4.3" fill="#2563eb"><title>≥ 10: 1901</title></rect>
+<text x="685.9" y="348" text-anchor="middle" font-size="10">≥ 10</text>
+</svg>

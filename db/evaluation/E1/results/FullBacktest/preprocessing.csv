@@ -1,0 +1,9 @@
+variant,demand_class,series,rmsse,mase,rmsse_change_vs_served
+categorical splits,Smooth,51,0.6346,0.8041,-0.0054
+without the 5 lowest-importance features,Smooth,51,0.6373,0.8127,-0.0027
+categorical splits,Erratic,15,0.5702,0.6672,-0.0045
+without the 5 lowest-importance features,Erratic,15,0.5756,0.6757,0.0009
+categorical splits,Intermittent,5236,0.6497,0.9463,-0.0049
+without the 5 lowest-importance features,Intermittent,5236,0.6567,0.9871,0.0022
+categorical splits,Lumpy,1561,0.5848,0.7882,-0.0026
+without the 5 lowest-importance features,Lumpy,1561,0.5875,0.7989,0.0002

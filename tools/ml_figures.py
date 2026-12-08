@@ -12,6 +12,7 @@ Origins 5 and 6 are the last validation origins; the test origins were opened on
 Plain SVG, no plotting library: the same inputs always give the same bytes.
 """
 import csv
+import math
 import pathlib
 import sys
 from html import escape
@@ -20,7 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "db" / "evaluation" / "E1" / "results"
 FIGURES = ROOT / "docs" / "ml" / "figures"
 WIDTH, HEIGHT = 720, 400
-LEFT, RIGHT, TOP, BOTTOM = 70, 20, 50, 60
+LEFT, RIGHT, TOP, BOTTOM = 80, 20, 50, 70
 INK, GRID, BLUE, ORANGE = "#1f2937", "#d1d5db", "#2563eb", "#ea580c"
 
 
@@ -43,7 +44,29 @@ def svg(title: str, body: list[str], subtitle: str) -> str:
     return "\n".join(parts + body + ["</svg>", ""])
 
 
+def nice_step(span: float, ticks: int = 5) -> float:
+    """A round tick step (1, 2, 2.5 or 5 times a power of ten) giving about <ticks> intervals over <span>."""
+    raw = span / ticks
+    power = 10 ** math.floor(math.log10(raw))
+    return next(m * power for m in (1, 2, 2.5, 5, 10) if m * power >= raw)
+
+
+def nice_range(low: float, high: float, ticks: int = 5) -> tuple[float, float, int]:
+    step = nice_step(high - low, ticks)
+    start, end = math.floor(low / step) * step, math.ceil(high / step) * step
+    return start, end, round((end - start) / step)
+
+
+def label(v: float) -> str:
+    if abs(v) >= 1000:
+        return f"{v:,.0f}"
+    if abs(v) >= 1 or v == 0:
+        return number(v)
+    return f"{v:.3f}".rstrip("0")
+
+
 def axes(x_label: str, y_label: str, y_min: float, y_max: float, ticks: int = 5) -> tuple[list[str], callable]:
+    y_min, y_max, ticks = nice_range(y_min, y_max, ticks)
     plot_h = HEIGHT - TOP - BOTTOM
 
     def y_of(v: float) -> float:
@@ -54,8 +77,8 @@ def axes(x_label: str, y_label: str, y_min: float, y_max: float, ticks: int = 5)
         v = y_min + (y_max - y_min) * k / ticks
         y = y_of(v)
         body.append(f'<line x1="{LEFT}" y1="{y:.1f}" x2="{WIDTH - RIGHT}" y2="{y:.1f}" stroke="{GRID}"/>')
-        body.append(f'<text x="{LEFT - 6}" y="{y + 4:.1f}" text-anchor="end">{number(v) if abs(v) >= 1 else f"{v:.3f}"}</text>')
-    body.append(f'<text x="{(LEFT + WIDTH - RIGHT) / 2:.0f}" y="{HEIGHT - 15}" text-anchor="middle">{escape(x_label)}</text>')
+        body.append(f'<text x="{LEFT - 6}" y="{y + 4:.1f}" text-anchor="end">{label(v)}</text>')
+    body.append(f'<text x="{(LEFT + WIDTH - RIGHT) / 2:.0f}" y="{HEIGHT - BOTTOM + 34}" text-anchor="middle">{escape(x_label)}</text>')
     body.append(f'<text transform="translate(16 {(TOP + HEIGHT - BOTTOM) / 2:.0f}) rotate(-90)" text-anchor="middle">{escape(y_label)}</text>')
     return body, y_of
 
@@ -70,7 +93,7 @@ def learning_curve() -> str:
     data = rows(RESULTS / "HyperparameterSearch" / "curve.csv")
     trees = [int(r["trees"]) for r in data]
     rmsse = [float(r["validation_rmsse"]) for r in data]
-    low, high = min(rmsse) - 0.01, max(rmsse) + 0.01
+    low, high = min(rmsse), max(rmsse)
     body, y_of = axes("Trees in the ensemble", "Validation RMSSE", low, high)
     plot_w = WIDTH - LEFT - RIGHT
 
@@ -88,7 +111,7 @@ def forecast_actual() -> str:
     data = rows(RESULTS / "FullBacktest" / "weekly-totals.csv")
     origins = sorted({int(r["origin"]) for r in data})
     values = [float(r[c]) for r in data for c in ("forecast", "actual")]
-    body, y_of = axes("Target week (index in the 104-week window)", "Demand, summed over every series (units)", 0, max(values) * 1.1)
+    body, y_of = axes("Target week (index in the 104-week window)", "Demand, summed over every series (units)", 0, max(values))
     periods = sorted({int(r["period"]) for r in data})
     plot_w = WIDTH - LEFT - RIGHT
 
@@ -104,11 +127,12 @@ def forecast_actual() -> str:
             points = [(x_of(int(r["period"])), y_of(float(r[column]))) for r in part]
             path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(points))
             body.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="2"{dash[origin]}/>')
-    legend = [("actual", INK, ""), ("forecast of the chosen methods", BLUE, "")]
-    for k, (label, colour, _) in enumerate(legend):
-        body.append(f'<line x1="{WIDTH - 270}" y1="{TOP + 14 + 16 * k}" x2="{WIDTH - 245}" y2="{TOP + 14 + 16 * k}" stroke="{colour}" stroke-width="2"/>')
-        body.append(f'<text x="{WIDTH - 240}" y="{TOP + 18 + 16 * k}">{escape(label)}</text>')
-    body.append(f'<text x="{WIDTH - 270}" y="{TOP + 50}">solid: origin {origins[0]}, dashed: origin {origins[-1]}</text>')
+    legend_y = HEIGHT - 12
+    for k, (name, colour) in enumerate((("actual", INK), ("forecast of the chosen methods", BLUE))):
+        x = LEFT + 230 * k
+        body.append(f'<line x1="{x}" y1="{legend_y}" x2="{x + 25}" y2="{legend_y}" stroke="{colour}" stroke-width="2"/>')
+        body.append(f'<text x="{x + 30}" y="{legend_y + 4}" font-size="11">{escape(name)}</text>')
+    body.append(f'<text x="{WIDTH - RIGHT}" y="{legend_y + 4}" text-anchor="end" font-size="11">solid: origin {origins[0]}, dashed: origin {origins[-1]}</text>')
     return svg("Forecast against actual demand (E1, validation origins 5-6)", body,
                "Each series' method chosen on validation, summed per target week; scored weeks only; FullBacktest/weekly-totals.csv")
 
@@ -117,7 +141,7 @@ def residuals() -> str:
     data = rows(RESULTS / "FullBacktest" / "residuals.csv")
     counts = [int(r["weeks"]) for r in data]
     labels = [("< " + r["to"]) if r["from"] == "-inf" else ("≥ " + r["from"]) if r["to"] == "inf" else r["from"] for r in data]
-    body, y_of = axes("Forecast minus actual, units (bin starts at the label)", "Series-weeks", 0, max(counts) * 1.1)
+    body, y_of = axes("Forecast minus actual, units (bin starts at the label)", "Series-weeks", 0, max(counts))
     plot_w = WIDTH - LEFT - RIGHT
     width = plot_w / len(counts)
     for k, (count, label) in enumerate(zip(counts, labels)):
@@ -134,13 +158,13 @@ def occurrence() -> str:
     data = {r["group"]: r for r in rows(RESULTS / "FullBacktest" / "occurrence.csv")}
     groups = [g for g in ("INTERMITTENT", "LUMPY", "All classes") if g in data]
     body = []
-    cell, gap = 90, 40
+    cell, gap = 70, 70
     for k, group in enumerate(groups):
         r = data[group]
-        x0, y0 = LEFT + k * (2 * cell + gap + 20), TOP + 50
+        x0, y0 = LEFT + k * (2 * cell + gap), TOP + 50
         body.append(f'<text x="{x0 + cell}" y="{y0 - 24}" text-anchor="middle" font-weight="bold">{escape(group.title() if group.isupper() else group)}</text>')
-        body.append(f'<text x="{x0 + cell / 2}" y="{y0 - 8}" text-anchor="middle" font-size="10">forecast demand</text>')
-        body.append(f'<text x="{x0 + 1.5 * cell}" y="{y0 - 8}" text-anchor="middle" font-size="10">forecast none</text>')
+        body.append(f'<text x="{x0 + cell / 2}" y="{y0 - 8}" text-anchor="middle" font-size="9">forecast demand</text>')
+        body.append(f'<text x="{x0 + 1.5 * cell}" y="{y0 - 8}" text-anchor="middle" font-size="9">forecast none</text>')
         total = int(r["weeks"])
         cells = [("true_positive", 0, 0, "hit"), ("false_negative", 1, 0, "missed"), ("false_positive", 0, 1, "false alarm"), ("true_negative", 1, 1, "correct zero")]
         for column, cx, cy, label in cells:
@@ -156,7 +180,7 @@ def occurrence() -> str:
         stats = f"precision {float(r['precision']):.2f}, recall {float(r['recall']):.2f}, accuracy {float(r['accuracy']):.2f}"
         body.append(f'<text x="{x0 + cell}" y="{y0 + 2 * cell + 20}" text-anchor="middle" font-size="10">{escape(stats)}</text>')
     return svg("Demand occurrence: forecast against actual (E1, validation origins 5-6)", body,
-               "A week is forecast to have demand when the chosen method forecasts at least 0.5; rows: actual, columns: forecast; FullBacktest/occurrence.csv")
+               "Demand forecast when the chosen method gives at least 0.5; rows: actual, columns: forecast; FullBacktest/occurrence.csv")
 
 
 FIGURES_BY_NAME = {"learning-curve.svg": learning_curve, "forecast-actual.svg": forecast_actual, "residuals.svg": residuals,
