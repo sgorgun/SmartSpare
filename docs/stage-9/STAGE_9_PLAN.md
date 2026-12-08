@@ -65,7 +65,11 @@ that reason, and the first half (the masked audit view in `mart`) is built.
   entries. **Not a breaking change (P5):** the old name stays as a deprecated alias of the new mart view (same columns and
   grants) until after 16 February 2027, when it is dropped (#504); the migration stays backward compatible with v0.8.0.
 - **API:** `GET /api/v1/reporting/audit`, filtered by table, record, actor, operation and time range, with keyset
-  paging, newest first. It needs `Reporting.Audit.View` (administrators), with a DB twin.
+  paging, newest first. **As built (9d):** it needs the existing `Audit.Log.View` ("Read the audit trail", administrators
+  and the sponsor, the BA's auditor, since identity/0011), not a new `Reporting.Audit.View`: rights have one source, and
+  the permission was defined for exactly this and never used. The DB twin is `mart.audit_ledger(...)` (T03).
+- **The reporting role** (`app_read`) reads every column of `mart.v_audit_log_masked` but the actor's login (`user_name`),
+  which `util.v_privilege_findings` lists as a personal column; the administrators' and auditors' roles read it all.
 - **Screen:** `/reporting/audit`, the filters and a table: who, when, what, the old and new value, and the reason. It gets
   a layout check and a bUnit test.
 - Personal data stays masked, as the view does today (14.7).

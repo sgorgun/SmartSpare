@@ -1,0 +1,168 @@
+@page "/reporting/audit"
+@attribute [Authorize(Policy = Permissions.Audit.Log.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Reporting
+@inject IStringLocalizer<SharedResource> Text
+@inject ReportingClient Reporting
+@inject ProblemMessages Messages
+
+@* STAGE_9_PLAN 3 (PR 9d, #307, UC08, US18): the audit ledger across records, filtered, newest first, one page at a time. *@
+<PageTitle>@Text["Nav.AuditLedger"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.AuditLedger"]</MudText>
+<MudText Class="mb-4">@Text["Audit.Intro"]</MudText>
+
+<MudGrid Spacing="2" Class="mb-3" data-testid="audit-filters">
+    <MudItem xs="12" sm="6" md="3">
+        <MudTextField T="string" @bind-Value="_filter.Table" Label="@Text["Audit.Table"]" Placeholder="inventory.warehouse" data-testid="audit-table" />
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudTextField T="string" @bind-Value="_filter.Record" Label="@Text["Audit.Record"]" data-testid="audit-record" />
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudTextField T="string" @bind-Value="_filter.Actor" Label="@Text["Audit.Actor"]" data-testid="audit-actor" />
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudSelect T="string" @bind-Value="_filter.Action" Label="@Text["Audit.Action"]" Clearable="true" data-testid="audit-action">
+            @foreach (var action in AuditLedgerSearch.Actions)
+            {
+                <MudSelectItem T="string" Value="@action">@action</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudDatePicker @bind-Date="_filter.From" Label="@Text["Audit.From"]" Clearable="true" data-testid="audit-from" />
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudDatePicker @bind-Date="_filter.To" Label="@Text["Audit.To"]" Clearable="true" data-testid="audit-to" />
+    </MudItem>
+    <MudItem xs="12" md="6" Class="d-flex align-end">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search" OnClick="SearchAsync"
+                   Disabled="_loading" data-testid="audit-search">@Text["Audit.Search"]</MudButton>
+    </MudItem>
+</MudGrid>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="audit-error">@_error</MudAlert>
+}
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Class="mb-3" />
+}
+
+@if (!_loading && _error is null && _entries.Count == 0 && _searched)
+{
+    <MudText data-testid="audit-empty">@Text["Audit.None"]</MudText>
+}
+else if (_entries.Count > 0)
+{
+    <MudTable Items="_entries" Dense="true" Breakpoint="Breakpoint.Sm" Elevation="0" data-testid="audit-entries">
+        <HeaderContent>
+            <MudTh>@Text["Audit.When"]</MudTh>
+            <MudTh>@Text["Audit.Who"]</MudTh>
+            <MudTh>@Text["Audit.What"]</MudTh>
+            <MudTh>@Text["Audit.Change"]</MudTh>
+            <MudTh>@Text["Audit.Reason"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@Text["Audit.When"]">@context.OccurredAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
+            <MudTd DataLabel="@Text["Audit.Who"]" data-testid="audit-who">@Who(context)</MudTd>
+            <MudTd DataLabel="@Text["Audit.What"]">@context.Action @context.Table #@context.RecordId</MudTd>
+            <MudTd DataLabel="@Text["Audit.Change"]" Style="word-break: break-word;" data-testid="audit-change">@Change(context)</MudTd>
+            <MudTd DataLabel="@Text["Audit.Reason"]">@context.Reason</MudTd>
+        </RowTemplate>
+    </MudTable>
+    @if (_next is not null)
+    {
+        <MudButton Variant="Variant.Outlined" Class="mt-2" OnClick="MoreAsync" Disabled="_loading" data-testid="audit-more">@Text["Audit.More"]</MudButton>
+    }
+}
+
+@code {
+    private readonly Filter _filter = new();
+    private readonly List<AuditEntry> _entries = [];
+    private string? _next;
+    private bool _loading;
+    private bool _searched;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Prerendering has no session cookie to call the API with; the data loads once WebAssembly runs.
+        if (RendererInfo.IsInteractive)
+        {
+            await SearchAsync();
+        }
+    }
+
+    private Task SearchAsync()
+    {
+        _entries.Clear();
+        _next = null;
+        return LoadAsync(null);
+    }
+
+    private Task MoreAsync() => LoadAsync(_next);
+
+    private async Task LoadAsync(string? cursor)
+    {
+        _loading = true;
+        _error = null;
+        var query = new AuditLedgerQuery(Blank(_filter.Table), Blank(_filter.Record), Blank(_filter.Actor), _filter.Action,
+            Day(_filter.From), Day(_filter.To?.AddDays(1)), cursor);
+        var validation = new AuditLedgerQueryValidator().Validate(query);
+        if (!validation.IsValid)
+        {
+            _error = validation.Errors[0].ErrorMessage;
+            _loading = false;
+            return;
+        }
+
+        var result = await Reporting.GetAuditAsync(query);
+        _loading = false;
+        _searched = true;
+        if (result.Problem is { } problem)
+        {
+            _error = Messages.Describe(problem);
+            return;
+        }
+
+        _entries.AddRange(result.Value!.Entries);
+        _next = result.Value.NextCursor;
+    }
+
+    private string Who(AuditEntry entry) =>
+        entry.Actor ?? entry.UserName ?? Text["Audit.System", entry.DbRole].Value;
+
+    // An update shows each changed column as old → new; an insert the new row, a delete the old one.
+    private static string Change(AuditEntry entry)
+    {
+        if (entry.Action != "UPDATE" || entry.ChangedColumns.Count == 0)
+        {
+            return (entry.Action == "DELETE" ? entry.OldValues : entry.NewValues) ?? string.Empty;
+        }
+
+        using var before = System.Text.Json.JsonDocument.Parse(entry.OldValues ?? "{}");
+        using var after = System.Text.Json.JsonDocument.Parse(entry.NewValues ?? "{}");
+        return string.Join("; ", entry.ChangedColumns.Select(c => $"{c}: {Value(before, c)} → {Value(after, c)}"));
+    }
+
+    private static string Value(System.Text.Json.JsonDocument row, string column) =>
+        row.RootElement.TryGetProperty(column, out var value) ? value.ToString() : "-";
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static DateTimeOffset? Day(DateTime? date) =>
+        date is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d.Date, DateTimeKind.Local)) : null;
+
+    private sealed class Filter
+    {
+        public string? Table { get; set; }
+        public string? Record { get; set; }
+        public string? Actor { get; set; }
+        public string? Action { get; set; }
+        public DateTime? From { get; set; }
+        public DateTime? To { get; set; }
+    }
+}

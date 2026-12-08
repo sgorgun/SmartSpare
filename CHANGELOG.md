@@ -8,7 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Deprecated
+
+- `audit.v_audit_log_masked` is now a deprecated alias of `mart.v_audit_log_masked` (9d, the owner's decision P5): the same
+  columns and grants, kept until after 16 February 2027 and then dropped (#504). Not a breaking change.
+
 ### Added
+- The audit ledger (stage 9, PR 9d, #307, UC08, US18; STAGE_9_PLAN 3): `GET /api/v1/reporting/audit` and the screen
+  `/reporting/audit` browse the immutable audit trail across records, newest first: who (initials), when, what, each changed
+  column from old to new, and the reason. Filters: table, record, login, operation and time range; keyset paging. The
+  masked view moved to `mart.v_audit_log_masked` (#15's first half; the reporting role reads every column but the login),
+  read through `mart.audit_ledger(...)`, the database twin of the existing permission `Audit.Log.View` (administrators and
+  the sponsor).
 
 - The KPI dashboard (stage 9, PR 9b, STAGE_9_PLAN 1): `GET /api/v1/reporting/kpis` and the screen `/reporting` show the BA's
   five KPIs, each with its figure, target, status (met, not met, no data yet, not measured, judged per class), what the

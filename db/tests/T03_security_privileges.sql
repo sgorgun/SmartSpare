@@ -978,6 +978,17 @@ SELECT pg_temp.act_as('ignas.zukauskas');
 SELECT pg_temp.ok(pg_temp.holds('Reporting.Kpi.View')
                   AND (SELECT array_agg(kpi_code ORDER BY kpi_code) FROM mart.kpi_dashboard()) = ARRAY['KPI-02', 'KPI-03', 'KPI-04', 'KPI-05'],
                   'STAGE_9_PLAN 1: a planner reads the figures of KPI-02 to KPI-05 from mart.kpi_dashboard');
+-- PR 9d (STAGE_9_PLAN 3, #307): the audit ledger comes only from mart.audit_ledger, which needs Audit.Log.View in the
+-- database too; the sponsor (the BA's auditor) reads the newest entries, at most the limit asked for.
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Audit.Log.View'),
+    $$SELECT * FROM mart.audit_ledger(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 5)$$,
+    'SS301', 'STAGE_9_PLAN 3: the audit ledger needs Audit.Log.View, in the database too');
+SELECT pg_temp.act_as('vida.mockute');
+SELECT pg_temp.ok(pg_temp.holds('Audit.Log.View') AND pg_temp.has_rows('audit.audit_log')
+                  AND (SELECT count(*) FROM mart.audit_ledger(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 5)) BETWEEN 1 AND 5,
+                  'STAGE_9_PLAN 3: the sponsor reads the newest audit entries from mart.audit_ledger, at most the limit');
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

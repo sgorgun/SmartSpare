@@ -20,6 +20,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Forecasting.Run.Start] = ["forecast.start_forecast_run"],
         [Permissions.Forecasting.Prediction.Try] = ["forecast.record_prediction_try"],
         [Permissions.Reporting.Kpi.View] = ["mart.kpi_dashboard"],
+        [Permissions.Audit.Log.View] = ["mart.audit_ledger"],   // 9d, the audit ledger (UC08, US18)
         [Permissions.Inventory.Stock.EditLevels] = ["inventory.trg_warehouse_part_levels"],   // the row trigger of warehouse_part (8g1a1)
         [Permissions.Procurement.PurchaseOrder.Create] = ["procurement.submit_purchase_order", "procurement.export_purchase_order"],
         [Permissions.Inventory.Transfer.Approve] = ["inventory.approve_transfer"],
