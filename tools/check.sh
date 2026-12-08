@@ -92,7 +92,8 @@ step_shellcheck() { shellcheck tools/azure-bootstrap.sh tools/azure-secrets.sh t
 # The deploy workflows' path filters are generated from the project references (STAGE_4_PLAN 8.3); fails if they are stale.
 step_deploy_paths() { "$PYTHON" tools/generate_deploy_workflows.py --check; }
 
-step_restore() { dotnet restore "$SOLUTION" --locked-mode; }
+# The pinned SDK and the runtime the lock files were made with, checked first so a mismatch says so (R6, tools/sdk_check.py).
+step_restore() { "$PYTHON" tools/sdk_check.py && dotnet restore "$SOLUTION" --locked-mode; }
 
 step_build() { dotnet build "$SOLUTION" --no-restore --configuration "$CONFIGURATION" -warnaserror; }
 
