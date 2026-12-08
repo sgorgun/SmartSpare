@@ -45,6 +45,7 @@ RULES: list[tuple[str, set[str]]] = [
      r"|^tools/stale_terms\.allow$|^tools/check_stale_terms\.py$|^tools/(check_docs|quick_checks)\.py$|^tools/generate_(db_docs|editable_diagrams)\.py$"
      r"|^\.github/dependabot\.yml$|^docker-compose\.yml$|^infra/always-on-windows\.txt$|^infra/observability/", {"docs"}),
     (r"^\.github/workflows/(?!ci\.yml$).+\.yml$", {"docs"}),
+    (r"^tools/deploy_changed\.py$", {"docs"}),   # the daily deploy (ADR 0009 amendment 6): run by daily-deploy.yml only
     (r"^\.github/workflows/deploy-.+\.yml$|^tools/generate_deploy_workflows\.py$", {"build"}),   # tools/check.sh deploy-paths
     (r"^\.jscpd\.json$", {"build"}),
     (r"^Directory\.Packages\.props$", {"build"}),
