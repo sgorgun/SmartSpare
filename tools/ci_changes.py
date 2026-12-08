@@ -25,7 +25,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-JOBS = ["build", "integration", "database", "demo", "backtest", "ablation", "e2e", "topology", "images", "docs"]
+JOBS = ["build", "integration", "database", "demo", "backtest", "ablation", "carparts", "e2e", "topology", "images", "docs"]
 EVERYTHING = set(JOBS)
 CODE = {"build", "integration"}
 
@@ -75,6 +75,10 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/(verify_database\.sh|schema_diff\..+|upgrade_test\.sh|sql_manifest\.py|export_ddl\.sh)$", {"database"}),
     (r"^tools/demo_dates\.sh$|^tools/docker/", {"database", "demo", "integration"}),
     (r"^tools/(ml_backtest|eval_dataset)\.sh$", {"backtest"}),
+    # The Car Parts check (ADR 0034 amendment 10): on a pull request only when it is touched; push, nightly and manual always.
+    (r"^db/evaluation/CarParts/|^tools/carparts_backtest\.sh$"
+     r"|^src/Modules/Forecasting/SmartSpare\.Modules\.Forecasting/Infrastructure/Ml/ExternalBacktest\.cs$"
+     r"|^tests/SmartSpare\.Modules\.Forecasting\.IntegrationTests/CarPartsBacktestTests\.cs$", {"backtest", "carparts"}),
     (r"^tools/build-images\.sh$", {"images"}),
     (r"^tools/SmartSpare\.BrokerCheck/", {"build"}),
     (r"^tools/integration_shards\.py$", {"integration"}),

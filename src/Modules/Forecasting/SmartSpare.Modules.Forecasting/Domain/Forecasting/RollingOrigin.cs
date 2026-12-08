@@ -89,12 +89,17 @@ internal static class RollingOrigin
     /// <param name="methods">The methods to compare, simplest first (ties go to the earlier one).</param>
     /// <param name="classFallback">The class's best method, used when the series has too little history to choose.</param>
     /// <param name="extra">Further methods by kind, each forecasting the horizon from the history before an origin.</param>
+    /// <param name="historyFilter">
+    /// What the forecasters see of the history before each origin (the cleaning sensitivity of ADR 0034 amendment 10); the
+    /// scores still use the raw history's scale and the raw actuals. None: the raw history.
+    /// </param>
     public static SeriesBacktest Run(
         IReadOnlyList<double> series,
         BacktestDesign design,
         IReadOnlyList<ForecastMethodKind> methods,
         ForecastMethodKind? classFallback = null,
-        IReadOnlyDictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>>? extra = null)
+        IReadOnlyDictionary<ForecastMethodKind, Func<IReadOnlyList<double>, int, double[]>>? extra = null,
+        Func<IReadOnlyList<double>, IReadOnlyList<double>>? historyFilter = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(design);
@@ -110,11 +115,12 @@ internal static class RollingOrigin
 
             var history = Slice(series, 0, origin);
             var actual = Slice(series, origin, design.Horizon);
+            var seen = historyFilter is null ? history : historyFilter(history);
             foreach (var method in methods)
             {
                 var forecast = extra is not null && extra.TryGetValue(method, out var forecaster)
-                    ? forecaster(history, design.Horizon)
-                    : ForecastMethods.Forecast(method, history, design.Horizon, design.SeasonalPeriod);
+                    ? forecaster(seen, design.Horizon)
+                    : ForecastMethods.Forecast(method, seen, design.Horizon, design.SeasonalPeriod);
                 results.Add(new OriginResult(number, origin, design.SetOf(number), method, forecast, actual, ScoreOn(history, actual, forecast, origin, design.IsScored)));
             }
         }
