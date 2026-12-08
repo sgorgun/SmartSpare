@@ -248,6 +248,10 @@ deployment. Commands and details: [infra/README.md, First deployment](infra/READ
 
 A redeploy from zero takes about 1.5–2 hours, mostly the image builds, the first migration and the training.
 
+**Daily deploy (from 10 December 2026).** `DEPLOY_ON_PUSH=false`, and `gh workflow run daily-deploy.yml --ref main` deploys
+every service changed since its last deployment, once a day ([DEPLOYMENT.md](docs/operations/DEPLOYMENT.md), ADR 0009
+amendment 6).
+
 **Automatic deployment.** With the repository variable `DEPLOY_ON_PUSH=true`, every push to `main` deploys what it changed:
 
 - **On push, per service:** each `deploy-<service>.yml` has a path filter generated from that service's project references
