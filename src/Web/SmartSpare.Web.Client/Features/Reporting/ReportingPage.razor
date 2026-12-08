@@ -1,9 +1,126 @@
 @page "/reporting"
-@attribute [Authorize]
+@attribute [Authorize(Policy = Permissions.Reporting.Kpi.View)]
+@using System.Globalization
+@using SmartSpare.ApiContracts.Reporting
 @inject IStringLocalizer<SharedResource> Text
+@inject ReportingClient Reporting
+@inject ProblemMessages Messages
 
+@* STAGE_9_PLAN 1 (PR 9b): the BA's five KPIs, each with its target and status in words and an icon, never colour alone. *@
 <PageTitle>@Text["Nav.Reporting"]</PageTitle>
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Reporting"]</MudText>
-<MudText Class="mb-4">@Text["Module.Reporting"]</MudText>
-<MudAlert Severity="Severity.Info">@Text["Module.ComingInStage", 9].Value</MudAlert>
+<MudText Class="mb-4">@Text["Reporting.Intro"]</MudText>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="reporting-error">@_error</MudAlert>
+}
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Class="mb-3" />
+}
+
+<MudGrid data-testid="kpi-cards">
+    @foreach (var kpi in _kpis)
+    {
+        <MudItem xs="12" sm="6" lg="4">
+            <MudCard Outlined="true" Class="h-100" data-testid="@($"kpi-{kpi.Code}")">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.caption">@kpi.Code</MudText>
+                        <MudText Typo="Typo.h6" HtmlTag="h2">@kpi.Title</MudText>
+                    </CardHeaderContent>
+                    <CardHeaderActions>
+                        <StatusChip Label="@Text["KpiStatus." + kpi.Status]" Icon="@StatusIcon(kpi.Status)" Color="@StatusColor(kpi.Status)" />
+                    </CardHeaderActions>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudText Typo="Typo.h5" data-testid="kpi-value">@Figure(kpi)</MudText>
+                    <MudText Typo="Typo.body2" data-testid="kpi-target">@Target(kpi)</MudText>
+                    <MudText Typo="Typo.caption" Class="d-block mt-2">@kpi.Basis</MudText>
+                    @if (kpi.AsOf is { } asOf)
+                    {
+                        <MudText Typo="Typo.caption" Class="d-block">@AsOf(asOf, kpi.SampleSize)</MudText>
+                    }
+                    @if (kpi.Breakdown.Count > 0)
+                    {
+                        <MudSimpleTable Dense="true" Elevation="0" Class="mt-2" data-testid="@($"kpi-breakdown-{kpi.Code}")">
+                            <tbody>
+                                @foreach (var part in kpi.Breakdown)
+                                {
+                                    <tr>
+                                        <td>@part.Label</td>
+                                        <td class="text-right">@Number(part.Value)</td>
+                                        <td>@PartNote(part)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    }
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    private IReadOnlyList<KpiCard> _kpis = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Prerendering has no session cookie to call the API with; the data loads once WebAssembly runs.
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        var result = await Reporting.GetKpisAsync();
+        _loading = false;
+        _kpis = result.Value?.Kpis ?? [];
+        _error = result.Problem is { } problem ? Messages.Describe(problem) : null;
+    }
+
+    private string Figure(KpiCard kpi) => kpi.Status switch
+    {
+        KpiStatuses.NotMeasured => Text["KpiStatus.NotMeasured"],
+        _ when kpi.Value is null => Text["KpiStatus.NoData"],
+        _ => $"{Number(kpi.Value)} {kpi.Unit}",
+    };
+
+    private string Target(KpiCard kpi) =>
+        Text[kpi.Comparison == "AtMost" ? "Reporting.TargetAtMost" : "Reporting.TargetAtLeast", $"{Number(kpi.Target)} {kpi.Unit}"];
+
+    private string AsOf(DateTimeOffset asOf, long? sample)
+    {
+        var text = Text["Reporting.AsOf", asOf.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)].Value;
+        return sample is { } n ? text + " · " + Text["Reporting.Sample", n.ToString("N0", CultureInfo.CurrentCulture)].Value : text;
+    }
+
+    private string PartNote(KpiBreakdown part) => part switch
+    {
+        { Passed: true } => Text["Reporting.GatePassed"],
+        { Passed: false } => Text["Reporting.GateNotPassed"],
+        { Count: { } count } => Text["Reporting.Decisions", count.ToString("N0", CultureInfo.CurrentCulture)],
+        _ => string.Empty,
+    };
+
+    private static string Number(decimal? value) => value?.ToString("0.##", CultureInfo.CurrentCulture) ?? "-";
+
+    private static string StatusIcon(string status) => status switch
+    {
+        KpiStatuses.Met => Icons.Material.Filled.CheckCircle,
+        KpiStatuses.NotMet => Icons.Material.Filled.Cancel,
+        KpiStatuses.NotMeasured => Icons.Material.Filled.Block,
+        _ => Icons.Material.Filled.HourglassEmpty,
+    };
+
+    private static Color StatusColor(string status) => status switch
+    {
+        KpiStatuses.Met => Color.Success,
+        KpiStatuses.NotMet => Color.Warning,
+        _ => Color.Default,
+    };
+}
