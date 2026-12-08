@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
+Stage 8: demand forecasting and recommendations ([STAGE_8_PLAN.md](docs/stage-8/STAGE_8_PLAN.md), exit criteria with evidence
+in section 13.3a). Forecasting reads only event-fed copies and a planning snapshot per run; one global FastTree model and eight
+baselines are backtested on rolling origins, and a demand class serves the per-series choice only where the policy passes the
+10 % gate. Forecast runs produce 12-week forecasts with intervals, safety stock and reorder points, and recommendations with
+their four drivers, decided as events (UC01). The pre-registered final test ran once on the frozen dataset E1, and the frozen
+pipeline was checked on the real Car Parts data ([ML_SUMMARY](docs/ml/ML_SUMMARY.md), [ML_REPORT](docs/ml/ML_REPORT.md)).
+Unit coverage of business logic 77.1 %; 398 SQL assertions. Cut from the release: the 20,000-SKU measurement (NFR02), moved
+to v0.9.0 as a 4-hour measurement (#488).
+
 ### Breaking changes
 
 API changes an existing client must follow; each merge until the API expert review (2–10 December) adds its own.
@@ -18,7 +29,11 @@ API changes an existing client must follow; each merge until the API expert revi
 
 ### Added
 
-- Stage 8 documentation pass (PR 8n, #341): the DDL, data dictionary and ER diagrams regenerated (166 relations, 202 routines), ADR 0032 amendment 1 (the forecasting pipeline and the demo decisions after a refresh), TRACEABILITY (US07, US10, US13, US15 built; NFR02 partial with the 20,000-SKU measurement in #488), BACKEND_REQUIREMENTS (the deployment rows done), README and ARCHITECTURE_DECISIONS for the state on main, and the exit criteria with evidence (STAGE_8_PLAN 13.3a).
+- The release (STAGE_8_PLAN 15.44): the Car Parts reporting states plainly that the zero-filled sensitivity flips the sign of
+  Δ₁ on the clean months, gives the smooth class's unrounded improvement next to the 10 % gate, and defines the model share
+  and how it coexists with no promoted class (ML_REPORT 7.2, ML_SUMMARY, the dataset card; text only, no figure re-run). The
+  owner confirmed that the Car Parts features and the monthly US08 rule were in ADR 0034 amendment 10 before the first run.
+- Stage 8 documentation pass (PR 8n, #341): the DDL, data dictionary and ER diagrams regenerated (166 relations, 202 routines), ADR 0032 amendment 1 (the forecasting pipeline and the demo decisions after a refresh), TRACEABILITY (US07, US10, US13, US15 built; NFR02 partial with the 20,000-SKU measurement in #488, v0.9.0), BACKEND_REQUIREMENTS (the deployment rows done), README and ARCHITECTURE_DECISIONS for the state on main, and the exit criteria with evidence (STAGE_8_PLAN 13.3a).
 - The real-data check on Car Parts (stage 8, PR 8l2, #356, STAGE_8_PLAN 15.10, ADR 0034 amendment 10): the public dataset (doi:10.5281/zenodo.4656022, CC BY 4.0) committed with its SHA-256, the frozen pipeline run monthly on it with a protocol fixed before the first run (`ExternalBacktest`, `tools/carparts_backtest.sh`, every figure reproduced in the backtest job), the zero-filled data and the US08 cleaning as sensitivities; results in ML_REPORT 7.2.
 - The bias and ethical-use note (stage 8, the rest of 8l1, #339, STAGE_8_PLAN 15.3): ML_REPORT 8 (explainability at three levels, the data bias, the rules of use) and 10 (future improvements), and the note on the model screen. The sign-in-page wake-up measured (ADR 0009 amendment 5): Purchase orders' first visit 26.2 s -> 2.8 s.
 - Preprocessing measured and the ML figures (stage 8, the rest of 8l1, #339, ML_REPORT 6, STAGE_8_PLAN 15.12, 15.6): encoding (categorical splits) and feature selection as validation variants in the push, nightly and manual backtest (`preprocessing.csv`); the cleaning steps stated with their counts; the confusion matrix of demand occurrence, the residuals and forecast against actual from validation origins 5-6, reproduced exactly; SVG charts with the learning curve in `docs/ml/figures` (`tools/ml_figures.py`, checked in the docs step).

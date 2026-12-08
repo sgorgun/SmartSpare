@@ -7,7 +7,7 @@ the cloud documentation and evidence (#425–#440, 15.33–15.34), the first CI 
 15.4, 15.8), the workflow hardening (#445, 15.36 items f, i, j) and 8g2d (#393, 15.11, 15.36), the migration wait fix (#447, F26), 8h (#306, 5.3-5.4), 8i (#14, 6), 8j (#337, 9), 8k1 (#451, section 8, 15.37), 8k2 (#338, 15.37) and 8m (#340, ahead of 8l1, 15.38), #454 (the Azure demo-decisions job, 15.40), the Azure demo refresh with F29-F32 (#459, #461-#463, 15.40), 8l1's evaluator
 (#464) and the final test, run once (15.41, ML_REPORT 7.1), then the forecast run's exit code (#473), the CI speed-up (#474, #475, #477, #482), the sign-in-page wake-up
 (#478), the sales assumption (#481), the approved bumps (#487), the rest of 8l1 (#483, #484), 8l2 (#486) and 8n.
-**Next:** the owner's decision on the 20,000-SKU cut (#488), then the release v0.8.0 (13.3a). The CI items not done in 15.43 (the rest of #375 and #444) follow after v0.8.0, and item 8 went into
+**Released as v0.8.0** (8 December 2026, 15.44); the 20,000-SKU measurement is in v0.9.0 (#488). The CI items not done in 15.43 (the rest of #375 and #444) follow after v0.8.0, and item 8 went into
 #478 (ADR 0009 amendment 5).
 
 **Overnight run, 3–4 December (summary; details on #329):**
@@ -862,14 +862,14 @@ Item 3 below (the exceptional-demand screen) is done (8d). The assessment items 
 | 2 | yes | Forecasting reads only `forecast`: event-fed copies (demand weeks, demand keys, parts, warehouses, routes, supplier terms) and the planning snapshot per run (ADR 0034; MODULE_MAPPING X15–X17 and X21 done). The architecture tests and the broker budget are green on every CI run. |
 | 3 | yes | `ModelTrainer`: the eight baselines and the model on every origin, results per class × method and per series (RMSSE, MASE, bias), the choice on validation scored on held-out origins. Promotion goes through `promote_policy` on the served policy (ADR 0034 amendment 6; `promote_model` is recorded for information); KPI-02 is reported. The maintenance projection is backtested with and without the attach rate (`forecast.maintenance_backtest`). |
 | 4 | yes | `ForecastComputation`: per hub × part a 12-week forecast with its 80 % interval, method and class, plus safety stock and reorder point (`StockPolicy`, `PlanningMathTests`). |
-| 5 | **partly** | 2,000 SKUs: every CI backtest times the run per phase (about 2.5 s on E1, budget 6 s, asserted at 15 s; `FullBacktestTests`). **20,000 SKUs: not measured.** Cut to stage 11 (#488), decided overnight on 8 December, to be confirmed by the owner (15.43). |
+| 5 | **partly** | 2,000 SKUs: every CI backtest times the run per phase (about 2.5 s on E1, budget 6 s, asserted at 15 s; `FullBacktestTests`). **20,000 SKUs: not measured.** Cut from v0.8.0, confirmed by the owner on 8 December (15.44): v0.9.0, #488, as a 4-hour measurement. |
 | 6 | yes | (a)–(d), the inputs, model, method and route or supplier terms in the API and on the card (NFR08: `ck_recommendation_net_position`, `ForecastingPagesTests.Every_recommendation_card_shows_all_four_drivers_with_their_numbers`). Transfers respect surplus, at most 24 h and the lowest cost; purchases respect MOQ and pack (`RecommendationEngineTests`). |
 | 7 | yes | Decisions are brand-scoped in the API and in `forecast.record_recommendation_decision` (T03). UC01 runs as events in both topologies, with compensation on `TransferRejected` (8i). #14 is closed. |
 | 8 | yes | US08: candidates, flag and unflag through the API and the screen (#104, PR 8d). A flag leaves the line out of Forecasting's copy. |
 | 9 | yes | The demo story comes from the real pipeline (8k): T001 holds no ML output, and "Load demo data", the refresh and the Azure jobs run the pipeline and T002 (ADR 0032 amendment 1). Date-proof on every checked date; the full-size job runs the pipeline and T002 at 2,000 SKUs (F30). |
 | 10 | yes | The forecasting screens have layout checks at 390, 820 and 1280 px. E2E scenario D (`ForecastingScenarioTest`) is green. |
 | 11 | yes | API_DOCUMENTATION rows, OpenAPI examples and smoke samples for every new endpoint; DB twins with T03 assertions; the schema diff and the SQL suite (398 assertions) green. Unit coverage of business logic 77.1 % (gate 74 %), reported in two lines in every PR. TRACEABILITY rows updated (US07, US10, US13, US15 built; NFR02 partial). |
-| 12 | **partly** | The evaluation figures and timings from CI are in ML_REPORT and FORECASTING_JOBS (FORECASTING.md is not a separate document, 15.14a item 2). ADR 0034 has amendments 1–10. The CHANGELOG lists the breaking changes. **Release v0.8.0 not published:** it waits for criterion 5 (owner's decision on #488), then the manual hyperparameter search on the release commit (`tools/release-gate.sh`). |
+| 12 | **partly** | The evaluation figures and timings from CI are in ML_REPORT and FORECASTING_JOBS (FORECASTING.md is not a separate document, 15.14a item 2). ADR 0034 has amendments 1–10. The CHANGELOG lists the breaking changes. Release v0.8.0 published (15.44) after `tools/release-gate.sh` passed on the release commit. |
 | 13 | yes | Documentation, per document:<br>- README: "Forecasting (ML)", "For reviewers" with the state since the release, the quality lines. Install and launch: CI's clean checkout builds the solution, and the E2E job launches the real host and signs in.<br>- ML_REPORT 1–10, ML_SUMMARY and ML_CRITERIA (every criterion met except where stage 11 is named).<br>- API_DOCUMENTATION and OpenAPI; ARCHITECTURE_DECISIONS §9 and §13; MODULE_MAPPING and MODULE_INTEGRATION (8i).<br>- DATA_DICTIONARY, the ERDs and the DDL regenerated (8n, 166 relations, 202 routines); FRONTEND (8j and the ethical-use note).<br>- REQUIREMENTS and TRACEABILITY (summary: 27 built, 22 partial, 0 planned of 52 BA requirements); FORECASTING_JOBS and MLflow in docs/operations; ADR 0032 amendment 1.<br>- The CHANGELOG `[Unreleased]` holds stage 8, to become 0.8.0 at the tag. |
 
 ---
@@ -1905,9 +1905,33 @@ the backtest took 8.3–10.4 minutes.
    - **The first run** is CI run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574), results recorded unchanged; later runs only reproduce.
    - **Results (ML_REPORT 7.2):**
      - FastTree is the best method on test in every class;
-     - the gate promotes no class (+3.1 % intermittent, +4.6 % lumpy, 10.0 % rounded smooth, −7.5 % erratic);
-     - per-series choice: Δ₁ −0.0043 [−0.0065, −0.0020] overall;
+     - the gate promotes no class (+3.1 % intermittent, +4.6 % lumpy, smooth just under 10 %, −7.5 % erratic);
+     - per-series choice: Δ₁ −0.0043 [−0.0065, −0.0020] overall (not robust to the missing-value treatment, 15.44);
      - the mean's bias pattern is E1's;
      - cleaning removes 171 months and moves RMSSE by less than 3 %.
    - **The owner's cross-check** (`carparts_analysis.py`) waits for the script.
 7. **8n** and v0.8.0. Report when v0.8.0 is tagged, or if anything stops.
+
+### 15.44 The morning review and the release (product owner, 8 December 2026)
+
+1. **Exit criterion 5:** the cut is confirmed for v0.8.0. #488 moves to v0.9.0, rescoped as a 4-hour measurement: the time and
+   peak memory of one forecast run on 20,000 synthetic SKUs, with no model or configuration change, recorded in ML_REPORT and
+   TRACEABILITY. v0.8.0 is tagged on the latest `main` that passes `tools/release-gate.sh`.
+2. **Overnight decisions confirmed:** #487 as one PR; the feature-selection variant (validation only, exploratory); reverting
+   the parallel origins.
+   - The Car Parts features (every group but the agricultural calendar) and the monthly US08 rule are confirmed on condition
+     that both were in ADR 0034 amendment 10 before the first run. **Checked:** both are in the amendment as committed in
+     `a989238` (2026-12-08 01:18:30 UTC, ancestor of the run's head `77c2f12`); run 47963025574 started at 01:29:50 UTC; the
+     ADR has not changed since. No post-run deviation.
+3. **Car Parts reporting** (text only, no figure re-run): ML_REPORT 7.2, ML_SUMMARY and the dataset card now say that the
+   zero-filled sensitivity flips the sign on the clean months (+0.0091), so the advantage is not robust to the missing-value
+   treatment. They also give the smooth class's improvement next to the gate and define the model share.
+   - Smooth: `policy.csv` keeps four decimals (0.1000) and the run printed no more, so the report gives the bounds this
+     implies: at least 9.995 % (the rounding) and below 10.000 % (the gate, which compares the unrounded RMSSEs, did not pass).
+4. **Scheduled workflows** made robust to dropped schedule events: crons off the hour, idempotent repeats, a watchdog, the
+   manual fallback documented (its own PR, before 10 December).
+5. **The warm-up client** logs its expected failures at Warning, and the alert rules are checked against it.
+6. **Dependabot:** #490 merges after the tag if green. For #476: an ignore rule for Quartz major versions until after
+   16 February 2027, #476 closed with the reason, a future issue "Quartz 4 migration".
+7. **Then stage 9** as proposed, tag v0.9.0 by 12 December; every stage 9 PR ships its own tests (coverage 77.1 % against a
+   gate of 77).

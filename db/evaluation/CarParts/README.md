@@ -16,4 +16,14 @@ was written before the first run.
 | Integrity | `MANIFEST.sha256`; `tools/carparts_backtest.sh` refuses a changed archive, and `tools/carparts_backtest.sh --download` fetches it again from Zenodo and checks it |
 | Privacy | Aggregate monthly sales per part; no personal data |
 
-The recorded results the CI job reproduces exactly are in `results/`.
+The recorded results the CI job reproduces exactly are in `results/`; they are reported in ML_REPORT 7.2. Read them with
+three cautions:
+
+- **The advantage depends on the missing-value treatment.** On the complete series the per-series choice beats one method per
+  class (Δ₁ -0.0043 on every test month, -0.0049 on the clean months 47-50). With missing months filled with 0, the sign flips
+  on the clean months (Δ₁ +0.0091 [+0.0050, +0.0133]), so the advantage is not robust to that choice.
+- **Smooth is just below the gate.** Its improvement over the best benchmark is recorded as 0.1000 with four decimals: at
+  least 9.995 % and below the 10 % threshold, which the gate checks on the unrounded figures. No class passes.
+- **"Model share 67.6 %"** (1,697 of 2,509 series, `choices.csv`) is the share of series whose own validation choice uses the
+  model, alone or in the TSB + model mean. It is not what would be served: since no class passes the gate, every series would
+  be served its best baseline.

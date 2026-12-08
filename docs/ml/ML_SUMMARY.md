@@ -78,9 +78,13 @@ Verdicts by the pre-registered rules:
 0034 amendment 10), with the frozen configuration and no tuning; the results are descriptive.
 - The standalone model is the most accurate method on test in every class (intermittent RMSSE 0.623 against 0.643 for the
   zero forecast).
-- The served policy beats the best benchmark by 3.1 % (intermittent) to 10.0 % rounded (smooth) on validation, so the gate
-  still promotes no class.
-- Per-series choice beats one method per class by about 0.7 % of RMSSE.
+- The served policy beats the best benchmark by 3.1 % (intermittent) to just under 10 % (smooth: at least 9.995 % and below
+  the threshold; the CSV shows 0.1000) on validation, so the gate still promotes no class.
+- "Model share 67.6 %" is the share of series whose own validation choice uses the model. Because no class passes the gate,
+  production would serve every series its best baseline and the model none of them.
+- Per-series choice beats one method per class by about 0.7 % of RMSSE on the complete series. This is **not robust to the
+  missing-value treatment**: with missing months filled with 0, the sign flips on the clean months (Δ₁ +0.0091
+  [+0.0050, +0.0133]), where one method per class is better.
 - The combination's bias repeats E1's pattern: larger than TSB's and SES's in the intermittent class, smaller in the lumpy
   class.
 
