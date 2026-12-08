@@ -1943,8 +1943,8 @@ the backtest took 8.3–10.4 minutes.
    16 February 2027; #476 closed with the reason; the future issue is #495. #490 was red on every job and is not merged: it
    also carries Quartz 4, `VersionOverride` entries in project files (against Central Package Management), IdentityModel
    8.25, and SonarAnalyzer 10.38, whose new rule S2365 fails the build. Dependabot regroups it without Quartz after this.
-7. **Then stage 9** as proposed, tag v0.9.0 by 12 December; every stage 9 PR ships its own tests (coverage 77.1 % against a
-   gate of 77).
+7. **Then stage 9** as proposed, tag v0.9.0 by 12 December; every stage 9 PR ships its own tests (coverage 77.1 %; the gate
+   CI enforces is 74 % and rises to 77 at the freeze, corrected in STAGE_9_PLAN 7.1).
 
 ### 15.45 Handoff (8 December 2026, end of session)
 

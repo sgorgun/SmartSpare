@@ -39,6 +39,10 @@ scheduled run already succeeded and leave the apps alone.
 `DB_SCHEDULE_ENABLED` is `true`. It is not set, so every scheduled run shows as "skipped" and the database server runs all
 the time. Enabling it is the owner's decision (cost and availability), not a fault.
 
+**The owner's decision (8 December 2026): `DB_SCHEDULE_ENABLED` stays unset.** The database must stay up through the
+10–23 December window: the production cron jobs below and the watchdog depend on it. After 23 December the resource group
+is torn down anyway, so a nightly stop would save little and risk the demo (STAGE_9_PLAN 7.1).
+
 The production cron jobs (`infra/modules/apps.bicep`, `scheduledJobs`; Azure's scheduler):
 
 | Job | When | Watchdog limit |

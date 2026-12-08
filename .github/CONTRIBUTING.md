@@ -71,7 +71,7 @@ migrations, the images of the changed services). A skipped job counts as passed.
 actions, `tools/check.sh`, the build props, `global.json`) start every job, and so do a push to `main`, the weekly schedule
 and a manual run. Every tracked path must map to a job: add a rule to `tools/ci_changes.py` for a new kind of file.
 
-**Coverage.** Two figures, both of business logic (#63): the **unit-test** coverage is the gate (`tools/check.sh coverage`, at least 70 %); **unit + integration** (`tools/check.sh coverage-combined`, after the integration step) is reported, not gated. CI shows both in the summary of the "Coverage report" job. A pull request that lowers the unit-test figure by more than 2 points explains why in its description, for example a handler that can only be tested against PostgreSQL.
+**Coverage.** Two figures, both of business logic (#63): the **unit-test** coverage is the gate (`tools/check.sh coverage`, at least **74 %**, the `COVERAGE_THRESHOLD` default that CI uses; it rises to 77 at the code freeze on 15 December 2026 and only ever up); **unit + integration** (`tools/check.sh coverage-combined`, after the integration step) is reported, not gated. CI shows both in the summary of the "Coverage report" job. A pull request that lowers the unit-test figure by more than 2 points explains why in its description, for example a handler that can only be tested against PostgreSQL.
 
 **Memory.** Locally the script runs the test projects one at a time, with each project's test collections in series, so
 at most one Testcontainers PostgreSQL runs at once (`CHECK_SEQUENTIAL=1`, the default unless `CI=true`). The same tests
