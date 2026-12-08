@@ -4,7 +4,7 @@ Status: **approved** by the product owner on 8 December 2026: the outline ("stag
 item 7), then P1–P5 of section 7, two of them changed (P2, P5). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
 tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early on 8 December after v0.8.0.
 
-**Progress** (kept current after every merge): 9a (#499), 9c (#505: 17.4 s against 60 s under the current policy, peak 437 MB), 9b (#507), 9d (#508), R3 (#509), R4 (#510), the deploy policy (#511, 7.2), 9e (#512); 9e2 (the counter sale's E2E scenario) next.
+**Progress** (kept current after every merge): 9a (#499), 9c (#505: 17.4 s against 60 s under the current policy, peak 437 MB), 9b (#507), 9d (#508), R3 (#509), R4 (#510), the deploy policy (#511, 7.2), 9e (#512), 9e2 (#514: the E2E scenario at three viewports and the admission rule in Domain, unit-tested).
 
 ## 0. Scope
 

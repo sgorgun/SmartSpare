@@ -41,6 +41,9 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
             + await IdAsync(e, "SELECT min(b.part_id) FROM inventory.stock_balance b JOIN inventory.warehouse w ON w.id = b.warehouse_id "
                                + "JOIN catalog.part p ON p.id = b.part_id WHERE w.code = 'KLP' AND NOT p.is_archived"), "[data-testid=record-sale]"),
 
+        // Stage 9 (9e2): the brand manager finds the position in the stock overview after the sale.
+        new("tomas.radzevicius", "stock overview", _ => Task.FromResult("/inventory/stock"), "input[inputmode=search]"),
+
         // Scenario A (7s2): the administrator.
         new("admin.smartspare", "employees", _ => Task.FromResult("/admin/employees"), "[data-testid=new-employee]"),
         new("admin.smartspare", "responsibilities", _ => Task.FromResult("/admin/responsibilities"), "[data-testid=brand-records] .mud-list-item"),
