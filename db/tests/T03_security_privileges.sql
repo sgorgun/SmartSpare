@@ -733,6 +733,18 @@ FROM unnest(ARRAY['iam.position', 'iam.employee']) AS t;
 SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Organisation.Role.Edit') AND EXISTS (SELECT 1 FROM iam.role WHERE code = 'WAREHOUSE_KEEPER'),$$UPDATE iam.role SET name = name WHERE code = 'WAREHOUSE_KEEPER'$$, 'SS301',
                             '#232: a write to iam.role needs Organisation.Role.Edit in the database');
+-- STAGE_9_PLAN 8 R7: the account rules in the database. As app_admin (the API's administrative role), the keeper cannot
+-- relink her own account to the administrator's employee (rights come from the employee), nor deactivate another account.
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Organisation.Account.Edit') AND EXISTS (SELECT 1 FROM iam.app_user WHERE user_name = 'admin.smartspare')
+    AND EXISTS (SELECT 1 FROM iam.app_user WHERE user_name = 'egle.stankeviciute'),
+    $$UPDATE iam.app_user SET employee_id = (SELECT employee_id FROM iam.app_user WHERE user_name = 'admin.smartspare')
+      WHERE user_name = 'egle.stankeviciute'$$,
+    'SS301', 'R7: an account''s employee never changes through the application (no escalation by relinking)');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Organisation.Account.Edit') AND EXISTS (SELECT 1 FROM iam.app_user WHERE user_name = 'admin.smartspare' AND is_active),
+    $$UPDATE iam.app_user SET is_active = false WHERE user_name = 'admin.smartspare'$$,
+    'SS301', 'R7: deactivating an account needs user administration, in the database too');
 SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Organisation.Role.Edit') AND EXISTS (SELECT 1 FROM iam.role_permission),$$DELETE FROM iam.role_permission WHERE ctid = (SELECT ctid FROM iam.role_permission LIMIT 1)$$, 'SS301',
                             '#232: changing a role''s permissions needs Organisation.Role.Edit in the database');
@@ -740,6 +752,11 @@ SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Organisation.Position.Create') AND NOT pg_temp.holds('Organisation.Position.Edit') AND EXISTS (SELECT 1 FROM iam.position_role),$$DELETE FROM iam.position_role WHERE ctid = (SELECT ctid FROM iam.position_role LIMIT 1)$$, 'SS301',
                             '#232: changing a position''s role templates needs Organisation.Position.Create or .Edit in the database');
 SET LOCAL ROLE smartspare_api;
+-- R7: as the API login itself, another user's security stamp or password cannot be changed without user administration.
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Organisation.Account.Edit') AND EXISTS (SELECT 1 FROM iam.app_user WHERE user_name = 'admin.smartspare'),
+    $$UPDATE iam.app_user SET security_stamp = gen_random_uuid() WHERE user_name = 'admin.smartspare'$$,
+    'SS301', 'R7: another user''s security stamp or password changes only with user administration');
 SELECT pg_temp.expect_error(
     NOT pg_temp.holds('Procurement.Supplier.Edit') AND EXISTS (SELECT 1 FROM procurement.supplier_contact),$$UPDATE procurement.supplier_contact SET updated_at = updated_at WHERE id = (SELECT max(id) FROM procurement.supplier_contact)$$,
                             'SS301', '#232: a write to procurement.supplier_contact needs Procurement.Supplier.Edit in the database');

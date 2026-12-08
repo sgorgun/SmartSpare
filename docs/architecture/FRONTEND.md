@@ -39,7 +39,8 @@ SmartSpare.Web.Client/
     Identity/               Login.razor + LoginForm.cs, UserMenu.razor (sign-out, change password), UsersPage.razor (user
                             administration), ChangePasswordPage.razor, IdentityClient.cs
     Inventory/              InventoryTabs.razor (Parts, Stock, Transfers, Import by policy); InventoryPage.razor (parts
-                            catalogue); StockPage.razor, StockPositionPage.razor; TransfersPage.razor,
+                            catalogue); StockPage.razor, StockPositionPage.razor (with the counter sale form for
+                            Inventory.Sale.Record, PR 9e); TransfersPage.razor,
                             TransferDetailPage.razor, NewTransferPage.razor; ImportsPage.razor; status chips;
                             InventoryClient.cs
     Fleet/                  FleetTabs.razor (Machines, Due maintenance, Service orders, Customers, Machine
@@ -75,7 +76,9 @@ SmartSpare.Web.Client/
                             ForecastingTabs.razor; ForecastingClient.cs (stage 8, PR 8j)
     Reporting/              ReportingPage.razor (the KPI dashboard: KPI-01 to KPI-05 as cards with figure, target,
                             status as icon and words, basis, as-of time and breakdown; menu only with Reporting.Kpi.View);
-                            ReportingClient.cs (stage 9, PR 9b)
+                            AuditLedgerScreen.razor (the audit ledger: filters by table, record, login, operation and
+                            dates, newest first, initials for the actor, each changed column from old to new, "Older
+                            entries" along the cursor; menu only with Audit.Log.View, PR 9d); ReportingClient.cs (stage 9)
   Shared/                   reusable components
     StatusChip.razor        a status as icon + text, never colour alone
     RedirectToLogin.razor   full navigation to /login?returnUrl=...
@@ -396,6 +399,28 @@ sequenceDiagram
   F-)I: TransferRequested
   R-->>B: accepted, awaiting fulfilment until Inventory answers
 ```
+
+### 3.14 Selling over the counter (stage 9, PR 9e, #479)
+
+E2E scenario E (9e2) runs this flow: the keeper sells on a phone, the planner sees the movement on a tablet, the brand
+manager finds the position on a desktop. The sale counts as demand for the next forecast run.
+
+```mermaid
+sequenceDiagram
+  participant K as Keeper
+  participant P as StockPositionPage
+  participant I as Inventory API
+  participant F as Forecasting (copy)
+  K->>P: Open the stock position of the own hub
+  K->>P: Units sold, receipt number, Record sale
+  P->>I: POST /api/v1/inventory/sales
+  I->>I: inventory.record_counter_sale (permission, hub, stock)
+  I-->>P: 201: the movement and the position after it
+  I-)F: DemandWeekChanged (the week's demand, published by inventory.demand-publish)
+```
+
+The footer of every page shows the deployed version from `GET /bff/version` (the release tag after a release deploy,
+ADR 0009 amendment 6).
 
 ## 4. Forms and validation
 
