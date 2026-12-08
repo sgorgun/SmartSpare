@@ -16,6 +16,11 @@ on:
           - forecasting-forecast-run
           - inventory-demand-publish
           - inventory-reservation-expiry
+          - outbox-retention-identity
+          - outbox-retention-inventory
+          - outbox-retention-fleet
+          - outbox-retention-procurement
+          - outbox-retention-forecasting
           - procurement-lead-time-publish
           - reporting-audit-purge
       require_idle:

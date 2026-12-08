@@ -7,9 +7,10 @@ on:
     branches: [main]
   # Nightly: the full suite with the hyperparameter search, the ablation and the demo smoke check (STAGE_8_PLAN 15.43); the
   # search never runs on pull requests or pushes, and a release needs a green nightly or manual run on its commit
-  # (tools/release-gate.sh).
+  # (tools/release-gate.sh). At 20:41 UTC, off the hour and outside 00:00-08:00 UTC, when GitHub delays or drops the most
+  # schedule events (STAGE_8_PLAN 12.1 F36); schedule-watchdog.yml fails when no full run succeeded for 54 hours.
   schedule:
-    - cron: '30 2 * * *'
+    - cron: '41 20 * * *'
   workflow_dispatch:
     inputs:
       search:

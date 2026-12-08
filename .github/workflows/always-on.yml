@@ -3,13 +3,22 @@ name: Always on
 # ADR 0009 amendments 3 and 4: the gateway and Identity keep one replica running (minReplicas 1), and the services stay up
 # 45 minutes after their last request (cool-down 2,700 s instead of 300), on the days listed in
 # infra/always-on-windows.txt, so the first page and the sign-in never wait for a cold start; otherwise they scale to zero
-# and warm-up.yml wakes the apps before a demo. Runs daily after midnight UTC and applies the schedule; a manual run with
-# "on" or "off" switches both apps at once and holds until the next daily run, which applies the schedule again. Changing
+# and warm-up.yml wakes the apps before a demo. Runs after midnight UTC and applies the schedule; a manual run with
+# "on" or "off" switches both apps at once and holds until the next day's scheduled run, which applies the schedule again.
+# GitHub may delay or drop a schedule event (STAGE_8_PLAN 12.1 F36), so the schedule repeats at six odd minutes a day: the
+# first scheduled run that succeeds on a UTC day applies the setting, and the later ones that day see it and do nothing,
+# which also keeps a manual switch in place until the next day. schedule-watchdog.yml fails if none succeeded for 12 hours.
+# Changing
 # the scale makes a new revision, so an app whose value is already right is left alone. Every phase-2 deployment
 # (infra.yml) applies the same schedule through the Bicep parameter alwaysOn.
 on:
   schedule:
-    - cron: '5 0 * * *'
+    - cron: '17 0 * * *'
+    - cron: '43 2 * * *'
+    - cron: '23 5 * * *'
+    - cron: '37 9 * * *'
+    - cron: '13 14 * * *'
+    - cron: '47 19 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -19,6 +28,7 @@ on:
         default: auto
 
 permissions:
+  actions: read     # the check whether a scheduled run already applied the setting today
   contents: read
   id-token: write
 
@@ -35,15 +45,39 @@ jobs:
     environment: production
     timeout-minutes: 15
     steps:
+      - name: Applied today already?
+        id: today
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          # A repeat of the schedule does nothing once a scheduled run succeeded today (UTC); a manual run always applies.
+          done_today=""
+          if [ "$EVENT" = schedule ]; then
+            done_today="$(gh run list --workflow always-on.yml --event schedule --status success --limit 20 \
+              --json databaseId,createdAt --jq "[.[] | select(.databaseId != $RUN_ID and (.createdAt | startswith(\"$(date -u +%F)\")))] | (.[0].databaseId // \"\")")"
+          fi
+          if [ -n "$done_today" ]; then
+            echo "== the setting was applied today by run $done_today; nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v7
+        if: steps.today.outputs.skip != 'true'
 
       - uses: azure/login@v3
+        if: steps.today.outputs.skip != 'true'
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Apply
+        if: steps.today.outputs.skip != 'true'
         env:
           GROUP: ${{ vars.RESOURCE_GROUP }}
           MODE: ${{ inputs.mode || 'auto' }}

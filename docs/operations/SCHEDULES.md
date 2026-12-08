@@ -1,0 +1,88 @@
+# Scheduled work: what runs when, how a missed run is noticed, and the manual fallback
+
+For operators. SmartSpare has two kinds of scheduled work:
+
+- **GitHub Actions workflows** with a `schedule` trigger: the nightly CI, the always-on setting, the warm-up and a few
+  maintenance runs.
+- **Container Apps cron jobs** in Azure: the production jobs (#85). They run on Azure's scheduler, not GitHub's.
+
+**Why this page exists (STAGE_8_PLAN 12.1 F36).** GitHub documents that schedule events can be delayed or dropped when
+Actions is under load, most often at the start of an hour. Between 6 and 8 December 2026 the scheduled runs started 5 to
+12 hours late, and some never started:
+- the nightly CI of 7 December ran 9 hours late;
+- after 7 December 18:03 UTC no scheduled run started at all, so the 8 December always-on run never ran.
+
+Nothing fails when a run never starts, so the measures below make a dropped run harmless and a missed one visible.
+
+## The schedules (UTC)
+
+All GitHub crons are at odd minutes, off the top of the hour, and outside 00:00–08:00 UTC where the work allows.
+
+| Workflow | When | Repeated? | Watchdog limit |
+|---|---|---|---|
+| CI (nightly full suite with the hyperparameter search) | 20:41 daily | no (66 minutes; a manual run replaces it) | 54 h |
+| Always on (`always-on.yml`) | 00:17, 02:43, 05:23, 09:37, 14:13, 19:47 | yes: the first success of a UTC day applies the setting, the rest see it and do nothing | 12 h |
+| Warm-up (`warm-up.yml`) | 08:53 and 16:17 daily | yes (`/warmup` is idempotent) | 30 h |
+| Vulnerable packages | 09:23 Mondays and Thursdays | yes | 200 h |
+| Registry cleanup | 10:41 Sundays and Wednesdays | yes (what is kept is decided afresh) | 340 h |
+| Database schedule (stop) | 20:47 and 23:13 daily, only once `DB_SCHEDULE_ENABLED` is `true` | yes (stopping a stopped server does nothing) | 54 h, once enabled |
+| Schedule watchdog | after every CI, Always on and Warm-up run on `main`; also 10:29 and 18:11 | — | — |
+
+Registry cleanup's limit is longer because it only controls cost: a week without it is acceptable.
+
+**Always on has fixed times near midnight on purpose.** Its windows are whole UTC days (`infra/always-on-windows.txt`), so
+the setting must change soon after 00:00. The repeats through the day make sure one of them applies it even if the first
+events are dropped. A manual `on` or `off` still holds until the next day: the later repeats of the same day see that a
+scheduled run already succeeded and leave the apps alone.
+
+**Database schedule is skipped by design.** The scheduled stop acts only when the repository variable
+`DB_SCHEDULE_ENABLED` is `true`. It is not set, so every scheduled run shows as "skipped" and the database server runs all
+the time. Enabling it is the owner's decision (cost and availability), not a fault.
+
+The production cron jobs (`infra/modules/apps.bicep`, `scheduledJobs`; Azure's scheduler):
+
+| Job | When | Watchdog limit |
+|---|---|---|
+| `inventory-reservation-expiry` | every 15 minutes | 1 h |
+| `inventory-demand-publish` | every 15 minutes (minute 5) | 1 h |
+| `outbox-retention-<service>` (identity, inventory, fleet, procurement, forecasting) | daily 03:30–03:34 | 50 h |
+| `procurement-lead-time-publish` | daily 02:45 | — |
+| `reporting-audit-purge` | daily 04:00 | — |
+| `forecasting-train` | Sundays 03:00 | the gauge "time since the last succeeded training" on the dashboard SmartSpare forecasting |
+| `forecasting-forecast-run` | Mondays 05:00 | Grafana alerts "Forecast run failed" and "Weekly forecast run missing" |
+| `broker-metrics` | every 15 minutes | Grafana dashboards (the broker gauges stop) |
+
+## The watchdog
+
+`schedule-watchdog.yml` runs `tools/schedule-watchdog.sh`. For each workflow and job in the tables, it finds the newest
+successful run and fails if that run is older than its limit. Any event counts, so a manual fallback run satisfies the
+check.
+
+- **What starts it:** every CI, Always on and Warm-up run that finishes on `main`, through `workflow_run`. Those runs come
+  from pushes and other events, so the watchdog does not depend on the schedule it watches. Its own two schedule events
+  are a second chance.
+- **The limits:** each one is a little more than twice the longest gap between two scheduled runs, so a single dropped
+  run passes and a second one fails.
+- **On failure:** the run is red and GitHub notifies the repository owner. The log names every late run with its manual
+  fallback.
+
+Run it by hand at any time:
+
+```bash
+gh workflow run schedule-watchdog.yml --ref main
+```
+
+## Manual fallbacks
+
+| Missed | Command |
+|---|---|
+| Nightly CI (also needed before a release tag, `tools/release-gate.sh`) | `gh workflow run ci.yml --ref main` |
+| Always on | `gh workflow run always-on.yml --ref main` (`-f mode=on` or `-f mode=off` to hold a setting until the next day) |
+| Warm-up, or any session outside the always-on windows | `gh workflow run warm-up.yml --ref main` |
+| Vulnerable packages | `gh workflow run vulnerabilities.yml --ref main` |
+| Registry cleanup | `gh workflow run registry-cleanup.yml --ref main -f mode=delete` |
+| Database stop or start | `gh workflow run db-schedule.yml --ref main -f action=stop` (or `start`) |
+| A production cron job | `gh workflow run run-job.yml --ref main -f job=<name>`, for example `-f job=inventory-reservation-expiry` or `-f job=outbox-retention-inventory` |
+
+**Before a review session or a demo:** run the watchdog and the warm-up by hand. If the watchdog names a late run, start
+its fallback first.

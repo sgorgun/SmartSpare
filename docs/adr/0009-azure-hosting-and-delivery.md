@@ -150,7 +150,9 @@ would fix only the first page: the sign-in would still wait for Identity.
 - Outside those days everything scales to zero, and `warm-up.yml` wakes the apps before a demo, as before.
 - **It is a parameter, not a code change:** the Bicep parameter `alwaysOn`, which `infra.yml` sets from the windows file
   (`tools/always-on.sh`) on every phase-2 deployment, and the workflow `always-on.yml`, which applies the schedule daily at
-  00:05 UTC and can be run by hand with `on` or `off`. A manual switch holds until the next daily run.
+  00:05 UTC and can be run by hand with `on` or `off`. A manual switch holds until the next daily run. *(8 December 2026:
+  the daily run is now the first of six scheduled runs a day that succeeds, because GitHub may drop a schedule event; a
+  manual switch still holds until the next day. See [SCHEDULES.md](../operations/SCHEDULES.md).)*
 - **The budget is EUR 40** (it was 35), so the 80 % alert (EUR 32) does not fire on normal usage plus a window. NFR07's EUR 35
   a month still holds for a month without a window.
 
