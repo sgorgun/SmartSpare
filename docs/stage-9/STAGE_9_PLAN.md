@@ -1,8 +1,7 @@
 # SmartSpare — Stage 9 Plan: Reporting (minimal)
 
-Status: **approved in outline** by the product owner on 8 December 2026 ("stage 9 as you proposed", STAGE_8_PLAN 15.44
-item 7). The details below that the outline did not settle are marked "decided while planning, to be confirmed by the
-owner" (section 7). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
+Status: **approved** by the product owner on 8 December 2026: the outline ("stage 9 as you proposed", STAGE_8_PLAN 15.44
+item 7), then P1–P5 of section 7, two of them changed (P2, P5). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
 tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early on 8 December after v0.8.0.
 
 **Progress** (kept current after every merge): 9a (this plan).
@@ -20,7 +19,8 @@ tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early o
 **Not in stage 9 unless time is left** (each stays in its issue):
 - #58 caching. Its Azure half (a Redis instance) costs money, so it needs the owner.
 - The CSV export of the KPI and forecast-accuracy tables (US17, Could).
-- #63, the coverage gate. It rises to 77 at the freeze (CLAUDE.md, STAGE_7_PLAN 12.3), in 9n if the figure allows.
+- #63, the coverage gate. CI enforces **74 %** today (`tools/check.sh coverage`, `COVERAGE_THRESHOLD` default; `ci.yml` sets
+  no other value); it rises to 77 at the freeze (CLAUDE.md, STAGE_7_PLAN 12.3), in 9n if the figure allows (section 7.1).
 
 **#15, second half, is superseded:** "Forecasting retrains on `DemandMartRefreshed` and reads its training data through
 `Reporting.Contracts`" contradicts ADR 0034, under which Forecasting reads only its own event-fed copies. 9d closes #15 with
@@ -31,8 +31,8 @@ that reason, and the first half (the masked audit view in `mart`) is built.
 | KPI | Source | Shown as | Target |
 |---|---|---|---|
 | KPI-01 Unit fill rate | needs the inventory simulation (ML_REPORT 3.1, optional, not built) | **not measured**, with the reason | ≥ 92.0 % |
-| KPI-02 Forecast accuracy | the served policy's gate of the newest training, per demand class (`forecast.policy_gate`, ADR 0034 amendment 6) | improvement over the best BA benchmark per class; met if any class passes | ≥ 10 % lower RMSSE |
-| KPI-03 Planning lead time | the newest succeeded forecast run's duration (`forecast.forecast_run.timings`) | minutes | ≤ 15 minutes |
+| KPI-02 Forecast accuracy | the served policy's gate of the newest training, per demand class (`forecast.policy_gate`, ADR 0034 amendment 6) | the improvement over the best BA benchmark per class and "N of 4 classes pass the 10 % gate"; **no overall "met"** (P2) | ≥ 10 % lower RMSSE |
+| KPI-03 Planning lead time | the newest succeeded forecast run's total time (`forecast.forecast_run.timings`) | minutes, with the run's date and id next to it (P3) | ≤ 15 minutes |
 | KPI-04 Recommendation acceptance | `mart.v_kpi_recommendation_acceptance` (network, all kinds; the last full month and all time) | % accepted without change | ≥ 80.0 % |
 | KPI-05 Non-moving stock | `mart.v_kpi_dead_stock` (network row, and per hub) | % of stock value | ≤ 10.0 % |
 
@@ -40,9 +40,10 @@ that reason, and the first half (the masked audit view in `mart`) is built.
   - One SECURITY DEFINER function, `mart.kpi_dashboard()`, returns the figures. It checks `Reporting.Kpi.View`, the DB
     twin of the endpoint's policy, with T03 assertions.
   - A pure `KpiAssessment` in `Domain/` compares each figure with its target and direction, and gives `Met`, `NotMet`,
-    `NoData` or `NotMeasured`. It is unit-tested, so it counts towards the coverage metric.
+    `NoData` or `NotMeasured`; KPI-02 is assessed per class only (`PerClass`, "N of 4 classes pass"), never met overall. It is unit-tested, so it counts towards the coverage metric.
 - **API:** `GET /api/v1/reporting/kpis` (`Reporting.Kpi.View`). Each card carries the code, title, value, unit, target,
-  status, the basis in words and the as-of time. It gets an API_DOCUMENTATION row, OpenAPI examples and a smoke sample.
+  status, the basis in words and the as-of time. KPI-01's card states why it is not measured (P1); KPI-02's card lists the
+  classes; KPI-03's names the run (date and id). It gets an API_DOCUMENTATION row, OpenAPI examples and a smoke sample.
 - **Permission:** `Reporting.Kpi.View` goes to the planning roles and the sponsor, through `iam.grant_default_permission`.
 - **Screen:** `/reporting`, one card per KPI with its status as an icon and a word (never colour alone). There is a layout
   check at 390, 820 and 1280 px and a bUnit test, and the menu entry shows only with the permission.
@@ -61,7 +62,8 @@ that reason, and the first half (the masked audit view in `mart`) is built.
 ## 3. Audit ledger browse screen (9d, #307, #15)
 
 - `audit.v_audit_log_masked` moves to `mart.v_audit_log_masked`, a new migration with grants, T03 and the schema-diff
-  entries. The old name is dropped in the same migration, and CHANGELOG lists it under "Breaking changes".
+  entries. **Not a breaking change (P5):** the old name stays as a deprecated alias of the new mart view (same columns and
+  grants) until after 16 February 2027, when it is dropped (#504); the migration stays backward compatible with v0.8.0.
 - **API:** `GET /api/v1/reporting/audit`, filtered by table, record, actor, operation and time range, with keyset
   paging, newest first. It needs `Reporting.Audit.View` (administrators), with a DB twin.
 - **Screen:** `/reporting/audit`, the filters and a table: who, when, what, the old and new value, and the reason. It gets
@@ -96,28 +98,48 @@ screen (the API stays). The KPI dashboard and the measurement are never cut.
 
 ## 6. Exit criteria for v0.9.0
 
-1. `/reporting` shows the five KPIs with target and status. KPI-01 says "not measured" with its reason. The figures come
+1. `/reporting` shows the five KPIs with target and status. KPI-01 says "not measured" with its reason; KPI-02 is shown
+   per class with no overall verdict; KPI-03 names its run. The figures come
    from `mart.kpi_dashboard()`, which checks `Reporting.Kpi.View` (T03).
 2. #488: the 20,000-SKU run's time and peak memory are recorded in ML_REPORT and TRACEABILITY, or reported as not done
    with the reason.
 3. #307: the audit ledger can be browsed and filtered through the API and the screen; the masked view lives in `mart`
-   (#15's first half); #15's second half is closed as superseded by ADR 0034.
+   with the old name as a deprecated alias (#15's first half, P5); #15's second half is closed as superseded by ADR 0034.
 4. #479: a counter sale is recorded through the ledger with its permission in the API and the database, and reaches the
    weekly demand copy; or, if cut, it is moved with the reason.
-5. Every PR ships its own tests. Unit coverage of business logic is at least 77 %; the gate rises to 77 at the freeze.
+5. Every PR ships its own tests. Unit coverage of business logic is at least 77 %; the gate (74 % today) rises to 77 at the
+   freeze.
 6. API documentation, OpenAPI, smoke samples, schema diff, SQL suite, layout checks and TRACEABILITY rows are green and
    current.
 7. CHANGELOG 0.9.0 and the release v0.9.0 are published after `tools/release-gate.sh`.
 
-## 7. Decided while planning, to be confirmed by the owner
+## 7. Decided while planning, confirmed by the owner (8 December 2026)
 
-| # | Decision | Alternatives |
+| # | Proposed | The owner's decision (8 December 2026) |
 |---|---|---|
-| P1 | KPI-01 is shown as "not measured" (the inventory simulation was not built) | Build a simplified fill-rate simulation (about a day; not in the outline) |
-| P2 | KPI-02 is "met" if any demand class passes the 10 % gate; each class is listed | Met only if every class passes; or the network-wide figure only |
-| P3 | KPI-03 uses the newest succeeded forecast run's total time (training excluded, as NFR02) | Training plus run; or the p95 of the last runs |
-| P4 | #15's second half is closed as superseded by ADR 0034 | Build it (it would contradict an accepted ADR) |
-| P5 | The audit view's old name is dropped, not kept as an alias (a breaking SQL change, in the CHANGELOG) | Keep `audit.v_audit_log_masked` as a view on the new one until stage 11 |
+| P1 | KPI-01 is shown as "not measured" (the inventory simulation was not built) | **Yes:** "not measured", with the reason on screen. |
+| P2 | KPI-02 is "met" if any demand class passes the 10 % gate; each class is listed | **No.** Shown per class ("N of 4 classes pass the 10 % gate"), with no overall "met". |
+| P3 | KPI-03 uses the newest succeeded forecast run's total time (training excluded, as NFR02) | **Yes**, with the run's date and id next to it. |
+| P4 | #15's second half is closed as superseded by ADR 0034 | **Yes.** |
+| P5 | The audit view's old name is dropped (a breaking SQL change) | **No breaking change.** `audit.v_audit_log_masked` stays as a deprecated alias of the new mart view until after 16 February 2027; a future issue drops it (#504). Migrations stay backward compatible with v0.8.0. |
+
+### 7.1 Other decisions of 8 December 2026 (the owner)
+
+1. **The coverage gate, stated once.** CI enforces **74 %**: `tools/check.sh coverage` uses `COVERAGE_THRESHOLD`, default
+   74, and `ci.yml` sets no other value. "The gate is 77" (the morning report, STAGE_8_PLAN 15.44 item 7) was wrong: 77 is
+   the gate at the freeze (15 December), and 77 % is the figure every stage 9 PR keeps (77.1 % at v0.8.0). The plan,
+   CONTRIBUTING and #63 now say the same.
+2. **`DB_SCHEDULE_ENABLED` stays unset.** The database runs through the 10–23 December window: the production cron jobs and
+   the watchdog depend on it, and the resource group is torn down after 23 December anyway
+   ([SCHEDULES.md](../operations/SCHEDULES.md)).
+3. **Dependabot #497:** my own PR, after #488 and 9b and no later than 12 December: every `VersionOverride` dropped;
+   `Microsoft.IdentityModel.*` kept at `main`'s version; an ignore rule for `SonarAnalyzer.CSharp` (minor and major) until
+   after 16 February 2027, with a future issue; the other bumps only if they pass without code changes, anything else to a
+   future issue; #497 closed with a link. A package the Vulnerable packages workflow flags goes first.
+4. **`carparts_analysis.py`:** open; the owner answers separately.
+5. **Order:** #488 (9c), 9b, 9d, 9e, the Dependabot PR, 9n with the tag v0.9.0 by 12 December; then, only if time is left,
+   #58 and the CSV export. The expert reviews of 10 December keep priority; before 10 December, check that Always on ran
+   (the watchdog), and if not, run `gh workflow run always-on.yml --ref main`.
 
 ## 8. Found during the stage
 
