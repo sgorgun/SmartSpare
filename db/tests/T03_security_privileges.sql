@@ -200,7 +200,7 @@ SELECT pg_temp.ok((SELECT array_agg(obj ORDER BY obj) FROM (
                        JOIN pg_class v ON v.oid = r.ev_class JOIN pg_namespace vn ON vn.oid = v.relnamespace
                        JOIN pg_class t ON t.oid = d.refobjid JOIN pg_namespace tn ON tn.oid = t.relnamespace
                       WHERE tn.nspname = 'iam' AND vn.nspname <> 'iam') s(obj))
-                  = ARRAY['audit.v_audit_log_masked', 'mart.v_data_quality'],
+                  = ARRAY['mart.v_audit_log_masked', 'mart.v_data_quality'],   -- 9d: the masked audit view moved to mart
                   'Only Identity and Reporting SQL reads iam: no other function, Reporting''s masked audit and data-quality views');
 
 -- PR 7q2 (MODULE_MAPPING X12, ADR 0031 decision 8): no Procurement function writes another module's schema; the goods
@@ -986,7 +986,7 @@ SELECT pg_temp.expect_error(
     $$SELECT * FROM mart.audit_ledger(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 5)$$,
     'SS301', 'STAGE_9_PLAN 3: the audit ledger needs Audit.Log.View, in the database too');
 SELECT pg_temp.act_as('vida.mockute');
-SELECT pg_temp.ok(pg_temp.holds('Audit.Log.View') AND pg_temp.has_rows('audit.audit_log')
+SELECT pg_temp.ok(pg_temp.holds('Audit.Log.View')
                   AND (SELECT count(*) FROM mart.audit_ledger(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 5)) BETWEEN 1 AND 5,
                   'STAGE_9_PLAN 3: the sponsor reads the newest audit entries from mart.audit_ledger, at most the limit');
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.

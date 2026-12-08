@@ -24,6 +24,8 @@ COMMENT ON VIEW mart.v_audit_log_masked IS
     'Audit trail with the actor''s name masked (UC08, US18; moved from audit in 9d). app_read reads every column but user_name.';
 GRANT SELECT ON mart.v_audit_log_masked TO app_audit;
 GRANT SELECT ON mart.v_audit_log_masked TO app_admin;
+-- mart's default privileges give app_read every new view whole: take it back, then grant the columns.
+REVOKE SELECT ON mart.v_audit_log_masked FROM app_read;
 GRANT SELECT (id, occurred_at, action, table_name, record_id, changed_columns, old_values, new_values, reason, actor_masked, db_role)
     ON mart.v_audit_log_masked TO app_read;
 

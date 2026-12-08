@@ -110,6 +110,7 @@ public sealed partial class PolicySqlPermissionParityTests
         {
             _ when policy.StartsWith("Organisation.", StringComparison.Ordinal) => "app_admin",
             _ when policy.StartsWith("Reporting.", StringComparison.Ordinal) => "app_read",
+            _ when policy == Permissions.Audit.Log.View => "app_read",   // 9d: the audit ledger is served by the Reporting service
             _ => "app_write",
         };
 

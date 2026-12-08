@@ -213,8 +213,6 @@
 -COMMENT ON VIEW audit\.v_audit_log_masked IS 'Audit trail for the sponsor / auditors with the actor''s name masked\.'
 -CREATE VIEW audit\.v_audit_log_masked AS (?!.*iam\.employee)
 -UPDATE iam\.app_user SET user_name = 'anon_' \|\| v_tag, email =
-+COMMENT ON VIEW audit\.v_audit_log_masked IS 'Audit trail for the sponsor / auditors with the actor''s name \(from the employee\)
-+CREATE VIEW audit\.v_audit_log_masked AS .*iam\.employee
 +UPDATE iam\.app_user SET user_name = 'anon_' \|\| v_tag, password_hash = NULL
 
 # Follow-up of PR 7e (ADR 0026): iam.apply_responsibilities is the projection's only write path; the account's
@@ -1237,3 +1235,8 @@
 # PR 9b (STAGE_9_PLAN 8, R2): KPI-04's view divides by nullif(count(*), 0), so the ROLLUP total over no decisions is NULL.
 -^CREATE\ VIEW\ mart\.v_kpi_recommendation_acceptance\ AS\ SELECT\ \(date_trunc\('month'::text,\ decided_at\)\)::date\ AS\ month,\ kind,\ count\(\*\)\ AS\ decided,\ count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'accepted'::forecast\.recommendation_status\)\)\ AS\ accepted,\ count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'overridden'::forecast\.recommendation_status\)\)\ AS\ overridden,\ count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'rejected'::forecast\.recommendation_status\)\)\ AS\ rejected,\ round\(\(\(100\.0\ \*\ \(count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'accepted'::forecast\.recommendation_status\)\)\)::numeric\)\ /\ \(count\(\*\)\)::numeric\),\ 1\)\ AS\ acceptance_rate_pct,\ 80\.0\ AS\ target_pct\ FROM\ forecast\.recommendation\ r\ WHERE\ \(decided_at\ IS\ NOT\ NULL\)\ GROUP\ BY\ ROLLUP\(\(\(date_trunc\('month'::text,\ decided_at\)\)::date\),\ kind\);$
 +^CREATE\ VIEW\ mart\.v_kpi_recommendation_acceptance\ AS\ SELECT\ \(date_trunc\('month'::text,\ decided_at\)\)::date\ AS\ month,\ kind,\ count\(\*\)\ AS\ decided,\ count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'accepted'::forecast\.recommendation_status\)\)\ AS\ accepted,\ count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'overridden'::forecast\.recommendation_status\)\)\ AS\ overridden,\ count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'rejected'::forecast\.recommendation_status\)\)\ AS\ rejected,\ round\(\(\(100\.0\ \*\ \(count\(\*\)\ FILTER\ \(WHERE\ \(status\ =\ 'accepted'::forecast\.recommendation_status\)\)\)::numeric\)\ /\ \(NULLIF\(count\(\*\),\ 0\)\)::numeric\),\ 1\)\ AS\ acceptance_rate_pct,\ 80\.0\ AS\ target_pct\ FROM\ forecast\.recommendation\ r\ WHERE\ \(decided_at\ IS\ NOT\ NULL\)\ GROUP\ BY\ ROLLUP\(\(\(date_trunc\('month'::text,\ decided_at\)\)::date\),\ kind\);$
+
+# PR 9d (STAGE_9_PLAN 3, #307, #15): the masked audit view in mart, the old name as its deprecated alias (decision P5),
+# and mart.audit_ledger (checks Audit.Log.View).
++\bmart\.audit_ledger\b
++\bmart\.v_audit_log_masked\b
