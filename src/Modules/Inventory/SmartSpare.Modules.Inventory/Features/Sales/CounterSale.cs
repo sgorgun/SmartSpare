@@ -40,26 +40,21 @@ internal sealed class RecordCounterSaleCommandHandler(InventoryDbContext db, ICu
     public async Task<Result<CounterSaleResponse>> Handle(RecordCounterSaleCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (!HubAccess.MayWrite(user, command.WarehouseId))
-        {
-            return InventoryErrors.NotYourWarehouse;
-        }
-
         var stocked = await db.Set<WarehousePart>().AsNoTracking()
             .AnyAsync(p => p.WarehouseId == command.WarehouseId && p.PartId == command.PartId, cancellationToken).ConfigureAwait(false);
-        if (!stocked)
+        // A stocked position implies its hub and part exist (foreign keys); without one the references are not read.
+        var warehouse = stocked
+            ? await db.Set<Domain.Catalog.Warehouse>().AsNoTracking().Where(w => w.Id == command.WarehouseId)
+                .Select(w => new ChosenReference("warehouse", w.Code, w.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false)
+            : default;
+        var part = stocked
+            ? await db.Set<Domain.Catalog.Part>().AsNoTracking().Where(p => p.Id == command.PartId)
+                .Select(p => new ChosenReference("part", p.Code, p.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false)
+            : default;
+        var admitted = CounterSaleAdmission.Check(HubAccess.MayWrite(user, command.WarehouseId), stocked, warehouse, part);
+        if (admitted.IsFailure)
         {
-            return InventoryErrors.StockPositionNotFound;
-        }
-
-        var warehouse = await db.Set<Domain.Catalog.Warehouse>().AsNoTracking().Where(w => w.Id == command.WarehouseId)
-            .Select(w => new ChosenReference("warehouse", w.Code, w.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false);
-        var part = await db.Set<Domain.Catalog.Part>().AsNoTracking().Where(p => p.Id == command.PartId)
-            .Select(p => new ChosenReference("part", p.Code, p.IsArchived)).SingleAsync(cancellationToken).ConfigureAwait(false);
-        var active = ActiveReferences.Require([warehouse, part]);
-        if (active.IsFailure)
-        {
-            return active.Error;
+            return admitted.Error;
         }
 
         var movementId = await SaleFunctions.RecordAsync(db, command.WarehouseId, command.PartId, command.Quantity, command.DocumentRef.Trim(), cancellationToken)
