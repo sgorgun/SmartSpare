@@ -27,7 +27,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
       [ML_CRITERIA](docs/ml/ML_CRITERIA.md)).
   - Released as [`v0.8.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.8.0) (8 December 2026); the 20,000-SKU
     measurement (NFR02) was cut to v0.9.0 (#488).
-  - Unit coverage of business logic 77.3 % (gate 74 %); 402 SQL assertions + concurrency test.
+  - Unit coverage of business logic 77.3 % (gate 74 %); 405 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
   - Unit coverage of business logic is 75.0 % (gate 74 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
@@ -634,7 +634,7 @@ db/
   sql/<module>/                         SQL parts of the EF migrations: triggers, functions, views, grants, seed
                                         (embedded in the module assembly, applied by migrationBuilder.Sql — ADR 0004)
   testdata/T001__demo_dataset.sql       deterministic synthetic dataset (dev/test only)
-  tests/                                SQL test suite (402 assertions) + concurrency test
+  tests/                                SQL test suite (405 assertions) + concurrency test
   scripts/                              reset_local.sh, load_testdata.sh, env.sh (credentials from .env)
   baseline/v016_schema.sql              frozen schema of the former SQL-built database (input of tools/schema_diff.sh)
   ddl/smartspare_schema.sql             complete DDL of the EF-built database (generated)
@@ -679,7 +679,7 @@ cp .env.example .env                              # then set your own passwords 
 docker compose up -d                              # PostgreSQL 17 on localhost:5432
 db/scripts/reset_local.sh                         # drop + MigrationRunner: bootstrap + all EF migrations
 db/scripts/load_testdata.sh                       # demo dataset T001 (2,000 SKUs, ~30 s) + passwords + pipeline + decisions
-db/tests/run_tests.sh                             # SQL test suite (402 assertions; after T001 and db/tests/fixtures/F01, not the pipeline)
+db/tests/run_tests.sh                             # SQL test suite (405 assertions; after T001 and db/tests/fixtures/F01, not the pipeline)
 db/tests/concurrency_test.sh                      # row-lock test (NFR03)
 ```
 
