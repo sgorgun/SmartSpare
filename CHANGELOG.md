@@ -11,10 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The KPI dashboard (stage 9, PR 9b, STAGE_9_PLAN 1): `GET /api/v1/reporting/kpis` and the screen `/reporting` show the BA's
-  five KPIs, each with its figure, target, status (met, not met, no data yet, not measured), what the figure rests on, its
-  as-of time and a breakdown: KPI-02 from the newest training's gate on the served policy per demand class, KPI-03 from the
-  newest succeeded forecast run, KPI-04 and KPI-05 from the marts' KPI views. KPI-01 needs the inventory simulation and is
-  shown as not measured. The figures come from `mart.kpi_dashboard()`, the database twin of the new permission
+  five KPIs, each with its figure, target, status (met, not met, no data yet, not measured, judged per class), what the
+  figure rests on, its as-of time and a breakdown: KPI-02 from the newest training's gate on the served policy, shown per
+  demand class as "N of M classes pass the 10 % gate" with no overall verdict; KPI-03 from the newest succeeded forecast
+  run, named by its date and id; KPI-04 and KPI-05 from the marts' KPI views. KPI-01 needs the inventory simulation and is
+  shown as not measured, with the reason (the owner's decisions P1–P3, STAGE_9_PLAN 7). The figures come from `mart.kpi_dashboard()`, the database twin of the new permission
   `Reporting.Kpi.View` (every planning role, `identity/0034`); the verdicts are the pure `KpiAssessment`. The Reporting menu
   entry, until now a placeholder for every user, shows only with the permission.
 

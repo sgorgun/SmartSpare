@@ -53,14 +53,38 @@ public sealed class KpiAssessmentTests
     }
 
     [Fact]
-    public void Forecast_accuracy_is_met_when_any_class_passed_the_gate_whatever_the_rounded_figure_shows()
+    public void Forecast_accuracy_is_judged_per_class_and_never_met_overall_whatever_the_rounded_figure_shows()
     {
-        // Smooth rounds to 10.0 % but did not pass: the gate compares the unrounded RMSSEs, so its flag decides.
-        var notPassed = Figure("KPI-02", 10.0m, new KpiPart("SMOOTH", 10.0m, false, null), new KpiPart("LUMPY", 4.6m, false, null));
-        var onePassed = Figure("KPI-02", 4.6m, new KpiPart("LUMPY", 4.6m, false, null), new KpiPart("SMOOTH", 12.1m, true, null));
+        // The owner's decision P2: "N of M classes pass the 10 % gate", no overall verdict. Smooth rounds to 10.0 % but did not
+        // pass: the gate compares the unrounded RMSSEs, so its flag counts.
+        var nonePassed = Figure("KPI-02", 10.0m, new KpiPart("SMOOTH", 10.0m, false, null), new KpiPart("LUMPY", 4.6m, false, null));
+        var onePassed = Figure("KPI-02", 12.1m, new KpiPart("ERRATIC", null, null, null), new KpiPart("LUMPY", 4.6m, false, null),
+            new KpiPart("SMOOTH", 12.1m, true, null));
 
-        KpiAssessment.Assess([notPassed])[1].Verdict.ShouldBe(KpiVerdict.NotMet);
-        KpiAssessment.Assess([onePassed])[1].Verdict.ShouldBe(KpiVerdict.Met);
+        var none = KpiAssessment.Assess([nonePassed])[1];
+        var one = KpiAssessment.Assess([onePassed])[1];
+
+        none.Verdict.ShouldBe(KpiVerdict.PerClass);
+        none.Classes.ShouldBe(new ClassTally(0, 2));
+        one.Verdict.ShouldBe(KpiVerdict.PerClass);
+        one.Classes.ShouldBe(new ClassTally(1, 2), "a class the gate did not decide is not counted");
+    }
+
+    [Fact]
+    public void Only_forecast_accuracy_carries_a_class_tally()
+    {
+        var results = KpiAssessment.Assess([Figure("KPI-03", 2.5m), Figure("KPI-02", 1m, new KpiPart("LUMPY", 1m, false, null))]);
+
+        results.Where(r => r.Definition.Code != "KPI-02").ShouldAllBe(r => r.Classes == null);
+        KpiAssessment.Tally([]).ShouldBe(new ClassTally(0, 0));
+    }
+
+    [Fact]
+    public void The_planning_lead_time_keeps_the_run_it_comes_from()
+    {
+        var run = new KpiFigure("KPI-03", 2.5m, AsOf, 140, [], SourceId: 42);
+
+        KpiAssessment.Assess([run])[2].Figure!.SourceId.ShouldBe(42);
     }
 
     [Fact]

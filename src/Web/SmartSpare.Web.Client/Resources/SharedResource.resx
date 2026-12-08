@@ -3384,6 +3384,15 @@
   <data name="KpiStatus.NotMeasured" xml:space="preserve">
     <value>Not measured</value>
   </data>
+  <data name="KpiStatus.PerClass" xml:space="preserve">
+    <value>Judged per class</value>
+  </data>
+  <data name="Reporting.ClassesPassing" xml:space="preserve">
+    <value>{0} of {1} classes pass the 10 % gate</value>
+  </data>
+  <data name="Reporting.RunAsOf" xml:space="preserve">
+    <value>Run {0} of {1}</value>
+  </data>
   <data name="Reporting.TargetAtLeast" xml:space="preserve">
     <value>Target: at least {0}</value>
   </data>
