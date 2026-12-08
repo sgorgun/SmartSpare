@@ -96,7 +96,18 @@ on:
     branches: [main]
     paths:
 {lines}
+  # A manual run deploys main's head; the release deploy (release-deploy.yml, ADR 0009 amendment 6) passes the tagged commit
+  # and the tag. It still runs on main (the production environment accepts main only) and refuses a commit not on main.
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to deploy (default main's head); must be on main and green in CI
+        type: string
+        default: ''
+      version:
+        description: Version shown by the app (default the commit), e.g. the release tag
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -120,16 +131,25 @@ jobs:
     environment: production
     # Up to 80 minutes waiting for CI (the push run with the ablation takes about 35), then about 15 to deploy.
     timeout-minutes: 110
+    env:
+      DEPLOY_SHA: ${{{{ inputs.commit || github.sha }}}}
+      DEPLOY_VERSION: ${{{{ inputs.version || inputs.commit || github.sha }}}}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{{{ env.DEPLOY_SHA }}}}
+          fetch-depth: 0
+
+      - name: Check that the commit is on main
+        run: git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
 
       # Nothing is deployed that failed CI (#63, #64): the deploy waits for this commit's green CI run on main instead of
       # re-running the gates in every deploy workflow (STAGE_8_PLAN 15.43, #444 item a).
       - name: Wait for this commit's green CI
         env:
           GH_TOKEN: ${{{{ github.token }}}}
-        run: tools/wait-for-ci.sh "${{{{ github.sha }}}}" 80
+        run: tools/wait-for-ci.sh "${{{{ env.DEPLOY_SHA }}}}" 80
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -154,19 +174,20 @@ def service_body(name: str, module: str | None) -> str:
     migrate = f"""
       # ADR 0020: the Platform's and this module's migrations, with this commit's runner image, before the new revision.
       - name: Migrate {module}
-        run: tools/run-migration-job.sh "${{{{ vars.RESOURCE_GROUP }}}}" "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/migrations:${{{{ github.sha }}}}" --module {module}
+        run: tools/run-migration-job.sh "${{{{ vars.RESOURCE_GROUP }}}}" "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/migrations:${{{{ env.DEPLOY_SHA }}}}" --module {module}
 """ if module else ""
     return f"""
       - name: Build and push the images
         env:
-          TAG: ${{{{ github.sha }}}}
+          TAG: ${{{{ env.DEPLOY_SHA }}}}
           REGISTRY: ${{{{ vars.ACR_LOGIN_SERVER }}}}
         run: tools/build-images.sh {images}
 {migrate}
       - name: Deploy the revision
         run: >-
           az containerapp update --name {name} --resource-group "${{{{ vars.RESOURCE_GROUP }}}}"
-          --image "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ github.sha }}}}"
+          --image "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ env.DEPLOY_SHA }}}}"
+          --set-env-vars "SMARTSPARE_VERSION=${{{{ env.DEPLOY_VERSION }}}}" "SMARTSPARE_COMMIT=${{{{ env.DEPLOY_SHA }}}}"
 
       # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
       # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
@@ -176,24 +197,24 @@ def service_body(name: str, module: str | None) -> str:
 
       # The app's cron and manual jobs run the same image (#423); they follow only a revision that passed the smoke test.
       - name: Move the jobs to the new image
-        run: tools/update-jobs.sh "${{{{ vars.RESOURCE_GROUP }}}}" {name} "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ github.sha }}}}"
+        run: tools/update-jobs.sh "${{{{ vars.RESOURCE_GROUP }}}}" {name} "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ env.DEPLOY_SHA }}}}"
 """
 
 
 MIGRATIONS_BODY = """
       - name: Build and push the image
         env:
-          TAG: ${{ github.sha }}
+          TAG: ${{ env.DEPLOY_SHA }}
           REGISTRY: ${{ vars.ACR_LOGIN_SERVER }}
         run: tools/build-images.sh migrations
 
       # Every context in catalogue order (ADR 0020 §3): the first deployment, and changes to the runner or the Platform.
       - name: Migrate everything
-        run: tools/run-migration-job.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ github.sha }}"
+        run: tools/run-migration-job.sh "${{ vars.RESOURCE_GROUP }}" "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ env.DEPLOY_SHA }}"
 
       # The migrations and demo-refresh jobs keep this image for their next executions (#423; demo-refresh embeds the dataset).
       - name: Move the jobs to the new image
-        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" migrations "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ github.sha }}"
+        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" migrations "${{ vars.ACR_LOGIN_SERVER }}/smartspare/migrations:${{ env.DEPLOY_SHA }}"
 """
 
 

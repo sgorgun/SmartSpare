@@ -302,7 +302,7 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
         root.GetProperty("info").GetProperty("title").GetString().ShouldBe("SmartSpare Session API (BFF)");
         var paths = root.GetProperty("paths");
         paths.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal)
-            .ShouldBe(["/bff/antiforgery", "/bff/login", "/bff/logout", "/bff/me"]);
+            .ShouldBe(["/bff/antiforgery", "/bff/login", "/bff/logout", "/bff/me", "/bff/version"]);
 
         var login = paths.GetProperty("/bff/login").GetProperty("post");
         login.GetProperty("summary").GetString().ShouldNotBeNullOrWhiteSpace();

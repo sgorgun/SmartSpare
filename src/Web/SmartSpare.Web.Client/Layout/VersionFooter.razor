@@ -1,0 +1,22 @@
+@inject IStringLocalizer<SharedResource> Text
+@inject SmartSpare.Web.Client.Features.Identity.IdentityClient Identity
+
+@* ADR 0009 amendment 6: anyone can see which version production runs (the release tag after a release deploy). *@
+@if (_version is not null)
+{
+    <MudText Typo="Typo.caption" Class="d-block mt-8" Style="opacity: 0.7" data-testid="app-version"
+             title="@_version.Commit">@Text["App.Version", _version.Version]</MudText>
+}
+
+@code {
+    private SmartSpare.ApiContracts.Identity.AppVersionResponse? _version;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Prerendering has no session cookie and no need for it; the version loads once WebAssembly runs.
+        if (RendererInfo.IsInteractive)
+        {
+            _version = (await Identity.VersionAsync()).Value;
+        }
+    }
+}

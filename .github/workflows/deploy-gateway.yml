@@ -28,7 +28,18 @@ on:
       - 'tools/smoke-test.sh'
       - 'tools/update-jobs.sh'
       - '.github/workflows/deploy-gateway.yml'
+  # A manual run deploys main's head; the release deploy (release-deploy.yml, ADR 0009 amendment 6) passes the tagged commit
+  # and the tag. It still runs on main (the production environment accepts main only) and refuses a commit not on main.
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to deploy (default main's head); must be on main and green in CI
+        type: string
+        default: ''
+      version:
+        description: Version shown by the app (default the commit), e.g. the release tag
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -52,16 +63,25 @@ jobs:
     environment: production
     # Up to 80 minutes waiting for CI (the push run with the ablation takes about 35), then about 15 to deploy.
     timeout-minutes: 110
+    env:
+      DEPLOY_SHA: ${{ inputs.commit || github.sha }}
+      DEPLOY_VERSION: ${{ inputs.version || inputs.commit || github.sha }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 0
+
+      - name: Check that the commit is on main
+        run: git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
 
       # Nothing is deployed that failed CI (#63, #64): the deploy waits for this commit's green CI run on main instead of
       # re-running the gates in every deploy workflow (STAGE_8_PLAN 15.43, #444 item a).
       - name: Wait for this commit's green CI
         env:
           GH_TOKEN: ${{ github.token }}
-        run: tools/wait-for-ci.sh "${{ github.sha }}" 80
+        run: tools/wait-for-ci.sh "${{ env.DEPLOY_SHA }}" 80
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -81,14 +101,15 @@ jobs:
 
       - name: Build and push the images
         env:
-          TAG: ${{ github.sha }}
+          TAG: ${{ env.DEPLOY_SHA }}
           REGISTRY: ${{ vars.ACR_LOGIN_SERVER }}
         run: tools/build-images.sh gateway
 
       - name: Deploy the revision
         run: >-
           az containerapp update --name gateway --resource-group "${{ vars.RESOURCE_GROUP }}"
-          --image "${{ vars.ACR_LOGIN_SERVER }}/smartspare/gateway:${{ github.sha }}"
+          --image "${{ vars.ACR_LOGIN_SERVER }}/smartspare/gateway:${{ env.DEPLOY_SHA }}"
+          --set-env-vars "SMARTSPARE_VERSION=${{ env.DEPLOY_VERSION }}" "SMARTSPARE_COMMIT=${{ env.DEPLOY_SHA }}"
 
       # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
       # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
@@ -98,4 +119,4 @@ jobs:
 
       # The app's cron and manual jobs run the same image (#423); they follow only a revision that passed the smoke test.
       - name: Move the jobs to the new image
-        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" gateway "${{ vars.ACR_LOGIN_SERVER }}/smartspare/gateway:${{ github.sha }}"
+        run: tools/update-jobs.sh "${{ vars.RESOURCE_GROUP }}" gateway "${{ vars.ACR_LOGIN_SERVER }}/smartspare/gateway:${{ env.DEPLOY_SHA }}"

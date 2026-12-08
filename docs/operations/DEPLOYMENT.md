@@ -44,6 +44,28 @@ The plan, one line per service, is in the run's summary. Each dispatched deploy 
 deploy or smoke test is fixed before the next merge. The schedule watchdog (`SCHEDULES.md`) keeps watching the cron
 jobs; nobody needs to watch a deploy to the end.
 
+## The release deploy (every stage's release)
+
+**Mandatory, independent of `DEPLOY_ON_PUSH`** (owner, 8 December 2026). When a stage's release is published, production
+must run exactly that release. First use: v0.9.0.
+
+- **Trigger:** publishing the GitHub release starts `release-deploy.yml`. By hand, or when the release was published by a
+  token that starts no workflows: `gh workflow run release-deploy.yml --ref main -f tag=v0.9.0`.
+- **What it does** (`tools/release-deploy.sh`):
+  - It resolves the tag to its commit and refuses a commit that is not on `main`.
+  - It deploys `deploy-migrations.yml`, then **every** service's deploy workflow in parallel, changed or not, each with
+    `commit=<tagged commit>` and `version=<tag>`. Each run stays on `main`, because the production environment accepts
+    `main` only.
+  - Each run waits for the commit's green CI, builds, migrates, deploys, runs `tools/smoke-test.sh` and moves its jobs.
+  - It waits for every run and appends their ids to the release notes ("Production deploy").
+- **Done:** the release counts as done only when the release deploy run is green, so every smoke test passed. The stage's
+  release evidence (as on #329) names the run.
+- **The version is visible:** every deploy sets `SMARTSPARE_VERSION` (the tag on a release deploy, otherwise the commit) and
+  `SMARTSPARE_COMMIT` on the app. `GET /bff/version` returns them, anonymously, and the web app shows "Version v0.9.0" in its
+  footer.
+- **If it fails:** fix forward (a fix on `main`, then the next release or the daily deploy), or roll back to the previous
+  tag with `gh workflow run release-deploy.yml --ref main -f tag=<previous tag>`. **The tag itself is never moved.**
+
 ## Rolling back
 
 Container Apps runs one revision at a time and moves traffic only to a revision that became ready. A revision that never
