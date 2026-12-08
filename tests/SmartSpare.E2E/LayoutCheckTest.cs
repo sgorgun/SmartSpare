@@ -37,7 +37,7 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
 
         // Stage 9 (9e, #479): the keeper's counter sale on a stock position of the own hub; its primary action records the sale.
         new("egle.stankeviciute", "counter sale", async e => "/inventory/stock/"
-            + await IdAsync(e, "SELECT id FROM inventory.warehouse WHERE code = 'KLP'") + "/"
+            + await IdAsync(e, "SELECT id::bigint FROM inventory.warehouse WHERE code = 'KLP'") + "/"
             + await IdAsync(e, "SELECT min(b.part_id) FROM inventory.stock_balance b JOIN inventory.warehouse w ON w.id = b.warehouse_id "
                                + "JOIN catalog.part p ON p.id = b.part_id WHERE w.code = 'KLP' AND NOT p.is_archived"), "[data-testid=record-sale]"),
 
