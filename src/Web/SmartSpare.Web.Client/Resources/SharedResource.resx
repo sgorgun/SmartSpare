@@ -94,10 +94,7 @@
     <value>Demand forecasts and recommendations.</value>
   </data>
   <data name="Module.Reporting" xml:space="preserve">
-    <value>Dashboards and key figures.</value>
-  </data>
-  <data name="Module.ComingInStage" xml:space="preserve">
-    <value>This area arrives in stage {0} of the work plan.</value>
+    <value>The business KPIs against their targets.</value>
   </data>
   <data name="Page.NotAuthorized" xml:space="preserve">
     <value>You don't have access to this page.</value>
@@ -3371,5 +3368,41 @@
   </data>
   <data name="Models.Fallback" xml:space="preserve">
     <value>Best baseline</value>
+  </data>
+  <data name="Reporting.Intro" xml:space="preserve">
+    <value>The five business KPIs of the business analysis, each against its target. The system judges them from its own data; what it cannot measure is said, not estimated.</value>
+  </data>
+  <data name="KpiStatus.Met" xml:space="preserve">
+    <value>Target met</value>
+  </data>
+  <data name="KpiStatus.NotMet" xml:space="preserve">
+    <value>Target not met</value>
+  </data>
+  <data name="KpiStatus.NoData" xml:space="preserve">
+    <value>No data yet</value>
+  </data>
+  <data name="KpiStatus.NotMeasured" xml:space="preserve">
+    <value>Not measured</value>
+  </data>
+  <data name="Reporting.TargetAtLeast" xml:space="preserve">
+    <value>Target: at least {0}</value>
+  </data>
+  <data name="Reporting.TargetAtMost" xml:space="preserve">
+    <value>Target: at most {0}</value>
+  </data>
+  <data name="Reporting.AsOf" xml:space="preserve">
+    <value>As of {0}</value>
+  </data>
+  <data name="Reporting.Sample" xml:space="preserve">
+    <value>based on {0}</value>
+  </data>
+  <data name="Reporting.GatePassed" xml:space="preserve">
+    <value>passed the gate</value>
+  </data>
+  <data name="Reporting.GateNotPassed" xml:space="preserve">
+    <value>below the gate</value>
+  </data>
+  <data name="Reporting.Decisions" xml:space="preserve">
+    <value>{0} decisions</value>
   </data>
 </root>

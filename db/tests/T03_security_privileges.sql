@@ -967,6 +967,17 @@ SELECT forecast.record_prediction_try(3, 'LUMPY', 'tsb', true);
 SELECT pg_temp.ok(pg_temp.holds('Forecasting.Prediction.Try')
                   AND EXISTS (SELECT 1 FROM forecast.prediction_try WHERE user_id = util.current_app_user() AND weeks = 3 AND method = 'tsb'),
                   'STAGE_8_PLAN 15.36: a planner''s try is recorded for the planner, without the series');
+-- PR 9b (STAGE_9_PLAN 1): the KPI dashboard's figures come only from mart.kpi_dashboard, which needs Reporting.Kpi.View in
+-- the database too; a planner gets one row per measured KPI (KPI-01 needs the simulation and has none).
+SELECT pg_temp.act_as('egle.stankeviciute');
+SELECT pg_temp.expect_error(
+    NOT pg_temp.holds('Reporting.Kpi.View'),
+    $$SELECT * FROM mart.kpi_dashboard()$$,
+    'SS301', 'STAGE_9_PLAN 1: the KPI dashboard needs Reporting.Kpi.View, in the database too');
+SELECT pg_temp.act_as('ignas.zukauskas');
+SELECT pg_temp.ok(pg_temp.holds('Reporting.Kpi.View')
+                  AND (SELECT array_agg(kpi_code ORDER BY kpi_code) FROM mart.kpi_dashboard()) = ARRAY['KPI-02', 'KPI-03', 'KPI-04', 'KPI-05'],
+                  'STAGE_9_PLAN 1: a planner reads the figures of KPI-02 to KPI-05 from mart.kpi_dashboard');
 -- PR 8f1c (ADR 0034 amendment 4): pinning a model needs Forecasting.Model.Manage in the database too.
 SELECT pg_temp.act_as('egle.stankeviciute');
 SELECT pg_temp.expect_error(

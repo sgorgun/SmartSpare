@@ -33,5 +33,7 @@ public sealed class ReportingModuleInstaller : IModuleInstaller
     {
         var group = endpoints.MapGroup($"/api/{Name}").WithTags("Reporting");
         PingEndpoint.Map(group);
+        var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Reporting");
+        Features.Kpis.KpiEndpoints.Map(v1);
     }
 }

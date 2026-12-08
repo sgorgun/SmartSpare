@@ -73,7 +73,9 @@ SmartSpare.Web.Client/
                             fulfilment), ModelsPage.razor (versions, evaluation per method, the ethical-use note, "Try a series"),
                             SeriesPage.razor (history, forecast and band as a chart with the table beside it),
                             ForecastingTabs.razor; ForecastingClient.cs (stage 8, PR 8j)
-    Reporting/              area page (placeholder until stage 9)
+    Reporting/              ReportingPage.razor (the KPI dashboard: KPI-01 to KPI-05 as cards with figure, target,
+                            status as icon and words, basis, as-of time and breakdown; menu only with Reporting.Kpi.View);
+                            ReportingClient.cs (stage 9, PR 9b)
   Shared/                   reusable components
     StatusChip.razor        a status as icon + text, never colour alone
     RedirectToLogin.razor   full navigation to /login?returnUrl=...
