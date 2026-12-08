@@ -31,6 +31,7 @@ public sealed class EndpointTableTests
             "POST /api/v1/inventory/stock/{warehouseId:int}/{partId:long}/levels/revert",
             "GET /api/v1/inventory/movements",
             "POST /api/v1/inventory/stock-adjustments",
+            "POST /api/v1/inventory/sales",
             "GET /api/v1/inventory/transfers",
             "GET /api/v1/inventory/transfers/{id:long}",
             "POST /api/v1/inventory/transfers",
@@ -168,6 +169,7 @@ public sealed class EndpointTableTests
     [InlineData("PUT /api/v1/inventory/stock/{warehouseId:int}/{partId:long}/levels", Permissions.Inventory.Stock.EditLevels)]
     [InlineData("POST /api/v1/inventory/stock/{warehouseId:int}/{partId:long}/levels/revert", Permissions.Inventory.Stock.EditLevels)]
     [InlineData("POST /api/v1/inventory/stock-adjustments", Permissions.Inventory.Stock.Adjust)]
+    [InlineData("POST /api/v1/inventory/sales", Permissions.Inventory.Sale.Record)]
     [InlineData("GET /api/v1/inventory/stock", Permissions.Inventory.Stock.View)]
     [InlineData("POST /api/v1/inventory/transfers", Permissions.Inventory.Transfer.Create)]
     [InlineData("POST /api/v1/inventory/imports", Permissions.Inventory.Import.Run)]
