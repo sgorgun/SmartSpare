@@ -27,7 +27,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
       [ML_CRITERIA](docs/ml/ML_CRITERIA.md)).
   - Released as [`v0.8.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.8.0) (8 December 2026); the 20,000-SKU
     measurement (NFR02) was cut to v0.9.0 (#488).
-  - Unit coverage of business logic 77.1 % (gate 74 %); 398 SQL assertions + concurrency test.
+  - Unit coverage of business logic 77.1 % (gate 74 %); 400 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
   - Unit coverage of business logic is 75.0 % (gate 74 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
@@ -82,7 +82,7 @@ Details in [FRONTEND.md](docs/architecture/FRONTEND.md).
 | Accessibility | ARIA labels, visible focus, icons next to colour (`StatusChip`), WCAG 2.1 AA target | done for the existing pages |
 | Tests | bUnit `tests/SmartSpare.Web.Tests` (27 tests); Playwright `tests/SmartSpare.E2E` (sign-in, API reference, mobile, parts catalogue) in CI job "End-to-end smoke test" | done |
 | Server-side data grid | Inventory → Parts catalogue: `MudDataGrid` with server paging and search, loading and error states with the reference ([`InventoryPage.razor`](src/Web/SmartSpare.Web.Client/Features/Inventory/InventoryPage.razor), `InventoryClient`); bUnit `InventoryPageTests`, Playwright `PartsCatalogueTest` | done |
-| Business screens | Inventory (rest), Fleet, Procurement, Forecasting, Reporting | planned (stages 5–9) |
+| Business screens | Inventory, Fleet, Procurement and Forecasting (stages 5–8); Reporting: the KPI dashboard `/reporting` (9b) | done; the audit ledger screen comes with 9d (#307) |
 
 ### API documentation
 
@@ -634,7 +634,7 @@ db/
   sql/<module>/                         SQL parts of the EF migrations: triggers, functions, views, grants, seed
                                         (embedded in the module assembly, applied by migrationBuilder.Sql — ADR 0004)
   testdata/T001__demo_dataset.sql       deterministic synthetic dataset (dev/test only)
-  tests/                                SQL test suite (398 assertions) + concurrency test
+  tests/                                SQL test suite (400 assertions) + concurrency test
   scripts/                              reset_local.sh, load_testdata.sh, env.sh (credentials from .env)
   baseline/v016_schema.sql              frozen schema of the former SQL-built database (input of tools/schema_diff.sh)
   ddl/smartspare_schema.sql             complete DDL of the EF-built database (generated)
@@ -679,7 +679,7 @@ cp .env.example .env                              # then set your own passwords 
 docker compose up -d                              # PostgreSQL 17 on localhost:5432
 db/scripts/reset_local.sh                         # drop + MigrationRunner: bootstrap + all EF migrations
 db/scripts/load_testdata.sh                       # demo dataset T001 (2,000 SKUs, ~30 s) + passwords + pipeline + decisions
-db/tests/run_tests.sh                             # SQL test suite (398 assertions; after T001 and db/tests/fixtures/F01, not the pipeline)
+db/tests/run_tests.sh                             # SQL test suite (400 assertions; after T001 and db/tests/fixtures/F01, not the pipeline)
 db/tests/concurrency_test.sh                      # row-lock test (NFR03)
 ```
 

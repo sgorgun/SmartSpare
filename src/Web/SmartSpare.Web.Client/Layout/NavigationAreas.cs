@@ -23,7 +23,7 @@ public static class NavigationAreas
             [Permissions.Procurement.PurchaseOrder.Create, Permissions.Procurement.PurchaseOrder.Approve, Permissions.Procurement.PurchaseOrder.Cancel, Permissions.Procurement.PurchaseOrder.Receive]),
         new("forecasting", "Nav.Forecasting", "Module.Forecasting", Icons.Material.Filled.Insights, 8,
             [Permissions.Forecasting.Forecast.View]),
-        new("reporting", "Nav.Reporting", "Module.Reporting", Icons.Material.Filled.BarChart, 9, []),
+        new("reporting", "Nav.Reporting", "Module.Reporting", Icons.Material.Filled.BarChart, 9, [Permissions.Reporting.Kpi.View]),
         new("admin/employees", "Nav.Organisation", "Module.Organisation", Icons.Material.Filled.ManageAccounts, 7, [Permissions.Organisation.Employee.View]),
     ];
 }

@@ -19,6 +19,7 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Forecasting.Model.Manage] = ["forecast.set_model_pinned"],
         [Permissions.Forecasting.Run.Start] = ["forecast.start_forecast_run"],
         [Permissions.Forecasting.Prediction.Try] = ["forecast.record_prediction_try"],
+        [Permissions.Reporting.Kpi.View] = ["mart.kpi_dashboard"],
         [Permissions.Inventory.Stock.EditLevels] = ["inventory.trg_warehouse_part_levels"],   // the row trigger of warehouse_part (8g1a1)
         [Permissions.Procurement.PurchaseOrder.Create] = ["procurement.submit_purchase_order", "procurement.export_purchase_order"],
         [Permissions.Inventory.Transfer.Approve] = ["inventory.approve_transfer"],
@@ -96,13 +97,20 @@ public sealed partial class PolicySqlPermissionParityTests
     /// The other half of the agreement between a policy and its SQL function (stage 6, #118): the API reaches the function
     /// only if its database role may execute it. A fronted function is granted EXECUTE to <c>app_write</c>, the role of the
     /// API and service logins; the Administration functions to <c>app_admin</c>, which those logins switch to for one
-    /// administrative transaction (STAGE_5_PLAN section 9). So a policy never fronts a function the API cannot call.
+    /// administrative transaction (STAGE_5_PLAN section 9); the Reporting functions to <c>app_read</c>, the Reporting service's
+    /// role, which <c>app_write</c> inherits (PR 9b). So a policy never fronts a function the API cannot call.
     /// </summary>
     [Theory]
     [MemberData(nameof(MappedFunctions))]
     public void The_api_role_may_execute_every_fronted_function(string policy, string function)
     {
-        var role = policy.StartsWith("Organisation.", StringComparison.Ordinal) ? "app_admin" : "app_write";
+        // The Reporting service connects with app_read only (db/bootstrap); the single host's app_write inherits it (PR 9b).
+        var role = policy switch
+        {
+            _ when policy.StartsWith("Organisation.", StringComparison.Ordinal) => "app_admin",
+            _ when policy.StartsWith("Reporting.", StringComparison.Ordinal) => "app_read",
+            _ => "app_write",
+        };
 
         SqlExecuteGrants.Value.ShouldContainKey(function, $"{function} (policy {policy}) has no GRANT EXECUTE in db/sql/");
         SqlExecuteGrants.Value[function].ShouldContain(role, $"{function} (policy {policy}) is not executable by {role}");

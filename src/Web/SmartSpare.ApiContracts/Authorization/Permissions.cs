@@ -256,6 +256,15 @@ public static class Permissions
         }
     }
 
+    /// <summary>Reporting (stage 9): the KPI dashboard on the marts (STAGE_9_PLAN 1).</summary>
+    public static class Reporting
+    {
+        public static class Kpi
+        {
+            public const string View = "Reporting.Kpi.View";
+        }
+    }
+
     public static class Audit
     {
         public static class Log
@@ -365,6 +374,7 @@ public static class Permissions
         P(Forecasting.Run.Start, 96, "Start a forecast run."),
         P(Forecasting.Policy.Edit, 97, "Change the planning policy: service level, review period and horizon (audited)."),
         P(Forecasting.Prediction.Try, 98, "Forecast a weekly demand history typed in by the user (try a series)."),
+        P(Reporting.Kpi.View, 99, "See the KPI dashboard: the five business KPIs with their targets."),
     ];
 
     /// <summary>Whether <paramref name="name"/> is a permission of the catalogue.</summary>

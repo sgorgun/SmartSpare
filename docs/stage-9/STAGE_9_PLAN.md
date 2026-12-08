@@ -5,7 +5,7 @@ item 7). The details below that the outline did not settle are marked "decided w
 owner" (section 7). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
 tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early on 8 December after v0.8.0.
 
-**Progress** (kept current after every merge): 9a (this plan).
+**Progress** (kept current after every merge): 9a (#499), 9b.
 
 ## 0. Scope
 

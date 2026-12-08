@@ -28,9 +28,9 @@ public sealed class NavigationAndHttpTests : ClientTestContext
 
     public static TheoryData<string, string[], string[]> MenuCases => new()
     {
-        { AppRoles.WarehouseKeeper, ["inventory", "fleet", "procurement", "reporting"], ["forecasting"] },
+        { AppRoles.WarehouseKeeper, ["inventory", "fleet", "procurement"], ["forecasting", "reporting"] },   // PR 9b: Reporting.Kpi.View (every planning role)
         { AppRoles.BrandManager, ["inventory", "fleet", "procurement", "forecasting", "reporting"], [] },
-        { AppRoles.ServiceEngineer, ["inventory", "fleet", "reporting"], ["procurement", "forecasting"] },
+        { AppRoles.ServiceEngineer, ["inventory", "fleet"], ["procurement", "forecasting", "reporting"] },
         { AppRoles.Sponsor, ["inventory", "fleet", "procurement", "forecasting", "reporting"], [] },   // PR 8j: Forecasting.Forecast.View (every planning role, STAGE_8_PLAN 9)
     };
 
