@@ -563,15 +563,17 @@ on a GitHub-hosted Linux runner with 4 processors:
 
   | Series | Read | Features | Inference | Plan | Write | **Total** | Budget |
   |---:|---:|---:|---:|---:|---:|---:|---|
-  | 70,228 | 10.17 s | 0 | 0 | 0.54 s | 6.68 s | **17.39 s** | 60 s, met |
+  | 70,228 | 10.17 s | 0 | 0 | 0.54 s | 6.68 s | **17.39 s** | 60 s, met under the current policy |
 
   Peak working set **437 MB** (132 MB of it before the run: the test host, EF's model and the connection); 1,418 MB allocated
   during the run.
 
-**What this does not show.** Because no class passes the gate, every series is served by its baseline, so the features and
-inference phases are empty. With the model forced on every series, the 2,000-SKU measurement above (43 ms features and 628 ms
-inference for 7,219 series) scales to about 7 s for 70,228 series, which would give about 24 s. That is an extrapolation, not a
-measurement. Read and write grow about linearly with the series (×9.7 against E1's run at 2,000 SKUs). The figure is one run
+**What the 17.4 s is, and what it is not.** 17.4 s is the time measured **under the current policy**: no demand class is
+promoted by the gate, so no series is served by the model, and the features and inference phases are empty. It is not the time
+of a run with the model on every series. That path was **not measured** at 20,000 SKUs: the 2,000-SKU measurement above
+(43 ms features and 628 ms inference for 7,219 series) extrapolates to about 7 s more for 70,228 series, about 24 s in all.
+So the run is within the 60 s budget as measured under the current policy, and by that extrapolation, not by a
+measurement, also with the model on every series. Read and write grow about linearly with the series (×9.7 against E1's run at 2,000 SKUs). The figure is one run
 on one runner, a measurement, never a recorded figure.
 
 **Pooling** (ADR 0027 decision 5): a superseded part's demand moves to its successor (times the chain's factor) and
