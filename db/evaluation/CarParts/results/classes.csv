@@ -1,0 +1,29 @@
+dataset,basis,demand_class,series
+complete,whole series,ERRATIC,4
+complete,whole series,INTERMITTENT,2159
+complete,whole series,LUMPY,333
+complete,whole series,SMOOTH,13
+complete,origin 1,ERRATIC,31
+complete,origin 1,INTERMITTENT,1817
+complete,origin 1,LUMPY,175
+complete,origin 1,NO HISTORY,275
+complete,origin 1,SMOOTH,211
+complete,origin 7,ERRATIC,16
+complete,origin 7,INTERMITTENT,2173
+complete,origin 7,LUMPY,264
+complete,origin 7,NO HISTORY,19
+complete,origin 7,SMOOTH,37
+zero-filled,whole series,ERRATIC,4
+zero-filled,whole series,INTERMITTENT,2314
+zero-filled,whole series,LUMPY,343
+zero-filled,whole series,SMOOTH,13
+zero-filled,origin 1,ERRATIC,31
+zero-filled,origin 1,INTERMITTENT,1972
+zero-filled,origin 1,LUMPY,185
+zero-filled,origin 1,NO HISTORY,275
+zero-filled,origin 1,SMOOTH,211
+zero-filled,origin 7,ERRATIC,16
+zero-filled,origin 7,INTERMITTENT,2328
+zero-filled,origin 7,LUMPY,274
+zero-filled,origin 7,NO HISTORY,19
+zero-filled,origin 7,SMOOTH,37
