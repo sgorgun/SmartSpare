@@ -4,7 +4,7 @@ Status: **approved** by the product owner on 8 December 2026: the outline ("stag
 item 7), then P1–P5 of section 7, two of them changed (P2, P5). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
 tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early on 8 December after v0.8.0.
 
-**Progress** (kept current after every merge): 9a (#499), 9c (#505: 17.4 s against 60 s, peak 437 MB), 9b (#507).
+**Progress** (kept current after every merge): 9a (#499), 9c (#505: 17.4 s against 60 s under the current policy, peak 437 MB), 9b (#507), 9d (#508), R3 (#509).
 
 ## 0. Scope
 
@@ -65,9 +65,10 @@ that reason, and the first half (the masked audit view in `mart`) is built.
   entries. **Not a breaking change (P5):** the old name stays as a deprecated alias of the new mart view (same columns and
   grants) until after 16 February 2027, when it is dropped (#504); the migration stays backward compatible with v0.8.0.
 - **API:** `GET /api/v1/reporting/audit`, filtered by table, record, actor, operation and time range, with keyset
-  paging, newest first. **As built (9d):** it needs the existing `Audit.Log.View` ("Read the audit trail", administrators
-  and the sponsor, the BA's auditor, since identity/0011), not a new `Reporting.Audit.View`: rights have one source, and
-  the permission was defined for exactly this and never used. The DB twin is `mart.audit_ledger(...)` (T03).
+  paging, newest first. **As built (9d), confirmed as the owner's decision (8 December 2026):** it needs the existing
+  `Audit.Log.View` ("Read the audit trail", administrators and the sponsor, the BA's auditor, since identity/0011), not a
+  new `Reporting.Audit.View`: one source of rights, and the permission was defined for exactly this and never used. The DB
+  twin is `mart.audit_ledger(...)` (T03).
 - **The reporting role** (`app_read`) reads every column of `mart.v_audit_log_masked` but the actor's login (`user_name`),
   which `util.v_privilege_findings` lists as a personal column; the administrators' and auditors' roles read it all.
 - **Screen:** `/reporting/audit`, the filters and a table: who, when, what, the old and new value, and the reason. It gets
@@ -151,3 +152,4 @@ screen (the API stays). The KPI dashboard and the measurement are never cut.
 |---|---|---|---|
 | R1 | 8 Dec, 9b's CI | **`GET /api/v1/reporting/kpis` answered 500 for every user** (SS301 "no application user in session"). The session context (user, permissions) reaches PostgreSQL only when a transaction starts (`SessionContextInterceptor`), and a query runs outside one, so `mart.kpi_dashboard()`'s permission check saw no user. The SQL suite passed because it sets the session itself. | The handler reads in a short transaction under the execution strategy and rolls it back; `KpiDashboardApiTests` (host, real PostgreSQL) covers it (#507). |
 | R2 | 8 Dec, reproducing R1 | **`mart.v_kpi_recommendation_acceptance` divided by zero on a database without decided recommendations:** `GROUP BY ROLLUP` over no rows still gives the grand-total row with `count(*) = 0`. Present since reporting/0001; the dashboard is its first reader that runs on such a database. | `nullif(count(*), 0)` in `CREATE OR REPLACE VIEW` (same columns and grants) in reporting/0012, with its schema-diff entries (#507). |
+| R3 | 8 Dec, the owner's systemic check after R1 | **Does any other query depend on the session context outside a transaction?** The session context is transaction-local by design (a pooled connection never carries it), and commands, consumers and jobs run in a transaction. The sweep derived from `db/sql` every function and view that reads an `app.*` setting, a `util.current_*` value or a `util.require_*` check (59 objects, transitively) and matched them against every C# file that runs raw SQL: outside commands, consumers and jobs, only the KPI and audit readers name one, and both read in a transaction since R1. No other endpoint was affected; `iam.v_app_user_masked` masks for everyone and reads no setting. | `SessionContextReadTests` (architecture) derives the same set from `db/sql` and fails when a query handler runs SQL naming one of those objects without opening a transaction; checked by removing the KPI reader's transaction, which makes it fail (#509). |
