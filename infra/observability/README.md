@@ -37,7 +37,12 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 | `smartspare-forecasting` | Forecast run failed | `smartspare_forecast_latest_run_failed` = 1 in the last hour: the newest finished run failed; the next succeeded run clears it |
 | | Weekly forecast run missing | `smartspare_forecast_last_success_age_seconds` > 8 days, or no report for 8 days (alerts on no data): the Forecasting service and its jobs report when they run |
 | `smartspare-platform` | Active series | > 8,000 for 15 minutes |
-| | Warm-up failed | Any service not ready during a warm-up call |
+| | Warm-up failed | Any service not ready at the end of a `/warmup` call (`smartspare_gateway_warmup_failures_total`) |
+
+Every rule reads a metric; none reads log levels. A warm-up finds sleeping services by design, so the resilience pipelines
+of the gateway's two warm-up clients (`/warmup` and the session wake-up) log a refused connection or a timed-out attempt
+at Warning, not Error (`WarmupEndpoint.ExpectedFailureSeverity`, STAGE_8_PLAN 15.44). Only a service that is still not
+ready when the whole call ends counts for "Warm-up failed"; a cold start that answers within the call fires nothing.
 
 The p95 rule doesn't yet exclude cold starts by a `cold_start` attribute; that comes with the measured cold start of stage 10 (#85).
 

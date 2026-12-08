@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The gateway's warm-up no longer logs the expected refusals of sleeping services at Error (STAGE_8_PLAN 15.44 item 5): the
+  resilience pipelines of the `/warmup` client and the session wake-up log them at Warning at most; every other client
+  keeps the library's severities (`WarmupLoggingTests`). No alert rule reads log levels; "Warm-up failed" counts only the
+  services still not ready at the end of a `/warmup` call.
 - Scheduled work survives a dropped schedule event (#492, STAGE_8_PLAN 12.1 F36): every GitHub cron is off the top of the
   hour and, where the work allows, outside 00:00-08:00 UTC (the nightly CI at 20:41). Always on repeats six times a day, and
   the first success of a UTC day applies the setting, so a manual switch still holds until the next day. Warm-up runs twice
