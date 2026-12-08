@@ -24,7 +24,8 @@ public sealed partial class PolicySqlPermissionParityTests
         [Permissions.Inventory.Stock.EditLevels] = ["inventory.trg_warehouse_part_levels"],   // the row trigger of warehouse_part (8g1a1)
         [Permissions.Inventory.Stock.Adjust] = ["inventory.trg_stock_movement_write_permission"],   // the ledger row trigger (STAGE_9_PLAN 8 R4)
         [Permissions.Inventory.Sale.Record] = ["inventory.record_counter_sale"],   // 9e, #479
-        [Permissions.Procurement.PurchaseOrder.Create] = ["procurement.submit_purchase_order", "procurement.export_purchase_order"],
+        [Permissions.Procurement.PurchaseOrder.Create] = ["procurement.submit_purchase_order", "procurement.export_purchase_order", "procurement.trg_purchase_order_insert_rule"],   // R5: the insert rule
+        [Permissions.Inventory.Transfer.Create] = ["inventory.trg_transfer_order_insert_rule"],   // R5: the insert rule
         [Permissions.Inventory.Transfer.Approve] = ["inventory.approve_transfer"],
         [Permissions.Inventory.Transfer.Cancel] = ["inventory.cancel_transfer"],
         [Permissions.Inventory.Transfer.Dispatch] = ["inventory.dispatch_transfer"],

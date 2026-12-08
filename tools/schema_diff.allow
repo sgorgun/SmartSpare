@@ -1252,3 +1252,11 @@
 +^SELECT\ p\.oem_part_number\ INTO\ v_code\ FROM\ catalog\.part\ p\ WHERE\ p\.id\ =\ p_part_id\ AND\ p\.is_archived;$
 +^SELECT\ w\.code\ INTO\ v_code\ FROM\ inventory\.warehouse\ w\ WHERE\ w\.id\ =\ p_warehouse_id\ AND\ w\.is_archived;$
 +^v_code\ text;$
+
+# STAGE_9_PLAN 8 R5: a direct transfer or purchase order insert needs the create permission and starts in its first state.
++\binventory\.trg_transfer_order_insert_rule\b
++\btrg_transfer_start_state\b
++\btrg_purchase_order_start_state\b
++\bprocurement\.trg_purchase_order_insert_rule\b
++^IF\ NEW\.status\ <>\ 'draft'\ OR\ NEW\.submitted_at\ IS\ NOT\ NULL\ OR\ NEW\.approved_by\ IS\ NOT\ NULL\ OR\ NEW\.approved_at\ IS\ NOT\ NULL\ OR\ NEW\.exported_at\ IS\ NOT\ NULL\ OR\ NEW\.cancel_reason\ IS\ NOT\ NULL\ OR\ NEW\.created_by\ IS\ DISTINCT\ FROM\ v_user\ THEN\ RAISE\ EXCEPTION\ 'A\ new\ purchase\ order\ is\ a\ draft\ of\ the\ session''s\ user;\ submission,\ approval\ and\ export\ go\ through\ their\ functions'\ USING\ ERRCODE\ =\ 'SS301';$
++^IF\ NEW\.status\ <>\ 'proposed'\ OR\ NEW\.approved_by\ IS\ NOT\ NULL\ OR\ NEW\.approved_at\ IS\ NOT\ NULL\ OR\ NEW\.dispatched_by\ IS\ NOT\ NULL\ OR\ NEW\.dispatched_at\ IS\ NOT\ NULL\ OR\ NEW\.received_by\ IS\ NOT\ NULL\ OR\ NEW\.received_at\ IS\ NOT\ NULL\ OR\ NEW\.cancel_reason\ IS\ NOT\ NULL\ THEN\ RAISE\ EXCEPTION\ 'A\ new\ transfer\ starts\ as\ proposed;\ approval,\ dispatch\ and\ receipt\ go\ through\ their\ functions'\ USING\ ERRCODE\ =\ 'SS301';$
