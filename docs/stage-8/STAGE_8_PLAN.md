@@ -1813,6 +1813,16 @@ the backtest took 8.3–10.4 minutes.
 
 **Then, in order:**
 1. Dependabot #465, #467 and #469, one at a time, after PR 1 (so they no longer trigger the search and the redeploys).
+   **Decided overnight, to be confirmed by the owner (8 December 2026):**
+   - After PR 1 switched Dependabot to one grouped weekly PR, Dependabot closed #465, #467 and #469 and opened #476 with 12
+     updates. Besides the three approved ones, #476 brings back the Microsoft.Extensions patch bumps and IdentityModel 8.25
+     (closed on 7 December), and Quartz 3 -> 4 (a major version). Its CI was red on every job.
+   - Chosen: one PR with exactly the three approved patch bumps (Aspire 17.0.1, xunit.runner.visualstudio 4.0.2 and
+     xunit.v3.mtp-off 4.0.4, Playwright 1.65.2), with the lock files refreshed. It touches only test projects and the
+     AppHost, so it runs the build, the tests and E2E, and deploys nothing.
+   - #476 stays open, unmerged, for the owner.
+   - Alternatives: merge #476 after fixing its lock files (it would take the unapproved bumps and a Quartz major); or wait
+     for the owner.
 2. **Before 10 December (the review window):**
    - The background wake-up of all services starts when the sign-in page opens, not only after sign-in (15.35 item 8).
    - Purchase orders re-measured with `cold-start.yml`.
