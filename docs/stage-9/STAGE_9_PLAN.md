@@ -146,6 +146,16 @@ screen (the API stays). The KPI dashboard and the measurement are never cut.
    #58 and the CSV export. The expert reviews of 10 December keep priority; before 10 December, check that Always on ran
    (the watchdog), and if not, run `gh workflow run always-on.yml --ref main`.
 
+### 7.2 Deployment policy (product owner, 8 December 2026, evening)
+
+1. **Effective at once:** merges do not wait for production deploys. Merge on green CI and start the next item; before the
+   next merge, check that the previous commit's deploys and smoke tests are green, and fix a red one first. The watchdog and
+   `tools/smoke-test.sh` are the monitoring.
+2. **From 10 December:** one batched deploy a day. The owner sets `DEPLOY_ON_PUSH=false` on the morning of 10 December; then
+   `gh workflow run daily-deploy.yml --ref main` deploys every service changed since its last deployment, once a day around
+   20:00 Vilnius after main's CI is green. Operation and rollback: [DEPLOYMENT.md](../operations/DEPLOYMENT.md); the decision
+   is ADR 0009 amendment 6 (#511).
+
 ## 8. Found during the stage
 
 | # | When | Finding | Fix |

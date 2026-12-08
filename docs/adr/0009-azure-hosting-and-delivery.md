@@ -243,3 +243,26 @@ Measured on 8 December 2026, all seven apps at zero beforehand (run [47948656974
 
 Every module page now opens within 3 seconds of the sign-in, Purchase orders included. What remains is the start of the
 gateway and Identity themselves when everything was at zero; in the always-on windows both are already running.
+
+## Amendment 6 (2026-12-08): one batched deploy a day in the review and defence windows
+
+**Decision (product owner, 8 December 2026; STAGE_9_PLAN 7.2).**
+1. **Effective at once:** a merge no longer waits for its production deploys. Merge on green CI, then start the next
+   item; before the next merge, check that the previous commit's deploys and smoke tests are green, and fix a red one
+   first. The schedule watchdog and `tools/smoke-test.sh` are the monitoring; nobody watches a deploy to the end.
+2. **From 10 December 2026** (the expert reviews, then the defence windows): one batched deploy a day instead of a deploy
+   per push. The owner sets `DEPLOY_ON_PUSH=false` on the morning of 10 December. Then, once a day around 20:00 Vilnius
+   after main's CI is green, one command deploys every service changed since its last successful deployment:
+   `gh workflow run daily-deploy.yml --ref main`.
+
+**How.** `daily-deploy.yml` (manual only, on `main`) runs `tools/deploy_changed.py`:
+- for each generated `deploy-<service>.yml`, it finds the newest run whose deploy job ran and succeeded, and diffs that
+  commit with `main` against the workflow's own path filter;
+- it dispatches the changed ones, each of which waits for main's green CI, migrates, deploys, smoke-tests and moves its jobs
+  as on a push.
+
+`dry_run` lists the plan; `all` deploys every service. Operation and rollback: [DEPLOYMENT.md](../operations/DEPLOYMENT.md).
+
+**Why.** The reviewers should see an application that changes at a known time, once a day, after the day's merges and a
+green CI, not with every merge. The per-service pipelines, the path filters and the smoke test stay as they are; only the
+trigger changes.
