@@ -1260,3 +1260,9 @@
 +\bprocurement\.trg_purchase_order_insert_rule\b
 +^IF\ NEW\.status\ <>\ 'draft'\ OR\ NEW\.submitted_at\ IS\ NOT\ NULL\ OR\ NEW\.approved_by\ IS\ NOT\ NULL\ OR\ NEW\.approved_at\ IS\ NOT\ NULL\ OR\ NEW\.exported_at\ IS\ NOT\ NULL\ OR\ NEW\.cancel_reason\ IS\ NOT\ NULL\ OR\ NEW\.created_by\ IS\ DISTINCT\ FROM\ v_user\ THEN\ RAISE\ EXCEPTION\ 'A\ new\ purchase\ order\ is\ a\ draft\ of\ the\ session''s\ user;\ submission,\ approval\ and\ export\ go\ through\ their\ functions'\ USING\ ERRCODE\ =\ 'SS301';$
 +^IF\ NEW\.status\ <>\ 'proposed'\ OR\ NEW\.approved_by\ IS\ NOT\ NULL\ OR\ NEW\.approved_at\ IS\ NOT\ NULL\ OR\ NEW\.dispatched_by\ IS\ NOT\ NULL\ OR\ NEW\.dispatched_at\ IS\ NOT\ NULL\ OR\ NEW\.received_by\ IS\ NOT\ NULL\ OR\ NEW\.received_at\ IS\ NOT\ NULL\ OR\ NEW\.cancel_reason\ IS\ NOT\ NULL\ THEN\ RAISE\ EXCEPTION\ 'A\ new\ transfer\ starts\ as\ proposed;\ approval,\ dispatch\ and\ receipt\ go\ through\ their\ functions'\ USING\ ERRCODE\ =\ 'SS301';$
+
+# STAGE_9_PLAN 8 R7: the account rules in the database (iam.trg_app_user_write_rule).
++\biam\.trg_app_user_write_rule\b
++\btrg_app_user_write_rule\b
++^IF\ NEW\.employee_id\ IS\ DISTINCT\ FROM\ OLD\.employee_id\ OR\ NEW\.user_name\ IS\ DISTINCT\ FROM\ OLD\.user_name\ THEN\ RAISE\ EXCEPTION\ 'An\ account''s\ employee\ and\ user\ name\ never\ change\ through\ the\ application'\ USING\ ERRCODE\ =\ 'SS301';$
++^v_administer\ text\ :=\ TG_ARGV\[1\];$

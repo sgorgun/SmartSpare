@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Breaking changes
 
+- SQL (STAGE_9_PLAN 8 R7): `iam.app_user` checks every write by an application role. An account's employee and user name never
+  change; a new account, activation and anonymisation need user administration; the password, security stamp and lockout
+  change only on the session user's own row or with user administration (SS301). The API already required the same.
 - SQL (STAGE_9_PLAN 8 R5): a direct insert into `inventory.transfer_order` or `procurement.purchase_order` by an application
   role needs `Inventory.Transfer.Create` or `Procurement.PurchaseOrder.Create` (SS301) and starts as a proposal, or as a draft
   created by the session's user; later states go through their functions, as the API already required.
