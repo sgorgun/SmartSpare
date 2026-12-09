@@ -17,7 +17,10 @@ The files use the local data source uids `prometheus` and `usage`. Terraform rep
 `TF_VAR_usage_datasource_uid`.
 
 **Versions:** Terraform 1.17.2 in Docker (`hashicorp/terraform`) and the `grafana/grafana` provider 4.54.0, pinned in
-`versions.tf` and `.terraform.lock.hcl`.
+`versions.tf` and `.terraform.lock.hcl`. `tools/grafana-cloud.sh` keeps the provider in the named Docker volumes
+`smartspare-grafana-terraform-plugins` and `smartspare-grafana-terraform-data` and starts it from there, because started
+from the Windows bind mount it timed out ("timeout while waiting for plugin to start"); `docker volume rm` both to start
+clean.
 
 **CI:** [`grafana.yml`](../../.github/workflows/grafana.yml) runs `fmt`, `validate`, and `terraform test`
 ([`tests/`](tests)), which plans against a mock provider. It needs no stack and no credentials.
@@ -76,6 +79,9 @@ The test alert travels the same notification policy and contact point as the rea
 whole path, not just the contact point's settings.
 
 **Done on 26 November 2026:** the plan created 11 resources (folder, 5 dashboards, 3 rule groups with 7 rules, the contact point and the policy), and the test alert arrived by e-mail. It first landed in the spam folder; mark Grafana's sender as not spam so real alerts are seen.
+
+**Applied again on 9 December 2026** (STAGE_10_PLAN, finding R8): 2 added, 2 changed, 0 destroyed; the stack now has the
+4 rule groups with 11 rules and the 6 dashboards, all rules normal and healthy.
 
 ## 4. The hourly uptime check of the public URL
 

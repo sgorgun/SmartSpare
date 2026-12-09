@@ -18,14 +18,15 @@ and smoke test of the night was green, with no incidents. Unit coverage of busin
 (#527, closes #63); there are 414 SQL assertions.
 
 **Open findings (section 6):**
-- **R8:** the forecasting alert group (4 rules) and its dashboard were never applied to Grafana Cloud. Owner step O1.
+- **R8:** 4 of the 11 alert rules (the `smartspare-forecasting` group and two parked-event rules) and the forecasting
+  dashboard were never applied to Grafana Cloud. Closed 9 December: the owner applied them (O1), 11 of 11 rules live.
 - **R9:** the broker metrics job is not deployed, so the broker alerts have no data. Owner step O7.
 - **R10:** a demo-story assertion is nondeterministic (#528, related to #457). **Cause found and fixed (9 December, #531):** the
   outbox drain between the demo pipeline's jobs could return while the host's background dispatcher still delivered a batch,
   so training could start on incomplete demand copies; the assertion is unchanged.
 
 **Open owner items (section 3):**
-- O1: Grafana Terraform apply.
+- O1: Grafana Terraform apply. Done 9 December (R8 closed).
 - O2: confirm a restore point.
 - O3: the month's spend against the EUR 40 budget.
 - O4: `DEPLOY_ON_PUSH=false` on 10 December.
@@ -79,7 +80,7 @@ and smoke test of the night was green, with no incidents. Unit coverage of busin
 | KEDA scaling, scale to zero, measured cold start | **done** (ADR 0009 amendments 4–5) | `cold-start.yml` run 47948656974 |
 | Forwarded headers behind the ingress | **done** (stage 8, #48) | the gateway's sign-in and antiforgery work on the public URL |
 | Deploy policy for the review and defence windows | **done** (#511, ADR 0009 amendment 6) | `daily-deploy.yml`, `release-deploy.yml`, `GET /bff/version` |
-| Alerting live | **partly**: 3 of 4 rule groups and 5 of 6 dashboards are applied in Grafana Cloud (R8), and the broker alerts have no production data (R9) | the `smartspare-forecasting` group (4 rules: "Forecast run failed", "Weekly forecast run missing", …) and its dashboard are in the repository since 8m (7 December) but were never applied; the 7 live rules are normal and healthy (finding R8) |
+| Alerting live | **partly**: all 4 rule groups (11 rules) and all 6 dashboards are applied in Grafana Cloud since 9 December (R8 closed), but the broker alerts have no production data (R9) | 9 December, after the owner's apply (O1): 11 of 11 rules normal and healthy, last evaluated at 11:52 UTC; "Weekly forecast run missing" evaluates real data (`smartspare_forecast_last_success_age_seconds`, newest 0.1 s after the run job, oldest live series 33 h, threshold 8 days), not its no-data state; 6 dashboards in the SmartSpare folder |
 | Backups | **configured; procedure documented; drill passed** | `platform.bicep`: 7-day point-in-time restore; [BACKUP_RESTORE.md](../operations/BACKUP_RESTORE.md); `tools/restore-drill.sh` on a scratch database: 140 tables, 98,364 rows restored identically, every balance equal to its ledger. That a restore point exists in Azure needs the owner (`az`) |
 | Cost monitoring | **configured** | `infra/modules/budget.bicep`: monthly budget EUR 40 with alerts to the owner (ADR 0009 amendment 3); the actual spend needs the owner (Cost Management) |
 | Entra logins per service, per-module roles (#16) | **not done** | needs Azure changes |
@@ -95,7 +96,7 @@ and smoke test of the night was green, with no incidents. Unit coverage of busin
 
 | # | Step | Why the owner | Effort |
 |---|---|---|---|
-| O1 | Apply the Grafana Terraform (`tools/grafana-cloud.sh`, plan then apply): adds the `smartspare-forecasting` rule group (4 rules) and its dashboard; check `terraform plan` shows only additions | Grafana Cloud changes are the owner's | 10 min |
+| O1 | Apply the Grafana Terraform (`tools/grafana-cloud.sh`, plan then apply): adds the `smartspare-forecasting` rule group (2 rules), the 2 parked-event rules of `smartspare-messaging` and the forecasting dashboard. **Done 9 December:** 2 added, 2 changed, 0 destroyed; 11 of 11 rules live and healthy (R8) | Grafana Cloud changes are the owner's | 10 min |
 | O2 | Confirm a restore point: `az postgres flexible-server backup list` (or the portal); optionally a point-in-time restore into a scratch server, deleted after | `az` runs in the owner's terminal; a scratch server costs money for its hours | 5 min (30 with the scratch restore) |
 | O3 | Read the month's spend in Cost Management against the EUR 40 budget | billing access | 5 min |
 | O4 | `DEPLOY_ON_PUSH=false` on the morning of 10 December (already planned) | GitHub settings | 1 min |
@@ -132,7 +133,7 @@ headroom against noise). It never goes down.
 
 | # | Found | Finding | Fix |
 |---|---|---|---|
-| R8 | 9 Dec, the night run's alerting check | **The forecasting alerts and dashboard were never applied to Grafana Cloud.** The repository defines 4 rule groups with 11 rules and 6 dashboards (`infra/grafana`, `infra/grafana/tests`); Grafana Cloud has 3 groups with 7 rules and 5 dashboards. The `smartspare-forecasting` group ("Forecast run failed", "Weekly forecast run missing" and two more, 8m, 7 December) and the "SmartSpare forecasting" dashboard are missing, so a failed or missing weekly run would not alert. The 7 live rules are normal and healthy. | Needs the owner (O1): `tools/grafana-cloud.sh` plan, then apply; the plan must show only these additions. |
+| R8 | 9 Dec, the night run's alerting check | **The forecasting alerts and dashboard were never applied to Grafana Cloud.** The repository defines 4 rule groups with 11 rules and 6 dashboards (`infra/grafana`, `infra/grafana/tests`); Grafana Cloud had 3 groups with 7 rules and 5 dashboards. Missing were the `smartspare-forecasting` group ("Forecast run failed", "Weekly forecast run missing", 8m, 7 December), the two parked-event rules of `smartspare-messaging` ("Archived hub in use", "Expected receipt refused") and the "SmartSpare forecasting" dashboard, so a failed or missing weekly run would not alert. The 7 live rules were normal and healthy. | **Closed 9 December.** The owner applied `tools/grafana-cloud.sh` (O1): 2 added, 2 changed, 0 destroyed; rule groups forecasting 2, http 2, messaging 5, platform 2. Checked afterwards: 11 of 11 rules normal and healthy, "Weekly forecast run missing" evaluates data, not its no-data state (section 1, "Alerting live"); 6 dashboards. The owner's second run timed out starting the provider from the Windows bind mount; `tools/grafana-cloud.sh` now keeps the provider in named Docker volumes. |
 | R9 | 9 Dec, the expert-review checklist (README's cloud table against `main`) | **The broker metrics job is not deployed in production, so two alerts can never fire.** `infra/main.prod.bicepparam` sets `deployBrokerMetricsJob = false` (infra/README says "off"), but SCHEDULES.md listed `broker-metrics` as a running production job. Its gauges (queue depth, dead letters, the monthly message count) feed the "Dead letters" and "Queued messages" alerts and the messaging dashboard, which therefore have no production data: a dead-lettered message would not alert. The 11 deployed cron jobs (the README's count) all run. | SCHEDULES.md corrected (this PR); deploying the job is an Azure change for the owner (O7). |
 | R10 | 9 Dec, #527's CI | **A demo-story assertion is nondeterministic.** `DemoStoryTests.Showcase_series_served_by_the_model_rise_into_their_season` failed in run 48218846641 (0 model-served showcase series rose into their season) while `main`'s push run 48218743428 passed it at the same minute on the same code and data; the re-run of the failed jobs passed. T001, FastTree and the training read are seeded or ordered, so the source is elsewhere (candidates on the issue). | **Fixed** (#528). **Cause:** `OutboxDispatcher.DrainAsync` stopped at the first pass that claimed nothing, but the single host's background dispatcher runs during the demo pipeline too and delivers a batch inside the transaction that claimed it (`FOR UPDATE SKIP LOCKED`). When that loop held the last batch of `inventory.demand-publish`'s events, the drain saw nothing to claim and returned, and `forecasting.train` read incomplete demand copies: other series, other class gates, and on 9 December no model-served showcase series. **Fix:** the background pass and a drain take turns (one semaphore), so a drain starts after the loop's batch is committed and returns only when every due message has reached its consumers. `OutboxDrainConcurrencyTests` holds the loop's batch open: it fails on the old dispatcher and passes on the new one. **Ruled out:** order dependence and shared data (the demo collection's other tests write no forecast run, series plan or forecast; the API tests that create runs use other databases); time (both runs started in the same minute of the same day, so with the same horizon and week boundaries); a parallel `float8` sum (the training and inference reads sum `numeric` exactly and cast afterwards); T001, FastTree and the training read (seeded, single-threaded, ordered). The assertion is unchanged. |
 
@@ -151,7 +152,7 @@ The owner's answers to the night report and the handoff of section 0.
 4. **O7:** the owner deploys the broker metrics job. Afterwards, check that "Dead letters" and "Queued messages" get data,
    and update SCHEDULES.md and the README's cloud table.
 5. **O1:** the owner applies the Grafana Terraform. Afterwards, verify that 11 of 11 rules are live and healthy, and record
-   it here.
+   it here. Done 9 December: 11 of 11 live and healthy (R8 row).
 6. **Then stage 10:** the items that need nothing from the owner, in the cut order of section 4; never the cron jobs.
 7. **Deploys:** until the owner sets `DEPLOY_ON_PUSH=false` (10 December), merge and move on, and check the previous
    commit's deploys before the next merge. From then on, one `daily-deploy.yml` run at about 20:00 Vilnius after `main`'s CI
