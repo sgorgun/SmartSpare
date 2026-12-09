@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   would have answered "development" (finding R11).
 - The broker metrics job reads the management API at the broker's host when its management URL ends with the vhost, as
   the production secret does; it answered 404 and published no broker gauges (finding R12).
+- A deploy workflow sets the telemetry label `service.version` of the app and its jobs to the deployed commit; it kept
+  the commit of the last infrastructure deploy (#537).
 
 ## [0.9.0] - 2026-12-09
 

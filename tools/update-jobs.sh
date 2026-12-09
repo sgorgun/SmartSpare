@@ -26,7 +26,11 @@ if [ -z "$jobs" ]; then
   echo "== no job runs the $REPOSITORY image"
   exit 0
 fi
+# The telemetry label follows the image, as infra/modules/apps.bicep sets it (#537): without it a job kept reporting the
+# commit of the last infrastructure deploy.
+ATTRIBUTES="deployment.environment.name=prod,service.version=${IMAGE##*:}"
 for job in $jobs; do
-  az containerapp job update --name "$job" --resource-group "$GROUP" --image "$IMAGE" --output none
+  az containerapp job update --name "$job" --resource-group "$GROUP" --image "$IMAGE" \
+    --set-env-vars "OTEL_RESOURCE_ATTRIBUTES=$ATTRIBUTES" --output none
   echo "== $job: ${IMAGE##*:}"
 done
