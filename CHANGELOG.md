@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - An infrastructure deploy (`infra.yml`, phase "apps") keeps the deployed version: Bicep sets `SMARTSPARE_VERSION` and
   `SMARTSPARE_COMMIT` on every app, as the deploy workflows do; before, it would have removed them and `GET /bff/version`
   would have answered "development" (finding R11).
+- The broker metrics job reads the management API at the broker's host when its management URL ends with the vhost, as
+  the production secret does; it answered 404 and published no broker gauges (finding R12).
 
 ## [0.9.0] - 2026-12-09
 

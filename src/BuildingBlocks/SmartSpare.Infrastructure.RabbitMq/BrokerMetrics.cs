@@ -68,12 +68,35 @@ public sealed class BrokerManagementClient(HttpClient http, IOptions<RabbitMqOpt
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(options);
         var amqp = new Uri(options.ConnectionString ?? throw new InvalidOperationException("No AMQP URL in ConnectionStrings:messaging."));
-        http.BaseAddress = new Uri(string.IsNullOrWhiteSpace(options.ManagementUrl) ? $"https://{amqp.Host}/" : options.ManagementUrl.TrimEnd('/') + "/");
+        http.BaseAddress = string.IsNullOrWhiteSpace(options.ManagementUrl)
+            ? new Uri($"https://{amqp.Host}/")
+            : ManagementBase(options.ManagementUrl, VhostOf(options.ConnectionString));
         var credentials = amqp.UserInfo.Split(':', 2);
         var user = Uri.UnescapeDataString(credentials[0]);
         var password = credentials.Length > 1 ? Uri.UnescapeDataString(credentials[1]) : string.Empty;
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}")));
         http.Timeout = TimeSpan.FromSeconds(20);
+    }
+
+    /// <summary>
+    /// The API's base address from a management URL. In Azure the URL is the Key Vault secret <c>rabbitmq-management</c>, which
+    /// KEDA's http mode reads too and which therefore ends with the vhost (<c>https://host/vhost</c>); the API itself is at
+    /// <c>https://host/api/...</c>, so a last path segment equal to the vhost is dropped (STAGE_10_PLAN R12). Credentials in
+    /// the URL are dropped as well: the client authenticates with the AMQP URL's.
+    /// </summary>
+    public static Uri ManagementBase(string managementUrl, string vhost)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(managementUrl);
+        var builder = new UriBuilder(managementUrl) { UserName = string.Empty, Password = string.Empty, Query = string.Empty, Fragment = string.Empty };
+        var path = builder.Path.TrimEnd('/');
+        var lastSegment = Uri.UnescapeDataString(path[(path.LastIndexOf('/') + 1)..]);
+        if (vhost != "/" && lastSegment == vhost)
+        {
+            path = path[..path.LastIndexOf('/')];
+        }
+
+        builder.Path = path + "/";
+        return builder.Uri;
     }
 
     /// <summary>The vhost of an AMQP URL: its path, or <c>/</c> when it has none (on CloudAMQP the vhost is the user name).</summary>
