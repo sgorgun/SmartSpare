@@ -1,6 +1,6 @@
 # SmartSpare — Data Dictionary
 
-_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-08. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
+_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-09. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
 
 The database is built by the EF Core migrations of each module (ADR 0004, ADR 0011); references between modules are plain ids, not foreign keys. Row counts are those of the synthetic demo dataset (`db/testdata/T001`, 2,000 SKUs).
 
@@ -20,7 +20,7 @@ The database is built by the EF Core migrations of each module (ADR 0004, ADR 00
 | `audit` | Platform — audit | 2 | 1 | 0 |
 | `raw` | Inventory — import layer 1 (raw) | 3 | 0 | 0 |
 | `staging` | Inventory — import layer 2 (staging) | 3 | 0 | 0 |
-| `mart` | Reporting — data mart | 2 | 6 | 2 |
+| `mart` | Reporting — data mart | 2 | 7 | 2 |
 | `util` | Platform — technical utilities | 3 | 1 | 0 |
 
 ## 2. Schema `ref` — Platform — reference data
@@ -264,7 +264,7 @@ Rows (demo): **5**
 
 ### `iam.__ef_migrations_history` (table)
 
-Rows (demo): **37**
+Rows (demo): **40**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -317,7 +317,7 @@ Rows (demo): **13**
 - `uq_app_user_employee` — `btree (employee_id)`
 - `uq_app_user_user_name` — `btree (user_name)`
 
-**Triggers:** `trg_app_user_updated_at: util.trg_set_updated_at`, `trg_audit: audit.trg_row_audit`
+**Triggers:** `trg_app_user_updated_at: util.trg_set_updated_at`, `trg_app_user_write_rule: iam.trg_app_user_write_rule`, `trg_audit: audit.trg_row_audit`
 
 ### `iam.brand_snapshot` (table)
 
@@ -485,7 +485,7 @@ Rows (demo): **0**
 
 The fixed permission catalogue defined in code (<Module>.<Resource>.<Action>, ADR 0028); roles bundle these.
 
-Rows (demo): **98**
+Rows (demo): **100**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -613,7 +613,7 @@ Rows (demo): **7**
 
 Role bundles: a role grants exactly these permissions (additive, no deny rules; ADR 0028).
 
-Rows (demo): **334**
+Rows (demo): **342**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -977,7 +977,7 @@ ADR 0027: each part resolved to the end of its supersession chain (current_part_
 
 ### `inventory.__ef_migrations_history` (table)
 
-Rows (demo): **45**
+Rows (demo): **48**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1378,7 +1378,7 @@ Rows (demo): **0**
 
 Part of a service order line that the maintenance plan's kit prescribes (ADR 0034 amendment), from ServiceOrderCompleted; that part of the line's ISSUE_SERVICE is a planned kit, the rest repair demand.
 
-Rows (demo): **1,537**
+Rows (demo): **1,535**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1430,7 +1430,7 @@ Rows (demo): **7,054**
 
 Append-only stock ledger (single source of truth for stock and demand history). Partitioned by month; corrections only via compensating movements.
 
-Rows (demo): **216,520** · Partitioning: `RANGE (occurred_at)`, 61 partitions
+Rows (demo): **216,817** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1475,7 +1475,7 @@ Rows (demo): **216,520** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 - `ix_stock_movement_transfer_line` — `btree (transfer_order_line_id) WHERE (transfer_order_line_id IS NOT NULL)`
 - `pk_stock_movement` — `btree (id, occurred_at)`
 
-**Triggers:** `trg_stock_adjustment_references_active: inventory.trg_stock_adjustment_references_active`, `trg_stock_movement_adjustment_reason: inventory.trg_stock_movement_adjustment_reason`, `trg_stock_movement_apply: inventory.trg_stock_movement_apply`, `trg_stock_movement_demand_week: inventory.trg_stock_movement_demand_week`, `trg_stock_movement_immutable: util.trg_forbid_modification`
+**Triggers:** `trg_stock_adjustment_references_active: inventory.trg_stock_adjustment_references_active`, `trg_stock_movement_adjustment_reason: inventory.trg_stock_movement_adjustment_reason`, `trg_stock_movement_apply: inventory.trg_stock_movement_apply`, `trg_stock_movement_demand_week: inventory.trg_stock_movement_demand_week`, `trg_stock_movement_immutable: util.trg_forbid_modification`, `trg_stock_movement_write_permission: inventory.trg_stock_movement_write_permission`
 
 ### `inventory.stock_reservation` (table)
 
@@ -1570,7 +1570,7 @@ Rows (demo): **0**
 - `uq_transfer_order_number` — `btree (number)`
 - `ux_transfer_order_recommendation` — `btree (recommendation_id) WHERE (recommendation_id IS NOT NULL)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_order_number: util.trg_assign_document_number`, `trg_transfer_order_status_guard: inventory.trg_transfer_order_status_guard`, `trg_transfer_order_updated_at: util.trg_set_updated_at`, `trg_transfer_order_warehouses_active: inventory.trg_transfer_order_warehouses_active`, `trg_transfer_route_not_archived: inventory.trg_transfer_route_not_archived`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_transfer_order_number: util.trg_assign_document_number`, `trg_transfer_order_status_guard: inventory.trg_transfer_order_status_guard`, `trg_transfer_order_updated_at: util.trg_set_updated_at`, `trg_transfer_order_warehouses_active: inventory.trg_transfer_order_warehouses_active`, `trg_transfer_route_not_archived: inventory.trg_transfer_route_not_archived`, `trg_transfer_start_state: inventory.trg_transfer_order_insert_rule`
 
 ### `inventory.transfer_order_line` (table)
 
@@ -2238,7 +2238,7 @@ Rows (demo): **838**
 
 Parts required by a service order (copied from the kit, editable for repairs).
 
-Rows (demo): **1,776**
+Rows (demo): **1,774**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2444,7 +2444,7 @@ Rows (demo): **7**
 
 ### `procurement.__ef_migrations_history` (table)
 
-Rows (demo): **22**
+Rows (demo): **23**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2757,7 +2757,7 @@ Rows (demo): **3**
 - `pk_purchase_order` — `btree (id)`
 - `uq_purchase_order_number` — `btree (number)`
 
-**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_po_revision: procurement.trg_po_revision`, `trg_po_status_guard: procurement.trg_po_status_guard`, `trg_purchase_order_number: util.trg_assign_document_number`, `trg_purchase_order_references_active: procurement.trg_purchase_order_references_active`, `trg_purchase_order_updated_at: util.trg_set_updated_at`
+**Triggers:** `trg_audit: audit.trg_row_audit`, `trg_po_revision: procurement.trg_po_revision`, `trg_po_status_guard: procurement.trg_po_status_guard`, `trg_purchase_order_number: util.trg_assign_document_number`, `trg_purchase_order_references_active: procurement.trg_purchase_order_references_active`, `trg_purchase_order_start_state: procurement.trg_purchase_order_insert_rule`, `trg_purchase_order_updated_at: util.trg_set_updated_at`
 
 ### `procurement.purchase_order_line` (table)
 
@@ -4165,7 +4165,7 @@ Rows (demo): **7**
 
 Immutable audit trail of state-changing operations: timestamp, user, action, previous and new values, reason (US18).
 
-Rows (demo): **27,839** · Partitioning: `RANGE (occurred_at)`, 49 partitions
+Rows (demo): **27,847** · Partitioning: `RANGE (occurred_at)`, 49 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4220,7 +4220,7 @@ Rows (demo): **14**
 
 ### `audit.v_audit_log_masked` (view)
 
-Audit trail for the sponsor / auditors with the actor's name (from the employee) masked.
+Deprecated alias of mart.v_audit_log_masked (9d, decision P5); kept until after 16 February 2027 (#504).
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4426,7 +4426,7 @@ Rows (demo): **2,070**
 
 ### `mart.__ef_migrations_history` (table)
 
-Rows (demo): **10**
+Rows (demo): **12**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4471,7 +4471,7 @@ Rows (demo): **7,226**
 
 Data mart: weekly demand (only non-zero weeks) per warehouse and part; source for ML training and accuracy.
 
-Rows (demo): **207,583**
+Rows (demo): **207,795**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4513,6 +4513,25 @@ Rows (demo): **2**
 
 - `ix_refresh_log_view_time` — `btree (view_name, started_at DESC)`
 - `pk_refresh_log` — `btree (id)`
+
+### `mart.v_audit_log_masked` (view)
+
+Audit trail with the actor's name masked (UC08, US18; moved from audit in 9d). app_read reads every column but user_name.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `id` | `bigint` |  |  |  |
+| `occurred_at` | `timestamp with time zone` |  |  |  |
+| `action` | `character varying(10)` |  |  |  |
+| `table_name` | `character varying(80)` |  |  |  |
+| `record_id` | `character varying(80)` |  |  |  |
+| `changed_columns` | `text[]` |  |  |  |
+| `old_values` | `jsonb` |  |  |  |
+| `new_values` | `jsonb` |  |  |  |
+| `reason` | `character varying(300)` |  |  |  |
+| `user_name` | `citext` |  |  |  |
+| `actor_masked` | `text` |  |  |  |
+| `db_role` | `name` |  |  |  |
 
 ### `mart.v_data_quality` (view)
 
@@ -4696,6 +4715,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `iam.apply_warehouses(timestamp with time zone,smallint[],text[],text[],boolean[],boolean[])` | function (plpgsql) | DEFINER | `integer` | Applies one WarehouseCatalogChanged to the warehouse copy, newest event wins; the only write path of iam.warehouse_snapshot. |
 | `iam.grant_default_permission(text,text,text)` | function (plpgsql) | invoker | `void` | For migrations: grants a permission to a seeded role, audited as the system user ("granted by upgrade &lt;version&gt;"); a customised role is marked upgrade_pending (#211). |
 | `iam.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
+| `iam.trg_app_user_write_rule()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT OR UPDATE on app_user: no change of employee or user name; a new account, activation and anonymisation need user administration; the password, stamp and lockout change only on the session user's own row or with user administration (SS301, STAGE_9_PLAN 8 R7). The table owner is exempt. |
 | `iam.user_has_role(uuid,text[])` | function (sql) | invoker | `boolean` | TRUE if the active user's employee holds a position whose role template has at least one of the given roles (ADR 0026). |
 | `catalog.brand_archive_reasons(smallint)` | function (plpgsql) | invoker | `text[]` | What still uses a brand, in the API's words; empty when it may be archived. Used by the API guard and trg_brand_catalogue_guard (SS501). |
 | `catalog.manufacturer_archive_reasons(smallint)` | function (plpgsql) | invoker | `text[]` | What still uses a manufacturer, in the API's words; empty when it may be archived. Used by the API guard and trg_manufacturer_catalogue_guard (SS501). |
@@ -4726,6 +4746,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `inventory.post_goods_receipt(timestamp with time zone,bigint,text,smallint,bigint[],bigint[],bigint[],numeric[],numeric[])` | function (plpgsql) | DEFINER | `integer` | Posts a GoodsReceiptPosted into stock: one RECEIPT_PO per receipt line, guaranteed by inventory.goods_receipt_posting (ADR 0031); balances locked in (part, hub) order. Returns the movements written. |
 | `inventory.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `inventory.receive_transfer(bigint)` | function (plpgsql) | DEFINER | `void` | US11: posts TRANSFER_IN movements at the recipient hub, status -&gt; received. |
+| `inventory.record_counter_sale(smallint,bigint,numeric,text)` | function (plpgsql) | DEFINER | `bigint` | A counter sale through the stock ledger (9e, #479): Inventory.Sale.Record (SS301), the hub (SS302), no archived hub or part (SS500), no negative stock (SS200); the sale feeds the weekly demand copy. |
 | `inventory.record_planned_kit(bigint[],numeric[])` | function (plpgsql) | DEFINER | `integer` | ADR 0034 amendment: records the part of each service order line the plan's kit prescribes; the only write path of inventory.service_line_plan. |
 | `inventory.release_service_kit(bigint[])` | function (plpgsql) | DEFINER | `integer` | Releases the open holds of service order lines (cancellation, or a reservation that reached a closed order); ordered locks, idempotent (STAGE_6_PLAN 5.5). |
 | `inventory.reserve_service_kit(smallint,bigint[],bigint[],numeric[],timestamp with time zone)` | function (plpgsql) | DEFINER | `TABLE(service_order_line_id bigint, reserved_qty numeric)` | Soft-reserves a service kit at one hub, partially if stock is short, idempotent per line; balances locked in (part_id, warehouse_id) order (STAGE_6_PLAN 5.3, 5.7). |
@@ -4740,10 +4761,12 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `inventory.trg_stock_movement_adjustment_reason()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT on the ledger: a new adjustment names a reason that allows its direction; other movements have none (ADR 0025). |
 | `inventory.trg_stock_movement_apply()` | trigger function (plpgsql) | DEFINER | `trigger` | AFTER INSERT on the ledger: applies +/- quantity to stock_balance with a row lock; rejects issues exceeding available stock (SS200). |
 | `inventory.trg_stock_movement_demand_week()` | trigger function (plpgsql) | DEFINER | `trigger` |  |
+| `inventory.trg_stock_movement_write_permission()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT on stock_movement: an adjustment needs Inventory.Stock.Adjust (SS301) and the hub (SS302); any other type only through its SECURITY DEFINER function (STAGE_9_PLAN 8 R4). The table owner is exempt. |
 | `inventory.trg_stock_reservation_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `inventory.trg_stock_reservation_sync()` | trigger function (plpgsql) | DEFINER | `trigger` | Keeps stock_balance.reserved_qty equal to the sum of active (soft/firm) reservations. |
 | `inventory.trg_transfer_line_editable()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `inventory.trg_transfer_line_part_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new transfer line, or a changed part on one, cannot use an archived part (SS500, STAGE_7_PLAN 4.1); the API checks the same (TransferReferences). |
+| `inventory.trg_transfer_order_insert_rule()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT on transfer_order: a direct insert needs Inventory.Transfer.Create and must be a proposal (SS301, STAGE_9_PLAN 8 R5). The table owner is exempt. |
 | `inventory.trg_transfer_order_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `inventory.trg_transfer_order_warehouses_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new transfer, or a changed hub on one, cannot use an archived source or destination warehouse (SS500, STAGE_7_PLAN 4.1); the API checks the same (TransferReferences). |
 | `inventory.trg_transfer_route_not_archived()` | trigger function (plpgsql) | invoker | `trigger` | A new transfer cannot use an archived route (SS500, PR 7j2b). |
@@ -4822,6 +4845,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `procurement.trg_po_line_validate()` | trigger function (plpgsql) | invoker | `trigger` |  |
 | `procurement.trg_po_revision()` | trigger function (plpgsql) | invoker | `trigger` | Raises procurement.purchase_order.revision by one on a status change or an explicit raise (a receipt), keeps it otherwise (STAGE_7_PLAN 14.14 item 5, ADR 0031). |
 | `procurement.trg_po_status_guard()` | trigger function (plpgsql) | invoker | `trigger` |  |
+| `procurement.trg_purchase_order_insert_rule()` | trigger function (plpgsql) | invoker | `trigger` | BEFORE INSERT on purchase_order: a direct insert needs Procurement.PurchaseOrder.Create, is a draft and is created by the session user (SS301, STAGE_9_PLAN 8 R5). The table owner is exempt. |
 | `procurement.trg_purchase_order_references_active()` | trigger function (plpgsql) | DEFINER | `trigger` | A new purchase order, or a changed supplier or hub, cannot use an archived supplier or a hub that Procurement's copy marks archived (SS500, STAGE_7_PLAN 4.1). |
 | `procurement.trg_supplier_catalogue_guard()` | trigger function (plpgsql) | invoker | `trigger` | Suppliers: archiving is refused while procurement.supplier_archive_reasons lists anything (SS501 with every reason). |
 | `procurement.trg_supplier_contact_anonymised()` | trigger function (plpgsql) | invoker | `trigger` | An anonymised supplier contact is never changed again (SS503). |
@@ -4865,6 +4889,8 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `staging.process_batch(bigint,numeric)` | function (plpgsql) | DEFINER | `raw.import_batch` | Validates a raw batch into staging and loads core tables if the share of invalid rows &lt;= threshold (default 5 %). Returns the load report. |
 | `staging.validate_demand_history(bigint)` | function (plpgsql) | invoker | `integer` |  |
 | `staging.validate_part_catalog(bigint)` | function (plpgsql) | invoker | `integer` |  |
+| `mart.audit_ledger(text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,bigint,integer)` | function (plpgsql) | DEFINER | `TABLE(id bigint, occurred_at timestamp with time zone, action character varying, table_name character varying, record_id character varying, changed_columns text[], old_values jsonb, new_values jsonb, reason character varying, user_name text, actor_masked text, db_role name)` | The audit ledger (UC08, US18; 9d): newest first, filtered, keyset-paged on (occurred_at, id), at most 200 rows; needs Audit.Log.View (SS301). |
+| `mart.kpi_dashboard()` | function (plpgsql) | DEFINER | `TABLE(kpi_code text, value numeric, target numeric, as_of timestamp with time zone, sample_size bigint, breakdown jsonb, source_id bigint)` | The KPI dashboard's figures (STAGE_9_PLAN 1): KPI-02 to KPI-05 with target, as-of time, sample, breakdown and source record (KPI-03: the run); needs Reporting.Kpi.View (SS301). |
 | `mart.refresh_all()` | procedure (plpgsql) | DEFINER | `procedure` | Refreshes the data marts (concurrently once populated) and logs duration/rows/failures. Nightly Quartz.NET job and after imports. |
 | `util.current_app_permissions()` | function (sql) | invoker | `text[]` | Permissions of the application user of the current transaction (GUC app.user_permissions set by the EF Core interceptor, ADR 0028); empty for system jobs. |
 | `util.current_app_roles()` | function (sql) | invoker | `text[]` | Role codes of the application user of the current transaction (GUC app.user_roles set by the EF Core interceptor); empty for system jobs. |

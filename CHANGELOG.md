@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+Stage 9: reporting, minimal ([STAGE_9_PLAN.md](docs/stage-9/STAGE_9_PLAN.md), exit criteria with evidence in section 6.1).
+The KPI dashboard shows the BA's five KPIs against their targets, honestly where the data cannot say (KPI-01 not measured,
+KPI-02 per demand class). The audit ledger can be browsed across records, and a counter sale is recorded through the stock
+ledger, feeding the forecasts' demand. NFR02 was measured at 20,000 SKUs (17.4 s against 60 s under the current policy).
+The stage's tables pass found three security gaps where the API checked a rule the database did not, and fixed them (R4,
+R5, R7); four integrity gaps of the same kind remain for stage 11 (#520). The deploy policy for the review windows came in (one batched deploy a day, a deploy of every release, the deployed
+version on `GET /bff/version`). The unit coverage figure and the release deploy run are in the release notes.
+
 ### Deprecated
 
 - `audit.v_audit_log_masked` is now a deprecated alias of `mart.v_audit_log_masked` (9d, the owner's decision P5): the same
@@ -710,7 +720,8 @@ Stage 1: solution skeleton.
 - Architecture tests for module boundaries.
 - CI for build, format check and tests, with locked-mode restore and Dependabot.
 
-[Unreleased]: https://github.com/sgorgun/SmartSpare/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sgorgun/SmartSpare/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/sgorgun/SmartSpare/compare/v0.8.0...v0.9.0
 [0.6.0]: https://github.com/sgorgun/SmartSpare/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sgorgun/SmartSpare/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sgorgun/SmartSpare/compare/v0.3.0...v0.4.0

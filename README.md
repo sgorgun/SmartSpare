@@ -26,7 +26,14 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
     - the pre-registered final test on E1 and the real-data check on Car Parts ([ML_SUMMARY](docs/ml/ML_SUMMARY.md),
       [ML_CRITERIA](docs/ml/ML_CRITERIA.md)).
   - Released as [`v0.8.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.8.0) (8 December 2026); the 20,000-SKU
-    measurement (NFR02) was cut to v0.9.0 (#488).
+    measurement (NFR02) followed in v0.9.0 (#488).
+  - Stage 9 (reporting, minimal; [plan](docs/stage-9/STAGE_9_PLAN.md), exit criteria with evidence in section 6.1):
+    - the KPI dashboard (`/reporting`), the audit ledger (`/reporting/audit`), the counter sale (#479);
+    - NFR02 at 20,000 SKUs: one run 17.4 s against 60 s under the current policy, peak 437 MB;
+    - the database twins found by the tables pass (R4, R5, R7), and the deploy policy for the review windows
+      ([DEPLOYMENT.md](docs/operations/DEPLOYMENT.md)).
+  - Released as [`v0.9.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.9.0) (9 December 2026), deployed to every
+    service by the release deploy; `GET /bff/version` shows the tag.
   - Unit coverage of business logic 77.3 % (gate 74 %); 414 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
