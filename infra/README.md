@@ -55,6 +55,7 @@ line); the apps read them as Key Vault references with their own identities.
 | `procurement-lead-time-publish` | procurement, `procurement.lead-time-publish` | daily 02:45 |
 | `forecasting-train` | forecasting, `forecasting.train` (2 vCPU, 4 GiB) | Sunday 03:00 |
 | `forecasting-forecast-run` | forecasting, `forecasting.forecast-run` | Monday 05:00 |
+| `broker-metrics` | reporting, `reporting.broker-metrics` | every 15 minutes |
 | `demo-refresh` | migrations, `refresh-demo-data --parts 2000 --confirm` | manual only |
 | `demo-decisions` | migrations, `demo-decisions --confirm` (after the refresh and the forecasting pipeline, #454) | manual only |
 | `migrations` | migrations, `migrate [--module <name>]` | manual, by the deploy workflows |
