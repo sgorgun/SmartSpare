@@ -27,7 +27,7 @@ done without the owner; everything else is listed under "needs the owner".
 
 1. **Restore drill and procedure** (`tools/restore-drill.sh`, BACKUP_RESTORE.md): local, no Azure.
 2. **Verification record** (section 1) from Loki, Grafana (read-only) and the repository.
-3. **The coverage gate to 77** (#63) at the freeze, in its own PR, if the figure on `main` allows (section 5).
+3. **The coverage gate to 77** (#63), in its own PR, since `main`'s figure allows it: 77.8 % at v0.9.0 (#527).
 
 ## 3. Needs the owner
 
@@ -58,8 +58,8 @@ proposal is to move O5 and O6 to stage 11 or `future` unless the owner has the d
 **After the freeze (stage 11, fixes only):** findings of the full review after the freeze and of the expert reviews; #520's
 remaining tables; #516-style SDK servicing updates; #504, #513 and other `future` items stay after the defence.
 
-**The coverage gate:** 74 % now; it rises to **77** in its own PR on 13–14 December if `main`'s unit figure is at least
-77.5 % (headroom against noise), otherwise it stays at 74 and the reason is recorded. It never goes down.
+**The coverage gate:** raised from 74 to **77** after v0.9.0 (#527; the figure was 77.8 %, above the 77.5 % kept as
+headroom against noise). It never goes down.
 
 ## 6. Found during the stage
 

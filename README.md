@@ -34,7 +34,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
       ([DEPLOYMENT.md](docs/operations/DEPLOYMENT.md)).
   - Released as [`v0.9.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.9.0) (9 December 2026), deployed to every
     service by the release deploy; `GET /bff/version` shows the tag.
-  - Unit coverage of business logic 77.3 % (gate 74 %); 414 SQL assertions + concurrency test.
+  - Unit coverage of business logic 77.8 % (gate 77 %, raised from 74 before the freeze, #63); 414 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
   - Unit coverage of business logic is 75.0 % (gate 74 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
