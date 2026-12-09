@@ -39,6 +39,40 @@ Azure restores a Flexible Server **into a new server**; the old one stays until 
 Rolling back a deploy is not a database restore: migrations are forward-only and stay backward compatible, so the previous
 image runs on the newer schema (DEPLOYMENT.md, "Rolling back").
 
+## The production restore drill (prepared; the owner runs it: O8)
+
+`tools/restore-drill-azure.sh <resource group> --confirm [<restore time UTC>]` proves that Azure's backups of the production
+server restore completely. The script does this in one command, in the owner's terminal (`az login`, Docker running):
+
+1. It reads the migrator login's password from Key Vault (`pwd-migrator`). The password reaches psql only through the
+   environment.
+2. It opens production to this machine's IPv4 address with a temporary firewall rule (`drill-operator`). Production's
+   firewall otherwise admits only Azure services.
+3. It restores production to the point in time into a temporary server, `psql-smartspare-prod-drill-<UTC minute>`. The
+   default point is ten minutes ago.
+4. It allows only this machine on the temporary server.
+5. It verifies the restore against production, and every check must pass:
+   - every migration history has the same latest migration;
+   - both servers have the same number of tables;
+   - every stock balance equals its ledger;
+   - the ledger is complete up to the restore point: production holds as many movements with an id up to the restored
+     maximum as the restored server.
+6. It deletes the temporary server, checks that it is gone, and removes the firewall rule from production. A trap does this
+   on every exit, also when a step fails. If a deletion fails, the script says so, because the server costs money while it
+   exists.
+
+Without `--confirm`, the script only prints what it would do.
+
+**Expected duration:** 30–45 minutes. The restore takes 10–20 minutes, the checks a minute or two, and the deletion 3–5
+minutes. The script prints the measured duration.
+
+**Expected cost:** about EUR 0.02–0.05. The temporary server is the production size (B1ms, 32 GiB), about EUR 0.023 an hour
+at ADR 0009's prices: EUR 0.0179 for compute plus EUR 0.0054 for storage. Read the actual figure in Cost Management on the
+next day.
+
+**Status:** prepared on 9 December 2026 and not run. Running it costs money and changes Azure, so the owner approves and runs
+it (STAGE_10_PLAN O8, #310). Record each run here: the date, the restore point, the ledger movements and the duration.
+
 ## The restore drill (local, no Azure)
 
 `tools/restore-drill.sh [parts]` proves on a scratch database that a logical backup restores completely:
