@@ -84,6 +84,11 @@ image with `demo-decisions --confirm`, the demo mark set on it alone, connecting
 az containerapp job start --name demo-decisions --resource-group <resource group>
 ```
 
+In the services topology the demand reaches Forecasting by events, after `inventory-demand-publish` has ended. Before the
+training, wait until Forecasting's copy matches what Inventory published: `demand-copies.yml` with `wait=900` (the
+MigrationRunner's `demand-copies` command, read only; it fails if the copy is still incomplete after 15 minutes;
+STAGE_10_PLAN R14).
+
 From GitHub, `run-job.yml` starts each of the five and waits for its result: `demo-refresh`, `inventory-demand-publish`,
 `forecasting-train`, `forecasting-forecast-run`, `demo-decisions`. Without the decisions the demo shows the run's proposals,
 all open.

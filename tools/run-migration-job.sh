@@ -6,6 +6,8 @@
 # in the Container Apps jobs docs), so one job serves every module. Exits non-zero if the execution fails.
 #
 #   tools/run-migration-job.sh <resource-group> <image> [runner arguments...]
+#
+# The runner's command is migrate unless the first argument names another one (demand-copies, STAGE_10_PLAN R14).
 # =============================================================================
 set -euo pipefail
 
@@ -28,12 +30,12 @@ path, image, args = sys.argv[1], sys.argv[2], sys.argv[3:]
 template = json.load(open(path))
 container = template["containers"][0]
 container["image"] = image
-container["args"] = ["migrate", *args]
+container["args"] = args if args and not args[0].startswith("-") else ["migrate", *args]
 json.dump(template, open(path, "w"))
 PY
 
 EXECUTION="$(az containerapp job start --name "$JOB" --resource-group "$GROUP" --yaml "$TEMPLATE" --query name --output tsv)"
-echo "== started $JOB execution $EXECUTION: migrate $*"
+echo "== started $JOB execution $EXECUTION: ${*:-migrate}"
 
 for _ in $(seq 1 120); do
   STATUS="$(az containerapp job execution show --name "$JOB" --resource-group "$GROUP" --job-execution-name "$EXECUTION" \
