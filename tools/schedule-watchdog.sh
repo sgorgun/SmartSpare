@@ -71,6 +71,7 @@ if [[ -n "${RESOURCE_GROUP:-}" ]]; then
   }
   job inventory-reservation-expiry 1
   job inventory-demand-publish 1
+  job broker-metrics 1
   for service in identity inventory fleet procurement forecasting; do
     job "outbox-retention-$service" 50
   done

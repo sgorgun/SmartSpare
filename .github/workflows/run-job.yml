@@ -10,6 +10,7 @@ on:
         description: The Container Apps job to start
         type: choice
         options:
+          - broker-metrics
           - demo-refresh
           - demo-decisions
           - forecasting-train
