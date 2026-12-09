@@ -62,7 +62,8 @@ must run exactly that release. First use: v0.9.0.
   release evidence (as on #329) names the run.
 - **The version is visible:** every deploy sets `SMARTSPARE_VERSION` (the tag on a release deploy, otherwise the commit) and
   `SMARTSPARE_COMMIT` on the app. An infrastructure deploy (`infra.yml`, phase "apps") sets the same two from Bicep, the release
-  tag at its commit or else the commit, so it keeps the version (STAGE_10_PLAN R11). `GET /bff/version` returns them, anonymously, and the web app shows "Version v0.9.0" in its
+  tag at its commit or else the commit, so it keeps the version (STAGE_10_PLAN R11). The telemetry label `service.version`
+  (`OTEL_RESOURCE_ATTRIBUTES`) follows the deployed commit in both, on the apps and their jobs (#537). `GET /bff/version` returns them, anonymously, and the web app shows "Version v0.9.0" in its
   footer.
 - **If it fails:** fix forward (a fix on `main`, then the next release or the daily deploy), or roll back to the previous
   tag with `gh workflow run release-deploy.yml --ref main -f tag=<previous tag>`. **The tag itself is never moved.**

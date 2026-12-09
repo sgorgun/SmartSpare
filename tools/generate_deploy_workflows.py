@@ -188,6 +188,7 @@ def service_body(name: str, module: str | None) -> str:
           az containerapp update --name {name} --resource-group "${{{{ vars.RESOURCE_GROUP }}}}"
           --image "${{{{ vars.ACR_LOGIN_SERVER }}}}/smartspare/{name}:${{{{ env.DEPLOY_SHA }}}}"
           --set-env-vars "SMARTSPARE_VERSION=${{{{ env.DEPLOY_VERSION }}}}" "SMARTSPARE_COMMIT=${{{{ env.DEPLOY_SHA }}}}"
+          "OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod,service.version=${{{{ env.DEPLOY_SHA }}}}"
 
       # Through the gateway, as a user would reach it (8.7): waits for the revision, retries the warm-up through a cold start
       # and the warm-up's rate limit (several deploys at once), and requires this app's own readiness, all within 10 minutes.
