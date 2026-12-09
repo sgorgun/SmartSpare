@@ -15,6 +15,7 @@
 
 param location string
 param imageTag string
+param appVersion string
 param environmentId string
 param registryServer string
 param keyVaultUri string
@@ -73,6 +74,13 @@ func telemetry(app string, tag string) array => [
   { name: 'OTEL_EXPORTER_OTLP_PROTOCOL', value: 'http/protobuf' }
   { name: 'OTEL_EXPORTER_OTLP_ENDPOINT', secretRef: 'otlp-endpoint' }
   { name: 'OTEL_EXPORTER_OTLP_HEADERS', secretRef: 'otlp-headers' }
+]
+
+// What GET /bff/version reports (ADR 0009 amendment 6). The deploy workflows set the same two variables on each new revision
+// (DEPLOY_VERSION, DEPLOY_SHA); setting them here too means an infrastructure deploy keeps them (STAGE_10_PLAN R11).
+var versionEnv = [
+  { name: 'SMARTSPARE_VERSION', value: appVersion }
+  { name: 'SMARTSPARE_COMMIT', value: imageTag }
 ]
 
 // Probes on the ServiceDefaults endpoints; the start-up probe tolerates a cold start (STAGE_4_PLAN 8.7).
@@ -137,7 +145,7 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = {
             // How soon a rights change or a leaving employee reaches an open session (ADR 0026 decision 4, STAGE_7_PLAN 1.4);
             // the code's default too, stated here so the window is visible in the deployment. Stage 7 adds no consumer setting.
             { name: 'Bff__Session__CheckInterval', value: '00:00:30' }
-          ])
+          ], versionEnv)
         }
       ]
       // The gateway scales out on HTTP load (ADR 0009 amendment 2, item 6): it holds no database connection and its key ring
@@ -196,7 +204,7 @@ resource service 'Microsoft.App/containerApps@2025-07-01' = [for name in service
             { name: 'ConnectionStrings__smartspare', secretRef: 'db-${name}' }
             { name: 'ConnectionStrings__messaging', secretRef: 'messaging' }
             { name: 'InternalTokens__Jwks', secretRef: 'internal-token-jwks' }
-          ])
+          ], versionEnv)
         }
       ]
       scale: {

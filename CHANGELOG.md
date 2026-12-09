@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   jobs could read incomplete event-fed copies, which made a demo-story test fail now and then (#528, finding R10).
 - `tools/grafana-cloud.sh` keeps the Terraform provider in named Docker volumes; started from the Windows bind mount it
   timed out ("timeout while waiting for plugin to start"). Finding R8 is closed: 11 of 11 alert rules are live.
+- An infrastructure deploy (`infra.yml`, phase "apps") keeps the deployed version: Bicep sets `SMARTSPARE_VERSION` and
+  `SMARTSPARE_COMMIT` on every app, as the deploy workflows do; before, it would have removed them and `GET /bff/version`
+  would have answered "development" (finding R11).
 
 ## [0.9.0] - 2026-12-09
 
