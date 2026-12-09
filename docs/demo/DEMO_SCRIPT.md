@@ -17,7 +17,10 @@ change, order and sale goes through the same ledger that the forecasts learn fro
 
 - On a review day the gateway and Identity are already running (the always-on windows, [README](../../README.md#scaling-cold-start-and-availability)).
   On any other day, run `warm-up.yml` (or open `/warmup`) a few minutes before: every app scales to zero.
-- Check the newest `demo-walk.yml` run is green, and `GET /bff/version` shows the commit or tag you expect.
+- Run `demo-walk.yml` and check it is green, and that `GET /bff/version` shows the commit or tag you expect. If step 4
+  finds no CP-4821 KLP→PNV card, the production demo has drifted (a later forecast run, decisions taken since): rebuild it
+  with `run-job.yml` in order `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`,
+  `demo-decisions` ([infra/README](../../infra/README.md) step 8), then walk again (STAGE_10_PLAN R13).
 
 ## Part 1: the application (about 9 minutes)
 
