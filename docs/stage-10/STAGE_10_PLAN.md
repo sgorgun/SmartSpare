@@ -8,6 +8,66 @@ the services topology went live in stage 8 (#85, STAGE_8_PLAN 15.32–15.33), wi
 **Rule for this plan (owner, 9 December):** only what costs nothing and changes no Azure setting, secret or GitHub setting is
 done without the owner; everything else is listed under "needs the owner".
 
+## 0. Handoff (9 December 2026, end of the night run)
+
+**State.** `main` is at `402a73fb` (#529). **v0.9.0** is released on `264cc87` (release gate: CI run 48205901169 with the
+hyperparameter search) and was deployed to every service by the release deploy run 48215099376, migrations first. At 02:53 UTC
+`GET /bff/version` showed `v0.9.0`. Since then, the push deploys of #526 and #527 (only tools and docs changed) moved
+production to `c7a1f53`, with the same application code as the tag. #529 changed only docs and was not deployed. Every deploy
+and smoke test of the night was green, with no incidents. Unit coverage of business logic is 77.8 %, gated at **77 %**
+(#527, closes #63); there are 414 SQL assertions.
+
+**Open findings (section 6):**
+- **R8:** the forecasting alert group (4 rules) and its dashboard were never applied to Grafana Cloud. Owner step O1.
+- **R9:** the broker metrics job is not deployed, so the broker alerts have no data. Owner step O7.
+- **R10:** a demo-story assertion is nondeterministic (#528, related to #457). Fix it before the next feature PR; never
+  loosen the assertion.
+
+**Open owner items (section 3):**
+- O1: Grafana Terraform apply.
+- O2: confirm a restore point.
+- O3: the month's spend against the EUR 40 budget.
+- O4: `DEPLOY_ON_PUSH=false` on 10 December.
+- O5: #16, Entra logins and per-module roles.
+- O6: Key Vault keys and rotation.
+- O7: deploy the broker metrics job.
+- To confirm: this plan (status "proposed"), and the overnight decisions: R7 fixed now, the triggers ordered after the
+  archive checks, #515 rebuilt as #521, the 9e split, #58 moved to `future`, and the gate raised before 13–14 December.
+
+**Open pull requests:** only Dependabot's #523 (the NuGet group, 16 updates), untouched: merge it by the plan of STAGE_9_PLAN
+7.1 or close it. No other pull request and no running job is open.
+
+**Open issues by milestone:**
+- **v0.9.0:** closed (6 issues).
+- **v0.10.0:** none open; #63 closed by #527. #16 (O5) is labelled `stage-10` but has no milestone.
+- **v0.11.0:** 24 open.
+  - #528 (R10), #520 (the remaining database twins), #457, #455.
+  - #444 (delivery pipeline), #480 (ERP sales import), #408, #406, #384, #379, #375, #349.
+  - #314, #313, #312, #311.
+  - #310: availability test and backup-restore drill. The restore half was done locally by `tools/restore-drill.sh`
+    (#526); production restore and availability remain.
+  - #309, #308, #285, #152, #148, #62, #55.
+- **No milestone:** #294 and #75. `future`: 35 issues.
+
+**Deploy rules (ADR 0009 amendment 6, [DEPLOYMENT.md](../operations/DEPLOYMENT.md)):**
+- **Until 10 December:** every merge to `main` deploys the changed services (`DEPLOY_ON_PUSH=true`).
+- **From 10 December** (the owner sets `DEPLOY_ON_PUSH=false` in the morning): one batched deploy a day. Run
+  `gh workflow run daily-deploy.yml --ref main` at about **20:00 Vilnius**, after `main`'s CI is green. It deploys every
+  service changed since the last production deploy. Roll back by redeploying the last green commit or tag.
+- **The release deploy is mandatory at every stage end.** `release-deploy.yml` starts from the published release, or by hand
+  with `gh workflow run release-deploy.yml --ref main -f tag=<tag>`. It deploys the tagged commit to every service and runs
+  the smoke tests, and the run is recorded in the release notes. `GET /bff/version` must show the tag. If it fails, fix
+  forward or roll back to the previous tag; never move a tag.
+- Before every merge, the previous commit's deploys and smoke tests must be green; fix a red one first. One open pull request
+  at a time.
+
+**What's next:**
+1. The expert reviews of 10 December. Their fixes take priority over everything else.
+2. #528 (R10) before any feature PR.
+3. The owner items O1–O7. O1 and O7 make the alerting complete.
+4. Stage 10 on 13–14 December: per section 4 and the owner's items, then `v0.10.0` with its release deploy.
+5. The code freeze on 15 December (section 5), then stage 11 fixes only.
+
 ## 1. Where production stands (verified 9 December 2026)
 
 | Item (section 13 of the architecture) | State | Evidence |
