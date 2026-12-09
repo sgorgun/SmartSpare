@@ -20,7 +20,7 @@ tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early o
 **Not in stage 9 unless time is left** (each stays in its issue):
 - #58 caching. Its Azure half (a Redis instance) costs money, so it needs the owner.
 - The CSV export of the KPI and forecast-accuracy tables (US17, Could).
-- #63, the coverage gate. CI enforces **74 %** today (`tools/check.sh coverage`, `COVERAGE_THRESHOLD` default; `ci.yml` sets
+- #63, the coverage gate. CI enforced **74 %** during the stage (77 since the gate PR after v0.9.0, #527) (`tools/check.sh coverage`, `COVERAGE_THRESHOLD` default; `ci.yml` sets
   no other value); it rises to 77 at the freeze (CLAUDE.md, STAGE_7_PLAN 12.3), in 9n if the figure allows (section 7.1).
 
 **#15, second half, is superseded:** "Forecasting retrains on `DemandMartRefreshed` and reads its training data through

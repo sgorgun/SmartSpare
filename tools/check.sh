@@ -171,8 +171,8 @@ coverage_report() {
 # A pull request that lowers coverage by more than 2 points says why.
 step_coverage() {
   local status=0
-  coverage_report coverage "Unit-test coverage of business logic (gate ${COVERAGE_THRESHOLD:-74} %)" \
-    "$RESULTS/*/coverage.cobertura.xml" "$BUSINESS_ASSEMBLIES" "$BUSINESS_FILES" "${COVERAGE_THRESHOLD:-74}" || status=$?
+  coverage_report coverage "Unit-test coverage of business logic (gate ${COVERAGE_THRESHOLD:-77} %)" \
+    "$RESULTS/*/coverage.cobertura.xml" "$BUSINESS_ASSEMBLIES" "$BUSINESS_FILES" "${COVERAGE_THRESHOLD:-77}" || status=$?
   database_rules_line
   return "$status"
 }
