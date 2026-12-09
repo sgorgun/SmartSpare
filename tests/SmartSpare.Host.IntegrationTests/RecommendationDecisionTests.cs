@@ -138,6 +138,26 @@ public sealed class RecommendationDecisionTests(DemoDatabaseFixture database) : 
         (await Problem.ReadAsync(flagged)).Code.ShouldBe("Forecasting.NoSupplier");
     }
 
+    [Fact]
+    public async Task The_list_finds_a_card_by_hub_code_and_part_fragment_and_nothing_else()
+    {
+        var id = await TransferRecommendationAsync(1);
+        var hub = await database.ScalarAsync<string>($"SELECT warehouse_code FROM forecast.v_recommendation_explained WHERE id = {id}");
+        var oem = await database.ScalarAsync<string>($"SELECT oem_part_number FROM forecast.v_recommendation_explained WHERE id = {id}");
+        var fragment = oem[1..^1].ToLowerInvariant();
+
+        using var response = await SendAsync(Planner, $"/api/v1/forecasting/recommendations?hub={hub.ToLowerInvariant()}&search={Uri.EscapeDataString(fragment)}&take=500", null, null, HttpMethod.Get);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var found = (await response.Content.ReadFromJsonAsync<List<RecommendationSummary>>(Ct))!;
+        found.ShouldContain(r => r.Id == id, "#545: the card is found by its hub's code and a fragment of its part number, in any case");
+        found.ShouldAllBe(r => r.Hub == hub && (r.OemPartNumber!.Contains(fragment, StringComparison.OrdinalIgnoreCase)
+                                               || r.Description!.Contains(fragment, StringComparison.OrdinalIgnoreCase)));
+
+        using var none = await SendAsync(Planner, "/api/v1/forecasting/recommendations?search=no-such-part-xyz", null, null, HttpMethod.Get);
+        (await none.Content.ReadFromJsonAsync<List<RecommendationSummary>>(Ct))!.ShouldBeEmpty();
+    }
+
     /// <summary>An open transfer recommendation of one unit or more between two demo hubs whose donor has stock above its safety buffer.</summary>
     private Task<long> TransferRecommendationAsync(decimal quantity) =>
         database.ScalarAsync<long>(

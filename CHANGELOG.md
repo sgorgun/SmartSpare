@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   published, per hub-week, with an optional wait for a complete copy (STAGE_10_PLAN R14). `run-migration-job.sh` runs a named
   runner command instead of `migrate`.
 - `forecast-run-schedule.yml` pauses the weekly forecast run for the review window (once on 28 December) and resumes it.
+- The recommendations page and `GET /api/v1/forecasting/recommendations` filter by hub code (`hub`) and a part number or
+  description fragment (`search`), so a card can be found among the decided ones of earlier runs (#545).
 - The reviewers' demo script (`docs/demo/DEMO_SCRIPT.md`) with `demo-walk.yml`, a read-only walk of every step on
   production as the step's demo user, and the thesis evidence index (`docs/thesis/EVIDENCE_INDEX.md`).
 - The cloud screenshots: 33 redacted shots of the deployment, Grafana and the workflow runs in `docs/cloud/images`, linked

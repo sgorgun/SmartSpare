@@ -67,6 +67,26 @@ public sealed class ForecastingPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void A_card_is_found_by_hub_and_part_among_the_decided_ones()
+    {
+        var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+        page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(2));
+
+        page.Find("input[data-testid=recommendation-hub], [data-testid=recommendation-hub] input").Change("pnv");
+        page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(1));
+        page.Find("[data-testid=recommendation-512]").TextContent.ShouldContain("Move 11 from KLP to PNV");
+
+        page.Find("input[data-testid=recommendation-search], [data-testid=recommendation-search] input").Change(" cp-4821 ");
+        page.WaitForAssertion(() => _forecasting.Listed[^1].ShouldBe(("pnv", "cp-4821")));
+        page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(1);
+
+        page.Find("input[data-testid=recommendation-hub], [data-testid=recommendation-hub] input").Change(string.Empty);
+        page.Find("input[data-testid=recommendation-search], [data-testid=recommendation-search] input").Change("seal");
+        page.WaitForAssertion(() => page.Find("[data-testid=recommendation-513]").TextContent.ShouldContain("No primary supplier"));
+        _forecasting.Listed[^1].ShouldBe(((string?)null, "seal"));
+    }
+
+    [Fact]
     public void Explain_shows_the_calculation_and_a_planner_accepts_overrides_with_a_reason_or_rejects()
     {
         var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
@@ -165,9 +185,19 @@ public sealed class ForecastingPagesTests : ClientTestContext
                 new PredictionComparison("not promoted by the gate — for comparison", false, 7, [0.9m], [0.85m]), ["No peer demand."])));
         }
 
+        public List<(string? Hub, string? Search)> Listed { get; } = [];
+
         public override Task<ApiResult<List<RecommendationSummary>>> ListRecommendationsAsync(
-            string? status, string? kind, short? warehouseId, short? brandId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(ApiResult.Success(Items.ToList()));
+            string? status, string? kind, short? warehouseId, short? brandId, string? hub = null, string? search = null,
+            CancellationToken cancellationToken = default)
+        {
+            Listed.Add((hub, search));
+            return Task.FromResult(ApiResult.Success(Items
+                .Where(i => hub is null || string.Equals(i.Hub, hub, StringComparison.OrdinalIgnoreCase))
+                .Where(i => search is null || i.OemPartNumber!.Contains(search, StringComparison.OrdinalIgnoreCase)
+                            || i.Description!.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .ToList()));
+        }
 
         public override Task<ApiResult<RecommendationExplanation>> ExplainAsync(long id, CancellationToken cancellationToken = default) =>
             Task.FromResult(ApiResult.Success(Explanation(id)));

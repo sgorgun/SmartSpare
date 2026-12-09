@@ -12,8 +12,8 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 /// <summary>The latest forecast runs, newest first.</summary>
 internal sealed record ListForecastRunsQuery(int Take) : IQuery<IReadOnlyList<ForecastRunSummary>>;
 
-/// <summary>Recommendations, newest first, filtered by status, kind, hub and brand.</summary>
-internal sealed record ListRecommendationsQuery(string? Status, string? Kind, short? WarehouseId, short? BrandId, int Take)
+/// <summary>Recommendations, newest first, filtered by status, kind, hub (id or code), brand and a part fragment (#545).</summary>
+internal sealed record ListRecommendationsQuery(string? Status, string? Kind, short? WarehouseId, short? BrandId, int Take, string? Hub = null, string? Search = null)
     : IQuery<IReadOnlyList<RecommendationSummary>>;
 
 /// <summary>One part at one hub: history and the latest run's forecast.</summary>
@@ -63,6 +63,8 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db)
                 LEFT JOIN forecast.part_snapshot p ON p.part_id = r.part_id
                 WHERE (@status IS NULL OR r.status = @status) AND (@kind IS NULL OR r.kind = @kind)
                   AND (@warehouse IS NULL OR r.warehouse_id = @warehouse) AND (@brand IS NULL OR p.brand_id = @brand)
+                  AND (@hub IS NULL OR r.warehouse_code = upper(@hub))
+                  AND (@search IS NULL OR strpos(lower(r.oem_part_number), lower(@search)) > 0 OR strpos(lower(r.description), lower(@search)) > 0)
                 ORDER BY r.id DESC
                 LIMIT @take
                 """,
@@ -70,6 +72,8 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db)
                 new NpgsqlParameter("kind", (object?)query.Kind?.ToLowerInvariant() ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
                 new NpgsqlParameter("warehouse", (object?)query.WarehouseId ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Smallint },
                 new NpgsqlParameter("brand", (object?)query.BrandId ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Smallint },
+                new NpgsqlParameter("hub", (object?)Blank(query.Hub) ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
+                new NpgsqlParameter("search", (object?)Blank(query.Search) ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
                 new NpgsqlParameter<int>("take", Math.Clamp(query.Take, 1, 500)))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return rows.Select(Summary).ToList();
@@ -123,6 +127,8 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db)
         r.ABaseDemand, r.BMaintenanceDemand, r.CLeadTimeBuffer, r.DSafetyStock, r.NetPositionQty, r.RecommendedQty, r.DonorWarehouseCode, r.SupplierId,
         r.NoSupplier, r.EstimatedCostEur, r.SavingVsAlternativeEur,
         r.Status is "accepted" or "overridden" && r.TransferOrderId is null && r.PurchaseOrderId is null, r.Version);
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string Capitalised(string value) => value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..];
 

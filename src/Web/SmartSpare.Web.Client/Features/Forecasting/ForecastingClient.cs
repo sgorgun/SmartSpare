@@ -38,7 +38,8 @@ public class ForecastingClient(HttpClient http) : ApiClientBase(http)
         SendAsync<PredictionResult>(Write(HttpMethod.Post, "predictions", request, null), cancellationToken);
 
     public virtual Task<ApiResult<List<RecommendationSummary>>> ListRecommendationsAsync(
-        string? status, string? kind, short? warehouseId, short? brandId, CancellationToken cancellationToken = default)
+        string? status, string? kind, short? warehouseId, short? brandId, string? hub = null, string? search = null,
+        CancellationToken cancellationToken = default)
     {
         var query = new List<string> { "take=200" };
         if (!string.IsNullOrEmpty(status))
@@ -51,14 +52,24 @@ public class ForecastingClient(HttpClient http) : ApiClientBase(http)
             query.Add("kind=" + Uri.EscapeDataString(kind));
         }
 
-        if (warehouseId is { } hub)
+        if (warehouseId is { } hubId)
         {
-            query.Add(string.Create(CultureInfo.InvariantCulture, $"warehouseId={hub}"));
+            query.Add(string.Create(CultureInfo.InvariantCulture, $"warehouseId={hubId}"));
         }
 
         if (brandId is { } brand)
         {
             query.Add(string.Create(CultureInfo.InvariantCulture, $"brandId={brand}"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(hub))
+        {
+            query.Add("hub=" + Uri.EscapeDataString(hub.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query.Add("search=" + Uri.EscapeDataString(search.Trim()));
         }
 
         return SendAsync<List<RecommendationSummary>>(Get("recommendations?" + string.Join("&", query)), cancellationToken);
