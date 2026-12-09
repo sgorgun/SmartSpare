@@ -3195,6 +3195,12 @@
   <data name="Recommendations.Kind" xml:space="preserve">
     <value>Kind</value>
   </data>
+  <data name="Recommendations.Hub" xml:space="preserve">
+    <value>Hub</value>
+  </data>
+  <data name="Recommendations.Part" xml:space="preserve">
+    <value>Part number or name</value>
+  </data>
   <data name="Recommendations.Loading" xml:space="preserve">
     <value>Loading recommendations...</value>
   </data>

@@ -30,6 +30,12 @@
         <MudSelectItem T="string" Value="@("transfer")">@Text["RecommendationKind.Transfer"]</MudSelectItem>
         <MudSelectItem T="string" Value="@("purchase")">@Text["RecommendationKind.Purchase"]</MudSelectItem>
     </MudSelect>
+    @* #545: find one card among the decided ones of earlier runs; both apply when the field is left (or on Enter). *@
+    <MudTextField T="string" Value="_hub" ValueChanged="HubChangedAsync" Label="@Text["Recommendations.Hub"]" Variant="Variant.Outlined"
+                  Margin="Margin.Dense" Style="max-width: 120px;" data-testid="recommendation-hub" />
+    <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="@Text["Recommendations.Part"]" Variant="Variant.Outlined"
+                  Margin="Margin.Dense" Style="min-width: 220px;" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  data-testid="recommendation-search" />
 </div>
 
 @if (_error is not null)
@@ -140,6 +146,8 @@ else if (_items.Count == 0)
     private decimal? _quantity;
     private string? _reason;
     private bool _loading = true;
+    private string? _hub;
+    private string? _search;
     private bool _busy;
     private string? _error;
     private string? _notice;
@@ -158,7 +166,7 @@ else if (_items.Count == 0)
     private async Task LoadAsync()
     {
         _loading = true;
-        var list = await Forecasting.ListRecommendationsAsync(Empty(_status), Empty(_kind), null, null);
+        var list = await Forecasting.ListRecommendationsAsync(Empty(_status), Empty(_kind), null, null, _hub, _search);
         _loading = false;
         _items = list.Value ?? [];
         _error = list.Problem is { } problem ? Messages.Describe(problem) : null;
@@ -173,6 +181,18 @@ else if (_items.Count == 0)
     private async Task KindChangedAsync(string value)
     {
         _kind = value;
+        await LoadAsync();
+    }
+
+    private async Task HubChangedAsync(string? value)
+    {
+        _hub = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        await LoadAsync();
+    }
+
+    private async Task SearchChangedAsync(string? value)
+    {
+        _search = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         await LoadAsync();
     }
 

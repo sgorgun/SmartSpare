@@ -380,6 +380,9 @@ sequenceDiagram
 
 ### 3.13 Deciding a recommendation (stage 8, PR 8j, #14)
 
+The page filters by status and kind, and by hub code and a part number or name fragment (#545), so one card can be found
+among the decided cards of earlier runs; the hub and part filters apply when the field is left or on Enter.
+
 E2E scenario D runs this flow: the planner (tablet) runs the forecast, the brand manager of the part (desktop) explains and
 accepts, the hub's keeper (phone) dispatches the transfer.
 

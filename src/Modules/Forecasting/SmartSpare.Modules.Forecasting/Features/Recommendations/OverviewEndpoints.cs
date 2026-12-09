@@ -42,12 +42,14 @@ internal static class OverviewEndpoints
                 [Description("transfer or purchase; both when empty.")] string? kind = null,
                 [Description("Only the hub that is short.")] short? warehouseId = null,
                 [Description("Only parts of this brand.")] short? brandId = null,
+                [Description("Only the hub that is short, by code (for example PNV).")] string? hub = null,
+                [Description("Part number or description fragment, case-insensitive.")] string? search = null,
                 [Description("At most this many, 1 to 500.")] int take = 100) =>
-                (await handler.Handle(new ListRecommendationsQuery(status, kind, warehouseId, brandId, take), cancellationToken).ConfigureAwait(false)).ToHttpResult())
+                (await handler.Handle(new ListRecommendationsQuery(status, kind, warehouseId, brandId, take, hub, search), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Forecasting.Forecast.View)
             .WithName("ListRecommendations")
             .WithSummary("Lists recommendations.")
-            .WithDescription("Newest first, by status, kind, hub and brand: the position with its four drivers (a)-(d), the proposal, the donor or supplier, the cost and saving, whether it is awaiting fulfilment, and the version for deciding. Reads are not brand-scoped; deciding is. Needs Forecasting.Forecast.View.")
+            .WithDescription("Newest first, by status, kind, hub (id or code), brand and a part number or description fragment: the position with its four drivers (a)-(d), the proposal, the donor or supplier, the cost and saving, whether it is awaiting fulfilment, and the version for deciding. Reads are not brand-scoped; deciding is. Needs Forecasting.Forecast.View.")
             .Produces<IReadOnlyList<RecommendationSummary>>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
