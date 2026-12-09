@@ -4,10 +4,10 @@
 -- Last migration per context (history schema: migration):
 --   fleet: 20261202081205_PlannedKitBackfill
 --   forecast: 20261207002744_RecommendationDecisions
---   iam: 20261206200848_PredictionTryPermission
---   inventory: 20261207002242_TransferRequests
---   mart: 20261201153640_CatalogueDataQuality
---   procurement: 20261207002514_PurchaseRequests
+--   iam: 20261208224020_AppUserWriteRule
+--   inventory: 20261208202548_TransferInsertRule
+--   mart: 20261208132023_AuditLedger
+--   procurement: 20261208202617_PurchaseOrderInsertRule
 --   util: 20261201151704_AuditPurgeJob
 --
 -- PostgreSQL database dump
@@ -3485,6 +3485,49 @@ COMMENT ON FUNCTION iam.purge_processed_messages(p_outbox_before timestamp with 
 
 
 --
+-- Name: trg_app_user_write_rule(); Type: FUNCTION; Schema: iam; Owner: smartspare_owner
+--
+
+CREATE FUNCTION iam.trg_app_user_write_rule() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE
+    v_create text := TG_ARGV[0];
+    v_administer text := TG_ARGV[1];
+BEGIN
+    IF pg_has_role(current_user, (SELECT c.relowner FROM pg_class c WHERE c.oid = TG_RELID), 'MEMBER') THEN
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        PERFORM util.require_any_permission(v_create);
+        RETURN NEW;
+    END IF;
+    IF NEW.employee_id IS DISTINCT FROM OLD.employee_id OR NEW.user_name IS DISTINCT FROM OLD.user_name THEN
+        RAISE EXCEPTION 'An account''s employee and user name never change through the application' USING ERRCODE = 'SS301';
+    END IF;
+    IF NEW.is_active IS DISTINCT FROM OLD.is_active OR NEW.anonymised_at IS DISTINCT FROM OLD.anonymised_at THEN
+        PERFORM util.require_any_permission(v_administer);
+    END IF;
+    IF (NEW.password_hash IS DISTINCT FROM OLD.password_hash OR NEW.security_stamp IS DISTINCT FROM OLD.security_stamp
+        OR NEW.failed_login_count IS DISTINCT FROM OLD.failed_login_count OR NEW.lockout_end IS DISTINCT FROM OLD.lockout_end)
+       AND NEW.id IS DISTINCT FROM util.current_app_user() THEN
+        PERFORM util.require_any_permission(v_administer);
+    END IF;
+    RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION iam.trg_app_user_write_rule() OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION trg_app_user_write_rule(); Type: COMMENT; Schema: iam; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION iam.trg_app_user_write_rule() IS 'BEFORE INSERT OR UPDATE on app_user: no change of employee or user name; a new account, activation and anonymisation need user administration; the password, stamp and lockout change only on the session user''s own row or with user administration (SS301, STAGE_9_PLAN 8 R7). The table owner is exempt.';
+
+
+--
 -- Name: user_has_role(uuid, text[]); Type: FUNCTION; Schema: iam; Owner: smartspare_owner
 --
 
@@ -4366,6 +4409,49 @@ COMMENT ON FUNCTION inventory.receive_transfer(p_transfer_id bigint) IS 'US11: p
 
 
 --
+-- Name: record_counter_sale(smallint, bigint, numeric, text); Type: FUNCTION; Schema: inventory; Owner: smartspare_owner
+--
+
+CREATE FUNCTION inventory.record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE
+    v_user uuid;
+    v_code text;
+    v_id   bigint;
+BEGIN
+    PERFORM util.require_permission('Inventory.Sale.Record');
+    v_user := util.require_hub(p_warehouse_id);
+    SELECT w.code INTO v_code FROM inventory.warehouse w WHERE w.id = p_warehouse_id AND w.is_archived;
+    IF FOUND THEN
+        PERFORM util.raise_archived_reference('warehouse', v_code);
+    END IF;
+    SELECT p.oem_part_number INTO v_code FROM catalog.part p WHERE p.id = p_part_id AND p.is_archived;
+    IF FOUND THEN
+        PERFORM util.raise_archived_reference('part', v_code);
+    END IF;
+    PERFORM 1 FROM inventory.stock_balance b WHERE b.warehouse_id = p_warehouse_id AND b.part_id = p_part_id FOR UPDATE;
+
+    INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost,
+                                          external_doc_ref, created_by)
+    SELECT now(), p_warehouse_id, p_part_id, 'ISSUE_SALE', p_quantity, p.unit_cost, btrim(p_document_ref), v_user
+    FROM catalog.part p WHERE p.id = p_part_id
+    RETURNING id INTO v_id;
+    RETURN v_id;
+END $$;
+
+
+ALTER FUNCTION inventory.record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text) OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text); Type: COMMENT; Schema: inventory; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION inventory.record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text) IS 'A counter sale through the stock ledger (9e, #479): Inventory.Sale.Record (SS301), the hub (SS302), no archived hub or part (SS500), no negative stock (SS200); the sale feeds the weekly demand copy.';
+
+
+--
 -- Name: record_planned_kit(bigint[], numeric[]); Type: FUNCTION; Schema: inventory; Owner: smartspare_owner
 --
 
@@ -4896,6 +4982,37 @@ END $$;
 ALTER FUNCTION inventory.trg_stock_movement_demand_week() OWNER TO smartspare_owner;
 
 --
+-- Name: trg_stock_movement_write_permission(); Type: FUNCTION; Schema: inventory; Owner: smartspare_owner
+--
+
+CREATE FUNCTION inventory.trg_stock_movement_write_permission() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+    IF pg_has_role(current_user, (SELECT c.relowner FROM pg_class c WHERE c.oid = TG_RELID), 'MEMBER') THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.movement_type_code IN ('ADJUSTMENT_IN', 'ADJUSTMENT_OUT') THEN
+        PERFORM util.require_permission('Inventory.Stock.Adjust');
+        PERFORM util.require_hub(NEW.warehouse_id);
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'A % movement is posted through its function, not inserted directly', NEW.movement_type_code
+        USING ERRCODE = 'SS301';
+END $$;
+
+
+ALTER FUNCTION inventory.trg_stock_movement_write_permission() OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION trg_stock_movement_write_permission(); Type: COMMENT; Schema: inventory; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION inventory.trg_stock_movement_write_permission() IS 'BEFORE INSERT on stock_movement: an adjustment needs Inventory.Stock.Adjust (SS301) and the hub (SS302); any other type only through its SECURITY DEFINER function (STAGE_9_PLAN 8 R4). The table owner is exempt.';
+
+
+--
 -- Name: trg_stock_reservation_guard(); Type: FUNCTION; Schema: inventory; Owner: smartspare_owner
 --
 
@@ -5029,6 +5146,37 @@ ALTER FUNCTION inventory.trg_transfer_line_part_active() OWNER TO smartspare_own
 --
 
 COMMENT ON FUNCTION inventory.trg_transfer_line_part_active() IS 'A new transfer line, or a changed part on one, cannot use an archived part (SS500, STAGE_7_PLAN 4.1); the API checks the same (TransferReferences).';
+
+
+--
+-- Name: trg_transfer_order_insert_rule(); Type: FUNCTION; Schema: inventory; Owner: smartspare_owner
+--
+
+CREATE FUNCTION inventory.trg_transfer_order_insert_rule() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+    IF pg_has_role(current_user, (SELECT c.relowner FROM pg_class c WHERE c.oid = TG_RELID), 'MEMBER') THEN
+        RETURN NEW;
+    END IF;
+    PERFORM util.require_permission('Inventory.Transfer.Create');
+    IF NEW.status <> 'proposed' OR NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL OR NEW.dispatched_by IS NOT NULL
+       OR NEW.dispatched_at IS NOT NULL OR NEW.received_by IS NOT NULL OR NEW.received_at IS NOT NULL OR NEW.cancel_reason IS NOT NULL THEN
+        RAISE EXCEPTION 'A new transfer starts as proposed; approval, dispatch and receipt go through their functions'
+            USING ERRCODE = 'SS301';
+    END IF;
+    RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION inventory.trg_transfer_order_insert_rule() OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION trg_transfer_order_insert_rule(); Type: COMMENT; Schema: inventory; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION inventory.trg_transfer_order_insert_rule() IS 'BEFORE INSERT on transfer_order: a direct insert needs Inventory.Transfer.Create and must be a proposal (SS301, STAGE_9_PLAN 8 R5). The table owner is exempt.';
 
 
 --
@@ -5355,6 +5503,113 @@ ALTER FUNCTION inventory.warehouse_archive_reasons(p_warehouse_id smallint) OWNE
 --
 
 COMMENT ON FUNCTION inventory.warehouse_archive_reasons(p_warehouse_id smallint) IS 'What still uses a warehouse, in the API''s words; empty when it may be archived. Used by the API guard and trg_warehouse_catalogue_guard (SS501).';
+
+
+--
+-- Name: audit_ledger(text, text, text, text, timestamp with time zone, timestamp with time zone, timestamp with time zone, bigint, integer); Type: FUNCTION; Schema: mart; Owner: smartspare_owner
+--
+
+CREATE FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) RETURNS TABLE(id bigint, occurred_at timestamp with time zone, action character varying, table_name character varying, record_id character varying, changed_columns text[], old_values jsonb, new_values jsonb, reason character varying, user_name text, actor_masked text, db_role name)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+    PERFORM util.require_permission('Audit.Log.View');
+
+    RETURN QUERY
+    SELECT v.id, v.occurred_at, v.action, v.table_name, v.record_id, v.changed_columns, v.old_values, v.new_values,
+           v.reason, v.user_name::text, v.actor_masked, v.db_role
+    FROM mart.v_audit_log_masked v
+    WHERE (p_table IS NULL OR v.table_name = p_table)
+      AND (p_record IS NULL OR v.record_id = p_record)
+      AND (p_actor IS NULL OR v.user_name = p_actor)
+      AND (p_action IS NULL OR v.action = p_action)
+      AND (p_from IS NULL OR v.occurred_at >= p_from)
+      AND (p_to IS NULL OR v.occurred_at < p_to)
+      AND (p_before_at IS NULL OR (v.occurred_at, v.id) < (p_before_at, coalesce(p_before_id, 9223372036854775807)))
+    ORDER BY v.occurred_at DESC, v.id DESC
+    LIMIT least(greatest(coalesce(p_limit, 50), 1), 200);
+END $$;
+
+
+ALTER FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer); Type: COMMENT; Schema: mart; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) IS 'The audit ledger (UC08, US18; 9d): newest first, filtered, keyset-paged on (occurred_at, id), at most 200 rows; needs Audit.Log.View (SS301).';
+
+
+--
+-- Name: kpi_dashboard(); Type: FUNCTION; Schema: mart; Owner: smartspare_owner
+--
+
+CREATE FUNCTION mart.kpi_dashboard() RETURNS TABLE(kpi_code text, value numeric, target numeric, as_of timestamp with time zone, sample_size bigint, breakdown jsonb, source_id bigint)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+BEGIN
+    PERFORM util.require_permission('Reporting.Kpi.View');
+
+    RETURN QUERY
+    WITH latest AS (
+        SELECT DISTINCT ON (v.demand_class_code) v.id, v.demand_class_code, coalesce(v.trained_at, v.created_at) AS trained_at
+        FROM forecast.ml_model_version v
+        WHERE v.demand_class_code IS NOT NULL
+          AND EXISTS (SELECT 1 FROM forecast.policy_gate g WHERE g.model_version_id = v.id)
+        ORDER BY v.demand_class_code, v.created_at DESC, v.id DESC
+    ), gate AS (
+        SELECT l.demand_class_code, l.trained_at, g.series_count, g.passed,
+               round(100 * (1 - g.policy_rmsse / nullif(g.benchmark_rmsse, 0)), 1) AS improvement_pct
+        FROM latest l JOIN forecast.policy_gate g ON g.model_version_id = l.id
+    )
+    SELECT 'KPI-02'::text, max(improvement_pct), 10.0::numeric, max(trained_at), sum(series_count)::bigint,
+           coalesce(jsonb_agg(jsonb_build_object('label', demand_class_code, 'value', improvement_pct, 'passed', passed)
+                              ORDER BY demand_class_code), '[]'::jsonb), NULL::bigint
+    FROM gate;
+
+    RETURN QUERY
+    SELECT 'KPI-03'::text, round((extract(epoch FROM r.finished_at - r.started_at) / 60)::numeric, 2), 15.0::numeric,
+           r.finished_at, r.series_count::bigint, '[]'::jsonb, r.id
+    FROM (SELECT 1) AS one
+    LEFT JOIN LATERAL (SELECT f.id, f.started_at, f.finished_at, f.series_count
+                       FROM forecast.forecast_run f
+                       WHERE f.status = 'succeeded'
+                       ORDER BY f.finished_at DESC, f.id DESC
+                       LIMIT 1) AS r ON true;
+
+    RETURN QUERY
+    SELECT 'KPI-04'::text, t.acceptance_rate_pct, 80.0::numeric,
+           (SELECT max(r.decided_at) FROM forecast.recommendation r), t.decided,
+           coalesce((SELECT jsonb_agg(jsonb_build_object('label', to_char(m.month, 'YYYY-MM'), 'value', m.acceptance_rate_pct,
+                                                         'count', m.decided) ORDER BY m.month)
+                     FROM (SELECT a.month, a.acceptance_rate_pct, a.decided
+                           FROM mart.v_kpi_recommendation_acceptance a
+                           WHERE a.month IS NOT NULL AND a.kind IS NULL
+                           ORDER BY a.month DESC
+                           LIMIT 6) AS m), '[]'::jsonb), NULL::bigint
+    FROM (SELECT 1) AS one
+    LEFT JOIN mart.v_kpi_recommendation_acceptance t ON t.month IS NULL AND t.kind IS NULL;
+
+    RETURN QUERY
+    SELECT 'KPI-05'::text, n.dead_stock_ratio_pct, 10.0::numeric, now(),
+           (SELECT count(*) FROM mart.v_kpi_dead_stock h WHERE h.warehouse_code <> 'NETWORK'),
+           coalesce((SELECT jsonb_agg(jsonb_build_object('label', h.warehouse_code, 'value', h.dead_stock_ratio_pct)
+                                      ORDER BY h.warehouse_code)
+                     FROM mart.v_kpi_dead_stock h WHERE h.warehouse_code <> 'NETWORK'), '[]'::jsonb), NULL::bigint
+    FROM (SELECT 1) AS one
+    LEFT JOIN mart.v_kpi_dead_stock n ON n.warehouse_code = 'NETWORK';
+END $$;
+
+
+ALTER FUNCTION mart.kpi_dashboard() OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION kpi_dashboard(); Type: COMMENT; Schema: mart; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION mart.kpi_dashboard() IS 'The KPI dashboard''s figures (STAGE_9_PLAN 1): KPI-02 to KPI-05 with target, as-of time, sample, breakdown and source record (KPI-03: the run); needs Reporting.Kpi.View (SS301).';
 
 
 --
@@ -6318,6 +6573,39 @@ END $$;
 
 
 ALTER FUNCTION procurement.trg_po_status_guard() OWNER TO smartspare_owner;
+
+--
+-- Name: trg_purchase_order_insert_rule(); Type: FUNCTION; Schema: procurement; Owner: smartspare_owner
+--
+
+CREATE FUNCTION procurement.trg_purchase_order_insert_rule() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+DECLARE
+    v_user uuid;
+BEGIN
+    IF pg_has_role(current_user, (SELECT c.relowner FROM pg_class c WHERE c.oid = TG_RELID), 'MEMBER') THEN
+        RETURN NEW;
+    END IF;
+    v_user := util.require_permission('Procurement.PurchaseOrder.Create');
+    IF NEW.status <> 'draft' OR NEW.submitted_at IS NOT NULL OR NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL
+       OR NEW.exported_at IS NOT NULL OR NEW.cancel_reason IS NOT NULL OR NEW.created_by IS DISTINCT FROM v_user THEN
+        RAISE EXCEPTION 'A new purchase order is a draft of the session''s user; submission, approval and export go through their functions'
+            USING ERRCODE = 'SS301';
+    END IF;
+    RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION procurement.trg_purchase_order_insert_rule() OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION trg_purchase_order_insert_rule(); Type: COMMENT; Schema: procurement; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION procurement.trg_purchase_order_insert_rule() IS 'BEFORE INSERT on purchase_order: a direct insert needs Procurement.PurchaseOrder.Create, is a draft and is created by the session user (SS301, STAGE_9_PLAN 8 R5). The table owner is exempt.';
+
 
 --
 -- Name: trg_purchase_order_references_active(); Type: FUNCTION; Schema: procurement; Owner: smartspare_owner
@@ -9031,10 +9319,10 @@ COMMENT ON COLUMN iam.employee.anonymised_at IS 'Set by iam.anonymise_employee()
 
 
 --
--- Name: v_audit_log_masked; Type: VIEW; Schema: audit; Owner: smartspare_owner
+-- Name: v_audit_log_masked; Type: VIEW; Schema: mart; Owner: smartspare_owner
 --
 
-CREATE VIEW audit.v_audit_log_masked AS
+CREATE VIEW mart.v_audit_log_masked AS
  SELECT a.id,
     a.occurred_at,
     a.action,
@@ -9052,13 +9340,42 @@ CREATE VIEW audit.v_audit_log_masked AS
      LEFT JOIN iam.employee e ON ((e.id = u.employee_id)));
 
 
+ALTER VIEW mart.v_audit_log_masked OWNER TO smartspare_owner;
+
+--
+-- Name: VIEW v_audit_log_masked; Type: COMMENT; Schema: mart; Owner: smartspare_owner
+--
+
+COMMENT ON VIEW mart.v_audit_log_masked IS 'Audit trail with the actor''s name masked (UC08, US18; moved from audit in 9d). app_read reads every column but user_name.';
+
+
+--
+-- Name: v_audit_log_masked; Type: VIEW; Schema: audit; Owner: smartspare_owner
+--
+
+CREATE VIEW audit.v_audit_log_masked AS
+ SELECT id,
+    occurred_at,
+    action,
+    table_name,
+    record_id,
+    changed_columns,
+    old_values,
+    new_values,
+    reason,
+    user_name,
+    actor_masked,
+    db_role
+   FROM mart.v_audit_log_masked;
+
+
 ALTER VIEW audit.v_audit_log_masked OWNER TO smartspare_owner;
 
 --
 -- Name: VIEW v_audit_log_masked; Type: COMMENT; Schema: audit; Owner: smartspare_owner
 --
 
-COMMENT ON VIEW audit.v_audit_log_masked IS 'Audit trail for the sponsor / auditors with the actor''s name (from the employee) masked.';
+COMMENT ON VIEW audit.v_audit_log_masked IS 'Deprecated alias of mart.v_audit_log_masked (9d, decision P5); kept until after 16 February 2027 (#504).';
 
 
 --
@@ -20910,7 +21227,7 @@ CREATE VIEW mart.v_kpi_recommendation_acceptance AS
     count(*) FILTER (WHERE (status = 'accepted'::forecast.recommendation_status)) AS accepted,
     count(*) FILTER (WHERE (status = 'overridden'::forecast.recommendation_status)) AS overridden,
     count(*) FILTER (WHERE (status = 'rejected'::forecast.recommendation_status)) AS rejected,
-    round(((100.0 * (count(*) FILTER (WHERE (status = 'accepted'::forecast.recommendation_status)))::numeric) / (count(*))::numeric), 1) AS acceptance_rate_pct,
+    round(((100.0 * (count(*) FILTER (WHERE (status = 'accepted'::forecast.recommendation_status)))::numeric) / (NULLIF(count(*), 0))::numeric), 1) AS acceptance_rate_pct,
     80.0 AS target_pct
    FROM forecast.recommendation r
   WHERE (decided_at IS NOT NULL)
@@ -22589,7 +22906,7 @@ CREATE VIEW util.v_privilege_findings AS
 UNION ALL
  SELECT 'app_read can read personal data column'::text AS finding,
     ((pd.t || '.'::text) || pd.col) AS object_name
-   FROM (( VALUES ('iam.employee'::text,'full_name'::text), ('iam.employee'::text,'email'::text), ('iam.employee'::text,'phone'::text), ('iam.app_user'::text,'password_hash'::text), ('inventory.employee_snapshot'::text,'display_name'::text), ('procurement.employee_snapshot'::text,'display_name'::text), ('fleet.employee_snapshot'::text,'display_name'::text), ('procurement.supplier_contact'::text,'full_name'::text), ('procurement.supplier_contact'::text,'job_title'::text), ('procurement.supplier_contact'::text,'email'::text), ('procurement.supplier_contact'::text,'phone'::text), ('procurement.supplier_contact'::text,'note'::text), ('fleet.customer'::text,'name'::text)) pd(t, col)
+   FROM (( VALUES ('iam.employee'::text,'full_name'::text), ('iam.employee'::text,'email'::text), ('iam.employee'::text,'phone'::text), ('iam.app_user'::text,'password_hash'::text), ('inventory.employee_snapshot'::text,'display_name'::text), ('procurement.employee_snapshot'::text,'display_name'::text), ('fleet.employee_snapshot'::text,'display_name'::text), ('procurement.supplier_contact'::text,'full_name'::text), ('procurement.supplier_contact'::text,'job_title'::text), ('procurement.supplier_contact'::text,'email'::text), ('procurement.supplier_contact'::text,'phone'::text), ('procurement.supplier_contact'::text,'note'::text), ('fleet.customer'::text,'name'::text), ('mart.v_audit_log_masked'::text,'user_name'::text)) pd(t, col)
      JOIN pg_attribute a ON (((a.attrelid = (to_regclass(pd.t))::oid) AND (a.attname = pd.col) AND (NOT a.attisdropped))))
   WHERE has_column_privilege('app_read'::name, a.attrelid, a.attnum, 'SELECT'::text)
 UNION ALL
@@ -35320,6 +35637,13 @@ CREATE TRIGGER trg_app_user_updated_at BEFORE UPDATE ON iam.app_user FOR EACH RO
 
 
 --
+-- Name: app_user trg_app_user_write_rule; Type: TRIGGER; Schema: iam; Owner: smartspare_owner
+--
+
+CREATE TRIGGER trg_app_user_write_rule BEFORE INSERT OR UPDATE ON iam.app_user FOR EACH ROW EXECUTE FUNCTION iam.trg_app_user_write_rule('Organisation.Account.Create|Organisation.Employee.Create', 'Organisation.Account.Edit|Organisation.Employee.Edit|Organisation.Employee.Archive|Organisation.Employee.Anonymise|Organisation.Position.Edit|Organisation.Role.Edit');
+
+
+--
 -- Name: app_user trg_audit; Type: TRIGGER; Schema: iam; Owner: smartspare_owner
 --
 
@@ -35572,6 +35896,13 @@ CREATE TRIGGER trg_stock_movement_immutable BEFORE DELETE OR UPDATE ON inventory
 
 
 --
+-- Name: stock_movement trg_stock_movement_write_permission; Type: TRIGGER; Schema: inventory; Owner: smartspare_owner
+--
+
+CREATE TRIGGER trg_stock_movement_write_permission BEFORE INSERT ON inventory.stock_movement FOR EACH ROW EXECUTE FUNCTION inventory.trg_stock_movement_write_permission();
+
+
+--
 -- Name: stock_reservation trg_stock_reservation_guard; Type: TRIGGER; Schema: inventory; Owner: smartspare_owner
 --
 
@@ -35632,6 +35963,13 @@ CREATE TRIGGER trg_transfer_order_warehouses_active BEFORE INSERT OR UPDATE OF f
 --
 
 CREATE TRIGGER trg_transfer_route_not_archived BEFORE INSERT ON inventory.transfer_order FOR EACH ROW EXECUTE FUNCTION inventory.trg_transfer_route_not_archived();
+
+
+--
+-- Name: transfer_order trg_transfer_start_state; Type: TRIGGER; Schema: inventory; Owner: smartspare_owner
+--
+
+CREATE TRIGGER trg_transfer_start_state BEFORE INSERT ON inventory.transfer_order FOR EACH ROW EXECUTE FUNCTION inventory.trg_transfer_order_insert_rule();
 
 
 --
@@ -35835,6 +36173,13 @@ CREATE TRIGGER trg_purchase_order_number BEFORE INSERT ON procurement.purchase_o
 --
 
 CREATE TRIGGER trg_purchase_order_references_active BEFORE INSERT OR UPDATE OF supplier_id, warehouse_id ON procurement.purchase_order FOR EACH ROW EXECUTE FUNCTION procurement.trg_purchase_order_references_active();
+
+
+--
+-- Name: purchase_order trg_purchase_order_start_state; Type: TRIGGER; Schema: procurement; Owner: smartspare_owner
+--
+
+CREATE TRIGGER trg_purchase_order_start_state BEFORE INSERT ON procurement.purchase_order FOR EACH ROW EXECUTE FUNCTION procurement.trg_purchase_order_insert_rule();
 
 
 --
@@ -37554,6 +37899,15 @@ GRANT ALL ON FUNCTION iam.purge_processed_messages(p_outbox_before timestamp wit
 
 
 --
+-- Name: FUNCTION trg_app_user_write_rule(); Type: ACL; Schema: iam; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION iam.trg_app_user_write_rule() FROM PUBLIC;
+GRANT ALL ON FUNCTION iam.trg_app_user_write_rule() TO app_write;
+GRANT ALL ON FUNCTION iam.trg_app_user_write_rule() TO app_admin;
+
+
+--
 -- Name: FUNCTION user_has_role(p_user_id uuid, VARIADIC p_roles text[]); Type: ACL; Schema: iam; Owner: smartspare_owner
 --
 
@@ -37752,6 +38106,14 @@ GRANT ALL ON FUNCTION inventory.receive_transfer(p_transfer_id bigint) TO app_wr
 
 
 --
+-- Name: FUNCTION record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text); Type: ACL; Schema: inventory; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION inventory.record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text) FROM PUBLIC;
+GRANT ALL ON FUNCTION inventory.record_counter_sale(p_warehouse_id smallint, p_part_id bigint, p_quantity numeric, p_document_ref text) TO app_write;
+
+
+--
 -- Name: FUNCTION record_planned_kit(p_line_ids bigint[], p_planned_qty numeric[]); Type: ACL; Schema: inventory; Owner: smartspare_owner
 --
 
@@ -37853,6 +38215,14 @@ REVOKE ALL ON FUNCTION inventory.trg_stock_movement_demand_week() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION trg_stock_movement_write_permission(); Type: ACL; Schema: inventory; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION inventory.trg_stock_movement_write_permission() FROM PUBLIC;
+GRANT ALL ON FUNCTION inventory.trg_stock_movement_write_permission() TO app_write;
+
+
+--
 -- Name: FUNCTION trg_stock_reservation_guard(); Type: ACL; Schema: inventory; Owner: smartspare_owner
 --
 
@@ -37878,6 +38248,14 @@ REVOKE ALL ON FUNCTION inventory.trg_transfer_line_editable() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION inventory.trg_transfer_line_part_active() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION trg_transfer_order_insert_rule(); Type: ACL; Schema: inventory; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION inventory.trg_transfer_order_insert_rule() FROM PUBLIC;
+GRANT ALL ON FUNCTION inventory.trg_transfer_order_insert_rule() TO app_write;
 
 
 --
@@ -37944,6 +38322,22 @@ GRANT ALL ON FUNCTION inventory.unflag_exceptional_demand(p_movement_id bigint, 
 
 REVOKE ALL ON FUNCTION inventory.warehouse_archive_reasons(p_warehouse_id smallint) FROM PUBLIC;
 GRANT ALL ON FUNCTION inventory.warehouse_archive_reasons(p_warehouse_id smallint) TO app_read;
+
+
+--
+-- Name: FUNCTION audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer); Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) TO app_read;
+
+
+--
+-- Name: FUNCTION kpi_dashboard(); Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION mart.kpi_dashboard() FROM PUBLIC;
+GRANT ALL ON FUNCTION mart.kpi_dashboard() TO app_read;
 
 
 --
@@ -38157,6 +38551,14 @@ REVOKE ALL ON FUNCTION procurement.trg_po_revision() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION procurement.trg_po_status_guard() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION trg_purchase_order_insert_rule(); Type: ACL; Schema: procurement; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION procurement.trg_purchase_order_insert_rule() FROM PUBLIC;
+GRANT ALL ON FUNCTION procurement.trg_purchase_order_insert_rule() TO app_write;
 
 
 --
@@ -38628,6 +39030,91 @@ GRANT SELECT(created_at) ON TABLE iam.employee TO app_read;
 --
 
 GRANT SELECT(updated_at) ON TABLE iam.employee TO app_read;
+
+
+--
+-- Name: TABLE v_audit_log_masked; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT ON TABLE mart.v_audit_log_masked TO app_audit;
+GRANT SELECT ON TABLE mart.v_audit_log_masked TO app_admin;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.id; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(id) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.occurred_at; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(occurred_at) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.action; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(action) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.table_name; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(table_name) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.record_id; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(record_id) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.changed_columns; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(changed_columns) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.old_values; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(old_values) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.new_values; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(new_values) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.reason; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(reason) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.actor_masked; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(actor_masked) ON TABLE mart.v_audit_log_masked TO app_read;
+
+
+--
+-- Name: COLUMN v_audit_log_masked.db_role; Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+GRANT SELECT(db_role) ON TABLE mart.v_audit_log_masked TO app_read;
 
 
 --

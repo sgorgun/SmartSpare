@@ -1,10 +1,11 @@
 # SmartSpare — Stage 9 Plan: Reporting (minimal)
 
 Status: **approved** by the product owner on 8 December 2026: the outline ("stage 9 as you proposed", STAGE_8_PLAN 15.44
-item 7), then P1–P5 of section 7, two of them changed (P2, P5). Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
+item 7), then P1–P5 of section 7, two of them changed (P2, P5). **Built and released as v0.9.0 (9 December 2026)**; exit
+criteria with evidence in section 6.1. Stage 9 of the work plan ([ARCHITECTURE_DECISIONS.md, section 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan)),
 tracked in #498. Release target: **v0.9.0 by 12 December 2026**, started early on 8 December after v0.8.0.
 
-**Progress** (kept current after every merge): 9a (#499), 9c (#505: 17.4 s against 60 s under the current policy, peak 437 MB), 9b (#507), 9d (#508), R3 (#509), R4 (#510), the deploy policy (#511, 7.2), 9e (#512), 9e2 (#514: the E2E scenario at three viewports and the admission rule in Domain, unit-tested).
+**Progress** (kept current after every merge): 9a (#499), 9c (#505: 17.4 s against 60 s under the current policy, peak 437 MB), 9b (#507), 9d (#508), R3 (#509), R4 (#510), the deploy policy (#511, 7.2), 9e (#512), 9e2 (#514: the E2E scenario at three viewports and the admission rule in Domain, unit-tested), R6 (#517, #518, #524), R5 (#519), the December bumps (#521), R7 (#522), 9n (#525).
 
 ## 0. Scope
 
@@ -117,6 +118,22 @@ screen (the API stays). The KPI dashboard and the measurement are never cut.
 6. API documentation, OpenAPI, smoke samples, schema diff, SQL suite, layout checks and TRACEABILITY rows are green and
    current.
 7. CHANGELOG 0.9.0 and the release v0.9.0 are published after `tools/release-gate.sh`.
+
+### 6.1 Exit criteria with evidence (9 December 2026)
+
+| # | Criterion | Met | Evidence |
+|---|---|---|---|
+| 1 | `/reporting` shows the five KPIs with target and status; KPI-01 not measured with its reason, KPI-02 per class, KPI-03 names its run; `mart.kpi_dashboard()` checks `Reporting.Kpi.View` | yes | #507; `KpiDashboardApiTests`, `KpiAssessmentTests`, `ReportingPageTests`, T03; the layout check |
+| 2 | #488: the 20,000-SKU run's time and peak memory recorded | yes | #505; ML_REPORT 4, TRACEABILITY NFR02: 17.4 s against 60 s under the current policy, 437 MB; the model path extrapolated, not measured |
+| 3 | #307: the audit ledger browsed and filtered through the API and the screen; the masked view in `mart` with the old name as a deprecated alias; #15's second half superseded | yes | #508 (closes #307, #15); `AuditLedgerApiTests`, `AuditLedgerScreenTests`, T03 |
+| 4 | #479: a counter sale through the ledger with its permission in the API and the database, reaching the weekly demand copy | yes | #512, #514 (closes #479); `CounterSaleApiTests` (the sale reaches `forecast.demand_week_copy`), `CounterSaleTests`, `CounterSaleScenarioTest` at three viewports, T03 |
+| 5 | Every PR ships its own tests; unit coverage of business logic at least 77 % | yes | 77.4 % on `main` before 9n; 9n adds unit tests of rules only host tests reached (the figure at the tag is in the release notes); the gate (74 %) rises to 77 at the freeze (STAGE_10_PLAN) |
+| 6 | API documentation, OpenAPI, smoke samples, schema diff, SQL suite, layout checks and TRACEABILITY current | yes | every new endpoint has its row (`ApiDocumentationTests`); SQL assertions 400 → 414; the database docs regenerated (DATA_DICTIONARY, DDL, diagrams) |
+| 7 | CHANGELOG 0.9.0 and the release published after `tools/release-gate.sh` | yes, with the release | CHANGELOG 0.9.0; the gate's manual CI run with the hyperparameter search, the tag, the release and its release deploy are recorded on #498 and in the release notes |
+
+Beyond the plan: R3 (no query depends on the session context outside a transaction, and a test keeps it so), R4, R5 and R7
+(database twins of the ledger, new transfers and orders, and accounts), R6 (the SDK pin and its check), and the deploy
+policy of 7.2.
 
 ## 7. Decided while planning, confirmed by the owner (8 December 2026)
 

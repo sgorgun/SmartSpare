@@ -1,6 +1,6 @@
 # SmartSpare — Traceability Matrix
 
-Every requirement of [REQUIREMENTS.md](REQUIREMENTS.md) → the code that implements it → the tests that verify it. Status as of stage 8 (8 December 2026).
+Every requirement of [REQUIREMENTS.md](REQUIREMENTS.md) → the code that implements it → the tests that verify it. Status as of stage 9 (9 December 2026).
 
 **How to read a row.**
 - **Status:** `built`; `partial` (what is missing and its issue are in Notes); `planned` (stage and issue in Notes); `documented` (a statement checked by inspection; where it is shown is in Code); `won't` (out of scope in the BA).
