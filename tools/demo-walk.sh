@@ -67,7 +67,7 @@ as 2 mantas.petrauskas
 status="$(get '/api/v1/fleet/machines?search=FT724KLP2024DEMO')"
 check 2 mantas.petrauskas "machine FT724KLP2024DEMO" "$(ok_if '[ "$status" = 200 ] && grep -q FT724KLP2024DEMO "$work/body"')" "answered $status"
 status="$(get '/api/v1/fleet/maintenance/due')"
-check 2 mantas.petrauskas "maintenance due" "$(ok_if '[ "$status" = 200 ]')" "answered $status, $(jq -r 'if type == "array" then length else (.items // .totalCount // "?") | tostring end' "$work/body" 2>/dev/null) entries"
+check 2 mantas.petrauskas "maintenance due" "$(ok_if '[ "$status" = 200 ]')" "answered $status, $(jq -r '(.items // .) | length' "$work/body" 2>/dev/null) machine plans due"
 
 # 3. Forecast runs and the model screen.
 as 3 ignas.zukauskas
@@ -81,19 +81,27 @@ check 3 ignas.zukauskas "served policy" "$(ok_if '[ "$status" = 200 ]')" "answer
 
 # 4. The decision card and the CP-4821 transfer KLP -> PNV.
 as 4 tomas.radzevicius
-status="$(get '/api/v1/forecasting/recommendations?kind=transfer&take=500')"
-cp="$(jq -c '[.[] | select(.oemPartNumber == "CP-4821" and .hub == "PNV" and .donorHub == "KLP")][0] // empty' "$work/body" 2>/dev/null || true)"
+status="$(get '/api/v1/inventory/warehouses?search=PNV')"
+pnv="$(jq -r '[(.items // .)[] | select(.code == "PNV")][0].id // empty' "$work/body" 2>/dev/null || true)"
+check 4 tomas.radzevicius "hub PNV" "$(ok_if '[ -n "$pnv" ]')" "id ${pnv:-not found} (answered $status)"
+counts=""
+for s in open accepted overridden rejected expired; do
+  get "/api/v1/forecasting/recommendations?status=$s&take=500" > /dev/null
+  counts="$counts$s $(jq length "$work/body" 2>/dev/null || echo '?'), "
+done
+row 4 tomas.radzevicius "recommendations by status (500 = at least)" "${counts%, }"
+status="$(get "/api/v1/forecasting/recommendations?kind=transfer&warehouseId=${pnv:-0}&take=500")"
+cp="$(jq -c '[.[] | select(.oemPartNumber == "CP-4821" and .donorHub == "KLP")][0] // empty' "$work/body" 2>/dev/null || true)"
 check 4 tomas.radzevicius "CP-4821 KLP→PNV card" "$(ok_if '[ "$status" = 200 ] && [ -n "$cp" ]')" \
-  "$( [ -n "$cp" ] && jq -r '"recommendation \(.id), \(.status), \(.recommendedQuantity) units, saving \(.savingEur // "n/a") EUR"' <<< "$cp" || echo "none among the newest 500 transfer proposals")"
-open="$(jq '[.[] | select(.status == "Open")] | length' "$work/body" 2>/dev/null || echo 0)"
-check 4 tomas.radzevicius "open transfer cards to decide" "$(ok_if '[ "$open" -gt 0 ]')" "$open open"
+  "$( [ -n "$cp" ] && jq -r '"recommendation \(.id), \(.status), \(.recommendedQuantity) units, saving \(.savingEur // "n/a") EUR"' <<< "$cp" || echo "none among PNV's newest 500 transfer proposals (answered $status)")"
 if [ -n "$cp" ]; then
   status="$(get "/api/v1/forecasting/recommendations/$(jq -r .id <<< "$cp")/explanation")"
   check 4 tomas.radzevicius "its explanation" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
 fi
-status="$(get '/api/v1/inventory/transfers')"
-check 4 tomas.radzevicius "KLP→PNV transfers" "$(ok_if '[ "$status" = 200 ] && [ "$(jq "[.. | objects | select(.fromWarehouseCode? == \"KLP\" and .toWarehouseCode? == \"PNV\")] | length" "$work/body")" -gt 0 ]')" \
-  "$(jq -r '[.. | objects | select(.fromWarehouseCode? == "KLP" and .toWarehouseCode? == "PNV")] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || echo "$status")"
+status="$(get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&pageSize=100")"
+klp="$(jq -r '[(.items // .)[] | select(.fromWarehouseCode == "KLP" and .toWarehouseCode == "PNV")] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || true)"
+check 4 tomas.radzevicius "KLP→PNV transfers" "$(ok_if '[ "$status" = 200 ] && [ -n "$klp" ]')" \
+  "${klp:-none} (PNV has $(jq -r '.totalCount // ((.items // .) | length)' "$work/body" 2>/dev/null) transfers; answered $status)"
 
 # 5. Purchase orders (the four-eyes rule needs a second person: the brand manager approves).
 as 5 ignas.zukauskas
