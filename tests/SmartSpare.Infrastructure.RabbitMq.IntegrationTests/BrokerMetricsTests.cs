@@ -167,6 +167,34 @@ public sealed class BrokerManagementClientTests
         http.BaseAddress.ShouldBe(new Uri("http://localhost:15672/"));
     }
 
+    // R12: in Azure the management URL is KEDA's (the secret rabbitmq-management): it ends with the vhost, and the API at
+    // https://host/vhost/api/queues answered 404.
+    [Theory]
+    [InlineData("https://lemur.rmq.cloudamqp.com/abcdefgh", "abcdefgh", "https://lemur.rmq.cloudamqp.com/")]
+    [InlineData("https://user:secret@lemur.rmq.cloudamqp.com/abcdefgh/", "abcdefgh", "https://lemur.rmq.cloudamqp.com/")]
+    [InlineData("https://lemur.rmq.cloudamqp.com/", "abcdefgh", "https://lemur.rmq.cloudamqp.com/")]
+    [InlineData("http://localhost:15672", "/", "http://localhost:15672/")]
+    [InlineData("http://localhost:15672/%2Fstaging", "/staging", "http://localhost:15672/")]
+    [InlineData("https://proxy.example/rabbitmq/abcdefgh", "abcdefgh", "https://proxy.example/rabbitmq/")]
+    [InlineData("https://proxy.example/rabbitmq", "abcdefgh", "https://proxy.example/rabbitmq/")]
+    public void A_management_url_ending_with_the_vhost_has_its_api_at_the_url_without_it(string url, string vhost, string expected) =>
+        BrokerManagementClient.ManagementBase(url, vhost).ShouldBe(new Uri(expected));
+
+    [Fact]
+    public void The_production_management_url_reaches_the_api_and_keeps_the_amqp_credentials()
+    {
+        using var http = new HttpClient();
+
+        BrokerManagementClient.Configure(http, new RabbitMqOptions
+        {
+            ConnectionString = "amqps://abcdefgh:p%3Ass@lemur.rmq.cloudamqp.com/abcdefgh",
+            ManagementUrl = "https://abcdefgh:other@lemur.rmq.cloudamqp.com/abcdefgh",
+        });
+
+        new Uri(http.BaseAddress!, "api/queues").ShouldBe(new Uri("https://lemur.rmq.cloudamqp.com/api/queues"));
+        Encoding.UTF8.GetString(Convert.FromBase64String(http.DefaultRequestHeaders.Authorization!.Parameter!)).ShouldBe("abcdefgh:p:ss");
+    }
+
     [Fact]
     public async Task Only_the_urls_vhost_counts_and_queues_without_statistics_yet_count_as_empty()
     {

@@ -43,7 +43,9 @@ exports these gauges and exits:
 
 The API has no monthly count, so the monthly quota of 1 M messages has no gauge and no alert rule: CloudAMQP e-mails the account at 70 % and 100 % of it ([ADR 0023](../adr/0023-message-quota-watched-by-cloudamqp.md)).
 
-The management API is `https://<AMQP host>/` on CloudAMQP; `RabbitMq:ManagementUrl` overrides it.
+The management API is `https://<AMQP host>/` on CloudAMQP; `RabbitMq:ManagementUrl` overrides it. In Azure it is the Key Vault
+secret `rabbitmq-management`, in KEDA's form with the vhost as the last path segment; the job drops that segment and any
+credentials in the URL, because the API is at `https://<host>/api/...` (STAGE_10_PLAN R12).
 - **Locally:** the `broker-metrics` resource of `--topology services` runs the job when it is started from the Aspire dashboard. The AppHost passes it the local RabbitMQ's management endpoint.
 - **In Azure:** a Container Apps cron job runs it every 15 minutes (#85).
 - **Tests:** `BrokerMetricsJobTests` run it against `rabbitmq:4.4-management`.
