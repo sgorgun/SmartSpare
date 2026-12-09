@@ -112,7 +112,7 @@ if [ -z "$cp" ]; then
   found=""
   for s in open accepted overridden rejected; do
     get "/api/v1/forecasting/recommendations?status=$s&take=500" > /dev/null
-    found="$found$(jq -r '[.[] | select(.oemPartNumber == "CP-4821")] | map("\(.kind) \(.status) at \(.hub) from \(.donorHub // "supplier")") | join("; ")' "$work/body" 2>/dev/null)"
+    found="$found$(jq -r '[.[] | select(.oemPartNumber == "CP-4821")] | map("\(.kind) \(.status) at \(.hub) from \(.donorHub // "supplier"): \(.recommendedQuantity) units, net \(.netPosition) = position - (a \(.baseDemand) + b \(.maintenance) + c \(.leadTimeBuffer) + d \(.safetyStock))") | join("; ")' "$work/body" 2>/dev/null)"
   done
   row 4 tomas.radzevicius "CP-4821 cards at any hub (newest 500 per status)" "${found:-none}"
   get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&pageSize=100" > /dev/null
@@ -122,6 +122,19 @@ if [ -z "$cp" ]; then
   part="$(jq -r '[(.items // .)[] | select(.oemPartNumber? == "CP-4821" or .partNumber? == "CP-4821" or .number? == "CP-4821")][0].id // (.items // .)[0].id // empty' "$work/body" 2>/dev/null || true)"
   status="$(get "/api/v1/forecasting/series?warehouseId=${pnv:-0}&partId=${part:-0}")"
   row 4 tomas.radzevicius "CP-4821 series at PNV" "part ${part:-not found}, answered $status: $(jq -c 'to_entries | map(select(.value | type != "array")) | from_entries' "$work/body" 2>/dev/null | cut -c1-300)"
+  # The stock side of the engine (finding R14): CP-4821's stock at every hub, its series at every hub (the next 12 weeks
+  # of base and maintenance forecast, safety stock, reorder point) and the routes into PNV.
+  status="$(get '/api/v1/inventory/stock?search=CP-4821&pageSize=50')"
+  hubs="$(jq -r '[(.items // .)[] | select(.oemPartNumber == "CP-4821") | .warehouseId] | map(tostring) | join(" ")' "$work/body" 2>/dev/null || true)"
+  row 4 tomas.radzevicius "CP-4821 stock per hub" "answered $status: $(jq -r '[(.items // .)[] | select(.oemPartNumber == "CP-4821")] | map("\(.warehouseCode) on hand \(.onHand), reserved \(.reserved), available \(.available), in transit \(.inTransit), safety \(.safetyStock), max \(.maxStock // "none")") | join("; ")' "$work/body" 2>/dev/null)"
+  found=""
+  for h in $hubs; do
+    status="$(get "/api/v1/forecasting/series?warehouseId=$h&partId=${part:-0}")"
+    found="$found$(jq -r '"\(.hub) \(.method // "none")/\(.demandClass // "-"): base 12 w \([.forecast[:12][].base] | add // 0), maintenance 12 w \([.forecast[:12][].maintenance] | add // 0), safety \(.safetyStock), reorder point \(.reorderPoint); "' "$work/body" 2>/dev/null || echo "hub $h answered $status; ")"
+  done
+  row 4 tomas.radzevicius "CP-4821 series per hub (latest run)" "${found:-none}"
+  status="$(get "/api/v1/inventory/warehouses/${pnv:-0}/routes")"
+  row 4 tomas.radzevicius "routes into PNV" "answered $status: $(jq -r '[(.items // .)[] | select(.toCode == "PNV")] | map("\(.fromCode) \(.transitHours) h, \(.transportCostEur) EUR\(if .isArchived then ", archived" else "" end)") | join("; ")' "$work/body" 2>/dev/null)"
 fi
 status="$(get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&status=received&pageSize=100")"
 klp="$(jq -r '[(.items // .)[] | select(.fromWarehouseCode == "KLP" and .toWarehouseCode == "PNV")] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || true)"
