@@ -1,9 +1,13 @@
 version: 2
 updates:
+  # Version updates are paused until the defence on 16 February 2027 (owner, 9 December 2026, STAGE_10_PLAN section 7):
+  # no pull request is opened for them. Security updates are separate and keep coming. Remove both
+  # open-pull-requests-limit lines after the defence (#532).
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       github-actions:
         patterns: ["*"]
@@ -12,6 +16,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0   # paused until the defence, see above (#532)
     # The platform is pinned to .NET 10 LTS (ADR 0007): packages versioned with the
     # runtime only receive minor and patch updates within the 10.x line.
     ignore:
