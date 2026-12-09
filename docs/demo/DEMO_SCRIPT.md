@@ -22,6 +22,9 @@ change, order and sale goes through the same ledger that the forecasts learn fro
   with `run-job.yml` in order `demo-refresh`, `inventory-demand-publish`, `forecasting-train`, `forecasting-forecast-run`,
   `demo-decisions` ([infra/README](../../infra/README.md) step 8), then walk again (STAGE_10_PLAN R13).
 
+**The weekly forecast run is paused** from 14 to 27 December ([SCHEDULES.md](../operations/SCHEDULES.md#the-review-window-pause-of-the-forecast-run)),
+so the recommendations stay as the demo rebuild left them.
+
 ## Part 1: the application (about 9 minutes)
 
 | # | Minutes | User (role) | What to show | Where |

@@ -153,6 +153,17 @@ az group delete --name rg-smartspare-prod --yes
 Key Vault has purge protection: the deleted vault stays soft-deleted for 7 days at no charge and is then removed; its name
 cannot be reused until then.
 
+**After the review window (24 December), before a teardown or a redeploy:** the weekly forecast run was paused for the
+window ([SCHEDULES.md](../docs/operations/SCHEDULES.md#the-review-window-pause-of-the-forecast-run)). Resume it and run it
+once, so "Weekly forecast run missing" stays quiet after its silence ends:
+
+```bash
+gh workflow run forecast-run-schedule.yml --ref main -f action=resume
+gh workflow run run-job.yml --ref main -f job=forecasting-forecast-run
+```
+
+A redeploy from zero needs neither: Bicep creates the job with its weekly schedule.
+
 **Scheduled workflows before the key dates.** GitHub disables a public repository's scheduled workflows after 60 days
 without activity in the repository. Before the pre-defence (3 January 2027) and the defence (16 February 2027), after a
 teardown or a redeploy too, check that `always-on.yml` (the always-on windows of those days), `registry-cleanup.yml`, `CI`

@@ -1,0 +1,57 @@
+name: Forecast run schedule
+
+# Pauses or resumes the weekly forecast run (the Container Apps job forecasting-forecast-run, Mondays 05:00 UTC) for the
+# review window (owner, 9 December 2026; STAGE_10_PLAN decision 10, SCHEDULES.md): every run supersedes the open
+# recommendations, so the demo the reviewers walk (docs/demo/DEMO_SCRIPT.md) would change under them on 14 and 21 December.
+#
+#   gh workflow run forecast-run-schedule.yml --ref main -f action=pause    the job runs once, Monday 28 December 05:00
+#   gh workflow run forecast-run-schedule.yml --ref main -f action=resume   back to every Monday 05:00 (infra/modules/apps.bicep)
+#
+# The paused schedule is the first Monday after the window, so a forgotten resume costs one missed week, not the rest of the
+# year. An infrastructure deploy (infra.yml, phase "apps") applies Bicep's weekly schedule again: pause again after one.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: pause (once, 28 December) or resume (every Monday)
+        type: choice
+        options: [pause, resume]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: forecast-run-schedule
+  cancel-in-progress: false
+
+jobs:
+  schedule:
+    name: Set the forecast run's schedule
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Apply and verify
+        env:
+          GROUP: ${{ vars.RESOURCE_GROUP }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          case "$ACTION" in
+            pause) cron='0 5 28 12 *' ;;
+            resume) cron='0 5 * * 1' ;;
+          esac
+          before="$(az containerapp job show --name forecasting-forecast-run --resource-group "$GROUP" \
+            --query properties.configuration.scheduleTriggerConfig.cronExpression --output tsv)"
+          az containerapp job update --name forecasting-forecast-run --resource-group "$GROUP" --cron-expression "$cron" --output none
+          after="$(az containerapp job show --name forecasting-forecast-run --resource-group "$GROUP" \
+            --query properties.configuration.scheduleTriggerConfig.cronExpression --output tsv)"
+          [ "$after" = "$cron" ] || { echo "::error::the schedule is '$after', not '$cron'"; exit 1; }
+          echo "forecasting-forecast-run: '$before' -> '$after' ($ACTION)" | tee -a "$GITHUB_STEP_SUMMARY"
