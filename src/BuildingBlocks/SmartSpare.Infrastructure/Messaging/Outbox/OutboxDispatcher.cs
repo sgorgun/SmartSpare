@@ -22,6 +22,13 @@ public sealed partial class OutboxDispatcher(
 {
     private readonly IOutboxStore[] _stores = [.. stores];
 
+    /// <summary>
+    /// One dispatch pass at a time in this process: the background loop's and a drain's. A batch is claimed with SKIP LOCKED
+    /// and delivered inside its transaction, so without this a drain that runs while the background loop holds the last
+    /// batch finds nothing to claim and returns before those messages are delivered (#528).
+    /// </summary>
+    private readonly SemaphoreSlim _dispatching = new(1, 1);
+
     /// <summary>Reads every outbox's status into the <see cref="OutboxMonitor"/> (metric and health check, #31).</summary>
     public async Task RefreshStatusAsync(CancellationToken cancellationToken)
     {
@@ -72,7 +79,9 @@ public sealed partial class OutboxDispatcher(
     /// A job run in a service image (<c>--job</c>) never starts the host, so this background service never runs there, and
     /// the job's events (a publish job's) would wait until the service itself wakes: the job drains its outbox before it
     /// exits. A message that fails backs off and is not due again within the drain, so the loop ends; the service's own
-    /// dispatcher retries it later.
+    /// dispatcher retries it later. In a host whose background loop runs (the single host's demo pipeline), the drain first
+    /// waits for the batch that loop is delivering, so when it returns every due message has been delivered, not only
+    /// those the drain claimed itself (#528).
     /// </summary>
     public async Task<int> DrainAsync(TimeSpan limit, CancellationToken cancellationToken)
     {
@@ -81,10 +90,18 @@ public sealed partial class OutboxDispatcher(
         var total = 0;
         try
         {
-            int claimed;
-            while ((claimed = await DispatchOnceAsync(timeout.Token).ConfigureAwait(false)) > 0)
+            await _dispatching.WaitAsync(timeout.Token).ConfigureAwait(false);
+            try
             {
-                total += claimed;
+                int claimed;
+                while ((claimed = await DispatchOnceAsync(timeout.Token).ConfigureAwait(false)) > 0)
+                {
+                    total += claimed;
+                }
+            }
+            finally
+            {
+                _dispatching.Release();
             }
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -109,7 +126,15 @@ public sealed partial class OutboxDispatcher(
                     nextStatus = time.GetUtcNow() + options.Value.StatusInterval;
                 }
 
-                claimed = await DispatchOnceAsync(stoppingToken).ConfigureAwait(false);
+                await _dispatching.WaitAsync(stoppingToken).ConfigureAwait(false);
+                try
+                {
+                    claimed = await DispatchOnceAsync(stoppingToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _dispatching.Release();
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -127,6 +152,12 @@ public sealed partial class OutboxDispatcher(
                 await Task.Delay(options.Value.PollingInterval, stoppingToken).ConfigureAwait(false);
             }
         }
+    }
+
+    public override void Dispose()
+    {
+        _dispatching.Dispose();
+        base.Dispose();
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Outbox {Schema}: dispatched {Count} message(s).")]
