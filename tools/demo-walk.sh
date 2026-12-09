@@ -100,6 +100,29 @@ if [ -n "$cp" ]; then
   status="$(get "/api/v1/forecasting/recommendations/$(jq -r .id <<< "$cp")/explanation")"
   check 4 tomas.radzevicius "its explanation" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
 fi
+if [ -z "$cp" ]; then
+  # Facts for the owner when the showcase is missing (finding R13): CP-4821's transfer cards at PNV in every status, its
+  # cards at any hub among the newest of each status, the KLP to PNV transfers in any state, and its series at PNV.
+  found=""
+  for s in open accepted overridden rejected expired; do
+    get "/api/v1/forecasting/recommendations?status=$s&kind=transfer&warehouseId=${pnv:-0}&take=500" > /dev/null
+    found="$found$(jq -r '[.[] | select(.oemPartNumber == "CP-4821")] | map("\(.status) from \(.donorHub // "?") (\(.createdAt[0:10]))") | join("; ")' "$work/body" 2>/dev/null)"
+  done
+  row 4 tomas.radzevicius "CP-4821 transfer cards at PNV, any status" "${found:-none}"
+  found=""
+  for s in open accepted overridden rejected; do
+    get "/api/v1/forecasting/recommendations?status=$s&take=500" > /dev/null
+    found="$found$(jq -r '[.[] | select(.oemPartNumber == "CP-4821")] | map("\(.kind) \(.status) at \(.hub) from \(.donorHub // "supplier")") | join("; ")' "$work/body" 2>/dev/null)"
+  done
+  row 4 tomas.radzevicius "CP-4821 cards at any hub (newest 500 per status)" "${found:-none}"
+  get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&pageSize=100" > /dev/null
+  row 4 tomas.radzevicius "KLP→PNV transfers, any state (newest 100 at PNV)" \
+    "$(jq -r '[(.items // .)[] | select(.fromWarehouseCode == "KLP" and .toWarehouseCode == "PNV")] | map("\(.number) \(.status) \(.createdAt[0:10])") | join("; ")' "$work/body" 2>/dev/null)"
+  get "/api/v1/inventory/parts?search=CP-4821&pageSize=5" > /dev/null
+  part="$(jq -r '[(.items // .)[] | select(.oemPartNumber? == "CP-4821" or .partNumber? == "CP-4821" or .number? == "CP-4821")][0].id // (.items // .)[0].id // empty' "$work/body" 2>/dev/null || true)"
+  status="$(get "/api/v1/forecasting/series?warehouseId=${pnv:-0}&partId=${part:-0}")"
+  row 4 tomas.radzevicius "CP-4821 series at PNV" "part ${part:-not found}, answered $status: $(jq -c 'to_entries | map(select(.value | type != "array")) | from_entries' "$work/body" 2>/dev/null | cut -c1-300)"
+fi
 status="$(get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&status=received&pageSize=100")"
 klp="$(jq -r '[(.items // .)[] | select(.fromWarehouseCode == "KLP" and .toWarehouseCode == "PNV")] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || true)"
 check 4 tomas.radzevicius "KLP→PNV transfers received" "$(ok_if '[ "$status" = 200 ] && [ -n "$klp" ]')" \
