@@ -90,18 +90,20 @@ for s in open accepted overridden rejected expired; do
   counts="$counts$s $(jq length "$work/body" 2>/dev/null || echo '?'), "
 done
 row 4 tomas.radzevicius "recommendations by status (500 = at least)" "${counts%, }"
-status="$(get "/api/v1/forecasting/recommendations?kind=transfer&warehouseId=${pnv:-0}&take=500")"
+# The demo data accepts the card (T002), and decided cards never expire, so it is found among the accepted ones, as a
+# reviewer finds it with the page's filters (status Accepted, kind Transfer, hub PNV).
+status="$(get "/api/v1/forecasting/recommendations?status=accepted&kind=transfer&warehouseId=${pnv:-0}&take=500")"
 cp="$(jq -c '[.[] | select(.oemPartNumber == "CP-4821" and .donorHub == "KLP")][0] // empty' "$work/body" 2>/dev/null || true)"
 check 4 tomas.radzevicius "CP-4821 KLP→PNV card" "$(ok_if '[ "$status" = 200 ] && [ -n "$cp" ]')" \
-  "$( [ -n "$cp" ] && jq -r '"recommendation \(.id), \(.status), \(.recommendedQuantity) units, saving \(.savingEur // "n/a") EUR"' <<< "$cp" || echo "none among PNV's newest 500 transfer proposals (answered $status)")"
+  "$( [ -n "$cp" ] && jq -r '"recommendation \(.id), \(.status), \(.recommendedQuantity) units, saving \(.savingEur // "n/a") EUR"' <<< "$cp" || echo "none among PNV's accepted transfer proposals (answered $status)")"
 if [ -n "$cp" ]; then
   status="$(get "/api/v1/forecasting/recommendations/$(jq -r .id <<< "$cp")/explanation")"
   check 4 tomas.radzevicius "its explanation" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
 fi
-status="$(get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&pageSize=100")"
+status="$(get "/api/v1/inventory/transfers?warehouseId=${pnv:-0}&status=received&pageSize=100")"
 klp="$(jq -r '[(.items // .)[] | select(.fromWarehouseCode == "KLP" and .toWarehouseCode == "PNV")] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || true)"
-check 4 tomas.radzevicius "KLP→PNV transfers" "$(ok_if '[ "$status" = 200 ] && [ -n "$klp" ]')" \
-  "${klp:-none} (PNV has $(jq -r '.totalCount // ((.items // .) | length)' "$work/body" 2>/dev/null) transfers; answered $status)"
+check 4 tomas.radzevicius "KLP→PNV transfers received" "$(ok_if '[ "$status" = 200 ] && [ -n "$klp" ]')" \
+  "${klp:-none} (PNV received $(jq -r '.totalCount // ((.items // .) | length)' "$work/body" 2>/dev/null) transfers; answered $status)"
 
 # 5. Purchase orders (the four-eyes rule needs a second person: the brand manager approves).
 as 5 ignas.zukauskas
