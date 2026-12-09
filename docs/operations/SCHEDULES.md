@@ -54,7 +54,7 @@ The production cron jobs (`infra/modules/apps.bicep`, `scheduledJobs`; Azure's s
 | `reporting-audit-purge` | daily 04:00 | — |
 | `forecasting-train` | Sundays 03:00 | the gauge "time since the last succeeded training" on the dashboard SmartSpare forecasting |
 | `forecasting-forecast-run` | Mondays 05:00 | Grafana alerts "Forecast run failed" and "Weekly forecast run missing" |
-| `broker-metrics` | every 15 minutes | Grafana dashboards (the broker gauges stop) |
+| `broker-metrics` | every 15 minutes, **not deployed in production** (`deployBrokerMetricsJob = false` in `infra/main.prod.bicepparam`; STAGE_10_PLAN R9) | — (until it runs, the broker gauges, and the "Dead letters" and "Queued messages" alerts that read them, have no production data) |
 
 ## The watchdog
 
