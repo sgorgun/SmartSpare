@@ -67,7 +67,8 @@ walk ([DEMO_SCRIPT.md](../demo/DEMO_SCRIPT.md)) under them. `forecast-run-schedu
 
 An infrastructure deploy applies Bicep's weekly schedule again: run the pause again after one. The weekly training
 (Sundays) keeps running; it changes the model versions, not the recommendations. "Weekly forecast run missing" is
-silenced in Grafana Cloud until 24 December 00:00 UTC. **After 23 December:** run `action=resume`, then the forecast run
+silenced in Grafana Cloud until 24 December 00:00 UTC. Silence `7b9e3f92-746d-4735-937e-ab8096bd7d6b`, matchers
+`alertname="Weekly forecast run missing"` and `__alert_rule_uid__="ss-forecast-run-missing"`, created 9 December, from 20:00 UTC. **After 23 December:** run `action=resume`, then the forecast run
 once by hand (`run-job.yml`, `forecasting-forecast-run`), so the alert does not fire between the end of the silence and
 the next Monday.
 
