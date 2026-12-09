@@ -11,5 +11,7 @@ param budgetContactEmails = [readEnvironmentVariable('BUDGET_EMAIL', '')]
 param monthlyBudget = 40
 param budgetStartDate = '2026-12-01'
 param deployApps = bool(readEnvironmentVariable('DEPLOY_APPS', 'true'))
-param deployBrokerMetricsJob = false
+// The broker metrics job (every 15 minutes, 0.25 vCPU, within the free grant) feeds the "Dead letters" and "Queued
+// messages" alerts (STAGE_10_PLAN R9, owner step O7).
+param deployBrokerMetricsJob = true
 param alwaysOn = bool(readEnvironmentVariable('ALWAYS_ON', 'false'))
