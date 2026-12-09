@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- An outbox drain no longer returns while the host's background dispatcher is still delivering a batch: the demo pipeline's
+  jobs could read incomplete event-fed copies, which made a demo-story test fail now and then (#528, finding R10).
+
 ## [0.9.0] - 2026-12-09
 
 Stage 9: reporting, minimal ([STAGE_9_PLAN.md](docs/stage-9/STAGE_9_PLAN.md), exit criteria with evidence in section 6.1).
