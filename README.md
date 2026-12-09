@@ -296,18 +296,20 @@ amendment 6).
 
 - **Scale to zero and out:** every app scales to zero when idle. The gateway scales out to three replicas on HTTP load (it
   holds no database connection, and its key ring is in Blob Storage, so any replica serves any session); the services stay
-  at one replica because PostgreSQL B1ms allows 35 connections. **Load test** (`load-test.yml`, 60 parallel streams of
+  at one replica because PostgreSQL B1ms allows 35 connections. **Load test** (`load-test.yml`, run [47583576386](https://github.com/sgorgun/SmartSpare/actions/runs/47583576386), 60 parallel streams of
   `GET /` for 180 s): the gateway went from 1 to 3 replicas within about 12 seconds and served 19,671 requests (109 a second,
   all 200; average 0.55 s, slowest 6.8 s), using about 362 vCPU-seconds of the 180,000 free each month. It stayed at 3 for
-  the 6 minutes observed after the load; the scale-in after the cool-down is shown by the next run, which observes for 15
+  the 6 minutes observed after the load; the scale-in after the cool-down is shown by the next run ([47586687317](https://github.com/sgorgun/SmartSpare/actions/runs/47586687317)), which observes for 15
   minutes.
-- **Cold start**, measured on this deployment after about 40 minutes without traffic:
+- **Cold start**, measured on this deployment by workflow runs:
 
-  | Step | Cold | Warm |
-  |---|---|---|
-  | First page (the gateway starting from zero) | 26.4 s | 0.2 s |
-  | Sign-in (Identity starting from zero) | 29.2 s | 2.1 s |
-  | `/warmup` (all seven apps from zero) | 47 s | 0.2 s |
+  | Step | Cold | Warm | Runs |
+  |---|---|---|---|
+  | First page (the gateway starting from zero) | 24.8 s | not measured by a run | cold-start [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974) (every app at zero) |
+  | Sign-in (Identity starting from zero) | 22.9 s | not measured by a run | cold-start [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974) |
+  | `/warmup` (every service from zero) | 39 s and 53 s | 8–23 ms per service | the scheduled warm-ups [48208461299](https://github.com/sgorgun/SmartSpare/actions/runs/48208461299) (01:52 UTC) and [48159527441](https://github.com/sgorgun/SmartSpare/actions/runs/48159527441) (20:56 UTC), the duration of their call; warm: the demo walk [48364591483](https://github.com/sgorgun/SmartSpare/actions/runs/48364591483) |
+
+  Earlier figures without a run (26.4 s, 29.2 s, 47 s) were replaced by these on 9 December.
 
 - **Always-on windows:** on the review and defence days the gateway and Identity keep one replica running, so neither the
   first page nor the sign-in waits; the days are in [`infra/always-on-windows.txt`](infra/always-on-windows.txt), applied daily

@@ -70,7 +70,7 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | The deployed version is visible | `GET /bff/version` on the live gateway; [DEPLOYMENT.md](../operations/DEPLOYMENT.md) | evidence |
 | The production cron jobs run on schedule and are watched | [SCHEDULES.md](../operations/SCHEDULES.md); `schedule-watchdog.yml`, e.g. run [48348355145](https://github.com/sgorgun/SmartSpare/actions/runs/48348355145) | evidence |
 | Monitoring and alerting: 11 alert rules, 6 dashboards, broker metrics | [infra/grafana](../../infra/grafana) with its Terraform tests; [STAGE_10_PLAN 1](../stage-10/STAGE_10_PLAN.md) "Alerting live" (checked 9 December: 11 of 11 rules healthy, broker gauges arriving); [TRACING.md](../operations/TRACING.md) with screenshots in [docs/operations/images](../operations/images) | evidence |
-| Scaling to zero and out, measured cold starts | README "Scaling, cold start and availability"; cold-start run [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974); load test run [47586687317](https://github.com/sgorgun/SmartSpare/actions/runs/47586687317) | evidence; the README's first cold-start table and the load-test figures cite no run id (link them) |
+| Scaling to zero and out, measured cold starts | README "Scaling, cold start and availability"; cold-start run [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974); load test run [47586687317](https://github.com/sgorgun/SmartSpare/actions/runs/47586687317) | evidence: every figure cites its run (the first cold-start table was re-based on runs on 9 December) |
 | Fault tolerance tested against the deployment | `fault-tolerance.yml`, run [47646849594](https://github.com/sgorgun/SmartSpare/actions/runs/47646849594); README table of the four scenarios | evidence |
 | Backups and restore | [BACKUP_RESTORE.md](../operations/BACKUP_RESTORE.md): the local restore drill (`tools/restore-drill.sh`, last run 9 December: 140 tables, 98,364 rows identical) | evidence for the logical restore |
 | A production point-in-time restore works | `tools/restore-drill-azure.sh` is prepared, not run (STAGE_10_PLAN O8, #310) | **no evidence**: the owner runs the drill (about EUR 0.02–0.05, 30–45 minutes) |
@@ -99,6 +99,6 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | The final test on E1, judged once | [ML_REPORT 7.1](../ml/ML_REPORT.md#71-the-final-test-on-e1-pre-registered-section-31); `db/evaluation/E1/results/FinalTest/final-test.md` | evidence |
 | External validity on real data | [ML_REPORT 7.2](../ml/ML_REPORT.md#72-car-parts-real-data-external-validity) | evidence |
 | NFR02: a forecast run at 20,000 SKUs within 60 s (17.4 s, peak 437 MB) | [ML_REPORT 4](../ml/ML_REPORT.md#4-methods); STAGE_9_PLAN 6.1 (#488) | evidence |
-| Cold start and scaling figures | Chapter 5 rows above | evidence, with the missing run ids noted |
+| Cold start and scaling figures | Chapter 5 rows above | evidence |
 | The application is reachable and healthy for the review | The live URL; `/warmup`; the watchdog and Grafana checks recorded in STAGE_10_PLAN | evidence |
 | A walkthrough of the business story on production | [DEMO_SCRIPT.md](../demo/DEMO_SCRIPT.md) and its read-only check `demo-walk.yml` | evidence once its first run is recorded there |
