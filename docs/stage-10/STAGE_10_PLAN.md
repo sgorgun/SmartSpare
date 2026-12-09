@@ -17,7 +17,7 @@ done without the owner; everything else is listed under "needs the owner".
 | KEDA scaling, scale to zero, measured cold start | **done** (ADR 0009 amendments 4–5) | `cold-start.yml` run 47948656974 |
 | Forwarded headers behind the ingress | **done** (stage 8, #48) | the gateway's sign-in and antiforgery work on the public URL |
 | Deploy policy for the review and defence windows | **done** (#511, ADR 0009 amendment 6) | `daily-deploy.yml`, `release-deploy.yml`, `GET /bff/version` |
-| Alerting live | **partly**: 3 of 4 rule groups and 5 of 6 dashboards are applied in Grafana Cloud | the `smartspare-forecasting` group (4 rules: "Forecast run failed", "Weekly forecast run missing", …) and its dashboard are in the repository since 8m (7 December) but were never applied; the 7 live rules are normal and healthy (finding R8) |
+| Alerting live | **partly**: 3 of 4 rule groups and 5 of 6 dashboards are applied in Grafana Cloud (R8), and the broker alerts have no production data (R9) | the `smartspare-forecasting` group (4 rules: "Forecast run failed", "Weekly forecast run missing", …) and its dashboard are in the repository since 8m (7 December) but were never applied; the 7 live rules are normal and healthy (finding R8) |
 | Backups | **configured; procedure documented; drill passed** | `platform.bicep`: 7-day point-in-time restore; [BACKUP_RESTORE.md](../operations/BACKUP_RESTORE.md); `tools/restore-drill.sh` on a scratch database: 140 tables, 98,364 rows restored identically, every balance equal to its ledger. That a restore point exists in Azure needs the owner (`az`) |
 | Cost monitoring | **configured** | `infra/modules/budget.bicep`: monthly budget EUR 40 with alerts to the owner (ADR 0009 amendment 3); the actual spend needs the owner (Cost Management) |
 | Entra logins per service, per-module roles (#16) | **not done** | needs Azure changes |
@@ -39,6 +39,7 @@ done without the owner; everything else is listed under "needs the owner".
 | O4 | `DEPLOY_ON_PUSH=false` on the morning of 10 December (already planned) | GitHub settings | 1 min |
 | O5 | #16: Entra logins per service and per-module roles | Azure and database role changes | 0.5–1 day |
 | O6 | Key Vault keys and rotation | secrets | 0.5 day |
+| O7 | Deploy the broker metrics job: `deployBrokerMetricsJob = true` in `infra/main.prod.bicepparam`, then `gh workflow run infra.yml` (R9); a 15-minute cron job of 0.25 vCPU within the Container Apps free grant | an Azure change | 10 min |
 
 ## 4. Cut order
 
@@ -65,3 +66,4 @@ remaining tables; #516-style SDK servicing updates; #504, #513 and other `future
 | # | Found | Finding | Fix |
 |---|---|---|---|
 | R8 | 9 Dec, the night run's alerting check | **The forecasting alerts and dashboard were never applied to Grafana Cloud.** The repository defines 4 rule groups with 11 rules and 6 dashboards (`infra/grafana`, `infra/grafana/tests`); Grafana Cloud has 3 groups with 7 rules and 5 dashboards. The `smartspare-forecasting` group ("Forecast run failed", "Weekly forecast run missing" and two more, 8m, 7 December) and the "SmartSpare forecasting" dashboard are missing, so a failed or missing weekly run would not alert. The 7 live rules are normal and healthy. | Needs the owner (O1): `tools/grafana-cloud.sh` plan, then apply; the plan must show only these additions. |
+| R9 | 9 Dec, the expert-review checklist (README's cloud table against `main`) | **The broker metrics job is not deployed in production, so two alerts can never fire.** `infra/main.prod.bicepparam` sets `deployBrokerMetricsJob = false` (infra/README says "off"), but SCHEDULES.md listed `broker-metrics` as a running production job. Its gauges (queue depth, dead letters, the monthly message count) feed the "Dead letters" and "Queued messages" alerts and the messaging dashboard, which therefore have no production data: a dead-lettered message would not alert. The 11 deployed cron jobs (the README's count) all run. | SCHEDULES.md corrected (this PR); deploying the job is an Azure change for the owner (O7). |
