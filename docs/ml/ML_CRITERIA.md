@@ -44,4 +44,4 @@ report in [ML_REPORT.md](ML_REPORT.md).
 | No bias or explainability analysis | Feature importance per class and group; the analysis of the data in ML_REPORT 2.2; explainability, data bias and the ethical-use note in ML_REPORT 8 and on the model screen |
 | Hardcoded outputs | The models, their backtest and every evaluation figure come from the pipeline. Since 8k2 the demo dataset holds no stand-in output either: "Load demo data" and the demo refresh run `inventory.demand-publish`, `forecasting.train` and `forecasting.forecast-run` after `T001`, and the demo users decide the real proposals (`T002`); `DemoStoryTests` checks the story on what the pipeline computed (docs/operations/DEMO_REFRESH.md). Only the SQL test suite keeps stand-in rows, as its own fixture (`db/tests/fixtures/F01_forecasting.sql`), never loaded as demo data |
 | Poor structure | A modular monolith with architecture tests; the forecasting domain in pure, unit-tested C# |
-| Coverage below 70 % | The coverage gate in CI (74 %) |
+| Coverage below 70 % | The coverage gate in CI (77 %, 77.8 % reached) |

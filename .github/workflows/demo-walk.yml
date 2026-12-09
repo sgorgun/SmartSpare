@@ -1,0 +1,31 @@
+name: Demo walk
+
+# A read-only walk of the reviewers' demo (docs/demo/DEMO_SCRIPT.md) against production: signs in as each demo user of
+# the script and reads what each step shows (tools/demo-walk.sh). It changes nothing, so the showcase stays as the
+# reviewers will find it. Manual; the production environment accepts only main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-walk
+  cancel-in-progress: false
+
+jobs:
+  walk:
+    name: Demo walk
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # shell: bash sets pipefail, so tee does not hide the script's exit status.
+      - name: Walk the demo
+        shell: bash
+        env:
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+        run: bash tools/demo-walk.sh "${{ vars.GATEWAY_URL }}" | tee -a "$GITHUB_STEP_SUMMARY"

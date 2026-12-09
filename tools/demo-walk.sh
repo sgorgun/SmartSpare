@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Read-only walk of the reviewers' demo (docs/demo/DEMO_SCRIPT.md) against a deployment:
+#
+#   DEMO_USER_PASSWORD=... tools/demo-walk.sh <gateway-url>
+#
+# Signs in as each demo user of the script, as the browser does (antiforgery token, then POST /bff/login), and reads
+# what each step of the script shows: the services waking, the fleet's walkthrough machine, the forecast runs and models,
+# the CP-4821 transfer story, the purchase orders, the stock at KLP, the KPI dashboard and the audit ledger. It changes
+# nothing: no decision, order, sale or forecast run, so the showcase stays as the reviewers will find it. Prints one
+# Markdown table row per check and exits 1 if any check fails. Run by demo-walk.yml; never prints the password.
+# =============================================================================
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "usage: DEMO_USER_PASSWORD=... $0 <gateway-url>" >&2
+  exit 2
+fi
+URL="${1%/}"
+[ -n "${DEMO_USER_PASSWORD:-}" ] || { echo "DEMO_USER_PASSWORD is not set" >&2; exit 2; }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+jar="$work/cookies"
+failed=0
+
+row() { echo "| $1 | $2 | $3 | $4 |"; }
+check() { # check <step> <user> <what> <condition result> <detail>
+  if [ "$4" = ok ]; then row "$1" "$2" "$3" "ok: $5"; else row "$1" "$2" "$3" "**FAILED**: $5"; failed=1; fi
+}
+
+# get <path>: the status code; the body goes to $work/body.
+get() { curl --silent --output "$work/body" --cookie "$jar" --cookie-jar "$jar" --max-time 120 --write-out '%{http_code}' "$URL$1" || echo 000; }
+
+sign_in() { # sign_in <user>: a fresh session for that user; the status of POST /bff/login.
+  local token login
+  rm -f "$jar"
+  curl --silent --output /dev/null --cookie-jar "$jar" --max-time 120 "$URL/" || true
+  token="$(curl --silent --cookie "$jar" --cookie-jar "$jar" --max-time 120 "$URL/bff/antiforgery" | jq -r .requestToken)"
+  login="$(jq -n --arg u "$1" --arg p "$DEMO_USER_PASSWORD" '{userName: $u, password: $p, rememberMe: false}')"
+  curl --silent --output /dev/null --cookie "$jar" --cookie-jar "$jar" --max-time 120 --write-out '%{http_code}' \
+    -X POST -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $token" --data "$login" "$URL/bff/login" || echo 000
+}
+
+as() { # as <step> <user>: signs in and records the result.
+  local status
+  status="$(sign_in "$2")"
+  [ "$status" = 204 ] && [ "$(get /bff/me)" = 200 ] && [ "$(jq -r .isAuthenticated "$work/body")" = true ] \
+    && check "$1" "$2" "sign-in" ok "roles $(jq -r '[.roles[]?] | join(", ")' "$work/body")" \
+    || check "$1" "$2" "sign-in" failed "POST /bff/login answered $status"
+}
+
+ok_if() { if eval "$1"; then echo ok; else echo failed; fi; }
+
+echo "| Step | User | Check | Result |"
+echo "|---|---|---|---|"
+
+# 1. The version and the services waking (anonymous).
+status="$(get /bff/version)"
+check 1 "(anonymous)" "GET /bff/version" "$(ok_if '[ "$status" = 200 ]')" "$(jq -r '"\(.version) (\(.commit // "no commit"))"' "$work/body" 2>/dev/null || echo "$status")"
+status="$(get /warmup)"
+check 1 "(anonymous)" "GET /warmup" "$(ok_if '[ "$status" = 200 ] && [ "$(jq "[.[] | select(.status != 200)] | length" "$work/body")" = 0 ]')" \
+  "$(jq -r 'map("\(.service) \(.status) in \(.milliseconds) ms") | join("; ")' "$work/body" 2>/dev/null || echo "$status")"
+
+# 2. Fleet: the walkthrough machine and the maintenance due list.
+as 2 mantas.petrauskas
+status="$(get '/api/v1/fleet/machines?search=FT724KLP2024DEMO')"
+check 2 mantas.petrauskas "machine FT724KLP2024DEMO" "$(ok_if '[ "$status" = 200 ] && grep -q FT724KLP2024DEMO "$work/body"')" "answered $status"
+status="$(get '/api/v1/fleet/maintenance/due')"
+check 2 mantas.petrauskas "maintenance due" "$(ok_if '[ "$status" = 200 ]')" "answered $status, $(jq -r 'if type == "array" then length else (.items // .totalCount // "?") | tostring end' "$work/body" 2>/dev/null) entries"
+
+# 3. Forecast runs and the model screen.
+as 3 ignas.zukauskas
+status="$(get '/api/v1/forecasting/runs?take=10')"
+check 3 ignas.zukauskas "a succeeded forecast run" "$(ok_if '[ "$status" = 200 ] && [ "$(jq "[.[] | select(.status == \"Succeeded\")] | length" "$work/body")" -gt 0 ]')" \
+  "$(jq -r '[.[] | select(.status == "Succeeded")][0] | "run \(.id), \(.seriesCount) series, \(.recommendations) proposals, finished \(.finishedAt)"' "$work/body" 2>/dev/null || echo "$status")"
+status="$(get /api/v1/forecasting/models)"
+check 3 ignas.zukauskas "models" "$(ok_if '[ "$status" = 200 ] && [ "$(jq length "$work/body")" -gt 0 ]')" "answered $status, $(jq length "$work/body" 2>/dev/null) model versions"
+status="$(get /api/v1/forecasting/policy)"
+check 3 ignas.zukauskas "served policy" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
+
+# 4. The decision card and the CP-4821 transfer KLP -> PNV.
+as 4 tomas.radzevicius
+status="$(get '/api/v1/forecasting/recommendations?kind=transfer&take=500')"
+cp="$(jq -c '[.[] | select(.oemPartNumber == "CP-4821" and .hub == "PNV" and .donorHub == "KLP")][0] // empty' "$work/body" 2>/dev/null || true)"
+check 4 tomas.radzevicius "CP-4821 KLP→PNV card" "$(ok_if '[ "$status" = 200 ] && [ -n "$cp" ]')" \
+  "$( [ -n "$cp" ] && jq -r '"recommendation \(.id), \(.status), \(.recommendedQuantity) units, saving \(.savingEur // "n/a") EUR"' <<< "$cp" || echo "none among the newest 500 transfer proposals")"
+open="$(jq '[.[] | select(.status == "Open")] | length' "$work/body" 2>/dev/null || echo 0)"
+check 4 tomas.radzevicius "open transfer cards to decide" "$(ok_if '[ "$open" -gt 0 ]')" "$open open"
+if [ -n "$cp" ]; then
+  status="$(get "/api/v1/forecasting/recommendations/$(jq -r .id <<< "$cp")/explanation")"
+  check 4 tomas.radzevicius "its explanation" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
+fi
+status="$(get '/api/v1/inventory/transfers')"
+check 4 tomas.radzevicius "KLP→PNV transfers" "$(ok_if '[ "$status" = 200 ] && [ "$(jq "[.. | objects | select(.fromWarehouseCode? == \"KLP\" and .toWarehouseCode? == \"PNV\")] | length" "$work/body")" -gt 0 ]')" \
+  "$(jq -r '[.. | objects | select(.fromWarehouseCode? == "KLP" and .toWarehouseCode? == "PNV")] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || echo "$status")"
+
+# 5. Purchase orders (the four-eyes rule needs a second person: the brand manager approves).
+as 5 ignas.zukauskas
+status="$(get /api/v1/procurement/purchase-orders)"
+check 5 ignas.zukauskas "purchase orders" "$(ok_if '[ "$status" = 200 ]')" \
+  "$(jq -r '[.. | objects | select(has("status") and has("number"))] | group_by(.status) | map("\(length) \(.[0].status)") | join(", ")' "$work/body" 2>/dev/null || echo "$status")"
+status="$(get /api/v1/procurement/approval-thresholds)"
+check 5 ignas.zukauskas "approval thresholds" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
+as 5 rasa.kazlauskiene
+
+# 6. The counter sale's stock position: CP-4821 at KLP.
+as 6 egle.stankeviciute
+status="$(get '/api/v1/inventory/stock?search=CP-4821')"
+check 6 egle.stankeviciute "CP-4821 stock at KLP" "$(ok_if '[ "$status" = 200 ] && grep -q "KLP" "$work/body"')" "answered $status"
+
+# 7-8. The KPI dashboard and the audit ledger.
+as 7 vida.mockute
+status="$(get /api/v1/reporting/kpis)"
+check 7 vida.mockute "KPI dashboard" "$(ok_if '[ "$status" = 200 ]')" \
+  "$(jq -r '[.. | objects | select(has("code") and has("status"))] | map("\(.code) \(.status)") | join(", ")' "$work/body" 2>/dev/null || echo "$status")"
+status="$(get '/api/v1/reporting/audit?limit=5')"
+check 8 vida.mockute "audit ledger" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
+
+exit "$failed"

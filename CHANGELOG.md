@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The reviewers' demo script (`docs/demo/DEMO_SCRIPT.md`) with `demo-walk.yml`, a read-only walk of every step on
+  production as the step's demo user, and the thesis evidence index (`docs/thesis/EVIDENCE_INDEX.md`).
+
 ### Changed
 
 - The production parameters turn the broker metrics job on (`deployBrokerMetricsJob = true`), so the "Dead letters" and
