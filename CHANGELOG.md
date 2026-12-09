@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - An outbox drain no longer returns while the host's background dispatcher is still delivering a batch: the demo pipeline's
   jobs could read incomplete event-fed copies, which made a demo-story test fail now and then (#528, finding R10).
+- `tools/grafana-cloud.sh` keeps the Terraform provider in named Docker volumes; started from the Windows bind mount it
+  timed out ("timeout while waiting for plugin to start"). Finding R8 is closed: 11 of 11 alert rules are live.
 
 ## [0.9.0] - 2026-12-09
 

@@ -18,6 +18,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="hashicorp/terraform:1.17.2"
+# The provider is cached and started from named Docker volumes, not from the Windows bind mount: started from the bind
+# mount, the provider timed out on Windows ("timeout while waiting for plugin to start", 9 December 2026). The lock file
+# and the state stay in infra/grafana.
+PLUGIN_CACHE_VOLUME="smartspare-grafana-terraform-plugins"
+DATA_VOLUME="smartspare-grafana-terraform-data"
 
 for name in GRAFANA_URL GRAFANA_AUTH TF_VAR_alert_email; do
   if [ -z "${!name:-}" ]; then
@@ -30,8 +35,11 @@ terraform() {
   # Git Bash on Windows would rewrite the container paths; MSYS_NO_PATHCONV keeps them.
   MSYS_NO_PATHCONV=1 docker run --rm -i \
     -e GRAFANA_URL -e GRAFANA_AUTH \
-    -e TF_VAR_alert_email -e TF_VAR_telegram_bot_token -e TF_VAR_telegram_chat_id     -e TF_VAR_uptime_url -e GRAFANA_SM_ACCESS_TOKEN -e GRAFANA_SM_URL \
+    -e TF_VAR_alert_email -e TF_VAR_telegram_bot_token -e TF_VAR_telegram_chat_id \
+    -e TF_VAR_uptime_url -e GRAFANA_SM_ACCESS_TOKEN -e GRAFANA_SM_URL \
     -e TF_IN_AUTOMATION=1 \
+    -e TF_PLUGIN_CACHE_DIR=/terraform-plugins -v "$PLUGIN_CACHE_VOLUME:/terraform-plugins" \
+    -e TF_DATA_DIR=/terraform-data/grafana -v "$DATA_VOLUME:/terraform-data" \
     -v "$ROOT:/repo" -w /repo/infra/grafana "$IMAGE" "$@"
 }
 
