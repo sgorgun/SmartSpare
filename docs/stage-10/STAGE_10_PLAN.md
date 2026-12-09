@@ -32,6 +32,7 @@ and smoke test of the night was green, with no incidents. Unit coverage of busin
 - O5: #16, Entra logins and per-module roles.
 - O6: Key Vault keys and rotation.
 - O7: deploy the broker metrics job.
+- O8: the production restore drill (prepared, not run; #310).
 - To confirm: this plan (status "proposed"), and the overnight decisions: R7 fixed now, the triggers ordered after the
   archive checks, #515 rebuilt as #521, the 9e split, #58 moved to `future`, and the gate raised before 13–14 December.
 
@@ -101,6 +102,7 @@ and smoke test of the night was green, with no incidents. Unit coverage of busin
 | O5 | #16: Entra logins per service and per-module roles. **Cut to `future`** (9 December, section 7, point 8) | Azure and database role changes | 0.5–1 day |
 | O6 | Key Vault keys and rotation | secrets | 0.5 day |
 | O7 | Deploy the broker metrics job: `deployBrokerMetricsJob = true` in `infra/main.prod.bicepparam`, then `gh workflow run infra.yml` (R9); a 15-minute cron job of 0.25 vCPU within the Container Apps free grant | an Azure change | 10 min |
+| O8 | Run the production restore drill, `tools/restore-drill-azure.sh rg-smartspare-prod --confirm` (#310, [BACKUP_RESTORE.md](../operations/BACKUP_RESTORE.md)). It restores production to a point in time into a temporary server, verifies it against production and deletes it in the same run, also on failure | costs money (about EUR 0.02–0.05) and changes Azure for the length of the run | 30–45 min |
 
 ## 4. Cut order
 
@@ -159,4 +161,5 @@ The owner's answers to the night report and the handoff of section 0.
    (section 4).
 9. **#310, the production half of the restore drill:** prepare (not run) a one-command point-in-time restore drill to a
    temporary server, verified and deleted in the same run, with its expected cost and duration. Running it costs money, so
-   it is the owner's to approve (O8).
+   it is the owner's to approve (O8). **Prepared:** `tools/restore-drill-azure.sh`, documented in BACKUP_RESTORE.md; not
+   run.
