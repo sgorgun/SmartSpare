@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `forecast-run-schedule.yml` pauses the weekly forecast run for the review window (once on 28 December) and resumes it.
 - The reviewers' demo script (`docs/demo/DEMO_SCRIPT.md`) with `demo-walk.yml`, a read-only walk of every step on
   production as the step's demo user, and the thesis evidence index (`docs/thesis/EVIDENCE_INDEX.md`).
 - The cloud screenshots: 33 redacted shots of the deployment, Grafana and the workflow runs in `docs/cloud/images`, linked

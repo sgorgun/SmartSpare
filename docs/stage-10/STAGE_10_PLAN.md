@@ -170,3 +170,17 @@ The owner's answers to the night report and the handoff of section 0.
    temporary server, verified and deleted in the same run, with its expected cost and duration. Running it costs money, so
    it is the owner's to approve (O8). **Prepared:** `tools/restore-drill-azure.sh`, documented in BACKUP_RESTORE.md; not
    run.
+
+**Decisions of the evening of 9 December 2026:**
+
+10. **O9:** I rebuild the demo on production (`run-job.yml`: `demo-refresh`, `inventory-demand-publish`,
+    `forecasting-train`, `forecasting-forecast-run`, `demo-decisions`, each after the previous succeeded), then
+    `demo-walk.yml` must be green; the run ids go under R13.
+11. **The weekly forecast run pauses for the review window:** no run on 14 and 21 December, resumed after 23 December.
+    `forecast-run-schedule.yml` sets the job to run once on 28 December (undone with one command, `action=resume`);
+    "Weekly forecast run missing" is silenced until 24 December 00:00 UTC. Recorded in SCHEDULES.md, the demo script and
+    the teardown steps of infra/README.
+12. **#545:** built if the hub and part filters fit in half a day with tests and docs, deployed with the daily deploy of
+    10 December; otherwise to `future`, with the demo script opening the card by a direct link.
+13. **Evidence gaps:** the README's first cold-start table and the load-test figures get their run ids, or a new
+    measurement. O2, O6 and O8 stay the owner's.
