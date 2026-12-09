@@ -6,6 +6,9 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 
 - **Review target:** the release [`v0.7.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.7.0) (1 December 2026). `main` keeps moving with stage 8. Changes made after the release: [`v0.7.0...main`](https://github.com/sgorgun/SmartSpare/compare/v0.7.0...main). The earlier snapshot tag `review-2026-12-01` is superseded by the release.
 - **Live:** <https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io>; the cloud deployment, its resources, security, cost and the cloud criteria are in [Cloud (Azure)](#cloud-azure).
+- **Walk it:** the 10–15 minute [demo script](docs/demo/DEMO_SCRIPT.md) on production, step by step with the demo user of each
+  step; `demo-walk.yml` reads every step on production without changing anything. Where each thesis claim has its
+  evidence: [EVIDENCE_INDEX.md](docs/thesis/EVIDENCE_INDEX.md).
 - **Run it:** follow [Quick start (application)](#quick-start-application): start `dotnet run --project src/SmartSpare.AppHost`, then run **Load demo data** on the `postgres` resource. The demo users and their roles are in [Sign in as a demo user](#sign-in-as-a-demo-user).
 - **What to read first:**
   - [Diploma criteria](#diploma-criteria);
