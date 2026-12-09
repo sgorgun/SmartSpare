@@ -1,0 +1,59 @@
+name: Demand copies
+
+# Read only (STAGE_10_PLAN R14): how far Forecasting's demand copy is behind what Inventory published, per hub x ISO week,
+# measured by the MigrationRunner's demand-copies command in one execution of the migrations job (the migrator is the one
+# login that reads both schemas). With a wait, it polls until the copy is complete and fails if it is not by then, so a
+# demo rebuild trains only on complete copies (DEMO_REFRESH.md). The result is in the job's logs in Grafana Cloud
+# (service migrations, "Demand copies:").
+#
+#   gh workflow run demand-copies.yml --ref main                                   one reading
+#   gh workflow run demand-copies.yml --ref main -f wait=900                       wait up to 15 minutes for a complete copy
+#   gh workflow run demand-copies.yml --ref main -f since=2026-12-09T19:07:00Z     also count the weeks applied after that
+on:
+  workflow_dispatch:
+    inputs:
+      wait:
+        description: Seconds to wait for a complete copy (0 reads once)
+        default: '0'
+      since:
+        description: Optional ISO 8601 time; counts the hub-weeks applied after it
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: migrations
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Compare the demand copy with what Inventory published
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # The migrations job's current image: the newest runner deploy-migrations.yml moved it to.
+      - name: Check
+        env:
+          GROUP: ${{ vars.RESOURCE_GROUP }}
+          WAIT: ${{ inputs.wait }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          set -euo pipefail
+          [[ "$WAIT" =~ ^[0-9]+$ ]] || { echo "::error::wait must be a number of seconds"; exit 1; }
+          image="$(az containerapp job show --name migrations --resource-group "$GROUP" --query 'properties.template.containers[0].image' --output tsv)"
+          args=(demand-copies --wait "$WAIT")
+          if [ -n "$SINCE" ]; then args+=(--since "$SINCE"); fi
+          echo "== $image ${args[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          tools/run-migration-job.sh "$GROUP" "$image" "${args[@]}"

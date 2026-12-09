@@ -22,6 +22,9 @@ using SmartSpare.ModuleCatalog;
 //   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- demo-decisions --confirm
 //                                the demo users decide the latest forecast run's recommendations (T002), after the pipeline
 //                                that follows a refresh (docs/operations/DEMO_REFRESH.md); refused like refresh-demo-data
+//   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner -- demand-copies [--since <time>] [--wait <seconds>]
+//                                read only: how far Forecasting's demand copy is behind what Inventory published (STAGE_10_PLAN
+//                                R14); with --wait, polls until the copy is complete and exits 1 if it is not by then
 // The command is the first argument that is neither an option nor an option's value (--module inventory).
 var command = args.Where((a, i) => !a.StartsWith('-') && (i == 0 || !args[i - 1].StartsWith("--", StringComparison.Ordinal) || args[i - 1].Contains('=', StringComparison.Ordinal)))
     .FirstOrDefault() ?? "migrate";
@@ -178,8 +181,21 @@ async Task<int> RunCommandAsync()
             await DemoRefresh.RunDecisionsAsync(options.BuildMigratorConnectionString(), CancellationToken.None).ConfigureAwait(false);
             Console.WriteLine("The demo users decided the latest forecast run's recommendations.");
             return 0;
+        case DemandCopies.Command:
+            var (wait, since, optionError) = DemandCopies.ParseOptions(args);
+            if (optionError is not null)
+            {
+                await Console.Error.WriteLineAsync(optionError).ConfigureAwait(false);
+                return 2;
+            }
+
+            var copiesConnection = options.BuildMigratorConnectionString();
+            var complete = await DemandCopies.CheckAsync(
+                ct => DemandCopies.ReadAsync(copiesConnection, since, ct), wait, TimeSpan.FromSeconds(10), TimeProvider.System, log, CancellationToken.None).ConfigureAwait(false);
+            Console.WriteLine(complete ? "Forecasting's demand copy matches what Inventory published." : "Forecasting's demand copy is incomplete.");
+            return complete ? 0 : 1;
         default:
-            await Console.Error.WriteLineAsync($"Unknown command '{command}'. Use migrate, check-model, list, set-demo-passwords, refresh-demo-data or demo-decisions.").ConfigureAwait(false);
+            await Console.Error.WriteLineAsync($"Unknown command '{command}'. Use migrate, check-model, list, set-demo-passwords, refresh-demo-data, demo-decisions or demand-copies.").ConfigureAwait(false);
             return 2;
     }
 }

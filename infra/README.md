@@ -113,7 +113,8 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
 7. **The services:** each `deploy-<service>.yml` (build, migrate the module, roll out, move the service's jobs to the new
    image, smoke test through `/warmup`).
 8. **Demo data and the first forecast:** `run-job.yml` with `demo-refresh`, then `inventory-demand-publish` (the dataset
-    does not fill Forecasting's demand copy; the job sends it as events), then `forecasting-train`, then
+    does not fill Forecasting's demand copy; the job sends it as events), then `demand-copies.yml -f wait=900` (until
+    the copy matches what Inventory published, STAGE_10_PLAN R14), then `forecasting-train`, then
     `forecasting-forecast-run`, then `demo-decisions` (the demo users decide the run's proposals, #454).
 9. **Check:** the gateway URL answers, sign-in works, every module's page opens, a forecast run succeeds, and every cron job
     has a successful execution.

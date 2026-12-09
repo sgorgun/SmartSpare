@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `demand-copies` (MigrationRunner) and `demand-copies.yml`: how far Forecasting's demand copy is behind what Inventory
+  published, per hub-week, with an optional wait for a complete copy (STAGE_10_PLAN R14). `run-migration-job.sh` runs a named
+  runner command instead of `migrate`.
 - `forecast-run-schedule.yml` pauses the weekly forecast run for the review window (once on 28 December) and resumes it.
 - The reviewers' demo script (`docs/demo/DEMO_SCRIPT.md`) with `demo-walk.yml`, a read-only walk of every step on
   production as the step's demo user, and the thesis evidence index (`docs/thesis/EVIDENCE_INDEX.md`).
