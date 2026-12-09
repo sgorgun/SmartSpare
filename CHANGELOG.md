@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The UC01 showcase (CP-4821 from Klaipėda to Panevėžys) no longer depends on the dataset size: in T001 the chopper blade
+  sells hardly anywhere but Panevėžys, and the demo-dates job requires the transfer at 2,000 parts, the size the demo
+  refresh loads (STAGE_10_PLAN R14). Only CP-4821's six other series change; every other series draws as before.
+
 ### Added
 
 - `demand-copies` (MigrationRunner) and `demand-copies.yml`: how far Forecasting's demand copy is behind what Inventory

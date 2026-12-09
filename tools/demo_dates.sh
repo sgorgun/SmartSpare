@@ -155,6 +155,15 @@ for when in $DATES; do
         echo "   FAIL  $when: the demo decisions (T002)"; grep -vE '^\s*$' /tmp/ss-demo-dates-decisions.log | tail -25 | sed 's/^/         /' || true
       else
         echo "   decisions: $(psql_as postgres "$db" -tA -F ' ' -c "SELECT string_agg(status::text || ' ' || n, ', ' ORDER BY status::text) FROM (SELECT status, count(*) n FROM forecast.recommendation WHERE forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') GROUP BY 1) s")"
+        # The UC01 showcase at this size (finding R14): DemoStoryTests proves it at 200 parts, the demo refresh loads 2,000.
+        uc01="$(psql_as postgres "$db" -tA -c "SELECT count(*) FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id AND d.code = 'KLP' JOIN inventory.warehouse h ON h.id = r.warehouse_id AND h.code = 'PNV' WHERE r.kind = 'transfer' AND r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded')")"
+        if [[ "$uc01" != 1 ]]; then
+          failures=$((failures + 1)); failed=decisions
+          echo "   FAIL  $when: $uc01 CP-4821 transfer(s) from KLP to PNV at $PARTS parts, expected 1 (UC01); CP-4821's proposals:"
+          psql_as postgres "$db" -tA -c "SELECT r.kind || ' to ' || h.code || coalesce(' from ' || d.code, '') || ': ' || r.recommended_qty FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse h ON h.id = r.warehouse_id LEFT JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id WHERE r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') ORDER BY r.id" | sed 's/^/         /'
+        else
+          echo "   UC01: the CP-4821 transfer from KLP to PNV is proposed at $PARTS parts"
+        fi
       fi
     fi
     if [[ "$failed" == 0 ]]; then
