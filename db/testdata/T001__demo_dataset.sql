@@ -337,7 +337,11 @@ VALUES ('supersedes', :story_new_part, :story_old_part, 1.000, :'go_live'::date 
 -- week of their profile, in place of the general agricultural calendar. Calendar and category features can learn the
 -- peaks; MA(3) and SES lag behind them.
 -- Item 7: UC01 keeps CP-4821's surplus at Klaipėda and its shortage at Panevėžys, now from the real pipeline: the chopper
--- blade sells at Panevėžys, the combine region, with a harvest peak like a showcase part (weeks 26-35, 4 times the base).
+-- blade sells at Panevėžys, the combine region, with a harvest peak like a showcase part (weeks 26-35, 4 times the base),
+-- and hardly anywhere else: its series at the other six hubs sell about once in two years (finding R14). Left to the
+-- draw, they changed with the number of parts, and at 2,000 two of them were shorter than Panevėžys and took Klaipėda's
+-- surplus first. Only rate and size change, never "dead" (a filter on it can skip draws): every series still draws
+-- random() exactly as before, so no other series moves.
 SELECT id AS uc01_part FROM catalog.part WHERE oem_part_number = 'CP-4821' \gset
 SELECT id AS uc01_hub FROM inventory.warehouse WHERE code = 'PNV' \gset
 -- The series are rebuilt in their physical order rather than updated: the history below draws random() in the scan order
@@ -346,10 +350,12 @@ CREATE TEMP TABLE tmp_series_story AS
 SELECT s.warehouse_id, s.part_id, s.uom,
        CASE WHEN sc.part_id IS NOT NULL THEN 0.5 + (s.part_id % 5) * 0.25
             WHEN s.part_id = :uc01_part AND s.warehouse_id = :uc01_hub THEN 1.0
+            WHEN s.part_id = :uc01_part THEN 0.01
             WHEN s.part_id IN (:story_old_part, :story_new_part, :story_oem_part, :story_aftermarket_part) THEN greatest(s.lambda, 0.5)
             ELSE s.lambda END                                                               AS lambda,
        CASE WHEN sc.part_id IS NOT NULL THEN 1.5 + (s.part_id % 3) * 0.5
-            WHEN s.part_id = :uc01_part AND s.warehouse_id = :uc01_hub THEN 1.5 ELSE s.size_scale END AS size_scale,
+            WHEN s.part_id = :uc01_part AND s.warehouse_id = :uc01_hub THEN 1.5
+            WHEN s.part_id = :uc01_part THEN 0.3 ELSE s.size_scale END AS size_scale,
        s.dead AND sc.part_id IS NULL AND NOT (s.part_id = :uc01_part AND s.warehouse_id = :uc01_hub)
               AND s.part_id NOT IN (:story_old_part, :story_new_part, :story_oem_part, :story_aftermarket_part) AS dead,
        coalesce(sc.first_week, CASE WHEN s.part_id = :uc01_part AND s.warehouse_id = :uc01_hub THEN 26 END) AS peak_from,
@@ -743,7 +749,8 @@ BEGIN
     END LOOP;
 END $$;
 
--- An unplanned chopper rebuild at Panevėžys needs 8 x CP-4821 (no stock reserved yet) — UC01 maintenance demand
+-- An unplanned chopper rebuild at Panevėžys needs 8 x CP-4821 (no stock reserved yet). A repair has no maintenance plan, so
+-- the planning snapshot does not count it as maintenance demand (#553); UC01's shortage comes from the sales history.
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000004');
 WITH so AS (
     INSERT INTO fleet.service_order (machine_id, warehouse_id, created_by)
