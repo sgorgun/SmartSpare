@@ -104,7 +104,9 @@ arguments that start with `/` (the resource IDs passed to `--scope`) into Window
    ```
 
 4. **The images:** `gh workflow run images.yml` (every image at the commit).
-5. **Phase 2, the apps and jobs:** `gh workflow run infra.yml -f mode=deploy -f phase=apps` (same commit as step 4). Set
+5. **Phase 2, the apps and jobs:** `gh workflow run infra.yml -f mode=deploy -f phase=apps` (same commit as step 4). It sets
+   `SMARTSPARE_VERSION` (the release tag at the commit, otherwise the commit) and `SMARTSPARE_COMMIT` on every app, as the
+   deploy workflows do, so `GET /bff/version` stays right after an infrastructure deploy (STAGE_10_PLAN R11). Set
    `GATEWAY_URL` from the deployment's output.
 6. **The database:** `gh workflow run deploy-migrations.yml` (the first run bootstraps the logins and migrates every module).
 7. **The services:** each `deploy-<service>.yml` (build, migrate the module, roll out, move the service's jobs to the new

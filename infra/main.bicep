@@ -18,6 +18,9 @@ param location string = 'northeurope'
 @description('Image tag of every app and job: the commit SHA from the pipeline.')
 param imageTag string
 
+@description('The version GET /bff/version reports (SMARTSPARE_VERSION): the release tag at the commit, otherwise the image tag; the same value the deploy workflows set, so an infrastructure deploy keeps it (STAGE_10_PLAN R11).')
+param appVersion string = imageTag
+
 @description('Server admin of PostgreSQL; used only by the migrations job to bootstrap the logins (ADR 0020), never by an app.')
 param postgresAdminLogin string = 'smartspareadmin'
 
@@ -58,6 +61,7 @@ module apps 'modules/apps.bicep' = if (deployApps) {
   params: {
     location: location
     imageTag: imageTag
+    appVersion: appVersion
     environmentId: platform.outputs.environmentId
     registryServer: platform.outputs.registryServer
     keyVaultUri: platform.outputs.keyVaultUri

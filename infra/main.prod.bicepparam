@@ -6,6 +6,7 @@ using 'main.bicep'
 
 param environmentName = 'prod'
 param imageTag = readEnvironmentVariable('IMAGE_TAG', 'bootstrap')
+param appVersion = readEnvironmentVariable('APP_VERSION', readEnvironmentVariable('IMAGE_TAG', 'bootstrap'))
 param postgresAdminPassword = readEnvironmentVariable('POSTGRES_ADMIN_PASSWORD', '')
 param budgetContactEmails = [readEnvironmentVariable('BUDGET_EMAIL', '')]
 param monthlyBudget = 40
