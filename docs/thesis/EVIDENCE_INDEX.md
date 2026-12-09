@@ -75,8 +75,8 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | Backups and restore | [BACKUP_RESTORE.md](../operations/BACKUP_RESTORE.md): the local restore drill (`tools/restore-drill.sh`, last run 9 December: 140 tables, 98,364 rows identical) | evidence for the logical restore |
 | A production point-in-time restore works | `tools/restore-drill-azure.sh` is prepared, not run (STAGE_10_PLAN O8, #310) | **no evidence**: the owner runs the drill (about EUR 0.02–0.05, 30–45 minutes) |
 | A restore point exists for the review window | STAGE_10_PLAN O2 | **no evidence**: the owner confirms it in the portal |
-| The running cost matches the estimate (about €22–23 a month) | README "Cost control and teardown" (estimate); the €40 budget in Bicep | **no evidence** of actual spend: the owner records the month's cost (STAGE_10_PLAN O3) |
-| Screenshots of the deployed resources, Grafana dashboards and workflow runs | [docs/cloud/images](../cloud/images) holds only its README; the README's "Evidence" section promises them | **no evidence**: the owner takes them (portal access); secrets and IDs redacted |
+| The running cost matches the estimate (about €22–23 a month) | README "Cost control and teardown" (estimate); the €40 budget in Bicep; cost analysis and budget screenshots [16](../cloud/images/16-budget.png) and [17](../cloud/images/17-cost-analysis.png) (€0.66 actual cost for December by 9 December) | partial: the spend to date is shown; the month's total against the estimate is still the owner's (STAGE_10_PLAN O3) |
+| Screenshots of the deployed resources, Grafana dashboards and workflow runs | 33 redacted screenshots of 9 December 2026 in [docs/cloud/images](../cloud/images/README.md), linked from the README's cloud tables | evidence |
 | Secrets in Key Vault, rotated keys | Key Vault references in [apps.bicep](../../infra/modules/apps.bicep); gitleaks over the whole history | evidence for storage; **no evidence** for rotation (STAGE_10_PLAN O6) |
 | Per-service Entra logins and per-module database roles | Cut to `future` (#16) | not built: the thesis states it as future work |
 
