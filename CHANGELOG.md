@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The production parameters turn the broker metrics job on (`deployBrokerMetricsJob = true`), so the "Dead letters" and
+  "Queued messages" alerts get data once the owner deploys it (finding R9, owner step O7).
+
 ### Fixed
 
 - An outbox drain no longer returns while the host's background dispatcher is still delivering a batch: the demo pipeline's

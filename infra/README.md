@@ -8,7 +8,7 @@ that group only (ADR 0009 amendment 2).
 |---|---|
 | `main.bicep` | Resource-group scope: the platform, the apps and jobs (phase 2, `deployApps`) and the budget |
 | `modules/platform.bicep` | One managed identity per app and job; ACR Basic; Key Vault (RBAC) with the gateway's Data Protection key; storage for the gateway's key ring; PostgreSQL 17 B1ms (TLS required, four allow-listed extensions); the Container Apps environment (Consumption, no Log Analytics) |
-| `modules/apps.bicep` | The gateway (external ingress, 0–3 replicas on HTTP concurrency) and six services (internal ingress, 0–1 replicas), 0.25 vCPU / 0.5 GiB; the KEDA queue rule for the consumers Inventory, Fleet and Forecasting (F29); the `migrations` job; the production cron jobs; the manual `demo-refresh` and `demo-decisions` jobs; the `broker-metrics` job (off) |
+| `modules/apps.bicep` | The gateway (external ingress, 0–3 replicas on HTTP concurrency) and six services (internal ingress, 0–1 replicas), 0.25 vCPU / 0.5 GiB; the KEDA queue rule for the consumers Inventory, Fleet and Forecasting (F29); the `migrations` job; the production cron jobs; the manual `demo-refresh` and `demo-decisions` jobs; the `broker-metrics` job (`deployBrokerMetricsJob`, on in production since O7, STAGE_10_PLAN R9) |
 | `modules/budget.bicep` | The €40 monthly budget with alerts at 50, 80 and 100 % and at a 100 % forecast |
 | `always-on-windows.txt` | The days on which the gateway and Identity keep one replica running (ADR 0009 amendment 3) |
 | `main.prod.bicepparam` | Production parameters; the image tag, the admin password, the budget address and the phase come from the environment |
