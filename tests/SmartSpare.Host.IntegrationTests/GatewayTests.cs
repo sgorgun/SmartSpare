@@ -43,15 +43,15 @@ public sealed class GatewayTests(IdentityDatabaseFixture database) : IAsyncLifet
     [Fact]
     public async Task A_user_signs_in_through_the_gateway_and_reaches_the_identity_service()
     {
-        await database.CreateUserAsync("gw.signin", [AppRoles.BrandManager], ["CLAAS"]);
+        await database.CreateUserAsync("gw.signin", [AppRoles.Administrator], ["CLAAS"]);
         using var browser = await SignInAsync("gw.signin");
 
         var me = await browser.MeAsync();
-        using var ping = await browser.GetAsync("/api/identity/ping");
+        using var permissions = await browser.GetAsync("/api/v1/identity/permissions");
 
         me.IsAuthenticated.ShouldBeTrue();
         me.UserName.ShouldBe("gw.signin");
-        ping.StatusCode.ShouldBe(HttpStatusCode.OK, "the Identity service accepted the gateway's token for the user");
+        permissions.StatusCode.ShouldBe(HttpStatusCode.OK, "the Identity service accepted the gateway's token for the user");
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class GatewayTests(IdentityDatabaseFixture database) : IAsyncLifet
         using var browser = await SignInAsync("gw.token");
 
         using var first = await browser.GetAsync("/api/v1/inventory/parts?page=2");
-        using var second = await browser.GetAsync("/api/inventory/ping");
+        using var second = await browser.GetAsync("/api/v1/inventory/warehouses");
 
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         var received = await first.Content.ReadFromJsonAsync<ReceivedRequest>(Ct);

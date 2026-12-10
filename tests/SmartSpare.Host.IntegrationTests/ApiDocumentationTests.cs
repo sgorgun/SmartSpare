@@ -51,7 +51,7 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
     [Theory]
     [InlineData("api/v1/inventory/parts", "inventory", true)]
     [InlineData("/api/v1/inventory/parts/{id}", "inventory", true)]
-    [InlineData("api/inventory/ping", "inventory", false)]
+    [InlineData("api/identity/diagnostics/probe", "identity", false)]
     [InlineData("internal/v1/inventory/stock", "inventory", false)]
     [InlineData("api/v1/fleet/machines", "inventory", false)]
     [InlineData("health/ready", "inventory", false)]

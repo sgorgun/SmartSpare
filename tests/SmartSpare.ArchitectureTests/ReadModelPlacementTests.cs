@@ -37,8 +37,7 @@ public sealed class ReadModelPlacementTests
         var misplaced = module.Implementation.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false }
                         && t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>)))
-            .Where(t => t.Namespace?.Contains(".Infrastructure", StringComparison.Ordinal) != true
-                        && t.Namespace?.EndsWith(".Features.Ping", StringComparison.Ordinal) != true)
+            .Where(t => t.Namespace?.Contains(".Infrastructure", StringComparison.Ordinal) != true)
             .Select(t => t.FullName!)
             .Where(n => !Exceptions.Contains(n))
             .Order(StringComparer.Ordinal)

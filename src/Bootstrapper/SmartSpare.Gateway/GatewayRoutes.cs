@@ -8,7 +8,7 @@ namespace SmartSpare.Gateway;
 /// the literal module name, never a route parameter:
 /// <list type="bullet">
 /// <item><c>api-{module}</c>: <c>/api/v1/{module}/{**rest}</c>, the versioned business API (ADR 0012).</item>
-/// <item><c>ops-{module}</c>: <c>/api/{module}/{**rest}</c>, the unversioned operational endpoints (ping, diagnostics).
+/// <item><c>ops-{module}</c>: <c>/api/{module}/{**rest}</c>, the unversioned operational endpoints (the diagnostics probe).
 /// With a literal name, <c>/api/v1/...</c> can't match it; an architecture rule keeps business endpoints under v1.</item>
 /// </list>
 /// Plus <c>openapi-{module}</c> for the module's document. Nothing else is routed: <c>/internal/*</c> and the services'

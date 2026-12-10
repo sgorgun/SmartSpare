@@ -10,7 +10,6 @@ using SmartSpare.Infrastructure.Modules;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Contracts;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
-using SmartSpare.Modules.Forecasting.Features.Ping;
 
 namespace SmartSpare.Modules.Forecasting;
 
@@ -79,8 +78,6 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup($"/api/{Name}").WithTags("Forecasting");
-        PingEndpoint.Map(group);
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Forecasting");
         Features.Models.ModelEndpoints.Map(v1);
         Features.Policy.PlanningPolicyEndpoints.Map(v1);

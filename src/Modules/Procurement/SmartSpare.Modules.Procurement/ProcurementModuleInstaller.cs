@@ -11,7 +11,6 @@ using SmartSpare.Infrastructure.Modules;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Procurement.Contracts;
 using SmartSpare.Modules.Procurement.Infrastructure.Persistence;
-using SmartSpare.Modules.Procurement.Features.Ping;
 using SmartSpare.Modules.Procurement.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Procurement;
@@ -44,9 +43,6 @@ public sealed class ProcurementModuleInstaller : IModuleInstaller
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup($"/api/{Name}").WithTags("Procurement");
-        PingEndpoint.Map(group);
-
         // The versioned business API (ADR 0012), described in the module's OpenAPI document (ADR 0019).
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Procurement");
         Features.Suppliers.SupplierCatalog.Map(v1);

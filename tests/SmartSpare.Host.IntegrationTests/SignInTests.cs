@@ -165,7 +165,7 @@ public abstract class SignInMatrix(IdentityDatabaseFixture database) : IAsyncLif
         await database.ExecuteAsync("UPDATE iam.app_user SET security_stamp = gen_random_uuid() WHERE id = @id", ("id", id));
         _host.Time.Advance(BffDefaults.SessionCheckInterval);
 
-        using var response = await browser.GetAsync("/api/identity/ping");
+        using var response = await browser.GetAsync("/api/v1/identity/permissions");
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await browser.MeAsync()).IsAuthenticated.ShouldBeFalse();
     }

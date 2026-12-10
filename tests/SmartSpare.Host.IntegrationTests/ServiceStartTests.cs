@@ -28,7 +28,7 @@ public sealed class ServiceStartTests
         var routes = factory.Services.GetServices<EndpointDataSource>()
             .SelectMany(s => s.Endpoints).OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText ?? string.Empty).ToList();
 
-        routes.ShouldContain($"/api/{module}/ping");
+        routes.ShouldContain(r => r.StartsWith($"/api/v1/{module}/", StringComparison.Ordinal), "the module's versioned API");
         routes.ShouldAllBe(r => r.StartsWith($"/api/{module}/", StringComparison.Ordinal)
                                 || r.StartsWith($"/api/v1/{module}/", StringComparison.Ordinal)
                                 || r.StartsWith($"/internal/v1/{module}/", StringComparison.Ordinal)
