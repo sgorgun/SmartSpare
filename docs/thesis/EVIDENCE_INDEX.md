@@ -27,7 +27,7 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | Authentication: cookie BFF, no token in the browser, short internal tokens between gateway and services | [ADR 0014](../adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](../adr/0016-authentication-behind-the-gateway.md); Playwright `SignInSmokeTest`; `GatewayTests` | evidence |
 | Rights derive from employees and positions; every API guard has a database twin | [ADR 0026](../adr/0026-employee-derived-authorization.md), [ADR 0028](../adr/0028-permissions-model.md); `AccessMatrixTests`, `PolicySqlPermissionParityTests`; SQL suite T03 | evidence |
 | Every decision is recorded and none was contradicted silently | The [ADR index](../adr/README.md) (0001–0035, amendments dated inside each ADR) | evidence |
-| The API is documented and versioned | [API_DOCUMENTATION.md](../architecture/API_DOCUMENTATION.md), [ADR 0019](../adr/0019-public-api-documentation.md); `/scalar` on the live gateway; `ApiDocumentationTests` | evidence |
+| The API is documented and versioned | [docs/api](../api/README.md) (reference per module, version-controlled OpenAPI files checked in CI), [ADR 0019](../adr/0019-public-api-documentation.md); `/scalar` on the live gateway; `ApiDocumentationTests` | evidence |
 | The backend and database rubrics are met item by item | [BACKEND_REQUIREMENTS.md](../architecture/BACKEND_REQUIREMENTS.md); [DATABASE_DESIGN 0](../database/DATABASE_DESIGN.md#0-requirements-compliance-matrix) | evidence |
 
 ## 3. Data and machine learning

@@ -19,7 +19,7 @@ Inputs, as on `main` (v0.4.0):
 - BA use cases UC01 (transfer from a recommendation) and the user stories US08, US10, US11 and US18 as recorded in [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md) sections 6.3 and 8;
 - [MODULE_MAPPING.md](../database/MODULE_MAPPING.md) sections 1.3, 2, 3.1 (X5, X13, X16, X22), 3.4 and 3.5;
 - [STAGE_3_PLAN.md](../stage-3/STAGE_3_PLAN.md) sections 3.2–3.3 (policies and brand scope) and 7 (the domain-model pattern of Identity);
-- [API_DOCUMENTATION.md](../architecture/API_DOCUMENTATION.md) and the stage 4 Inventory endpoints (#98);
+- [API_DOCUMENTATION.md](../api/README.md) and the stage 4 Inventory endpoints (#98);
 - the SQL in `db/sql/inventory/0002_inventory_logic.sql` and `0006_session_context.sql`.
 
 No new ADR is needed: every decision below applies ADRs 0003, 0004, 0005, 0012, 0013, 0016 and 0019.

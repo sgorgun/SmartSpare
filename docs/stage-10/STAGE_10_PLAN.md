@@ -176,3 +176,15 @@ The owner's answers to the night report and the handoff of section 0.
     10 December; otherwise to `future`, with the demo script opening the card by a direct link.
 13. **Evidence gaps:** the README's first cold-start table and the load-test figures get their run ids, or a new
     measurement. O2, O6 and O8 stay the owner's.
+
+**Decisions of 10 December 2026 (evening), the expert review of the API documentation:**
+
+14. **The API documentation review** (rubric: the API requirements of the diploma; remarks (a) one long file, (b) no
+    version-controlled specification, (c) pagination only as parameters, idempotency and API-wide rate limits not
+    documented; the owner's own check adds a Getting Started guide, an integration tutorial, examples per endpoint and a
+    written versioning strategy). **Documentation and CI only; no new API behaviour before the freeze.** Three pull
+    requests: (1) the `docs/api/` structure, the committed OpenAPI files with the drift check and the Redocly lint;
+    (2) examples and guides; (3) the concepts. A missing capability (for example an `Idempotency-Key`) is written up under
+    "Known limitations" with a `future` issue, not built.
+15. **No merge between 19:30 and 21:00 Vilnius** while another session runs the daily deploy, until the owner says it is
+    done; branches and pull requests may be prepared.

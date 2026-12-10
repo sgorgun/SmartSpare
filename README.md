@@ -14,7 +14,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
   - [Diploma criteria](#diploma-criteria);
   - [architecture decisions](docs/architecture/ARCHITECTURE_DECISIONS.md) and the [ADRs](docs/adr/README.md);
   - the [backend rubric mapping](docs/architecture/BACKEND_REQUIREMENTS.md);
-  - the [API documentation](docs/architecture/API_DOCUMENTATION.md) (and Scalar at `/scalar` when running);
+  - the [API documentation](docs/api/README.md) (and Scalar at `/scalar` when running);
   - the [CHANGELOG](CHANGELOG.md), whose "Breaking changes" under *0.7.0* and *Unreleased* list every API and SQL change since v0.6.0.
 - **State at the release:**
   - Stages 1–7 are released. Stage 7 ([plan](docs/stage-7/STAGE_7_PLAN.md), exit criteria with evidence in section 13.4): employee-derived rights, the master-data mechanism and its catalogues, suppliers and price history, purchase orders with four-eyes approval and the supplier's CSV, goods receipts, the Fleet master data.
@@ -96,12 +96,13 @@ Details in [FRONTEND.md](docs/architecture/FRONTEND.md).
 
 ### API documentation
 
-Details in [API_DOCUMENTATION.md](docs/architecture/API_DOCUMENTATION.md).
+Details in [docs/api](docs/api/README.md).
 
 | Requirement | Where | Status |
 |---|---|---|
 | Machine-readable API description | One OpenAPI 3.1 document per module at `/openapi/{module}.json`, and `/openapi/bff.json` for the session endpoints ([`ApiDocumentation.cs`](src/BuildingBlocks/SmartSpare.Infrastructure/Http/ApiDocumentation.cs), [ADR 0019](docs/adr/0019-public-api-documentation.md) and its amendment 1) | done |
 | Interactive documentation | Scalar at `/scalar` with the session and every module document, nonce CSP, no CDN ([`ApiReference.cs`](src/BuildingBlocks/SmartSpare.Bff/ApiReference.cs)) | done |
+| Version-controlled specification | The seven documents committed in [`docs/api/schemas/`](docs/api/schemas/), exported by `tools/export-openapi.sh`; `ApiSpecificationFileTests` fails when they drift from the code, and Redocly CLI lints them with zero problems ([`docs/api/redocly.yaml`](docs/api/redocly.yaml)) | done |
 | Sign-in documented | `/bff/login`, `/bff/logout`, `/bff/me`, `/bff/antiforgery` with request and response examples, 400 `SS-AUTH-001`/`002`, 401, 429 with `Retry-After` ([`BffEndpoints.cs`](src/BuildingBlocks/SmartSpare.Bff/BffEndpoints.cs)) | done |
 | Public, but endpoints protected | Documents anonymous in every environment; every `/api/v1` endpoint requires authorization (`ApiDocumentationTests`) | done |
 | Versioning | Business API under `/api/v1/{module}`; operational endpoints marked and unversioned ([ADR 0012](docs/adr/0012-evolvability-principles.md)) | done |

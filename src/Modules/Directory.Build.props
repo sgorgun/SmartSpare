@@ -7,7 +7,7 @@
     built by ApiDocumentation in SmartSpare.Infrastructure, which references no module, so the XML-comment generator of
     Microsoft.AspNetCore.OpenApi never sees module code (#97). Endpoints therefore declare their documentation
     explicitly: WithSummary, WithDescription, [Description] on parameters and on ApiContracts properties, and
-    WithRequestExample / WithResponseExample (ADR 0019, API_DOCUMENTATION.md). Only installers and Contracts are
+    WithRequestExample / WithResponseExample (ADR 0019, docs/api). Only installers and Contracts are
     public, so a missing comment (CS1591) is not an error.
   -->
   <PropertyGroup>
