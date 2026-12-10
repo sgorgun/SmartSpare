@@ -8,21 +8,26 @@ fail the build when they drift apart.
 
 | Folder | What it holds | Read it when |
 |---|---|---|
+| [`guides/`](guides/) | [Getting started](guides/getting-started.md) (run it, get a session, first call) and the [integration tutorial](guides/integration-tutorial.md) (one workflow end to end with `curl`) | you are new to the API |
 | [`reference/`](reference/) | One page per OpenAPI document: every operation with its permission, responses and error codes | you need the exact contract of an endpoint |
+| [`examples/`](examples/README.md) | A recorded request and response for every operation, typical and error cases | you want to see a real exchange before you write one |
 | [`schemas/`](schemas/) | The OpenAPI 3.1 specification files, exported from the code and version-controlled | you generate a client, diff two versions or load the API into a tool |
 | [`concepts/`](concepts/) | How the API behaves as a whole: authentication, errors, pagination, versioning, how this documentation is made | you design a client or review the API |
 
 **Reference pages**, one per document:
 
-| Document | Base path | Reference | Specification |
-|---|---|---|---|
-| Session (BFF) | `/bff` | [reference/bff.md](reference/bff.md) | [schemas/bff.json](schemas/bff.json) |
-| Identity | `/api/v1/identity` | [reference/identity.md](reference/identity.md) | [schemas/identity.json](schemas/identity.json) |
-| Inventory | `/api/v1/inventory` | [reference/inventory.md](reference/inventory.md) | [schemas/inventory.json](schemas/inventory.json) |
-| Fleet | `/api/v1/fleet` | [reference/fleet.md](reference/fleet.md) | [schemas/fleet.json](schemas/fleet.json) |
-| Procurement | `/api/v1/procurement` | [reference/procurement.md](reference/procurement.md) | [schemas/procurement.json](schemas/procurement.json) |
-| Forecasting | `/api/v1/forecasting` | [reference/forecasting.md](reference/forecasting.md) | [schemas/forecasting.json](schemas/forecasting.json) |
-| Reporting | `/api/v1/reporting` | [reference/reporting.md](reference/reporting.md) | [schemas/reporting.json](schemas/reporting.json) |
+| Document | Base path | Reference | Examples | Specification |
+|---|---|---|---|---|
+| Session (BFF) | `/bff` | [reference/bff.md](reference/bff.md) | [examples/bff.md](examples/bff.md) | [schemas/bff.json](schemas/bff.json) |
+| Identity | `/api/v1/identity` | [reference/identity.md](reference/identity.md) | [examples/identity.md](examples/identity.md) | [schemas/identity.json](schemas/identity.json) |
+| Inventory | `/api/v1/inventory` | [reference/inventory.md](reference/inventory.md) | [examples/inventory.md](examples/inventory.md) | [schemas/inventory.json](schemas/inventory.json) |
+| Fleet | `/api/v1/fleet` | [reference/fleet.md](reference/fleet.md) | [examples/fleet.md](examples/fleet.md) | [schemas/fleet.json](schemas/fleet.json) |
+| Procurement | `/api/v1/procurement` | [reference/procurement.md](reference/procurement.md) | [examples/procurement.md](examples/procurement.md) | [schemas/procurement.json](schemas/procurement.json) |
+| Forecasting | `/api/v1/forecasting` | [reference/forecasting.md](reference/forecasting.md) | [examples/forecasting.md](examples/forecasting.md) | [schemas/forecasting.json](schemas/forecasting.json) |
+| Reporting | `/api/v1/reporting` | [reference/reporting.md](reference/reporting.md) | [examples/reporting.md](examples/reporting.md) | [schemas/reporting.json](schemas/reporting.json) |
+
+**New to the API?** Read [getting started](guides/getting-started.md), then the
+[integration tutorial](guides/integration-tutorial.md).
 
 **Concepts:**
 
@@ -88,8 +93,9 @@ two-space indents:
 - **Generated, never edited by hand.** `tools/export-openapi.sh` builds the single host in memory (no database) and writes
   exactly what it serves at `/openapi/{name}.json`. Run it after any change to an endpoint, its examples or its
   descriptions, and commit the result in the same pull request.
-- **Drift check.** `ApiSpecificationFileTests` (in CI's "Build and test") generates the documents again and fails when a
-  committed file differs, with the first differing line and the command to run.
+- **Drift check.** `ApiSpecificationFileTests` (in CI's "Build and test") generates the documents again, adds the
+  [recorded examples](examples/README.md), and fails when a committed file differs, with the first differing line and the
+  command to run.
 - **Lint.** Redocly CLI checks the files against [`redocly.yaml`](redocly.yaml) (`tools/check.sh api-lint`, CI's "Docs
   and repository checks"), with zero problems allowed. Each rule that is changed, and each problem accepted in
   [`.redocly.lint-ignore.yaml`](.redocly.lint-ignore.yaml), carries its reason in the file
@@ -116,7 +122,9 @@ two-space indents:
 |---|---|---|
 | `ApiDocumentationTests.The_reference_page_of_each_document_lists_exactly_its_operations` | "Build and test" | a generated operation missing from its reference page, or a page naming an operation that does not exist |
 | `ApiSpecificationFileTests` | "Build and test" | a committed specification file that differs from the generated document |
-| `tools/check.sh api-lint` (Redocly CLI) | "Docs and repository checks" | any lint problem in the committed specification files |
+| `tools/check.sh api-lint` (Redocly CLI) | "Docs and repository checks" | any lint problem in the committed specification files, the recorded examples included |
+| `tools/api_examples.py check` | "Docs and repository checks", `tools/check.sh quick` | an example of an operation or status the documents do not declare, or an operation without a typical or an error example and no reason in [`examples/gaps.json`](examples/gaps.json) |
+| `IntegrationTutorialTests` | "Integration tests" | any step of the [integration tutorial](guides/integration-tutorial.md) that no longer works as written |
 | `tools/check.sh docs` | "Docs and repository checks" | a broken relative link in these pages |
 
 The other tests of the documents (anonymous access, no internal paths, examples, the Scalar page's CSP) are listed in
