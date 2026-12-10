@@ -2,11 +2,17 @@ name: Daily deploy
 
 # The batched deploy of the review and defence windows (owner, 8 December 2026; ADR 0009 amendment 6, STAGE_9_PLAN 7.2):
 # from 10 December pushes to main no longer deploy (DEPLOY_ON_PUSH is not 'true'), and this one command deploys every
-# service changed since its last successful deployment, once a day around 20:00 Vilnius after main's CI is green:
+# service changed since its last successful deployment, once a day around 20:00 Vilnius after main's CI is green.
+# Since 11 December 2026 (owner's decision) it has its own schedule, 17:43 UTC (19:43 Vilnius, off the hour), and a gate:
+# it deploys only if main's post-merge CI on the commit is green and the schedule watchdog's latest run is green or
+# explained; otherwise it skips with the reason in the summary (tools/deploy_changed.py --gate). Manual dispatch stays:
 #   gh workflow run daily-deploy.yml --ref main            (add -f dry_run=true to see the plan only)
+#   gh workflow run daily-deploy.yml --ref main -f watchdog_explanation='<why the red watchdog does not block>'
 # It dispatches the generated deploy-<service>.yml workflows on main; each waits for main's green CI on its commit,
 # migrates, deploys, smoke-tests and moves the jobs, exactly as on a push (docs/operations/DEPLOYMENT.md).
 on:
+  schedule:
+    - cron: '43 17 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -17,6 +23,10 @@ on:
         description: Deploy every service, changed or not
         type: boolean
         default: false
+      watchdog_explanation:
+        description: Why a red schedule watchdog does not block today's deploy (empty = a red watchdog skips it)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -31,13 +41,21 @@ jobs:
     name: Deploy the changed services
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Gate (main's post-merge CI green, the watchdog green or explained)
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WATCHDOG_EXPLANATION: ${{ inputs.watchdog_explanation }}
+        run: python3 -I tools/deploy_changed.py --gate | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Dispatch the deploy of each changed service
+        if: steps.gate.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}

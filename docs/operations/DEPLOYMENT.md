@@ -16,15 +16,28 @@ and main's CI is green, not with every merge.
 
 ## The daily deploy
 
-**When:** once a day, around **20:00 Vilnius time** (18:00 UTC), after main's CI is green on its newest commit. Skip it on a
-day with no merge, or when main's CI is red (fix main first).
+**When:** once a day, on its own schedule at **17:43 UTC** (19:43 Vilnius; owner's decision of 11 December 2026, #576),
+off the hour. Before 11 December a person or a session started it at about 18:00 UTC.
 
-**How (one command):**
+**The gate** (`tools/deploy_changed.py --gate`, the run's first step): the run deploys only if
+
+1. **main's post-merge CI on the commit to deploy is green.** A run still in progress is waited for (at most 50 minutes,
+   long enough for the forecast backtest of a push run); a red, cancelled-only or missing run skips the day;
+2. **the schedule watchdog's latest finished run is green, or explained.** A red watchdog skips the scheduled run. A
+   person who has read the watchdog's log and knows the late run does not affect the deploy dispatches it by hand with an
+   explanation, which the summary records.
+
+A skipped day is a green run whose summary starts with "gate: SKIPPED" and lists the reasons; nothing is dispatched. A day
+with no merge deploys nothing either: every service reads "unchanged". The watchdog fails when no daily deploy run,
+deployed or skipped, has succeeded for 50 hours (SCHEDULES.md).
+
+**By hand (the same gate):**
 
 ```bash
 gh workflow run daily-deploy.yml --ref main                 # deploy every service changed since its last deployment
-gh workflow run daily-deploy.yml --ref main -f dry_run=true # only list what would be deployed
+gh workflow run daily-deploy.yml --ref main -f dry_run=true # the gate's verdict and the plan; nothing is dispatched
 gh workflow run daily-deploy.yml --ref main -f all=true     # deploy every service
+gh workflow run daily-deploy.yml --ref main -f watchdog_explanation='demo walk late: rerun green at 07:40'
 ```
 
 `daily-deploy.yml` runs `tools/deploy_changed.py`. For each generated `deploy-<service>.yml`, it:

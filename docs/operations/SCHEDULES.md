@@ -26,6 +26,7 @@ All GitHub crons are at odd minutes, off the top of the hour, and outside 00:00�
 | Vulnerable packages | 09:23 Mondays and Thursdays | yes | 200 h |
 | Registry cleanup | 10:41 Sundays and Wednesdays | yes (what is kept is decided afresh) | 340 h |
 | Demo walk (`demo-walk.yml`), the morning check | 05:17 daily (07:17 in Vilnius) | yes (it reads only) | 30 h |
+| Daily deploy (`daily-deploy.yml`), since 11 December 2026 (#576) | 17:43 daily (19:43 in Vilnius) | yes: its gate deploys only on main's green post-merge CI and a green or explained watchdog, and only the services changed since their last deployment ([DEPLOYMENT.md](DEPLOYMENT.md)) | 50 h (a gated skip counts as a run) |
 | Database schedule (stop) | 20:47 and 23:13 daily, only once `DB_SCHEDULE_ENABLED` is `true` | yes (stopping a stopped server does nothing) | 54 h, once enabled |
 | Schedule watchdog | after every CI, Always on and Warm-up run on `main`; also 10:29 and 18:11 | — | — |
 
@@ -103,6 +104,7 @@ gh workflow run schedule-watchdog.yml --ref main
 | Always on | `gh workflow run always-on.yml --ref main` (`-f mode=on` or `-f mode=off` to hold a setting until the next day) |
 | Warm-up, or any session outside the always-on windows | `gh workflow run warm-up.yml --ref main` |
 | Demo walk (the morning check) | `gh workflow run demo-walk.yml --ref main` |
+| Daily deploy | `gh workflow run daily-deploy.yml --ref main` (add `-f watchdog_explanation='...'` when a red watchdog does not concern the deploy) |
 | Vulnerable packages | `gh workflow run vulnerabilities.yml --ref main` |
 | Registry cleanup | `gh workflow run registry-cleanup.yml --ref main -f mode=delete` |
 | Database stop or start | `gh workflow run db-schedule.yml --ref main -f action=stop` (or `start`) |

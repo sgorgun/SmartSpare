@@ -36,14 +36,15 @@ and #75).
 
 **Owner items (section 3), unchanged on 11 December:** O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and
 rotation), O8 (the production restore drill, #310) are open. O4 is done (`DEPLOY_ON_PUSH=false` since 10 December). O1, O7
-and O9 are done, and O5 (#16) is in `future`. Still to answer: whether `daily-deploy.yml` gets its own 18:00 UTC schedule
-(it has no cron, so a person or a session starts it), and the question in #558.
+and O9 are done, and O5 (#16) is in `future`. Answered on 11 December (decision 17): `daily-deploy.yml` has its own
+schedule, 17:43 UTC, behind a gate (#576). Still to answer: the question in #558.
 
 **Deploy rules (ADR 0009 amendment 6, [DEPLOYMENT.md](../operations/DEPLOYMENT.md)):**
 - `DEPLOY_ON_PUSH=false`: a merge to `main` deploys nothing. Production changes only through `daily-deploy.yml` and the
   release deploy.
-- One batched deploy a day: `gh workflow run daily-deploy.yml --ref main` at about 20:00 Vilnius (18:00 UTC), **only when
-  main's latest post-merge CI is green** and the schedule watchdog is green or explained; otherwise skip that day.
+- One batched deploy a day: `daily-deploy.yml` on its own schedule at 17:43 UTC (19:43 Vilnius; decision 17, #576), **only
+  when main's latest post-merge CI is green** and the schedule watchdog is green or explained; otherwise its gate skips that
+  day with the reasons in the summary. `gh workflow run daily-deploy.yml --ref main` runs the same gate by hand.
   Afterwards: the smoke tests, `GET /bff/version`, and `demo-walk.yml` green. While a session runs it, nobody merges between
   19:30 and 21:00 Vilnius until it says the deploy is done (decision 15).
 - "All checks green" means main's post-merge CI run, not the pull request's run.
@@ -200,6 +201,12 @@ The owner's answers to the night report and the handoff of section 0.
     shipped with the daily deploy: a stable id tiebreaker on the three paged lists (#569); `Retry-After` on every 429 of
     the services and one partition key in both topologies if that is configuration only (#567). #566 and #568 stay known
     limitations with their issues. The rubric table below records the final state.
+
+**Decisions of 11 December 2026 (night), the expert reviews of the Backend (9/10) and Frontend (8/10) criteria:**
+
+17. **The daily deploy's own schedule** (#576): cron at 17:43 UTC, off the hour; it deploys only when main's latest
+    post-merge CI is green and the watchdog is green or explained, otherwise it skips with a clear summary; manual dispatch
+    stays; documented in DEPLOYMENT.md and SCHEDULES.md and checked by the watchdog (50 h).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

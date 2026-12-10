@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The daily deploy runs on its own schedule, 17:43 UTC, behind a gate: it deploys only when main's post-merge CI on the
+  commit is green and the schedule watchdog is green or explained, and otherwise skips with the reasons in its summary.
+  Manual dispatch stays; the watchdog checks that the daily deploy ran (#576, owner's decision of 11 December 2026).
+
 ### Fixed
 
 - Every 429 carries `Retry-After`, the services' too, and a module's rate limit ("try a series", the imports) counts per
