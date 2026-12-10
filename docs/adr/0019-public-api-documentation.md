@@ -80,3 +80,28 @@ The product owner asked on 26 November 2026 for them to be documented in OpenAPI
 
 **Consequences.** The whole surface a client calls is described in OpenAPI. A change to a `/bff` endpoint now updates
 its description in the same PR, as for module endpoints.
+
+## Amendment 2 (10 December 2026): version-controlled, linted copies of the documents
+
+**Context.** The expert review of the API documentation found that no specification file is version-controlled: the
+documents exist only while a host runs. The alternative rejected above, a static site built in CI, was rejected because it
+could drift from the running version.
+
+**Decision.**
+
+1. The seven documents are also committed in `docs/api/schemas/*.json`, exported by `tools/export-openapi.sh` from the
+   single host in memory. They are a copy: the served documents stay the source, so nothing here changes what is served.
+2. **They cannot drift:** `ApiSpecificationFileTests` regenerates them in CI ("Build and test") and fails on any
+   difference, so the copy on `main` is always the code's.
+3. **They are linted** with Redocly CLI against `docs/api/redocly.yaml` in CI ("Docs and repository checks"), with zero
+   problems allowed; every relaxed rule is listed with its reason in
+   [documentation-strategy.md](../api/concepts/documentation-strategy.md#lint-rules-and-their-exceptions).
+4. **Security schemes:** each document now declares how its operations authenticate (the `session` cookie and the
+   `antiforgery` header, ADR 0014), and every tag has a description. These are descriptions only; authorization is
+   unchanged (§4).
+5. Static Redoc pages are rendered from the committed files in CI (artifact `api-reference`); Scalar at `/scalar` stays
+   the reference of a running deployment.
+
+**Consequences.** A pull request that changes an endpoint's contract also changes a file under `docs/api/schemas/`, so the
+change is visible in review and in the history. The documentation moved from one long page to `docs/api/` (reference per
+document, concepts, the specification files).

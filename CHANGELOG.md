@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The API documentation moved to `docs/api/` after the expert review: an entry page, one reference page per OpenAPI
+  document, concept pages, and the seven OpenAPI documents committed in `docs/api/schemas/` (`tools/export-openapi.sh`).
+  CI fails when a committed document differs from the code (`ApiSpecificationFileTests`) and lints them with Redocly CLI
+  (`tools/check.sh api-lint`, zero problems); the documents now declare the `session` and `antiforgery` security schemes
+  and describe every tag (ADR 0019 amendment 2). `docs/architecture/API_DOCUMENTATION.md` points to the new place.
 - `demand-copies` (MigrationRunner) and `demand-copies.yml`: how far Forecasting's demand copy is behind what Inventory
   published, per hub-week, with an optional wait for a complete copy (STAGE_10_PLAN R14). `run-migration-job.sh` runs a named
   runner command instead of `migrate`.

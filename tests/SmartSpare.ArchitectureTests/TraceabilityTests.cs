@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace SmartSpare.ArchitectureTests;
 
 /// <summary>
-/// Drift guard of the requirements matrix (STAGE_7_PLAN 14.19 item 5), like the endpoint table of API_DOCUMENTATION.md:
+/// Drift guard of the requirements matrix (STAGE_7_PLAN 14.19 item 5), like the reference pages of docs/api:
 /// <c>docs/requirements/TRACEABILITY.md</c> traces every requirement of <c>REQUIREMENTS.md</c> to code and tests.
 /// <list type="bullet">
 /// <item>Every requirement has exactly one row.</item>

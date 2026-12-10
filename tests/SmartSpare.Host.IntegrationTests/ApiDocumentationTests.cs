@@ -392,35 +392,30 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Drift guard (product owner, 28 November 2026): the endpoint table of <c>docs/architecture/API_DOCUMENTATION.md</c>
-    /// names every operation of the generated OpenAPI documents (method and path) and nothing that does not exist. A
-    /// table cell lists operations as backticked <c>METHOD /path</c> tokens (several methods as <c>GET/PUT</c>; a query
-    /// string is allowed and ignored); everything else in the row is prose.
+    /// Drift guard (product owner, 28 November 2026; per document since the split of 10 December 2026): the reference page
+    /// of each document, <c>docs/api/reference/{document}.md</c>, names every operation of that generated OpenAPI document
+    /// (method and path) and nothing else. A row's first cell lists operations as backticked <c>METHOD /path</c> tokens
+    /// (several methods as <c>GET/PUT</c>; a query string is allowed and ignored); everything else in the row is prose.
     /// </summary>
-    [Fact]
-    public async Task The_endpoint_table_of_the_api_documentation_lists_exactly_the_documented_operations()
+    [Theory]
+    [MemberData(nameof(Documents))]
+    public async Task The_reference_page_of_each_document_lists_exactly_its_operations(string document)
     {
         var generated = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var document in new[] { BffEndpoints.DocumentName, "identity", "inventory", "fleet", "procurement", "forecasting", "reporting" })
+        foreach (var path in (await DocumentAsync(document)).GetProperty("paths").EnumerateObject())
         {
-            foreach (var path in (await DocumentAsync(document)).GetProperty("paths").EnumerateObject())
+            foreach (var operation in path.Value.EnumerateObject().Where(o => HttpMethods.Contains(o.Name)))
             {
-                foreach (var operation in path.Value.EnumerateObject().Where(o => HttpMethods.Contains(o.Name)))
-                {
-                    generated.Add($"{operation.Name.ToUpperInvariant()} {path.Name}");
-                }
+                generated.Add($"{operation.Name.ToUpperInvariant()} {path.Name}");
             }
         }
 
-        var markdown = (await File.ReadAllTextAsync(Path.Combine(DemoDatabaseFixture.RepositoryRoot(), "docs", "architecture", "API_DOCUMENTATION.md"), Ct))
-            .ReplaceLineEndings("\n");
-        var table = markdown[markdown.IndexOf("| Document | Operation |", StringComparison.Ordinal)..];
-        var end = table.IndexOf("\n\n", StringComparison.Ordinal);
-        table = end > 0 ? table[..end] : table;
+        var page = Path.Combine(DemoDatabaseFixture.RepositoryRoot(), "docs", "api", "reference", $"{document}.md");
+        var markdown = (await File.ReadAllTextAsync(page, Ct)).ReplaceLineEndings("\n");
         var listed = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var row in table.Split('\n').Where(l => l.StartsWith("| `", StringComparison.Ordinal)))
+        foreach (var row in markdown.Split('\n').Where(l => l.StartsWith("| `", StringComparison.Ordinal)))
         {
-            var operationCell = row.Split('|')[2];
+            var operationCell = row.Split('|')[1];
             foreach (Match token in OperationToken().Matches(operationCell))
             {
                 foreach (var method in token.Groups["methods"].Value.Split('/'))
@@ -430,9 +425,11 @@ public sealed partial class ApiDocumentationTests : IAsyncLifetime
             }
         }
 
-        generated.Except(listed).ShouldBeEmpty("every generated operation is in the table of API_DOCUMENTATION.md");
-        listed.Except(generated).ShouldBeEmpty("the table lists only operations that exist");
+        generated.Except(listed).ShouldBeEmpty($"every generated operation of {document} is in docs/api/reference/{document}.md");
+        listed.Except(generated).ShouldBeEmpty($"docs/api/reference/{document}.md lists only operations of the {document} document");
     }
+
+    public static TheoryData<string> Documents => [BffEndpoints.DocumentName, "identity", "inventory", "fleet", "procurement", "forecasting", "reporting"];
 
     private static readonly HashSet<string> HttpMethods = new(StringComparer.Ordinal) { "get", "post", "put", "delete", "patch" };
 

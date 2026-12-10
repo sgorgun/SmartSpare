@@ -1024,7 +1024,7 @@ today the baseline serves and the model is shown for comparison.
 Nothing of the series is stored. Each call is recorded in `forecast.prediction_try` (who, when, the number of weeks, the
 class, the method served) through `forecast.record_prediction_try`, which checks `Forecasting.Prediction.Try` again in the
 database, and is kept 90 days. The request, the answer, the limits and the error codes are in
-[API_DOCUMENTATION](../architecture/API_DOCUMENTATION.md); the operation (retention, log records) in
+[API documentation](../api/README.md); the operation (retention, log records) in
 [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md#forecast-runs).
 
 ## 10. Future improvements

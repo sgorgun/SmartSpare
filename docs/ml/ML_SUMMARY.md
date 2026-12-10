@@ -105,7 +105,7 @@ Verdicts by the pre-registered rules:
   the forecasting jobs and how to rerun them are in [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md).
 - **The full backtest on E1:** `tools/ml_backtest.sh` (it runs in its own CI job; locally it needs Docker).
 - **The API:** `GET /api/v1/forecasting/models`, `GET /api/v1/forecasting/models/{id}`, `POST /api/v1/forecasting/runs`,
-  `GET /api/v1/forecasting/runs/{id}` ([API_DOCUMENTATION](../architecture/API_DOCUMENTATION.md)).
+  `GET /api/v1/forecasting/runs/{id}` ([API documentation](../api/README.md)).
 
 ## Limitations
 
