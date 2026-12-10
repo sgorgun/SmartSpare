@@ -8,7 +8,7 @@ fail the build when they drift apart.
 
 | Folder | What it holds | Read it when |
 |---|---|---|
-| [`guides/`](guides/) | [Getting started](guides/getting-started.md) (run it, get a session, first call) and the [integration tutorial](guides/integration-tutorial.md) (one workflow end to end with `curl`) | you are new to the API |
+| [`guides/`](guides/) | [Getting started](guides/getting-started.md) (run it, get a session, first call), the [integration tutorial](guides/integration-tutorial.md) (one workflow end to end with `curl`) and the [best practices](guides/best-practices.md) for clients | you are new to the API |
 | [`reference/`](reference/) | One page per OpenAPI document: every operation with its permission, responses and error codes | you need the exact contract of an endpoint |
 | [`examples/`](examples/README.md) | A recorded request and response for every operation, typical and error cases | you want to see a real exchange before you write one |
 | [`schemas/`](schemas/) | The OpenAPI 3.1 specification files, exported from the code and version-controlled | you generate a client, diff two versions or load the API into a tool |
@@ -31,6 +31,8 @@ fail the build when they drift apart.
 
 **Concepts:**
 
+- [Architecture overview](concepts/architecture-overview.md): the system context, the modules and their resources, the
+  life of a request through the gateway and a service.
 - [Authentication and authorization](concepts/authentication.md): the BFF session cookie, the antiforgery token, the
   internal token behind the gateway, permissions and scopes, security notes for clients.
 - [Errors](concepts/errors.md): the ProblemDetails body, every code and its HTTP status, and what to do about it.
@@ -44,6 +46,10 @@ fail the build when they drift apart.
   request-reply, transfers and purchase orders step by step, what clients see of the events.
 - [Documentation strategy](concepts/documentation-strategy.md): tools, standards, naming and writing conventions, the
   checks that keep the pages true, and the known gaps.
+
+**Release notes:** every change by release in the [CHANGELOG](../../CHANGELOG.md) (with "Breaking changes" for the API),
+and the [GitHub releases](https://github.com/sgorgun/SmartSpare/releases); how versions are kept in
+[versioning](concepts/versioning.md).
 
 ## How to read the reference
 
