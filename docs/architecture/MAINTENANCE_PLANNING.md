@@ -115,6 +115,11 @@ Forecasting needs every service due within its horizon, not only the next one (S
   (6 November + ⌈560 / 2⌉ days). Without the calendar interval the services fall on 6 December 2026 and 13 August 2027.
 - **An open order** already serves the next threshold (it counts in L) and the next calendar date; its unheld kit is sent as
   `open_order` demand instead, so nothing is counted twice.
+- **A repair order is not maintenance demand** (owner, 10 December 2026, #553). Maintenance demand is the demand of the
+  maintenance plans (ADR 0008, ADR 0034 decision 2), so only an order of a plan sends `open_order` demand. A repair order
+  has no plan: it is unplanned work, and its parts count as actual consumption when they are issued, in the repair demand
+  the statistical base is trained on (`repair_qty`, STAGE_8_PLAN 2.3). Until then its unheld kit is in neither part of the
+  forecast; the demo's chopper rebuild at Panevėžys (8 × CP-4821) is such an order.
 
 Each service contributes the plan's kit in its ISO week. The projection is **calibrated** by the attach rate (14.3): per
 brand × machine type, planned orders completed over the 52 weeks before the snapshot divided by the services that fell due
