@@ -21,6 +21,10 @@ public sealed class ProcurementCsvTests(IdentityDatabaseFixture database) : IAsy
 {
     private static readonly TestUser Admin = TestUser.Create("proccsv.admin", [AppRoles.Administrator]);
 
+    // CSV imports are limited per user (CatalogLimits.CsvImportsPerMinute); a test that needs more sends its setup as
+    // another administrator, as two people would.
+    private static readonly TestUser SetupAdmin = TestUser.Create("proccsv.setup", [AppRoles.Administrator]);
+
     private readonly string _tag = new([.. RandomNumberGenerator.GetBytes(6).Select(b => (char)('A' + (b % 26)))]);
 
     private readonly long _partId = 910_000_000L + RandomNumberGenerator.GetInt32(1_000_000, 9_000_000);
@@ -87,7 +91,7 @@ public sealed class ProcurementCsvTests(IdentityDatabaseFixture database) : IAsy
     [Fact]
     public async Task Prices_are_only_added_never_changed_or_back_dated_and_a_dry_run_keeps_nothing()
     {
-        await ImportAsync("supplier-parts", $"supplier_code,brand_code,oem_part_number,moq,pack_size,lead_time_days,primary\nB-{_tag},TST,{Oem},4,2,14,true\n");
+        await ImportAsync("supplier-parts", $"supplier_code,brand_code,oem_part_number,moq,pack_size,lead_time_days,primary\nB-{_tag},TST,{Oem},4,2,14,true\n", user: SetupAdmin);
         const string header = "supplier_code,brand_code,oem_part_number,valid_from,unit_price";
 
         var preview = await ImportAsync("supplier-prices", $"{header}\nB-{_tag},TST,{Oem},{Today},18.40\n", dryRun: true);
@@ -128,13 +132,13 @@ public sealed class ProcurementCsvTests(IdentityDatabaseFixture database) : IAsy
         return await GetAsync<List<SupplierPriceDto>>($"/api/v1/procurement/supplier-parts/{offer.Id}/prices");
     }
 
-    private async Task<CatalogImportResult> ImportAsync(string route, string csv, bool dryRun = false)
+    private async Task<CatalogImportResult> ImportAsync(string route, string csv, bool dryRun = false, TestUser? user = null)
     {
         using var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(Encoding.UTF8.GetBytes(csv));
         file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
         content.Add(file, "file", "import.csv");
-        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/{route}/csv?dryRun={(dryRun ? "true" : "false")}", content);
+        using var response = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/{route}/csv?dryRun={(dryRun ? "true" : "false")}", content, user);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return (await response.Content.ReadFromJsonAsync<CatalogImportResult>(Ct))!;
     }
@@ -153,11 +157,11 @@ public sealed class ProcurementCsvTests(IdentityDatabaseFixture database) : IAsy
         return (await response.Content.ReadAsStringAsync(Ct)).Replace("\r\n", "\n", StringComparison.Ordinal).TrimStart('﻿');
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, HttpContent? content)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, HttpContent? content, TestUser? user = null)
     {
         using var browser = _host.NewBrowser();
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = content };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _host.Token(Admin.Principal()));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _host.Token((user ?? Admin).Principal()));
         var response = await browser.Client.SendAsync(request, Ct);
         await response.Content.LoadIntoBufferAsync(Ct);
         return response;
