@@ -77,7 +77,7 @@ internal static class StockRows
 
     private const string CountSql = "SELECT count(*)::int AS \"Value\"\n" + From;
 
-    private const string PageSql = Select + From + "\nORDER BY w.code, p.oem_part_number\nLIMIT @limit OFFSET @offset";
+    private const string PageSql = Select + From + "\nORDER BY w.code, p.oem_part_number, p.id\nLIMIT @limit OFFSET @offset";
 
     public sealed record Filter(short? WarehouseId = null, long? PartId = null, string? Status = null, string? Search = null);
 

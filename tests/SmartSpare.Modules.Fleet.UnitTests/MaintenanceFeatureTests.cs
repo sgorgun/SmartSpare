@@ -70,6 +70,18 @@ public sealed class MaintenanceFeatureTests
     }
 
     [Fact]
+    public void Rows_that_tie_on_date_hours_and_status_are_ordered_by_vin_then_plan()
+    {
+        var day = new DateOnly(2026, 12, 1);
+        DueMaintenanceRow Row(string vin, int plan) =>
+            new(1, vin, "Lexion 8900", "CLAAS", "CUST-000001", 3, "PNV", 480, Due("dueSoon", day) with { MaintenancePlanId = plan });
+        var rows = new[] { Row("VIN-B", 7), Row("VIN-A", 9), Row("VIN-B", 3), Row("VIN-A", 2) };
+
+        MaintenanceDueMapping.DueListOrder(rows).Select(r => (r.Vin, r.Due.MaintenancePlanId)).ShouldBe(
+            [("VIN-A", 2), ("VIN-A", 9), ("VIN-B", 3), ("VIN-B", 7)], "a stable order, so a row never moves between pages (#569)");
+    }
+
+    [Fact]
     public void The_due_list_shows_overdue_and_due_soon_unless_one_status_is_asked_for()
     {
         MaintenanceDueMapping.ListedStatuses(null).ShouldBe(["overdue", "dueSoon"], ignoreOrder: true);

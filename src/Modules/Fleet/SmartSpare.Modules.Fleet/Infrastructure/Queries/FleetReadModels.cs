@@ -224,7 +224,7 @@ internal sealed class DueMaintenanceQueryHandler(FleetDbContext db, FleetDueRead
         var archived = await due.ArchivedHubsAsync(cancellationToken).ConfigureAwait(false);
         var listed = MaintenanceDueMapping.ListedStatuses(query.Status);
 
-        var rows = MaintenanceDueMapping.ByDueDate(
+        var rows = MaintenanceDueMapping.DueListOrder(
                 plans.Values.SelectMany(p => p)
                     .Where(p => listed.Contains(p.Due.Status) && machines.ContainsKey(p.Input.MachineId))
                     .Select(p =>
@@ -233,9 +233,7 @@ internal sealed class DueMaintenanceQueryHandler(FleetDbContext db, FleetDueRead
                         return new DueMaintenanceRow(m.Id, m.Vin, m.ModelName, m.BrandCode, m.CustomerCode, m.HomeWarehouseId,
                             code(m.HomeWarehouseId), m.CurrentEngineHours, p.Due, archived.Contains(m.HomeWarehouseId),
                             m.MachineStatus == MachineStatuses.Inactive, m.FleetLabel ?? m.Name);
-                    }),
-                r => r.Due)
-            .ThenBy(r => r.Vin, StringComparer.Ordinal)
+                    }))
             .ToList();
         return new PagedResponse<DueMaintenanceRow>(
             [.. rows.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)], query.Page, query.PageSize, rows.Count);

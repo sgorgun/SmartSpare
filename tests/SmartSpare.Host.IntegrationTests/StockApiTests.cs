@@ -68,6 +68,22 @@ public sealed class StockApiTests(IdentityDatabaseFixture database) : IAsyncLife
         other.TotalCount.ShouldBe(0);
     }
 
+    /// <summary>#569: two brands' parts with the same OEM number at one hub tie on hub and number; the part id decides.</summary>
+    [Fact]
+    public async Task Parts_with_the_same_number_at_one_hub_keep_their_order_between_pages()
+    {
+        var first = await AddPartAsync("050", "JD");
+        var second = await AddPartAsync("050", "CLAAS");
+        await StockAsync(first, "KLP", onHand: 5, safety: 1);
+        await StockAsync(second, "KLP", onHand: 5, safety: 1);
+
+        var page1 = await GetAsync<PagedResponse<StockRow>>($"/api/v1/inventory/stock?search={_tag}-050&pageSize=1&page=1");
+        var page2 = await GetAsync<PagedResponse<StockRow>>($"/api/v1/inventory/stock?search={_tag}-050&pageSize=1&page=2");
+
+        page1.TotalCount.ShouldBe(2);
+        new[] { page1.Items.Single().PartId, page2.Items.Single().PartId }.ShouldBe([Math.Min(first, second), Math.Max(first, second)]);
+    }
+
     [Fact]
     public async Task Dispatched_transfers_count_as_in_transit_at_the_recipient()
     {
@@ -324,16 +340,16 @@ public sealed class StockApiTests(IdentityDatabaseFixture database) : IAsyncLife
     private Task<short> WarehouseIdAsync(string code) =>
         database.ScalarAsync<short>("SELECT id FROM inventory.warehouse WHERE code = @code", ("code", code));
 
-    private Task<long> AddPartAsync(string suffix) =>
+    private Task<long> AddPartAsync(string suffix, string brand = "JD") =>
         database.ScalarAsync<long>(
             """
             INSERT INTO catalog.part (brand_id, oem_part_number, description, category_id, uom_id, unit_cost)
             SELECT b.id, @oem, 'Stock test part', c.id, u.id, 18.40
             FROM catalog.brand b, ref.part_category c, ref.unit_of_measure u
-            WHERE b.code = 'JD' AND c.code = 'OIL_FILTER' AND u.code = 'PCS'
+            WHERE b.code = @brand AND c.code = 'OIL_FILTER' AND u.code = 'PCS'
             RETURNING id
             """,
-            ("oem", $"{_tag}-{suffix}"));
+            ("oem", $"{_tag}-{suffix}"), ("brand", brand));
 
     /// <summary>A stocking policy and an opening balance through the ledger; the balance follows by trigger.</summary>
     private async Task StockAsync(long partId, string warehouseCode, decimal onHand, decimal safety, decimal? max = null)
