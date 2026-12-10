@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The upgrade test builds the frozen v0.6.0 MigrationRunner without the NuGet audit: an advisory published after the
+  release (Microsoft.Bcl.Cryptography 10.0.2, GHSA-jhxf-6qff-p2jg) failed its locked restore and turned main red on
+  ef15d00. The working tree's runner, every image and the vulnerability gate keep the audit as an error
+  (STAGE_10_PLAN R17).
 - **Security:** every .NET 10 package moves from 10.0.15 to 10.0.16 and Microsoft.Bcl.Cryptography from 10.0.2 to
   10.0.16 (pinned directly, since Microsoft.IdentityModel.Tokens still asks for 10.0.2): the 10.0.16 security release
   published high advisories GHSA-jhxf-6qff-p2jg and GHSA-rqwp-67g9-2w53, and the vulnerability gate stopped main
