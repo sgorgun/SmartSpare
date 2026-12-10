@@ -261,6 +261,14 @@ Unstructured JSON is avoided. Exactly two columns use `jsonb`, both with a CHECK
 | SS300 | invalid status transition | 409 |
 | SS301 / SS302 | missing role / wrong warehouse | 403 |
 | SS400 / SS401 / SS402 | MOQ or pack size / part not offered / no valid price | 422 |
+| SS403 | goods receipt above the open quantity (ADR 0031) | 422 |
+| SS500 | an archived record chosen | 422 |
+| SS501 | archiving refused while the record is in use | 409 |
+| SS502 | part analogue rule (self-link, duplicate pair, second successor, cycle) | 422 |
+| SS503 | a record that never changes was changed (prices, ADR 0030) | 409 |
+| SS504 | personal-data rule | 422 |
+
+Every code with its recovery step is in [docs/api/concepts/errors.md](../api/concepts/errors.md).
 
 ### 6.4 Views and materialised views
 

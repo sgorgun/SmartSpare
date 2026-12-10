@@ -3,6 +3,44 @@
 How the SmartSpare API is documented: the tools, the standards, where each kind of content lives and the checks that keep
 it true. The entry page is [docs/api/README.md](../README.md).
 
+## At a glance
+
+| Question | Answer |
+|---|---|
+| What is the source of truth? | The code: each endpoint declares its summary, description, parameters, responses, error codes and examples next to its mapping, and the request and response records describe every field. |
+| Which standard? | OpenAPI 3.1 for the contract, RFC 9457 ProblemDetails for errors, RFC 9110 status codes, Markdown and Mermaid for the prose and diagrams. |
+| Which tools? | `Microsoft.AspNetCore.OpenApi` (generation, no Swashbuckle), Scalar (interactive reference, served), Redocly CLI (lint and static pages, pinned in `tools/check.sh`), `tools/export-openapi.sh`, `tools/api_examples.py`, `tools/api_reference_check.py`. |
+| Where does each kind of content live? | [README](../README.md): the entry and the contents. [guides/](../guides/): tasks, step by step. [reference/](../reference/): every operation. [examples/](../examples/README.md): recorded exchanges. [concepts/](./): how the API behaves as a whole. [schemas/](../schemas/): the machine-readable contract. |
+| How is it kept true? | Every page that states a fact about the code is checked against it in CI ([checks](#tests)): the operations, the statuses and codes, the specification files, the examples and the tutorial. |
+| When is it updated? | In the pull request that changes the endpoint (standing rule): the code annotations, the exported files, the reference row and, for a breaking change, the CHANGELOG. |
+
+## Conventions
+
+**Naming** (the API):
+
+- Paths: `/api/v1/{module}/{resource}` with plural, kebab-case resources (`/purchase-orders`, `/warehouse-routes`), the
+  id as a path segment (`/purchase-orders/{id}`), and actions that are state transitions as a POST to a verb
+  (`.../approve`, `.../submit`, `.../archive`), never as a PUT of a status.
+- Query parameters and JSON fields: camelCase (`pageSize`, `warehouseId`); dates and times in ISO 8601; ids as numbers
+  or UUIDs as the record has them; enumerations as strings, whose values each field's description lists (they are not
+  uniform: purchase-order statuses are camelCase, `pendingApproval`; forecasting states are PascalCase, `Running`).
+- Error codes: `SS-AUTH-*` and `SS-SYS-*` for the platform, `SSnnn` for the database's rules, `<Module>.<Error>` for the
+  modules ([errors](errors.md)).
+- Permissions: `<Module>.<Resource>.<Action>` (ADR 0028).
+- Operation ids (`operationId`): PascalCase verb and noun, unique per document (`CreatePurchaseOrder`); tags group
+  operations by resource and each has a description.
+
+**Writing** (the pages):
+
+- Plain English, short sentences, the present tense, one fact per sentence; English only in the repository (ADR 0010).
+- Every reference row names the operation as `METHOD /absolute/path` in backticks (the drift guard reads them), the
+  permission, and every response as `status Type` or `status Code`, separated by semicolons.
+- Every example is a recorded exchange; no response body in these pages is typed by hand. Placeholders are written as
+  `<name>`; no real password, secret or personal data appears.
+- Links are relative and checked (`tools/check.sh docs`); diagrams are Mermaid in the page, or linked from
+  `docs/architecture` rather than copied.
+- A limitation is written down where it applies, under "Known limitations", with its issue.
+
 ## How the documents are produced
 
 ```mermaid
@@ -98,3 +136,23 @@ had a description (20 tags).
 | `TopologyTests` | The Inventory API through the real gateway and service, as the `smartspare_inventory` login, including a 404 ProblemDetails |
 | `GatewayUnitTests.Every_unversioned_module_endpoint_is_marked_operational` | No business endpoint outside `/api/v1` |
 | `ApiReferenceTest` (Playwright) | `/scalar` renders in Chromium with no CSP violation and no request to another origin |
+| `tools/api_reference_check.py` (docs job) | Each reference row's statuses are exactly those its operations declare, and each module code is listed under the status the code gives it |
+| `tools/api_examples.py check` (docs job) | Every operation has a recorded typical and error example, or a written reason; no example of an undeclared operation or status |
+| `IntegrationTutorialTests` (host integration, demo data) | Every step of the integration tutorial, with its user, paths, bodies and the fields the guide reads |
+
+## Known gaps
+
+What this documentation does not cover yet, on purpose or for lack of time before the code freeze; each with its issue
+where work is planned:
+
+- **No `Idempotency-Key`** on creating POSTs ([idempotency](idempotency.md#known-limitations), #566).
+- **Rate limits differ by topology** in partition and `Retry-After` ([rate limits](rate-limits.md#known-limitations), #567).
+- **`SS503` has two statuses, and gateway proxy failures carry no code** ([errors](errors.md#known-limitations), #568).
+- **Three paged orders can tie** ([pagination](pagination.md#known-limitations), #569).
+- **The examples are a snapshot** of one CI run: they are checked to name existing operations and declared statuses, not
+  re-recorded on every change; refreshing them is a manual step ([examples](../examples/README.md#checks)).
+- **The served documents carry the declared examples only**; the recorded examples are in the committed files and the
+  example pages (ADR 0019 amendment 2).
+- **No SDKs or client libraries** are generated; any OpenAPI 3.1 generator can use the files in [schemas/](../schemas/).
+- **No machine-to-machine credential**: integrations sign in as a user ([authentication](authentication.md#known-limitations)).
+- **No localisation** of the documentation: English only (ADR 0010).
