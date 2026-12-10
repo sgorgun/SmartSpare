@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Archiving an employee without the body that carries the leaving date answers 400 (a validation problem naming
+  `LeftOn`); it answered 500 (#570, STAGE_10_PLAN R19).
+
 - The upgrade test builds the frozen v0.6.0 MigrationRunner without the NuGet audit: an advisory published after the
   release (Microsoft.Bcl.Cryptography 10.0.2, GHSA-jhxf-6qff-p2jg) failed its locked restore and turned main red on
   ef15d00. The working tree's runner, every image and the vulnerability gate keep the audit as an error
