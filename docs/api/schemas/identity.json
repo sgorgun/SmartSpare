@@ -2884,7 +2884,7 @@
           "Organisation"
         ],
         "summary": "Records that an employee left.",
-        "description": "Needs If-Match. The employee is archived with the leaving date; the account can no longer sign in, at once, and open sessions end at the next session check. Not for oneself or the last active administrator. Permission Organisation.Employee.Archive.",
+        "description": "Needs If-Match. The employee is archived with the leaving date; the account can no longer sign in, at once, and open sessions end at the next session check. Not for oneself or the last active administrator. The body with the leaving date is required (400 without it). Permission Organisation.Employee.Archive.",
         "operationId": "ArchiveEmployee",
         "parameters": [
           {
@@ -2910,7 +2910,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ArchiveEmployeeRequest"
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ArchiveEmployeeRequest"
+                  }
+                ]
               },
               "examples": {
                 "declared": {
@@ -2927,8 +2934,7 @@
                 }
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "401": {
@@ -3007,6 +3013,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "One or more validation errors occurred.",
+                  "code": "Validation",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c",
+                  "errors": {
+                    "LeftOn": [
+                      "Send the leaving date (leftOn) in the body."
+                    ]
+                  }
                 }
               }
             }

@@ -151,6 +151,10 @@ internal static class PositionEndpoints
 /// <summary>Employees and their accounts under <c>/api/v1/identity/employees</c> (ADR 0026). Permission Organisation.Employee.View.</summary>
 internal static class EmployeeEndpoints
 {
+    private const string LeavingDateMessage = "Send the leaving date (leftOn) in the body.";
+
+    private static readonly ValidationError LeavingDateRequired = new(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["LeftOn"] = [LeavingDateMessage] });
+
     private static readonly EmployeeSummary Example = new(
         Guid.Parse("00000000-0000-4000-8000-000000000001"), "E0001", "Tomas Radzevičius", "tomas.radzevicius@dealer.example", "+370 612 10001",
         2, "BRAND_MANAGER", "Brand manager", new DateOnly(2024, 3, 1), null, false, false, "tomas.radzevicius", "9120");
@@ -220,13 +224,16 @@ internal static class EmployeeEndpoints
             .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.LastAdministrator, 409));
 
         employees.MapPost("/{id:guid}/archive", async (
-                [Description("Employee id.")] Guid id, ArchiveEmployeeRequest request, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
+                [Description("Employee id.")] Guid id, ArchiveEmployeeRequest? request, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
                 ICommandHandler<ArchiveEmployeeCommand, EmployeeSummary> handler, CancellationToken cancellationToken) =>
-                (await handler.Handle(new ArchiveEmployeeCommand(id, request, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
+                request is null
+                    ? LeavingDateRequired.ToProblem()   // a missing body answered 500 before (#570)
+                    : (await handler.Handle(new ArchiveEmployeeCommand(id, request, Versions.Parse(ifMatch)), cancellationToken).ConfigureAwait(false)).ToHttpResult())
             .RequireAuthorization(Permissions.Organisation.Employee.Archive)
             .Documented("ArchiveEmployee", "Records that an employee left.",
                 "Needs If-Match. The employee is archived with the leaving date; the account can no longer sign in, at once, and open "
-                + "sessions end at the next session check. Not for oneself or the last active administrator. Permission Organisation.Employee.Archive.")
+                + "sessions end at the next session check. Not for oneself or the last active administrator. The body with the leaving "
+                + "date is required (400 without it). Permission Organisation.Employee.Archive.")
             .Accepts<ArchiveEmployeeRequest>("application/json")
             .Produces<EmployeeSummary>()
             .ProducesValidationProblem()
@@ -234,7 +241,8 @@ internal static class EmployeeEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithRequestExample(new ArchiveEmployeeRequest(new DateOnly(2026, 12, 31)))
-            .WithResponseExample(StatusCodes.Status200OK, Example with { IsArchived = true, LeftOn = new DateOnly(2026, 12, 31) });
+            .WithResponseExample(StatusCodes.Status200OK, Example with { IsArchived = true, LeftOn = new DateOnly(2026, 12, 31) })
+            .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem("LeftOn", LeavingDateMessage));
 
         employees.MapPost("/{id:guid}/restore", async (
                 [Description("Employee id.")] Guid id, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
