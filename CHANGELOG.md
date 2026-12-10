@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   committed OpenAPI files: recorded from the tests by `ExchangeRecorder`, picked by `tools/api_examples.py`, never typed.
   `docs/api/guides` holds a getting-started guide and an integration tutorial that `IntegrationTutorialTests` runs.
   `tools/api_reference_check.py` keeps each reference row's statuses and codes in step with the documents and the code.
+- The API concepts in `docs/api/concepts`, written from the code: an architecture overview, authentication and
+  authorization in depth, pagination and sorting, every rate limit, idempotency and safe retries, the full error taxonomy
+  with recovery steps, the versioning strategy, asynchronous operations and the events, with sequence diagrams; a
+  best-practices guide; and the documentation strategy with its known gaps (#566–#570).
 - `demand-copies` (MigrationRunner) and `demand-copies.yml`: how far Forecasting's demand copy is behind what Inventory
   published, per hub-week, with an optional wait for a complete copy (STAGE_10_PLAN R14). `run-migration-job.sh` runs a named
   runner command instead of `migrate`.
