@@ -32,6 +32,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   CI fails when a committed document differs from the code (`ApiSpecificationFileTests`) and lints them with Redocly CLI
   (`tools/check.sh api-lint`, zero problems); the documents now declare the `session` and `antiforgery` security schemes
   and describe every tag (ADR 0019 amendment 2). `docs/architecture/API_DOCUMENTATION.md` points to the new place.
+- A recorded request and response for every API operation, typical and error cases, in `docs/api/examples` and in the
+  committed OpenAPI files: recorded from the tests by `ExchangeRecorder`, picked by `tools/api_examples.py`, never typed.
+  `docs/api/guides` holds a getting-started guide and an integration tutorial that `IntegrationTutorialTests` runs.
+  `tools/api_reference_check.py` keeps each reference row's statuses and codes in step with the documents and the code.
 - `demand-copies` (MigrationRunner) and `demand-copies.yml`: how far Forecasting's demand copy is behind what Inventory
   published, per hub-week, with an optional wait for a complete copy (STAGE_10_PLAN R14). `run-migration-job.sh` runs a named
   runner command instead of `migrate`.
@@ -45,6 +49,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **OpenAPI documents declare what the API already answers** (descriptions only, no behaviour change): catalogue creates
+  422 (`SS500`, `Database.ForeignKeyViolation`), creating a position 422 `SS500`, changing or archiving a built-in
+  position 422 `Identity.PositionLocked`, deactivating or anonymising the last superadministrator 409, and the `reasons`
+  member of an `SS501` ProblemDetails. The reference pages list `Fleet.CompletionHoursTooLow` under 400, where the code
+  answers it (it said 422).
 - The production parameters turn the broker metrics job on (`deployBrokerMetricsJob = true`), so the "Dead letters" and
   "Queued messages" alerts get data once the owner deploys it (finding R9, owner step O7).
 - The broker metrics job runs in production (deployed 9 December): it is in SCHEDULES.md, checked by the schedule
