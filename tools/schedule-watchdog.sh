@@ -11,6 +11,9 @@
 #
 # Each limit tolerates one dropped run: it is a little more than twice the longest gap between two scheduled runs.
 #
+# It also fails while main's latest finished CI run is not green (any event; cancelled runs are skipped), so a red main
+# notifies at once, as the first run after main's CI finishes (STAGE_10_PLAN R15).
+#
 #   tools/schedule-watchdog.sh        (needs gh with actions: read; GH_REPO, GATEWAY_URL, DB_SCHEDULE_ENABLED and
 #                                      RESOURCE_GROUP from the environment, as schedule-watchdog.yml sets them)
 #
@@ -48,11 +51,23 @@ workflow() {
   age_line "$name" "$limit" "$newest" "gh workflow run $file --ref main"
 }
 
+# Main's latest finished CI run, whatever started it: a red main is not on time (R15).
+main_ci=$(gh run list --workflow ci.yml --branch main --status completed --limit 20 --json conclusion,event,headSha,createdAt,databaseId \
+  --jq '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped" and .event != "pull_request")][0]
+         | if . == null then "" else "\(.conclusion) \(.event) \(.headSha[0:7]) \(.createdAt) \(.databaseId)" end')
+if [[ "$main_ci" == success\ * ]]; then
+  echo "ok    Main's CI: ${main_ci}"
+else
+  echo "RED   Main's CI: ${main_ci:-no finished run found}; read its log (gh run view <id> --log-failed) and fix forward"
+  late=1
+fi
+
 # The nightly CI counts only as a full run (schedule or manual), never a push or a pull request.
 workflow ci.yml "Nightly CI (full suite with the search)" 54 '.event == "schedule" or .event == "workflow_dispatch"'
 workflow vulnerabilities.yml "Vulnerable packages" 200
 if [[ -n "${GATEWAY_URL:-}" ]]; then
   workflow always-on.yml "Always on" 12
+  workflow demo-walk.yml "Demo walk (the morning check)" 30
   workflow warm-up.yml "Warm-up" 30
   workflow registry-cleanup.yml "Registry cleanup" 340
 fi
@@ -78,7 +93,7 @@ if [[ -n "${RESOURCE_GROUP:-}" ]]; then
 fi
 
 if (( late )); then
-  echo "== schedule watchdog: at least one scheduled run is late (docs/operations/SCHEDULES.md)"
+  echo "== schedule watchdog: main's CI is red or at least one scheduled run is late (docs/operations/SCHEDULES.md)"
   exit 1
 fi
 echo "== schedule watchdog: every scheduled run is on time"

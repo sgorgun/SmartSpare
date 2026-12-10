@@ -1,0 +1,68 @@
+name: Demo rebuild
+
+# The whole demo rebuild in production as one run (docs/operations/DEMO_REFRESH.md, STAGE_10_PLAN R16): the demo refresh,
+# the demand publish, the wait for complete demand copies, the training, the forecast run, the demo decisions and the demo
+# walk, each started only when the one before it succeeded. On 10 December 2026 the same chain ran as a script in a local
+# session; it stopped after the demo decisions and nobody saw it for five hours. Here every step is a job of one run: the
+# first that fails stops the run, which fails and notifies like any failed workflow, and the walk at the end proves the
+# result. Manual; the production environment accepts only main.
+#
+#   gh workflow run demo-rebuild.yml --ref main
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: demo-rebuild
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Demo refresh
+    uses: ./.github/workflows/run-job.yml
+    with:
+      job: demo-refresh
+
+  publish:
+    name: Demand publish
+    needs: refresh
+    uses: ./.github/workflows/run-job.yml
+    with:
+      job: inventory-demand-publish
+
+  copies:
+    name: Complete demand copies
+    needs: publish
+    uses: ./.github/workflows/demand-copies.yml
+    with:
+      wait: '900'
+
+  train:
+    name: Training
+    needs: copies
+    uses: ./.github/workflows/run-job.yml
+    with:
+      job: forecasting-train
+
+  forecast:
+    name: Forecast run
+    needs: train
+    uses: ./.github/workflows/run-job.yml
+    with:
+      job: forecasting-forecast-run
+
+  decisions:
+    name: Demo decisions
+    needs: forecast
+    uses: ./.github/workflows/run-job.yml
+    with:
+      job: demo-decisions
+
+  walk:
+    name: Demo walk
+    needs: decisions
+    uses: ./.github/workflows/demo-walk.yml
+    secrets: inherit

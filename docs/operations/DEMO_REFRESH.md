@@ -93,6 +93,12 @@ From GitHub, `run-job.yml` starts each of the five and waits for its result: `de
 `forecasting-train`, `forecasting-forecast-run`, `demo-decisions`. Without the decisions the demo shows the run's proposals,
 all open.
 
+**The whole rebuild in one run:** `gh workflow run demo-rebuild.yml --ref main` runs the five jobs and the copies wait in
+that order, each only after the one before it succeeded, and ends with the demo walk (`demo-walk.yml`). The first step
+that fails stops the run, which fails and notifies like any failed workflow. Use it rather than starting the steps from a
+terminal session: on 10 December 2026 such a session stopped after the demo decisions and nobody noticed for five hours
+(STAGE_10_PLAN R16).
+
 ## After a refresh
 
 ```sql
