@@ -82,7 +82,11 @@ sleep 2   # the image restarts the server once after initdb
 for _ in $(seq 1 30); do docker exec "$NAME" pg_isready -U postgres -h localhost >/dev/null 2>&1 && break; sleep 1; done
 
 echo "== 1. building the $FROM database with its own MigrationRunner"
-run_runner "$OLD_RUNNER"
+# The release is frozen: its lock files keep the package versions it shipped with, and a vulnerability advisory
+# published later (STAGE_10_PLAN R17: Microsoft.Bcl.Cryptography 10.0.2 on 10 December) would fail its restore with
+# NU1903. The old runner only builds a throwaway database here, so its build skips the audit; the working tree's
+# runner below, every image and `tools/check.sh vulnerabilities` keep the audit as an error.
+run_runner "$OLD_RUNNER" --property:NuGetAudit=false
 echo "== 2. loading the $FROM demo dataset ($PARTS SKUs)"
 docker exec -e PGPASSWORD="$MIGRATOR" "$NAME" \
   psql -X -q -v ON_ERROR_STOP=1 -h localhost -U smartspare_migrator -d smartspare -v parts="$PARTS" -f /db/testdata/T001__demo_dataset.sql
