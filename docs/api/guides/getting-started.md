@@ -48,6 +48,11 @@ TOKEN=$(curl -sk -c $JAR -b $JAR $API/bff/antiforgery | jq -r .requestToken)
 <!-- recorded: antiforgery -->
 ```http
 HTTP 200
+
+{
+  "requestToken": "CfDJ8CPL10_VgCtBk8_ZXNwMh-av9jGrngXR_lwzk6pf37Ih0PG3zjnfCfQMUZ1CNaTfAMHhNk07ELr9aaYFOiNz8p0x_moJSZ2e6em3T3o1BgqzIMfVbwwg5lArQvCm_8ZEQ2hIq1iDKWGeuxRSbuHjXu8",
+  "headerName": "X-XSRF-TOKEN"
+}
 ```
 
 **Sign in** as `tomas.radzevicius`, a brand manager who may do everything in this guide:
@@ -77,6 +82,25 @@ curl -sk -b $JAR $API/bff/me
 <!-- recorded: me -->
 ```http
 HTTP 200
+
+{
+  "isAuthenticated": true,
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "userName": "tomas.radzevicius",
+  "roles": [
+    "BRAND_MANAGER"
+  ],
+  "brandIds": [
+    1,
+    5
+  ],
+  "homeWarehouseIds": [],
+  "permissions": [
+    "Fleet.Customer.View",
+    "Fleet.Machine.View",
+    "Fleet.MachineModel.View"
+  ]
+}
 ```
 
 **A new antiforgery token.** The first one was bound to the anonymous session, so fetch it again after sign-in:
@@ -96,6 +120,33 @@ curl -sk -b $JAR "$API/api/v1/inventory/parts?search=CP-4821&pageSize=5"
 <!-- recorded: find-part -->
 ```http
 HTTP 200
+
+{
+  "items": [
+    {
+      "id": 201,
+      "brandCode": "CLAAS",
+      "oemPartNumber": "CP-4821",
+      "description": "Heavy-duty straw chopper blade",
+      "categoryName": "Straw chopper blades",
+      "unitOfMeasure": "PCS",
+      "unitCost": 38.5,
+      "brandId": 1,
+      "categoryId": 21,
+      "categoryCode": "CHOPPER_BLADES",
+      "uomId": 1,
+      "weightKg": 0.85,
+      "isConditionBased": false,
+      "manufacturerId": null,
+      "manufacturerCode": null,
+      "isArchived": false,
+      "version": "988"
+    }
+  ],
+  "page": 1,
+  "pageSize": 5,
+  "totalCount": 1
+}
 ```
 
 Lists are paged: `page` from 1, `pageSize` 25 by default and at most 100, and `totalCount` counts every match
@@ -113,6 +164,14 @@ curl -sk "$API/api/v1/inventory/parts?search=CP-4821"
 <!-- recorded: anonymous-call -->
 ```http
 HTTP 401
+
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401,
+  "traceId": "5bf92c425003b61c05f1fd0f25418d04",
+  "code": "SS-AUTH-003"
+}
 ```
 
 A write without the `X-XSRF-TOKEN` header answers `400` with the code `SS-AUTH-002`; a signed-in user without the

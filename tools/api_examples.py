@@ -53,7 +53,7 @@ def template(route: str | None) -> str | None:
     """A route pattern as the documents write it: leading slash, no constraints, no optional marks."""
     if not route:
         return None
-    route = "/" + route.lstrip("/")
+    route = "/" + route.strip("/")   # a group's root endpoint ("/users/") is the path without the slash
     return re.sub(r"\{\*{0,2}([A-Za-z0-9_]+)(?::[^}]*)?\??\}", r"{\1}", route)
 
 

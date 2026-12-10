@@ -52,40 +52,83 @@
                 "schema": {
                   "$ref": "#/components/schemas/PagedResponseOfUserSummary"
                 },
-                "example": {
-                  "items": [
-                    {
-                      "id": "00000000-0000-4000-8000-000000000009",
-                      "userName": "ignas.zukauskas",
-                      "fullNameMasked": "I. Ž.",
-                      "emailMasked": "i***@dealer.example",
-                      "isActive": true,
-                      "isLockedOut": false,
-                      "isAnonymised": false,
-                      "homeWarehouseId": null,
-                      "roles": [
-                        "INVENTORY_PLANNER"
-                      ],
-                      "brands": [],
-                      "lastLoginAt": null,
-                      "employeeId": "00000000-0000-4000-8000-000000000009",
-                      "employeeCode": "E0009",
-                      "positionName": "Inventory planner",
-                      "rights": [
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "items": [
                         {
-                          "kind": "Role",
-                          "value": "INVENTORY_PLANNER",
-                          "origin": "Position",
-                          "originName": "Inventory planner"
+                          "id": "00000000-0000-4000-8000-000000000009",
+                          "userName": "ignas.zukauskas",
+                          "fullNameMasked": "I. Ž.",
+                          "emailMasked": "i***@dealer.example",
+                          "isActive": true,
+                          "isLockedOut": false,
+                          "isAnonymised": false,
+                          "homeWarehouseId": null,
+                          "roles": [
+                            "INVENTORY_PLANNER"
+                          ],
+                          "brands": [],
+                          "lastLoginAt": null,
+                          "employeeId": "00000000-0000-4000-8000-000000000009",
+                          "employeeCode": "E0009",
+                          "positionName": "Inventory planner",
+                          "rights": [
+                            {
+                              "kind": "Role",
+                              "value": "INVENTORY_PLANNER",
+                              "origin": "Position",
+                              "originName": "Inventory planner"
+                            }
+                          ],
+                          "withoutEffect": [],
+                          "inactiveReason": null
                         }
                       ],
-                      "withoutEffect": [],
-                      "inactiveReason": null
+                      "page": 1,
+                      "pageSize": 25,
+                      "totalCount": 1
                     }
-                  ],
-                  "page": 1,
-                  "pageSize": 25,
-                  "totalCount": 1
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "783e0bf7-e7a0-4f78-9294-d4e8b94db60c",
+                          "userName": "ua8d701c.self",
+                          "fullNameMasked": "T. P.",
+                          "emailMasked": null,
+                          "isActive": true,
+                          "isLockedOut": false,
+                          "isAnonymised": false,
+                          "homeWarehouseId": null,
+                          "roles": [
+                            "ADMINISTRATOR"
+                          ],
+                          "brands": [],
+                          "lastLoginAt": null,
+                          "employeeId": "887b1141-05e0-4172-9bb9-bec168a70f87",
+                          "employeeCode": "E299179",
+                          "positionName": "Position self",
+                          "rights": [
+                            {
+                              "kind": "Role",
+                              "value": "ADMINISTRATOR",
+                              "origin": "Position",
+                              "originName": "Position self"
+                            }
+                          ],
+                          "withoutEffect": [],
+                          "inactiveReason": null
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 25,
+                      "totalCount": 1
+                    }
+                  }
                 }
               }
             }
@@ -107,13 +150,28 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
-                  "title": "Unauthorized",
-                  "status": 401,
-                  "detail": "Unauthorized",
-                  "code": "SS-AUTH-003",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "Unauthorized",
+                      "code": "SS-AUTH-003",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "6dddb9607edc49256be305b3c5ff8c0c",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -124,6 +182,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "4d0b9d1b7589332dc00739dc63159ded",
+                      "code": "SS-AUTH-004"
+                    }
+                  }
                 }
               }
             }
@@ -152,22 +222,59 @@
                 "schema": {
                   "$ref": "#/components/schemas/UserFormOptions"
                 },
-                "example": {
-                  "roles": [
-                    "BRAND_MANAGER",
-                    "INVENTORY_PLANNER"
-                  ],
-                  "brands": [
-                    "CLAAS",
-                    "JD"
-                  ],
-                  "hubs": [
-                    {
-                      "id": 3,
-                      "code": "KLP",
-                      "name": "Klaipėda"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "roles": [
+                        "BRAND_MANAGER",
+                        "INVENTORY_PLANNER"
+                      ],
+                      "brands": [
+                        "CLAAS",
+                        "JD"
+                      ],
+                      "hubs": [
+                        {
+                          "id": 3,
+                          "code": "KLP",
+                          "name": "Klaipėda"
+                        }
+                      ]
                     }
-                  ]
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "roles": [
+                        "ADMINISTRATOR",
+                        "BRAND_MANAGER",
+                        "INVENTORY_PLANNER"
+                      ],
+                      "brands": [
+                        "CASE",
+                        "CLAAS",
+                        "FENDT"
+                      ],
+                      "hubs": [
+                        {
+                          "id": 3,
+                          "code": "KLP",
+                          "name": "Klaipėda Regional Depot"
+                        },
+                        {
+                          "id": 2,
+                          "code": "KNS",
+                          "name": "Kaunas Regional Depot"
+                        },
+                        {
+                          "id": 6,
+                          "code": "MRJ",
+                          "name": "Marijampolė Regional Depot"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -179,13 +286,28 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
-                  "title": "Unauthorized",
-                  "status": 401,
-                  "detail": "Unauthorized",
-                  "code": "SS-AUTH-003",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "Unauthorized",
+                      "code": "SS-AUTH-003",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "838129c3e942b530f9a7ca9d92b41d42",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -236,33 +358,69 @@
                 "schema": {
                   "$ref": "#/components/schemas/UserSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000009",
-                  "userName": "ignas.zukauskas",
-                  "fullNameMasked": "I. Ž.",
-                  "emailMasked": "i***@dealer.example",
-                  "isActive": true,
-                  "isLockedOut": false,
-                  "isAnonymised": false,
-                  "homeWarehouseId": null,
-                  "roles": [
-                    "INVENTORY_PLANNER"
-                  ],
-                  "brands": [],
-                  "lastLoginAt": null,
-                  "employeeId": "00000000-0000-4000-8000-000000000009",
-                  "employeeCode": "E0009",
-                  "positionName": "Inventory planner",
-                  "rights": [
-                    {
-                      "kind": "Role",
-                      "value": "INVENTORY_PLANNER",
-                      "origin": "Position",
-                      "originName": "Inventory planner"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000009",
+                      "userName": "ignas.zukauskas",
+                      "fullNameMasked": "I. Ž.",
+                      "emailMasked": "i***@dealer.example",
+                      "isActive": true,
+                      "isLockedOut": false,
+                      "isAnonymised": false,
+                      "homeWarehouseId": null,
+                      "roles": [
+                        "INVENTORY_PLANNER"
+                      ],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "00000000-0000-4000-8000-000000000009",
+                      "employeeCode": "E0009",
+                      "positionName": "Inventory planner",
+                      "rights": [
+                        {
+                          "kind": "Role",
+                          "value": "INVENTORY_PLANNER",
+                          "origin": "Position",
+                          "originName": "Inventory planner"
+                        }
+                      ],
+                      "withoutEffect": [],
+                      "inactiveReason": null
                     }
-                  ],
-                  "withoutEffect": [],
-                  "inactiveReason": null
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "056ad8ab-2faf-49ce-8de7-67990c94c889",
+                      "userName": "ua2dcf5f.locked",
+                      "fullNameMasked": "T. P.",
+                      "emailMasked": null,
+                      "isActive": true,
+                      "isLockedOut": false,
+                      "isAnonymised": false,
+                      "homeWarehouseId": null,
+                      "roles": [
+                        "SERVICE_ENGINEER"
+                      ],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "288e1e06-a2be-4112-9ecc-82099fd1764e",
+                      "employeeCode": "E268084",
+                      "positionName": "Position locked",
+                      "rights": [
+                        {
+                          "kind": "Role",
+                          "value": "SERVICE_ENGINEER",
+                          "origin": "Position",
+                          "originName": "Position locked"
+                        }
+                      ],
+                      "withoutEffect": [],
+                      "inactiveReason": null
+                    }
+                  }
                 }
               }
             }
@@ -273,6 +431,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "2766ad8b1c05e9070f6dd651ef8794b9",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -311,6 +481,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "The user was anonymised and cannot be changed.",
+                      "code": "Identity.Anonymised",
+                      "traceId": "d2a8c61b090441b11eebc9a71a915264"
+                    }
+                  }
                 }
               }
             }
@@ -330,7 +513,7 @@
           "Identity"
         ],
         "summary": "Deactivates a user.",
-        "description": "No new sign-ins; existing sessions end at their next check. An administrator cannot deactivate the own account (422 Identity.OwnAdministration). Permission Organisation.Account.Edit.",
+        "description": "No new sign-ins; existing sessions end at their next check. An administrator cannot deactivate the own account (422 Identity.OwnAdministration), nor the last active superadministrator (409 Identity.LastSuperadministrator). Permission Organisation.Account.Edit.",
         "operationId": "DeactivateUser",
         "parameters": [
           {
@@ -352,33 +535,67 @@
                 "schema": {
                   "$ref": "#/components/schemas/UserSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000009",
-                  "userName": "ignas.zukauskas",
-                  "fullNameMasked": "I. Ž.",
-                  "emailMasked": "i***@dealer.example",
-                  "isActive": true,
-                  "isLockedOut": false,
-                  "isAnonymised": false,
-                  "homeWarehouseId": null,
-                  "roles": [
-                    "INVENTORY_PLANNER"
-                  ],
-                  "brands": [],
-                  "lastLoginAt": null,
-                  "employeeId": "00000000-0000-4000-8000-000000000009",
-                  "employeeCode": "E0009",
-                  "positionName": "Inventory planner",
-                  "rights": [
-                    {
-                      "kind": "Role",
-                      "value": "INVENTORY_PLANNER",
-                      "origin": "Position",
-                      "originName": "Inventory planner"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000009",
+                      "userName": "ignas.zukauskas",
+                      "fullNameMasked": "I. Ž.",
+                      "emailMasked": "i***@dealer.example",
+                      "isActive": true,
+                      "isLockedOut": false,
+                      "isAnonymised": false,
+                      "homeWarehouseId": null,
+                      "roles": [
+                        "INVENTORY_PLANNER"
+                      ],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "00000000-0000-4000-8000-000000000009",
+                      "employeeCode": "E0009",
+                      "positionName": "Inventory planner",
+                      "rights": [
+                        {
+                          "kind": "Role",
+                          "value": "INVENTORY_PLANNER",
+                          "origin": "Position",
+                          "originName": "Inventory planner"
+                        }
+                      ],
+                      "withoutEffect": [],
+                      "inactiveReason": null
                     }
-                  ],
-                  "withoutEffect": [],
-                  "inactiveReason": null
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "056ad8ab-2faf-49ce-8de7-67990c94c889",
+                      "userName": "ua2dcf5f.locked",
+                      "fullNameMasked": "T. P.",
+                      "emailMasked": null,
+                      "isActive": false,
+                      "isLockedOut": false,
+                      "isAnonymised": false,
+                      "homeWarehouseId": null,
+                      "roles": [],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "288e1e06-a2be-4112-9ecc-82099fd1764e",
+                      "employeeCode": "E268084",
+                      "positionName": "Position locked",
+                      "rights": [],
+                      "withoutEffect": [
+                        {
+                          "kind": "Role",
+                          "value": "SERVICE_ENGINEER",
+                          "origin": "Position",
+                          "originName": "Position locked"
+                        }
+                      ],
+                      "inactiveReason": "The account is locked by an administrator."
+                    }
+                  }
                 }
               }
             }
@@ -427,6 +644,53 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "You cannot deactivate yourself or remove your own Administrator role.",
+                      "code": "Identity.OwnAdministration",
+                      "traceId": "c9295927d09734949ff60feca1c3ff38"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The last active superadministrator cannot be removed, deactivated or anonymised.",
+                      "code": "Identity.LastSuperadministrator",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The last active superadministrator cannot be removed, deactivated or anonymised.",
+                      "code": "Identity.LastSuperadministrator",
+                      "traceId": "4c533ec20b65fe9af2625c8f430a2262"
+                    }
+                  }
                 }
               }
             }
@@ -446,7 +710,7 @@
           "Identity"
         ],
         "summary": "Anonymises a user's employee (GDPR).",
-        "description": "Erases the personal data of the account's employee and of the account with iam.anonymise_employee; the rows stay for audit references and the account can never sign in again. An administrator cannot anonymise the own account (403, SS301). Permission Organisation.Account.Edit.",
+        "description": "Erases the personal data of the account's employee and of the account with iam.anonymise_employee; the rows stay for audit references and the account can never sign in again. An administrator cannot anonymise the own account (403, SS301), nor the last active superadministrator (409 Identity.LastSuperadministrator). Permission Organisation.Account.Edit.",
         "operationId": "AnonymiseUser",
         "parameters": [
           {
@@ -468,33 +732,67 @@
                 "schema": {
                   "$ref": "#/components/schemas/UserSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000009",
-                  "userName": "ignas.zukauskas",
-                  "fullNameMasked": "I. Ž.",
-                  "emailMasked": "i***@dealer.example",
-                  "isActive": true,
-                  "isLockedOut": false,
-                  "isAnonymised": false,
-                  "homeWarehouseId": null,
-                  "roles": [
-                    "INVENTORY_PLANNER"
-                  ],
-                  "brands": [],
-                  "lastLoginAt": null,
-                  "employeeId": "00000000-0000-4000-8000-000000000009",
-                  "employeeCode": "E0009",
-                  "positionName": "Inventory planner",
-                  "rights": [
-                    {
-                      "kind": "Role",
-                      "value": "INVENTORY_PLANNER",
-                      "origin": "Position",
-                      "originName": "Inventory planner"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000009",
+                      "userName": "ignas.zukauskas",
+                      "fullNameMasked": "I. Ž.",
+                      "emailMasked": "i***@dealer.example",
+                      "isActive": true,
+                      "isLockedOut": false,
+                      "isAnonymised": false,
+                      "homeWarehouseId": null,
+                      "roles": [
+                        "INVENTORY_PLANNER"
+                      ],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "00000000-0000-4000-8000-000000000009",
+                      "employeeCode": "E0009",
+                      "positionName": "Inventory planner",
+                      "rights": [
+                        {
+                          "kind": "Role",
+                          "value": "INVENTORY_PLANNER",
+                          "origin": "Position",
+                          "originName": "Inventory planner"
+                        }
+                      ],
+                      "withoutEffect": [],
+                      "inactiveReason": null
                     }
-                  ],
-                  "withoutEffect": [],
-                  "inactiveReason": null
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "056ad8ab-2faf-49ce-8de7-67990c94c889",
+                      "userName": "anon_79e5c3a902d8",
+                      "fullNameMasked": "A. E.",
+                      "emailMasked": null,
+                      "isActive": false,
+                      "isLockedOut": false,
+                      "isAnonymised": true,
+                      "homeWarehouseId": null,
+                      "roles": [],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "288e1e06-a2be-4112-9ecc-82099fd1764e",
+                      "employeeCode": "E268084",
+                      "positionName": "Position locked",
+                      "rights": [],
+                      "withoutEffect": [
+                        {
+                          "kind": "Role",
+                          "value": "SERVICE_ENGINEER",
+                          "origin": "Position",
+                          "originName": "Position locked"
+                        }
+                      ],
+                      "inactiveReason": "The employee has left or was anonymised."
+                    }
+                  }
                 }
               }
             }
@@ -505,6 +803,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "636a8c6f52e1bba6463e794979e5f59c",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -515,6 +825,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Operation not permitted",
+                      "status": 403,
+                      "detail": "Administrators cannot anonymise themselves",
+                      "code": "SS301",
+                      "traceId": "4eb06c2afaa0d7f34c53232a0a40695d"
+                    }
+                  }
                 }
               }
             }
@@ -543,6 +866,24 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The last active superadministrator cannot be removed, deactivated or anonymised.",
+                  "code": "Identity.LastSuperadministrator",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
                 }
               }
             }
@@ -570,9 +911,21 @@
               "schema": {
                 "$ref": "#/components/schemas/ChangePasswordRequest"
               },
-              "example": {
-                "currentPassword": "the old password",
-                "newPassword": "a new long passphrase"
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "currentPassword": "the old password",
+                    "newPassword": "a new long passphrase"
+                  }
+                },
+                "recorded-204": {
+                  "summary": "Recorded in the tests: typical case, 204 (the request that produced it)",
+                  "value": {
+                    "currentPassword": "<password>",
+                    "newPassword": "<password>"
+                  }
+                }
               }
             }
           },
@@ -589,13 +942,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                  "title": "Validation failed",
-                  "status": 400,
-                  "detail": "The current password is not correct.",
-                  "code": "Identity.WrongPassword",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "The current password is not correct.",
+                      "code": "Identity.WrongPassword",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-400": {
+                    "summary": "Recorded in the tests: error case, 400",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "The current password is not correct.",
+                      "code": "Identity.WrongPassword",
+                      "traceId": "0c9cdf74e137594e5e8af2ebdae0ec74"
+                    }
+                  }
                 }
               }
             }
@@ -606,6 +975,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "fc2236435e4cf835b8d33f28039ecc5f",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -634,6 +1015,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "80b6afea8b6602a0fc0cdca31b6218f3",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -658,13 +1051,38 @@
                     "$ref": "#/components/schemas/PermissionDto"
                   }
                 },
-                "example": [
-                  {
-                    "name": "Inventory.Transfer.Approve",
-                    "module": "Inventory",
-                    "description": "Approve transfers of the brands one manages."
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": [
+                      {
+                        "name": "Inventory.Transfer.Approve",
+                        "module": "Inventory",
+                        "description": "Approve transfers of the brands one manages."
+                      }
+                    ]
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": [
+                      {
+                        "name": "Organisation.Employee.View",
+                        "module": "Organisation",
+                        "description": "See employees and their positions."
+                      },
+                      {
+                        "name": "Organisation.Employee.Create",
+                        "module": "Organisation",
+                        "description": "Add employees."
+                      },
+                      {
+                        "name": "Organisation.Employee.Edit",
+                        "module": "Organisation",
+                        "description": "Change an employee's data and position."
+                      }
+                    ]
                   }
-                ]
+                }
               }
             }
           }
@@ -730,6 +1148,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "3398952b79c5a05b5b5d14d55a5531ee",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -740,6 +1170,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "0e662e602138f19b9e44d3bc464161da",
+                      "code": "SS-AUTH-004"
+                    }
+                  }
                 }
               }
             }
@@ -751,25 +1193,53 @@
                 "schema": {
                   "$ref": "#/components/schemas/PagedResponseOfPositionSummary"
                 },
-                "example": {
-                  "items": [
-                    {
-                      "id": 2,
-                      "code": "BRAND_MANAGER",
-                      "name": "Brand manager",
-                      "description": "Responsible for the parts business of one or more brands.",
-                      "roles": [
-                        "BRAND_MANAGER"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "items": [
+                        {
+                          "id": 2,
+                          "code": "BRAND_MANAGER",
+                          "name": "Brand manager",
+                          "description": "Responsible for the parts business of one or more brands.",
+                          "roles": [
+                            "BRAND_MANAGER"
+                          ],
+                          "isLocked": false,
+                          "isArchived": false,
+                          "activeEmployees": 2,
+                          "version": "8841"
+                        }
                       ],
-                      "isLocked": false,
-                      "isArchived": false,
-                      "activeEmployees": 2,
-                      "version": "8841"
+                      "page": 1,
+                      "pageSize": 25,
+                      "totalCount": 1
                     }
-                  ],
-                  "page": 1,
-                  "pageSize": 25,
-                  "totalCount": 1
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "items": [
+                        {
+                          "id": 4,
+                          "code": "WAREHOUSE_KEEPER",
+                          "name": "Warehouse keeper",
+                          "description": "Receives, stores and issues parts at a hub.",
+                          "roles": [
+                            "WAREHOUSE_KEEPER"
+                          ],
+                          "isLocked": false,
+                          "isArchived": false,
+                          "activeEmployees": 0,
+                          "version": "814"
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 25,
+                      "totalCount": 1
+                    }
+                  }
                 }
               }
             }
@@ -796,7 +1266,7 @@
           "Organisation"
         ],
         "summary": "Creates a position with its role template.",
-        "description": "The code is stored in capitals and never changes. A used code gives 409 Identity.CodeTaken. Permission Organisation.Position.Create; written as app_admin.",
+        "description": "The code is stored in capitals and never changes. A used code gives 409 Identity.CodeTaken; an archived role in the template 422 SS500. Permission Organisation.Position.Create; written as app_admin.",
         "operationId": "CreatePosition",
         "requestBody": {
           "content": {
@@ -804,13 +1274,29 @@
               "schema": {
                 "$ref": "#/components/schemas/CreatePositionRequest"
               },
-              "example": {
-                "code": "PARTS_ADVISOR",
-                "name": "Parts advisor",
-                "description": "Sells parts at the counter.",
-                "roles": [
-                  "INVENTORY_PLANNER"
-                ]
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "code": "PARTS_ADVISOR",
+                    "name": "Parts advisor",
+                    "description": "Sells parts at the counter.",
+                    "roles": [
+                      "INVENTORY_PLANNER"
+                    ]
+                  }
+                },
+                "recorded-201": {
+                  "summary": "Recorded in the tests: typical case, 201 (the request that produced it)",
+                  "value": {
+                    "code": "UA228DA9_TAKEN",
+                    "name": "Position taken",
+                    "description": null,
+                    "roles": [
+                      "SPONSOR"
+                    ]
+                  }
+                }
               }
             }
           },
@@ -844,18 +1330,39 @@
                 "schema": {
                   "$ref": "#/components/schemas/PositionSummary"
                 },
-                "example": {
-                  "id": 2,
-                  "code": "BRAND_MANAGER",
-                  "name": "Brand manager",
-                  "description": "Responsible for the parts business of one or more brands.",
-                  "roles": [
-                    "BRAND_MANAGER"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "activeEmployees": 2,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 2,
+                      "code": "BRAND_MANAGER",
+                      "name": "Brand manager",
+                      "description": "Responsible for the parts business of one or more brands.",
+                      "roles": [
+                        "BRAND_MANAGER"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 2,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-201": {
+                    "summary": "Recorded in the tests: typical case, 201",
+                    "value": {
+                      "id": 21,
+                      "code": "UA228DA9_TAKEN",
+                      "name": "Position taken",
+                      "description": null,
+                      "roles": [
+                        "SPONSOR"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 0,
+                      "version": "1317"
+                    }
+                  }
                 }
               }
             }
@@ -877,13 +1384,63 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "This code is already used.",
-                  "code": "Identity.CodeTaken",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This code is already used.",
+                      "code": "Identity.CodeTaken",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
+                      "code": "Identity.DutyConflict",
+                      "traceId": "62fcb51fb89a2ba0a02019b99b2b834d"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "The role is archived and cannot be put in a role template.",
+                      "code": "SS500",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "The role is archived and cannot be put in a role template.",
+                      "code": "SS500",
+                      "traceId": "a9ccd50539a6dd4b3d0d7eb5ca043d5c"
+                    }
+                  }
                 }
               }
             }
@@ -925,6 +1482,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "37fc811084d64b273893384fbfbc2978",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -946,18 +1515,39 @@
                 "schema": {
                   "$ref": "#/components/schemas/PositionSummary"
                 },
-                "example": {
-                  "id": 2,
-                  "code": "BRAND_MANAGER",
-                  "name": "Brand manager",
-                  "description": "Responsible for the parts business of one or more brands.",
-                  "roles": [
-                    "BRAND_MANAGER"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "activeEmployees": 2,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 2,
+                      "code": "BRAND_MANAGER",
+                      "name": "Brand manager",
+                      "description": "Responsible for the parts business of one or more brands.",
+                      "roles": [
+                        "BRAND_MANAGER"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 2,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 42,
+                      "code": "T_30182CB77260",
+                      "name": "Test position",
+                      "description": null,
+                      "roles": [
+                        "ADMINISTRATOR"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 1,
+                      "version": "2011"
+                    }
+                  }
                 }
               }
             }
@@ -1021,12 +1611,28 @@
               "schema": {
                 "$ref": "#/components/schemas/UpdatePositionRequest"
               },
-              "example": {
-                "name": "Brand manager",
-                "description": null,
-                "roles": [
-                  "BRAND_MANAGER"
-                ]
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "name": "Brand manager",
+                    "description": null,
+                    "roles": [
+                      "BRAND_MANAGER"
+                    ]
+                  }
+                },
+                "recorded-200": {
+                  "summary": "Recorded in the tests: typical case, 200 (the request that produced it)",
+                  "value": {
+                    "name": "Position planners",
+                    "description": null,
+                    "roles": [
+                      "INVENTORY_PLANNER",
+                      "SPONSOR"
+                    ]
+                  }
+                }
               }
             }
           },
@@ -1060,18 +1666,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/PositionSummary"
                 },
-                "example": {
-                  "id": 2,
-                  "code": "BRAND_MANAGER",
-                  "name": "Brand manager",
-                  "description": "Responsible for the parts business of one or more brands.",
-                  "roles": [
-                    "BRAND_MANAGER"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "activeEmployees": 2,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 2,
+                      "code": "BRAND_MANAGER",
+                      "name": "Brand manager",
+                      "description": "Responsible for the parts business of one or more brands.",
+                      "roles": [
+                        "BRAND_MANAGER"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 2,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 17,
+                      "code": "UA79F2F0_PLANNERS",
+                      "name": "Position planners",
+                      "description": null,
+                      "roles": [
+                        "INVENTORY_PLANNER",
+                        "SPONSOR"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 1,
+                      "version": "1278"
+                    }
+                  }
                 }
               }
             }
@@ -1103,13 +1731,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "This change would leave SmartSpare without an active administrator.",
-                  "code": "Identity.LastAdministrator",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This change would leave SmartSpare without an active administrator.",
+                      "code": "Identity.LastAdministrator",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The record was changed by someone else. Reload it and try again.",
+                      "code": "Database.ConcurrencyConflict",
+                      "traceId": "798a626175893f8fcc6d57f0ea1a0f52"
+                    }
+                  }
                 }
               }
             }
@@ -1121,13 +1765,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Business rule violated",
-                  "status": 422,
-                  "detail": "This built-in position is locked: it cannot be changed or archived.",
-                  "code": "Identity.PositionLocked",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "This built-in position is locked: it cannot be changed or archived.",
+                      "code": "Identity.PositionLocked",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "This built-in position is locked: it cannot be changed or archived.",
+                      "code": "Identity.PositionLocked",
+                      "traceId": "ebf9d611b4ff13e6631ab5b31a36386b"
+                    }
+                  }
                 }
               }
             }
@@ -1241,13 +1901,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "The position cannot be archived while active employees hold it.",
-                  "code": "SS501",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The position cannot be archived while active employees hold it.",
+                      "code": "SS501",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The position cannot be archived while active employees hold it.",
+                      "code": "SS501",
+                      "traceId": "8a1edde9b753cce899f658072d272733"
+                    }
+                  }
                 }
               }
             }
@@ -1259,13 +1935,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Business rule violated",
-                  "status": 422,
-                  "detail": "This built-in position is locked: it cannot be changed or archived.",
-                  "code": "Identity.PositionLocked",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "This built-in position is locked: it cannot be changed or archived.",
+                      "code": "Identity.PositionLocked",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "This built-in position is locked: it cannot be changed or archived.",
+                      "code": "Identity.PositionLocked",
+                      "traceId": "a8ae036e462a11073d64d282a4b66d12"
+                    }
+                  }
                 }
               }
             }
@@ -1315,6 +2007,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "c216826422d80730bc38029d9cc4e330",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -1462,6 +2166,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "365613ec82d89269a4d02c70aaf439f2",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -1472,6 +2188,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "0e14c3e40d733a017fcc34698e98b5b8",
+                      "code": "SS-AUTH-004"
+                    }
+                  }
                 }
               }
             }
@@ -1483,28 +2211,91 @@
                 "schema": {
                   "$ref": "#/components/schemas/PagedResponseOfEmployeeSummary"
                 },
-                "example": {
-                  "items": [
-                    {
-                      "id": "00000000-0000-4000-8000-000000000001",
-                      "code": "E0001",
-                      "fullName": "Tomas Radzevičius",
-                      "email": "tomas.radzevicius@dealer.example",
-                      "phone": "+370 612 10001",
-                      "positionId": 2,
-                      "positionCode": "BRAND_MANAGER",
-                      "positionName": "Brand manager",
-                      "hiredOn": "2024-03-01",
-                      "leftOn": null,
-                      "isArchived": false,
-                      "isAnonymised": false,
-                      "accountUserName": "tomas.radzevicius",
-                      "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "code": "E0001",
+                          "fullName": "Tomas Radzevičius",
+                          "email": "tomas.radzevicius@dealer.example",
+                          "phone": "+370 612 10001",
+                          "positionId": 2,
+                          "positionCode": "BRAND_MANAGER",
+                          "positionName": "Brand manager",
+                          "hiredOn": "2024-03-01",
+                          "leftOn": null,
+                          "isArchived": false,
+                          "isAnonymised": false,
+                          "accountUserName": "tomas.radzevicius",
+                          "version": "9120"
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 25,
+                      "totalCount": 1
                     }
-                  ],
-                  "page": 1,
-                  "pageSize": 25,
-                  "totalCount": 1
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "00000000-0000-4000-8000-000000000107",
+                          "code": "E0107",
+                          "fullName": "Arūnas Butkus",
+                          "email": null,
+                          "phone": "+370 612 10107",
+                          "positionId": 10,
+                          "positionCode": "WORKSHOP_FOREMAN",
+                          "positionName": "Workshop foreman",
+                          "hiredOn": "2011-03-21",
+                          "leftOn": null,
+                          "isArchived": false,
+                          "isAnonymised": false,
+                          "accountUserName": null,
+                          "version": "988"
+                        },
+                        {
+                          "id": "00000000-0000-4000-8000-000000000003",
+                          "code": "E0003",
+                          "fullName": "Darius Petraitis",
+                          "email": "darius.petraitis@dealer.example",
+                          "phone": "+370 612 10003",
+                          "positionId": 2,
+                          "positionCode": "COMMERCIAL_DIRECTOR",
+                          "positionName": "Commercial director",
+                          "hiredOn": "2016-09-01",
+                          "leftOn": null,
+                          "isArchived": false,
+                          "isAnonymised": false,
+                          "accountUserName": "darius.petraitis",
+                          "version": "988"
+                        },
+                        {
+                          "id": "00000000-0000-4000-8000-000000000006",
+                          "code": "E0006",
+                          "fullName": "Eglė Stankevičiūtė",
+                          "email": "egle.stankeviciute@dealer.example",
+                          "phone": "+370 612 10006",
+                          "positionId": 4,
+                          "positionCode": "WAREHOUSE_KEEPER",
+                          "positionName": "Warehouse keeper",
+                          "hiredOn": "2022-01-10",
+                          "leftOn": null,
+                          "isArchived": false,
+                          "isAnonymised": false,
+                          "accountUserName": "egle.stankeviciute",
+                          "version": "988"
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 25,
+                      "totalCount": 20
+                    }
+                  }
                 }
               }
             }
@@ -1539,13 +2330,29 @@
               "schema": {
                 "$ref": "#/components/schemas/CreateEmployeeRequest"
               },
-              "example": {
-                "code": "E0042",
-                "fullName": "Asta Vaitkienė",
-                "email": "asta.vaitkiene@dealer.example",
-                "phone": null,
-                "positionId": 5,
-                "hiredOn": "2026-12-01"
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "code": "E0042",
+                    "fullName": "Asta Vaitkienė",
+                    "email": "asta.vaitkiene@dealer.example",
+                    "phone": null,
+                    "positionId": 5,
+                    "hiredOn": "2026-12-01"
+                  }
+                },
+                "recorded-201": {
+                  "summary": "Recorded in the tests: typical case, 201 (the request that produced it)",
+                  "value": {
+                    "code": "E0901",
+                    "fullName": "Leaving Keeper",
+                    "email": null,
+                    "phone": null,
+                    "positionId": 4,
+                    "hiredOn": "2026-01-01"
+                  }
+                }
               }
             }
           },
@@ -1558,6 +2365,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "3f8e7ff4f564a1695f33470910c9c6be",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -1579,21 +2398,45 @@
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "code": "E0001",
-                  "fullName": "Tomas Radzevičius",
-                  "email": "tomas.radzevicius@dealer.example",
-                  "phone": "+370 612 10001",
-                  "positionId": 2,
-                  "positionCode": "BRAND_MANAGER",
-                  "positionName": "Brand manager",
-                  "hiredOn": "2024-03-01",
-                  "leftOn": null,
-                  "isArchived": false,
-                  "isAnonymised": false,
-                  "accountUserName": "tomas.radzevicius",
-                  "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Tomas Radzevičius",
+                      "email": "tomas.radzevicius@dealer.example",
+                      "phone": "+370 612 10001",
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  },
+                  "recorded-201": {
+                    "summary": "Recorded in the tests: typical case, 201",
+                    "value": {
+                      "id": "320cf3a5-b97e-49b7-8e34-366f1a825aff",
+                      "code": "E0901",
+                      "fullName": "Leaving Keeper",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 4,
+                      "positionCode": "WAREHOUSE_KEEPER",
+                      "positionName": "Warehouse keeper",
+                      "hiredOn": "2026-01-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": null,
+                      "version": "2508"
+                    }
+                  }
                 }
               }
             }
@@ -1680,6 +2523,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "f1737326c3cf0068dab98eb7edb148b1",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -1701,21 +2556,45 @@
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "code": "E0001",
-                  "fullName": "Tomas Radzevičius",
-                  "email": "tomas.radzevicius@dealer.example",
-                  "phone": "+370 612 10001",
-                  "positionId": 2,
-                  "positionCode": "BRAND_MANAGER",
-                  "positionName": "Brand manager",
-                  "hiredOn": "2024-03-01",
-                  "leftOn": null,
-                  "isArchived": false,
-                  "isAnonymised": false,
-                  "accountUserName": "tomas.radzevicius",
-                  "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Tomas Radzevičius",
+                      "email": "tomas.radzevicius@dealer.example",
+                      "phone": "+370 612 10001",
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "30182cb7-7260-4bf1-8ef5-f72875436a53",
+                      "code": "E131883",
+                      "fullName": "Test User",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 42,
+                      "positionCode": "T_30182CB77260",
+                      "positionName": "Test position",
+                      "hiredOn": null,
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "rdnace.admin",
+                      "version": "2011"
+                    }
+                  }
                 }
               }
             }
@@ -1778,12 +2657,27 @@
               "schema": {
                 "$ref": "#/components/schemas/UpdateEmployeeRequest"
               },
-              "example": {
-                "fullName": "Tomas Radzevičius",
-                "email": "tomas.radzevicius@dealer.example",
-                "phone": null,
-                "positionId": 3,
-                "hiredOn": "2024-03-01"
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "fullName": "Tomas Radzevičius",
+                    "email": "tomas.radzevicius@dealer.example",
+                    "phone": null,
+                    "positionId": 3,
+                    "hiredOn": "2024-03-01"
+                  }
+                },
+                "recorded-200": {
+                  "summary": "Recorded in the tests: typical case, 200 (the request that produced it)",
+                  "value": {
+                    "fullName": "Test User",
+                    "email": null,
+                    "phone": null,
+                    "positionId": 5,
+                    "hiredOn": null
+                  }
+                }
               }
             }
           },
@@ -1796,6 +2690,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "c73976ab0a02c0ca50869fbec0c392cc",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -1806,6 +2712,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Operation not permitted",
+                      "status": 403,
+                      "detail": "You cannot change your own position or its role template: someone else must grant you rights.",
+                      "code": "SS301",
+                      "traceId": "caf219618a072dd77167341caf8c44c9"
+                    }
+                  }
                 }
               }
             }
@@ -1817,21 +2736,45 @@
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "code": "E0001",
-                  "fullName": "Tomas Radzevičius",
-                  "email": "tomas.radzevicius@dealer.example",
-                  "phone": "+370 612 10001",
-                  "positionId": 2,
-                  "positionCode": "BRAND_MANAGER",
-                  "positionName": "Brand manager",
-                  "hiredOn": "2024-03-01",
-                  "leftOn": null,
-                  "isArchived": false,
-                  "isAnonymised": false,
-                  "accountUserName": "tomas.radzevicius",
-                  "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Tomas Radzevičius",
+                      "email": "tomas.radzevicius@dealer.example",
+                      "phone": "+370 612 10001",
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "49d4be8b-5843-4412-9814-4ea073ce5ebc",
+                      "code": "E115087",
+                      "fullName": "Test User",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 5,
+                      "positionCode": "INVENTORY_PLANNER",
+                      "positionName": "Inventory planner",
+                      "hiredOn": null,
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "sfd8cff.staff",
+                      "version": "2277"
+                    }
+                  }
                 }
               }
             }
@@ -1927,8 +2870,19 @@
               "schema": {
                 "$ref": "#/components/schemas/ArchiveEmployeeRequest"
               },
-              "example": {
-                "leftOn": "2026-12-31"
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "leftOn": "2026-12-31"
+                  }
+                },
+                "recorded-200": {
+                  "summary": "Recorded in the tests: typical case, 200 (the request that produced it)",
+                  "value": {
+                    "leftOn": "2026-12-31"
+                  }
+                }
               }
             }
           },
@@ -1962,21 +2916,45 @@
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "code": "E0001",
-                  "fullName": "Tomas Radzevičius",
-                  "email": "tomas.radzevicius@dealer.example",
-                  "phone": "+370 612 10001",
-                  "positionId": 2,
-                  "positionCode": "BRAND_MANAGER",
-                  "positionName": "Brand manager",
-                  "hiredOn": "2024-03-01",
-                  "leftOn": "2026-12-31",
-                  "isArchived": true,
-                  "isAnonymised": false,
-                  "accountUserName": "tomas.radzevicius",
-                  "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Tomas Radzevičius",
+                      "email": "tomas.radzevicius@dealer.example",
+                      "phone": "+370 612 10001",
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": "2026-12-31",
+                      "isArchived": true,
+                      "isAnonymised": false,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "320cf3a5-b97e-49b7-8e34-366f1a825aff",
+                      "code": "E0901",
+                      "fullName": "Leaving Keeper",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 4,
+                      "positionCode": "WAREHOUSE_KEEPER",
+                      "positionName": "Warehouse keeper",
+                      "hiredOn": "2026-01-01",
+                      "leftOn": "2026-12-31",
+                      "isArchived": true,
+                      "isAnonymised": false,
+                      "accountUserName": "leaving.keeper",
+                      "version": "2516"
+                    }
+                  }
                 }
               }
             }
@@ -2007,6 +2985,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This change would leave SmartSpare without an active administrator.",
+                      "code": "Identity.LastAdministrator",
+                      "traceId": "101b74b6aab42b884dea5d6da94d945a"
+                    }
+                  }
                 }
               }
             }
@@ -2017,6 +3008,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "You cannot deactivate yourself or remove your own Administrator role.",
+                      "code": "Identity.OwnAdministration",
+                      "traceId": "5a989a1a3336e25dc153691413574697"
+                    }
+                  }
                 }
               }
             }
@@ -2065,6 +3069,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "f9daafb14ea7e2817a5afd46298ef4ad",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -2170,9 +3186,21 @@
               "schema": {
                 "$ref": "#/components/schemas/CreateAccountRequest"
               },
-              "example": {
-                "userName": "asta.vaitkiene",
-                "password": "a long initial password"
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "userName": "asta.vaitkiene",
+                    "password": "a long initial password"
+                  }
+                },
+                "recorded-201": {
+                  "summary": "Recorded in the tests: typical case, 201 (the request that produced it)",
+                  "value": {
+                    "userName": "leaving.keeper",
+                    "password": "<password>"
+                  }
+                }
               }
             }
           },
@@ -2206,21 +3234,45 @@
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "code": "E0001",
-                  "fullName": "Tomas Radzevičius",
-                  "email": "tomas.radzevicius@dealer.example",
-                  "phone": "+370 612 10001",
-                  "positionId": 2,
-                  "positionCode": "BRAND_MANAGER",
-                  "positionName": "Brand manager",
-                  "hiredOn": "2024-03-01",
-                  "leftOn": null,
-                  "isArchived": false,
-                  "isAnonymised": false,
-                  "accountUserName": "tomas.radzevicius",
-                  "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Tomas Radzevičius",
+                      "email": "tomas.radzevicius@dealer.example",
+                      "phone": "+370 612 10001",
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  },
+                  "recorded-201": {
+                    "summary": "Recorded in the tests: typical case, 201",
+                    "value": {
+                      "id": "320cf3a5-b97e-49b7-8e34-366f1a825aff",
+                      "code": "E0901",
+                      "fullName": "Leaving Keeper",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 4,
+                      "positionCode": "WAREHOUSE_KEEPER",
+                      "positionName": "Warehouse keeper",
+                      "hiredOn": "2026-01-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "leaving.keeper",
+                      "version": "2508"
+                    }
+                  }
                 }
               }
             }
@@ -2231,6 +3283,24 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "recorded-400": {
+                    "summary": "Recorded in the tests: error case, 400",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "One or more validation errors occurred.",
+                      "errors": {
+                        "Request.Password.Password": [
+                          "A password has at least 12 characters."
+                        ]
+                      },
+                      "code": "Validation",
+                      "traceId": "10c458ec3fcd76bcc7fd0b04a9e30bb3"
+                    }
+                  }
                 }
               }
             }
@@ -2252,13 +3322,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "The employee already has a user account.",
-                  "code": "Identity.AccountExists",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The employee already has a user account.",
+                      "code": "Identity.AccountExists",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The employee already has a user account.",
+                      "code": "Identity.AccountExists",
+                      "traceId": "e3afac6c1cb503c44f4cbb60f38eb830"
+                    }
+                  }
                 }
               }
             }
@@ -2309,6 +3395,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "b694229d0eed5baebeae7b2a9f5d3d93",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -2330,21 +3428,45 @@
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeSummary"
                 },
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "code": "E0001",
-                  "fullName": "Anonymised Employee",
-                  "email": null,
-                  "phone": null,
-                  "positionId": 2,
-                  "positionCode": "BRAND_MANAGER",
-                  "positionName": "Brand manager",
-                  "hiredOn": "2024-03-01",
-                  "leftOn": null,
-                  "isArchived": true,
-                  "isAnonymised": true,
-                  "accountUserName": "tomas.radzevicius",
-                  "version": "9120"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Anonymised Employee",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": null,
+                      "isArchived": true,
+                      "isAnonymised": true,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": "ce198395-206e-4851-b2e2-925c7e4d2ca0",
+                      "code": "E903534",
+                      "fullName": "Anonymised Employee",
+                      "email": null,
+                      "phone": null,
+                      "positionId": 4,
+                      "positionCode": "WAREHOUSE_KEEPER",
+                      "positionName": "Warehouse keeper",
+                      "hiredOn": "2026-01-01",
+                      "leftOn": "2026-12-10",
+                      "isArchived": true,
+                      "isAnonymised": true,
+                      "accountUserName": "anon_2d7254244f80",
+                      "version": "1156"
+                    }
+                  }
                 }
               }
             }
@@ -2403,6 +3525,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "94e0977e802dfd1995cf4a88f1dfc1e6",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -2427,27 +3561,98 @@
                     "$ref": "#/components/schemas/RoleSummary"
                   }
                 },
-                "example": [
-                  {
-                    "id": 7,
-                    "code": "PURCHASING_CLERK",
-                    "name": "Purchasing clerk",
-                    "description": "Prepares purchase orders.",
-                    "permissions": [
-                      "Procurement.PurchaseOrder.Create",
-                      "Inventory.Part.View"
-                    ],
-                    "isLocked": false,
-                    "isArchived": false,
-                    "positions": [
-                      "PURCHASER"
-                    ],
-                    "hasDefault": false,
-                    "isDefault": false,
-                    "upgradePending": null,
-                    "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": [
+                      {
+                        "id": 7,
+                        "code": "PURCHASING_CLERK",
+                        "name": "Purchasing clerk",
+                        "description": "Prepares purchase orders.",
+                        "permissions": [
+                          "Procurement.PurchaseOrder.Create",
+                          "Inventory.Part.View"
+                        ],
+                        "isLocked": false,
+                        "isArchived": false,
+                        "positions": [
+                          "PURCHASER"
+                        ],
+                        "hasDefault": false,
+                        "isDefault": false,
+                        "upgradePending": null,
+                        "version": "8841"
+                      }
+                    ]
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": [
+                      {
+                        "id": 6,
+                        "code": "ADMINISTRATOR",
+                        "name": "System administrator",
+                        "description": "Manages users, roles and reference data.",
+                        "permissions": [
+                          "Audit.Log.View",
+                          "Fleet.Customer.Anonymise",
+                          "Fleet.Customer.Archive"
+                        ],
+                        "isLocked": true,
+                        "isArchived": false,
+                        "positions": [
+                          "SYSTEM_ADMINISTRATOR"
+                        ],
+                        "hasDefault": true,
+                        "isDefault": true,
+                        "upgradePending": null,
+                        "version": "928"
+                      },
+                      {
+                        "id": 1,
+                        "code": "BRAND_MANAGER",
+                        "name": "Category brand manager",
+                        "description": "Owns parts availability of assigned brands; approves transfers and POs.",
+                        "permissions": [
+                          "Fleet.Customer.View",
+                          "Fleet.Machine.View",
+                          "Fleet.MachineModel.View"
+                        ],
+                        "isLocked": false,
+                        "isArchived": false,
+                        "positions": [
+                          "BRAND_MANAGER",
+                          "COMMERCIAL_DIRECTOR"
+                        ],
+                        "hasDefault": true,
+                        "isDefault": true,
+                        "upgradePending": null,
+                        "version": "804"
+                      },
+                      {
+                        "id": 4,
+                        "code": "INVENTORY_PLANNER",
+                        "name": "Central inventory planner",
+                        "description": "Runs forecasts, configures supplier rules, flags exceptional demand.",
+                        "permissions": [
+                          "Fleet.Customer.View",
+                          "Fleet.Machine.View",
+                          "Fleet.MachineModel.View"
+                        ],
+                        "isLocked": false,
+                        "isArchived": false,
+                        "positions": [
+                          "INVENTORY_PLANNER"
+                        ],
+                        "hasDefault": true,
+                        "isDefault": true,
+                        "upgradePending": null,
+                        "version": "804"
+                      }
+                    ]
                   }
-                ]
+                }
               }
             }
           }
@@ -2471,13 +3676,27 @@
               "schema": {
                 "$ref": "#/components/schemas/CreateRoleRequest"
               },
-              "example": {
-                "code": "PURCHASING_CLERK",
-                "name": "Purchasing clerk",
-                "description": "Prepares purchase orders.",
-                "permissions": [
-                  "Procurement.PurchaseOrder.Create"
-                ]
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "code": "PURCHASING_CLERK",
+                    "name": "Purchasing clerk",
+                    "description": "Prepares purchase orders.",
+                    "permissions": [
+                      "Procurement.PurchaseOrder.Create"
+                    ]
+                  }
+                },
+                "recorded-201": {
+                  "summary": "Recorded in the tests: typical case, 201 (the request that produced it)",
+                  "value": {
+                    "code": "RDMNZG_UNUSED",
+                    "name": "UNUSED",
+                    "description": null,
+                    "permissions": []
+                  }
+                }
               }
             }
           },
@@ -2490,6 +3709,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "56f1d0769730a221f29f4db3b7899c6c",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -2511,24 +3742,46 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-201": {
+                    "summary": "Recorded in the tests: typical case, 201",
+                    "value": {
+                      "id": 15,
+                      "code": "RDMNZG_UNUSED",
+                      "name": "UNUSED",
+                      "description": null,
+                      "permissions": [],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "2252"
+                    }
+                  }
                 }
               }
             }
@@ -2550,13 +3803,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
-                  "code": "Identity.DutyConflict",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
+                      "code": "Identity.DutyConflict",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This code is already used.",
+                      "code": "Identity.CodeTaken",
+                      "traceId": "ff69d55c81c5295583c42ae96966c940"
+                    }
+                  }
                 }
               }
             }
@@ -2598,6 +3867,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "8571454363ce3164f371558948783a0b",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -2619,24 +3900,53 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 1,
+                      "code": "BRAND_MANAGER",
+                      "name": "Category brand manager",
+                      "description": "Owns parts availability of assigned brands; approves transfers and POs.",
+                      "permissions": [
+                        "Fleet.Customer.View",
+                        "Fleet.Machine.View",
+                        "Fleet.MachineModel.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "BRAND_MANAGER",
+                        "COMMERCIAL_DIRECTOR"
+                      ],
+                      "hasDefault": true,
+                      "isDefault": true,
+                      "upgradePending": null,
+                      "version": "804"
+                    }
+                  }
                 }
               }
             }
@@ -2700,13 +4010,28 @@
               "schema": {
                 "$ref": "#/components/schemas/UpdateRoleRequest"
               },
-              "example": {
-                "name": "Purchasing clerk",
-                "description": null,
-                "permissions": [
-                  "Procurement.PurchaseOrder.Create",
-                  "Inventory.Part.View"
-                ]
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "name": "Purchasing clerk",
+                    "description": null,
+                    "permissions": [
+                      "Procurement.PurchaseOrder.Create",
+                      "Inventory.Part.View"
+                    ]
+                  }
+                },
+                "recorded-200": {
+                  "summary": "Recorded in the tests: typical case, 200 (the request that produced it)",
+                  "value": {
+                    "name": "Deputy administrator",
+                    "description": null,
+                    "permissions": [
+                      "Organisation.Role.View"
+                    ]
+                  }
+                }
               }
             }
           },
@@ -2740,24 +4065,48 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 17,
+                      "code": "RZDNRE_ADMIN",
+                      "name": "Deputy administrator",
+                      "description": null,
+                      "permissions": [
+                        "Organisation.Role.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "2324"
+                    }
+                  }
                 }
               }
             }
@@ -2788,6 +4137,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
+                      "code": "Identity.DutyConflict",
+                      "traceId": "d62a953a6aa4dce8aa3f8b3f4d7a17c5"
+                    }
+                  }
                 }
               }
             }
@@ -2799,13 +4161,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Business rule violated",
-                  "status": 422,
-                  "detail": "This built-in role is locked: it cannot be changed or archived.",
-                  "code": "Identity.RoleLocked",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "This built-in role is locked: it cannot be changed or archived.",
+                      "code": "Identity.RoleLocked",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "This built-in role is locked: it cannot be changed or archived.",
+                      "code": "Identity.RoleLocked",
+                      "traceId": "5e5ff19afe17c19ae3223aed3807f8c2"
+                    }
+                  }
                 }
               }
             }
@@ -2855,6 +4233,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "1f13da0abd2633457d4aafaabe5ebc71",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -2876,24 +4266,46 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 15,
+                      "code": "RDMNZG_UNUSED",
+                      "name": "UNUSED",
+                      "description": null,
+                      "permissions": [],
+                      "isLocked": false,
+                      "isArchived": true,
+                      "positions": [],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "2254"
+                    }
+                  }
                 }
               }
             }
@@ -2925,13 +4337,29 @@
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "The role cannot be archived while a position's role template holds it.",
-                  "code": "SS501",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The role cannot be archived while a position's role template holds it.",
+                      "code": "SS501",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c"
+                    }
+                  },
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The role cannot be archived while a position's role template holds it.",
+                      "code": "SS501",
+                      "traceId": "3b6c3414ebb166f1f629a53e0b774e68"
+                    }
+                  }
                 }
               }
             }
@@ -2991,6 +4419,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "540635282eb67900706ff86a53053735",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -3127,6 +4567,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "4aa2636b7a44eb84c18c40947bf690ee",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -3148,24 +4600,54 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 5,
+                      "code": "SPONSOR",
+                      "name": "Project sponsor / manager",
+                      "description": "Approves large purchase orders, reads the audit trail.",
+                      "permissions": [
+                        "Audit.Log.View",
+                        "Fleet.Customer.View",
+                        "Fleet.Machine.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "COMMERCIAL_DIRECTOR",
+                        "MANAGING_DIRECTOR",
+                        "T_7AC6E3D30C35"
+                      ],
+                      "hasDefault": true,
+                      "isDefault": true,
+                      "upgradePending": null,
+                      "version": "2215"
+                    }
+                  }
                 }
               }
             }
@@ -3214,6 +4696,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "No upgrade change of this role is waiting for confirmation.",
+                      "code": "Identity.NoUpgradePending",
+                      "traceId": "2ddec1551f08b23ca978b0a719af3eb7"
+                    }
+                  }
                 }
               }
             }
@@ -3273,6 +4768,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Operation not permitted",
+                      "status": 403,
+                      "detail": "You cannot change a role you hold: someone else must grant you rights.",
+                      "code": "SS301",
+                      "traceId": "f18b1b282b7c2c7772aaec24fb09fe95"
+                    }
+                  }
                 }
               }
             }
@@ -3284,24 +4792,54 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "id": 5,
+                      "code": "SPONSOR",
+                      "name": "Sponsor (edited)",
+                      "description": "Approves large purchase orders, reads the audit trail.",
+                      "permissions": [
+                        "Audit.Log.View",
+                        "Fleet.Customer.View",
+                        "Fleet.Machine.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "COMMERCIAL_DIRECTOR",
+                        "MANAGING_DIRECTOR",
+                        "T_7AC6E3D30C35"
+                      ],
+                      "hasDefault": true,
+                      "isDefault": true,
+                      "upgradePending": null,
+                      "version": "2336"
+                    }
+                  }
                 }
               }
             }
@@ -3350,6 +4888,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "Only a seeded role has a default permission set to reset to.",
+                      "code": "Identity.NoDefaultRole",
+                      "traceId": "6ee633a08b7ff0389f26101055851ec5"
+                    }
+                  }
                 }
               }
             }
@@ -3390,9 +4941,21 @@
               "schema": {
                 "$ref": "#/components/schemas/CopyRoleRequest"
               },
-              "example": {
-                "code": "SENIOR_PLANNER",
-                "name": "Senior planner"
+              "examples": {
+                "declared": {
+                  "summary": "Declared with the endpoint in the code",
+                  "value": {
+                    "code": "SENIOR_PLANNER",
+                    "name": "Senior planner"
+                  }
+                },
+                "recorded-201": {
+                  "summary": "Recorded in the tests: typical case, 201 (the request that produced it)",
+                  "value": {
+                    "code": "RZDNRE_ADMIN",
+                    "name": "Deputy administrator"
+                  }
+                }
               }
             }
           },
@@ -3426,24 +4989,50 @@
                 "schema": {
                   "$ref": "#/components/schemas/RoleSummary"
                 },
-                "example": {
-                  "id": 7,
-                  "code": "PURCHASING_CLERK",
-                  "name": "Purchasing clerk",
-                  "description": "Prepares purchase orders.",
-                  "permissions": [
-                    "Procurement.PurchaseOrder.Create",
-                    "Inventory.Part.View"
-                  ],
-                  "isLocked": false,
-                  "isArchived": false,
-                  "positions": [
-                    "PURCHASER"
-                  ],
-                  "hasDefault": false,
-                  "isDefault": false,
-                  "upgradePending": null,
-                  "version": "8841"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "id": 7,
+                      "code": "PURCHASING_CLERK",
+                      "name": "Purchasing clerk",
+                      "description": "Prepares purchase orders.",
+                      "permissions": [
+                        "Procurement.PurchaseOrder.Create",
+                        "Inventory.Part.View"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [
+                        "PURCHASER"
+                      ],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "8841"
+                    }
+                  },
+                  "recorded-201": {
+                    "summary": "Recorded in the tests: typical case, 201",
+                    "value": {
+                      "id": 17,
+                      "code": "RZDNRE_ADMIN",
+                      "name": "Deputy administrator",
+                      "description": "Manages users, roles and reference data.",
+                      "permissions": [
+                        "Audit.Log.View",
+                        "Fleet.Customer.Anonymise",
+                        "Fleet.Customer.Archive"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "positions": [],
+                      "hasDefault": false,
+                      "isDefault": false,
+                      "upgradePending": null,
+                      "version": "2322"
+                    }
+                  }
                 }
               }
             }
@@ -3474,6 +5063,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-409": {
+                    "summary": "Recorded in the tests: error case, 409",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This code is already used.",
+                      "code": "Identity.CodeTaken",
+                      "traceId": "bd2334073ead852dd2345b55528a1ca6"
+                    }
+                  }
                 }
               }
             }
@@ -3484,6 +5086,19 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-422": {
+                    "summary": "Recorded in the tests: error case, 422",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Business rule violated",
+                      "status": 422,
+                      "detail": "The Superadministrator role belongs only to the locked Superadministrator position.",
+                      "code": "Identity.SuperadministratorRole",
+                      "traceId": "0e221bb281ccfbcbfdc97893b488df05"
+                    }
+                  }
                 }
               }
             }
@@ -3860,6 +5475,13 @@
           "traceId": {
             "type": "string",
             "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only with SS501: why the record cannot be archived, one reason per use."
           }
         }
       },
@@ -4114,6 +5736,13 @@
           "traceId": {
             "type": "string",
             "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only with SS501: why the record cannot be archived, one reason per use."
           }
         }
       },

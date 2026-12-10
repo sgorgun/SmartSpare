@@ -1,1 +1,11 @@
-{}
+{
+  "bff GET /bff/version": {
+    "error": "Anonymous, no parameters, no rate limit: it answers 200 to every caller (docs/api/.redocly.lint-ignore.yaml)."
+  },
+  "bff GET /bff/me": {
+    "error": "Anonymous, no parameters, no rate limit: without a session it answers 200 with isAuthenticated false (docs/api/.redocly.lint-ignore.yaml)."
+  },
+  "bff GET /bff/antiforgery": {
+    "error": "Anonymous, no parameters, no rate limit: it answers 200 to every caller (docs/api/.redocly.lint-ignore.yaml)."
+  }
+}
