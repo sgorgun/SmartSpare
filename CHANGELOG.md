@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   10.0.16 (pinned directly, since Microsoft.IdentityModel.Tokens still asks for 10.0.2): the 10.0.16 security release
   published high advisories GHSA-jhxf-6qff-p2jg and GHSA-rqwp-67g9-2w53, and the vulnerability gate stopped main
   (STAGE_10_PLAN R15).
+- The demo dataset no longer changes with the weekday: T001 draws the same 21 days of live counter sales for every series
+  and keeps those before today, so the complete weeks the model trains on are identical on every day of a week, and
+  `tools/demo_dates.sh` requires it on two dates of one ISO week (STAGE_10_PLAN R10, #528).
 - The UC01 showcase (CP-4821 from Klaipėda to Panevėžys) no longer depends on the dataset size: in T001 the other five
   hubs keep CP-4821 at a planner's maximum of 3, so the engine sends them none, and the demo-dates job requires the
   transfer at 2,000 parts, the size the demo refresh loads (STAGE_10_PLAN R14). Stock side only: no series changes.
