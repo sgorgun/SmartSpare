@@ -9,6 +9,7 @@ name: Demand copies
 #   gh workflow run demand-copies.yml --ref main                                   one reading
 #   gh workflow run demand-copies.yml --ref main -f wait=900                       wait up to 15 minutes for a complete copy
 #   gh workflow run demand-copies.yml --ref main -f since=2026-12-09T19:07:00Z     also count the weeks applied after that
+# demo-rebuild.yml calls it with a wait between the demand publish and the training.
 on:
   workflow_dispatch:
     inputs:
@@ -17,6 +18,16 @@ on:
         default: '0'
       since:
         description: Optional ISO 8601 time; counts the hub-weeks applied after it
+        default: ''
+  workflow_call:
+    inputs:
+      wait:
+        description: Seconds to wait for a complete copy (0 reads once)
+        type: string
+        default: '0'
+      since:
+        description: Optional ISO 8601 time; counts the hub-weeks applied after it
+        type: string
         default: ''
 
 permissions:

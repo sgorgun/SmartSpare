@@ -25,6 +25,7 @@ All GitHub crons are at odd minutes, off the top of the hour, and outside 00:00�
 | Warm-up (`warm-up.yml`) | 08:53 and 16:17 daily | yes (`/warmup` is idempotent) | 30 h |
 | Vulnerable packages | 09:23 Mondays and Thursdays | yes | 200 h |
 | Registry cleanup | 10:41 Sundays and Wednesdays | yes (what is kept is decided afresh) | 340 h |
+| Demo walk (`demo-walk.yml`), the morning check | 05:17 daily (07:17 in Vilnius) | yes (it reads only) | 30 h |
 | Database schedule (stop) | 20:47 and 23:13 daily, only once `DB_SCHEDULE_ENABLED` is `true` | yes (stopping a stopped server does nothing) | 54 h, once enabled |
 | Schedule watchdog | after every CI, Always on and Warm-up run on `main`; also 10:29 and 18:11 | — | — |
 
@@ -76,7 +77,9 @@ the next Monday.
 
 `schedule-watchdog.yml` runs `tools/schedule-watchdog.sh`. For each workflow and job in the tables, it finds the newest
 successful run and fails if that run is older than its limit. Any event counts, so a manual fallback run satisfies the
-check.
+check. It also fails while **main's latest finished CI run** (any event; cancelled runs skipped) is not green, so a red
+`main` notifies as soon as its CI finishes (STAGE_10_PLAN R15: on 10 December main stayed red for hours because the
+watchdog only asked whether the nightly CI had run).
 
 - **What starts it:** every CI, Always on and Warm-up run that finishes on `main`, through `workflow_run`. Those runs come
   from pushes and other events, so the watchdog does not depend on the schedule it watches. Its own two schedule events
@@ -99,6 +102,7 @@ gh workflow run schedule-watchdog.yml --ref main
 | Nightly CI (also needed before a release tag, `tools/release-gate.sh`) | `gh workflow run ci.yml --ref main` |
 | Always on | `gh workflow run always-on.yml --ref main` (`-f mode=on` or `-f mode=off` to hold a setting until the next day) |
 | Warm-up, or any session outside the always-on windows | `gh workflow run warm-up.yml --ref main` |
+| Demo walk (the morning check) | `gh workflow run demo-walk.yml --ref main` |
 | Vulnerable packages | `gh workflow run vulnerabilities.yml --ref main` |
 | Registry cleanup | `gh workflow run registry-cleanup.yml --ref main -f mode=delete` |
 | Database stop or start | `gh workflow run db-schedule.yml --ref main -f action=stop` (or `start`) |

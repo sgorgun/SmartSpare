@@ -2,9 +2,14 @@ name: Demo walk
 
 # A read-only walk of the reviewers' demo (docs/demo/DEMO_SCRIPT.md) against production: signs in as each demo user of
 # the script and reads what each step shows (tools/demo-walk.sh). It changes nothing, so the showcase stays as the
-# reviewers will find it. Manual; the production environment accepts only main.
+# reviewers will find it. Manual, at the end of every demo rebuild (demo-rebuild.yml), and every morning at 05:17 UTC
+# (07:17 in Vilnius), the owner's morning check, so it no longer depends on anyone's session (STAGE_10_PLAN R16); the
+# schedule watchdog fails when no walk has succeeded for 30 hours. The production environment accepts only main.
 on:
   workflow_dispatch:
+  workflow_call:
+  schedule:
+    - cron: '17 5 * * *'
 
 permissions:
   contents: read

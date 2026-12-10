@@ -2,7 +2,8 @@ name: Run a job
 
 # Starts one execution of a Container Apps job in Azure and waits for its result (ADR 0009 amendment 2, ADR 0032): the demo
 # refresh and its demo decisions (#454), the first training and forecast run after a deployment, or any scheduled job out of its schedule. The pipeline's
-# identity starts it (Contributor on the resource group); the job runs with its own identity, login and secrets. Manual only.
+# identity starts it (Contributor on the resource group); the job runs with its own identity, login and secrets. Manual,
+# or called by demo-rebuild.yml for each step of the demo rebuild.
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +27,16 @@ on:
           - reporting-audit-purge
       require_idle:
         description: Refuse to start unless all seven apps are at zero replicas (a cold-start check, STAGE_8_PLAN 12.1 F29)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      job:
+        description: The Container Apps job to start
+        type: string
+        required: true
+      require_idle:
+        description: Refuse to start unless all seven apps are at zero replicas
         type: boolean
         default: false
 
