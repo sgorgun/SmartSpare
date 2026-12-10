@@ -108,7 +108,7 @@ internal static class PositionEndpoints
             .Documented("UpdatePosition", "Changes a position and its role template.",
                 "Needs If-Match with the version read. A changed template changes the roles of every employee in the position: their "
                 + "sessions get the new roles at the next session check (at most 30 seconds). The last position that grants ADMINISTRATOR to "
-                + "an active account keeps that role (409 Identity.LastAdministrator). A stale version gives 409. Permission Organisation.Position.Edit.")
+                + "an active account keeps that role (409 Identity.LastAdministrator). A built-in position cannot be changed (422 Identity.PositionLocked). A stale version gives 409. Permission Organisation.Position.Edit.")
             .Accepts<UpdatePositionRequest>("application/json")
             .Produces<PositionSummary>()
             .ProducesValidationProblem()
@@ -116,15 +116,20 @@ internal static class PositionEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithRequestExample(new UpdatePositionRequest("Brand manager", null, [AppRoles.BrandManager]))
             .WithResponseExample(StatusCodes.Status200OK, Example)
-            .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.LastAdministrator, 409));
+            .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.LastAdministrator, 409))
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OrganisationApi.Problem(Domain.RoleErrors.PositionLocked, 422));
 
         MapState<ArchivePositionCommand>(positions, "archive", (id, v) => new ArchivePositionCommand(id, v), "ArchivePosition", "Archives a position.",
-            "Needs If-Match. Refused while active employees hold the position (409 SS501). An archived position cannot be chosen. Permission Organisation.Position.Archive.");
+            "Needs If-Match. Refused while active employees hold the position (409 SS501), and for a built-in position (422 Identity.PositionLocked). "
+            + "An archived position cannot be chosen. Permission Organisation.Position.Archive.")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OrganisationApi.Problem(Domain.RoleErrors.PositionLocked, 422));
         MapState<RestorePositionCommand>(positions, "restore", (id, v) => new RestorePositionCommand(id, v), "RestorePosition", "Restores an archived position.",
             "Needs If-Match. Permission Organisation.Position.Archive.");
     }
 
-    private static void MapState<TCommand>(RouteGroupBuilder group, string action, Func<short, uint?, TCommand> create, string name, string summary, string description)
+    private static RouteHandlerBuilder MapState<TCommand>(RouteGroupBuilder group, string action, Func<short, uint?, TCommand> create, string name, string summary, string description)
         where TCommand : ICommand<PositionSummary> =>
         group.MapPost($"/{{id:int}}/{action}", async (
                 [Description("Position id.")] short id, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,
