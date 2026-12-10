@@ -1,0 +1,4449 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SmartSpare Identity API",
+    "description": "Every operation requires a signed-in session; calls go through the gateway (ADR 0019).",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/identity/users": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Lists user accounts with their effective rights.",
+        "description": "The accounts from iam.v_app_user_masked: user name, the employee's masked name and e-mail, status, lockout and every effective right with its origin (role from the position, brand and hub from assignments; ADR 0026), ordered by user name. Rights are read-only here: they change with the employee's position and assignments. Permission Organisation.Account.View.",
+        "operationId": "ListUsers",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Text contained in the user name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, from 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Users per page, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfUserSummary"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000009",
+                      "userName": "ignas.zukauskas",
+                      "fullNameMasked": "I. Ž.",
+                      "emailMasked": "i***@dealer.example",
+                      "isActive": true,
+                      "isLockedOut": false,
+                      "isAnonymised": false,
+                      "homeWarehouseId": null,
+                      "roles": [
+                        "INVENTORY_PLANNER"
+                      ],
+                      "brands": [],
+                      "lastLoginAt": null,
+                      "employeeId": "00000000-0000-4000-8000-000000000009",
+                      "employeeCode": "E0009",
+                      "positionName": "Inventory planner",
+                      "rights": [
+                        {
+                          "kind": "Role",
+                          "value": "INVENTORY_PLANNER",
+                          "origin": "Position",
+                          "originName": "Inventory planner"
+                        }
+                      ],
+                      "withoutEffect": [],
+                      "inactiveReason": null
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 25,
+                  "totalCount": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "detail": "Unauthorized",
+                  "code": "SS-AUTH-003",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/users/form-options": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Returns the roles, brands and hubs a user can be given.",
+        "description": "Every role and brand code and the active hubs (from the Inventory module). Permission Organisation.Account.View.",
+        "operationId": "GetUserFormOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserFormOptions"
+                },
+                "example": {
+                  "roles": [
+                    "BRAND_MANAGER",
+                    "INVENTORY_PLANNER"
+                  ],
+                  "brands": [
+                    "CLAAS",
+                    "JD"
+                  ],
+                  "hubs": [
+                    {
+                      "id": 3,
+                      "code": "KLP",
+                      "name": "Klaipėda"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "detail": "Unauthorized",
+                  "code": "SS-AUTH-003",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/users/{id}/unlock": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Unlocks a locked-out user.",
+        "description": "Ends a lockout after failed sign-ins and resets the failure counter. Permission Organisation.Account.Edit.",
+        "operationId": "UnlockUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000009",
+                  "userName": "ignas.zukauskas",
+                  "fullNameMasked": "I. Ž.",
+                  "emailMasked": "i***@dealer.example",
+                  "isActive": true,
+                  "isLockedOut": false,
+                  "isAnonymised": false,
+                  "homeWarehouseId": null,
+                  "roles": [
+                    "INVENTORY_PLANNER"
+                  ],
+                  "brands": [],
+                  "lastLoginAt": null,
+                  "employeeId": "00000000-0000-4000-8000-000000000009",
+                  "employeeCode": "E0009",
+                  "positionName": "Inventory planner",
+                  "rights": [
+                    {
+                      "kind": "Role",
+                      "value": "INVENTORY_PLANNER",
+                      "origin": "Position",
+                      "originName": "Inventory planner"
+                    }
+                  ],
+                  "withoutEffect": [],
+                  "inactiveReason": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Resource not found",
+                  "status": 404,
+                  "detail": "The user does not exist.",
+                  "code": "Identity.UserNotFound",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/users/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Deactivates a user.",
+        "description": "No new sign-ins; existing sessions end at their next check. An administrator cannot deactivate the own account (422 Identity.OwnAdministration). Permission Organisation.Account.Edit.",
+        "operationId": "DeactivateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000009",
+                  "userName": "ignas.zukauskas",
+                  "fullNameMasked": "I. Ž.",
+                  "emailMasked": "i***@dealer.example",
+                  "isActive": true,
+                  "isLockedOut": false,
+                  "isAnonymised": false,
+                  "homeWarehouseId": null,
+                  "roles": [
+                    "INVENTORY_PLANNER"
+                  ],
+                  "brands": [],
+                  "lastLoginAt": null,
+                  "employeeId": "00000000-0000-4000-8000-000000000009",
+                  "employeeCode": "E0009",
+                  "positionName": "Inventory planner",
+                  "rights": [
+                    {
+                      "kind": "Role",
+                      "value": "INVENTORY_PLANNER",
+                      "origin": "Position",
+                      "originName": "Inventory planner"
+                    }
+                  ],
+                  "withoutEffect": [],
+                  "inactiveReason": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Resource not found",
+                  "status": 404,
+                  "detail": "The user does not exist.",
+                  "code": "Identity.UserNotFound",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/users/{id}/anonymise": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Anonymises a user's employee (GDPR).",
+        "description": "Erases the personal data of the account's employee and of the account with iam.anonymise_employee; the rows stay for audit references and the account can never sign in again. An administrator cannot anonymise the own account (403, SS301). Permission Organisation.Account.Edit.",
+        "operationId": "AnonymiseUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000009",
+                  "userName": "ignas.zukauskas",
+                  "fullNameMasked": "I. Ž.",
+                  "emailMasked": "i***@dealer.example",
+                  "isActive": true,
+                  "isLockedOut": false,
+                  "isAnonymised": false,
+                  "homeWarehouseId": null,
+                  "roles": [
+                    "INVENTORY_PLANNER"
+                  ],
+                  "brands": [],
+                  "lastLoginAt": null,
+                  "employeeId": "00000000-0000-4000-8000-000000000009",
+                  "employeeCode": "E0009",
+                  "positionName": "Inventory planner",
+                  "rights": [
+                    {
+                      "kind": "Role",
+                      "value": "INVENTORY_PLANNER",
+                      "origin": "Position",
+                      "originName": "Inventory planner"
+                    }
+                  ],
+                  "withoutEffect": [],
+                  "inactiveReason": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Resource not found",
+                  "status": 404,
+                  "detail": "The user does not exist.",
+                  "code": "Identity.UserNotFound",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/me/password": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Changes the signed-in user's password.",
+        "description": "Needs the current password; the new one follows the policy. Every session of the user, this one included, ends at its next check, so the user signs in again. Any signed-in user.",
+        "operationId": "ChangeOwnPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              },
+              "example": {
+                "currentPassword": "the old password",
+                "newPassword": "a new long passphrase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "The current password is not correct.",
+                  "code": "Identity.WrongPassword",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/permissions": {
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Lists the permission catalogue.",
+        "description": "Every permission of the code catalogue with its module and what it allows, for building roles. Permission Organisation.Role.View.",
+        "operationId": "ListPermissions",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionDto"
+                  }
+                },
+                "example": [
+                  {
+                    "name": "Inventory.Transfer.Approve",
+                    "module": "Inventory",
+                    "description": "Approve transfers of the brands one manages."
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/positions": {
+      "get": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Lists positions with their role templates.",
+        "description": "Active (or archived) positions by name, with the roles of the template and the number of active employees. Permission Organisation.Position.View.",
+        "operationId": "ListPositions",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Text contained in the code or name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "true lists archived positions instead of active ones.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, from 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Positions per page, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfPositionSummary"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 2,
+                      "code": "BRAND_MANAGER",
+                      "name": "Brand manager",
+                      "description": "Responsible for the parts business of one or more brands.",
+                      "roles": [
+                        "BRAND_MANAGER"
+                      ],
+                      "isLocked": false,
+                      "isArchived": false,
+                      "activeEmployees": 2,
+                      "version": "8841"
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 25,
+                  "totalCount": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Creates a position with its role template.",
+        "description": "The code is stored in capitals and never changes. A used code gives 409 Identity.CodeTaken. Permission Organisation.Position.Create; written as app_admin.",
+        "operationId": "CreatePosition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePositionRequest"
+              },
+              "example": {
+                "code": "PARTS_ADVISOR",
+                "name": "Parts advisor",
+                "description": "Sells parts at the counter.",
+                "roles": [
+                  "INVENTORY_PLANNER"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionSummary"
+                },
+                "example": {
+                  "id": 2,
+                  "code": "BRAND_MANAGER",
+                  "name": "Brand manager",
+                  "description": "Responsible for the parts business of one or more brands.",
+                  "roles": [
+                    "BRAND_MANAGER"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "activeEmployees": 2,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This code is already used.",
+                  "code": "Identity.CodeTaken",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/positions/{id}": {
+      "get": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Returns one position.",
+        "description": "The position with its role template; the ETag header carries its version for If-Match. Permission Organisation.Position.View.",
+        "operationId": "GetPosition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Position id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionSummary"
+                },
+                "example": {
+                  "id": 2,
+                  "code": "BRAND_MANAGER",
+                  "name": "Brand manager",
+                  "description": "Responsible for the parts business of one or more brands.",
+                  "roles": [
+                    "BRAND_MANAGER"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "activeEmployees": 2,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Resource not found",
+                  "status": 404,
+                  "detail": "The position does not exist.",
+                  "code": "Identity.PositionNotFound",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Changes a position and its role template.",
+        "description": "Needs If-Match with the version read. A changed template changes the roles of every employee in the position: their sessions get the new roles at the next session check (at most 30 seconds). The last position that grants ADMINISTRATOR to an active account keeps that role (409 Identity.LastAdministrator). A stale version gives 409. Permission Organisation.Position.Edit.",
+        "operationId": "UpdatePosition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Position id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag, e.g. \"8841\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePositionRequest"
+              },
+              "example": {
+                "name": "Brand manager",
+                "description": null,
+                "roles": [
+                  "BRAND_MANAGER"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionSummary"
+                },
+                "example": {
+                  "id": 2,
+                  "code": "BRAND_MANAGER",
+                  "name": "Brand manager",
+                  "description": "Responsible for the parts business of one or more brands.",
+                  "roles": [
+                    "BRAND_MANAGER"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "activeEmployees": 2,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This change would leave SmartSpare without an active administrator.",
+                  "code": "Identity.LastAdministrator",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/positions/{id}/archive": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Archives a position.",
+        "description": "Needs If-Match. Refused while active employees hold the position (409 SS501). An archived position cannot be chosen. Permission Organisation.Position.Archive.",
+        "operationId": "ArchivePosition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Position id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag, e.g. \"8841\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionSummary"
+                },
+                "example": {
+                  "id": 2,
+                  "code": "BRAND_MANAGER",
+                  "name": "Brand manager",
+                  "description": "Responsible for the parts business of one or more brands.",
+                  "roles": [
+                    "BRAND_MANAGER"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "activeEmployees": 2,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The position cannot be archived while active employees hold it.",
+                  "code": "SS501",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/positions/{id}/restore": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Restores an archived position.",
+        "description": "Needs If-Match. Permission Organisation.Position.Archive.",
+        "operationId": "RestorePosition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Position id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag, e.g. \"8841\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionSummary"
+                },
+                "example": {
+                  "id": 2,
+                  "code": "BRAND_MANAGER",
+                  "name": "Brand manager",
+                  "description": "Responsible for the parts business of one or more brands.",
+                  "roles": [
+                    "BRAND_MANAGER"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "activeEmployees": 2,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The position cannot be archived while active employees hold it.",
+                  "code": "SS501",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/employees": {
+      "get": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Lists employees.",
+        "description": "Current (or former) employees by name with position and account. Personal data in full: policy Administration.",
+        "operationId": "ListEmployees",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Text contained in the employee number or name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "positionId",
+            "in": "query",
+            "description": "Only employees of this position.",
+            "schema": {
+              "type": "integer",
+              "format": "int16"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "true lists employees who left instead of current ones.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, from 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Employees per page, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfEmployeeSummary"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "code": "E0001",
+                      "fullName": "Tomas Radzevičius",
+                      "email": "tomas.radzevicius@dealer.example",
+                      "phone": "+370 612 10001",
+                      "positionId": 2,
+                      "positionCode": "BRAND_MANAGER",
+                      "positionName": "Brand manager",
+                      "hiredOn": "2024-03-01",
+                      "leftOn": null,
+                      "isArchived": false,
+                      "isAnonymised": false,
+                      "accountUserName": "tomas.radzevicius",
+                      "version": "9120"
+                    }
+                  ],
+                  "page": 1,
+                  "pageSize": 25,
+                  "totalCount": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Creates an employee.",
+        "description": "The position must be active (422 SS500 for an archived one). A used number or e-mail gives 409. An employee needs no account. Permission Organisation.Employee.Create.",
+        "operationId": "CreateEmployee",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeRequest"
+              },
+              "example": {
+                "code": "E0042",
+                "fullName": "Asta Vaitkienė",
+                "email": "asta.vaitkiene@dealer.example",
+                "phone": null,
+                "positionId": 5,
+                "hiredOn": "2026-12-01"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Tomas Radzevičius",
+                  "email": "tomas.radzevicius@dealer.example",
+                  "phone": "+370 612 10001",
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": null,
+                  "isArchived": false,
+                  "isAnonymised": false,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This code is already used.",
+                  "code": "Identity.CodeTaken",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Business rule violated",
+                  "status": 422,
+                  "detail": "The position is archived and cannot be chosen.",
+                  "code": "SS500",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/employees/{id}": {
+      "get": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Returns one employee.",
+        "description": "The employee with position and account; the ETag header carries the version for If-Match. Permission Organisation.Employee.View.",
+        "operationId": "GetEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Employee id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Tomas Radzevičius",
+                  "email": "tomas.radzevicius@dealer.example",
+                  "phone": "+370 612 10001",
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": null,
+                  "isArchived": false,
+                  "isAnonymised": false,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Resource not found",
+                  "status": 404,
+                  "detail": "The employee does not exist.",
+                  "code": "Identity.EmployeeNotFound",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Changes an employee's data or position.",
+        "description": "Needs If-Match. A new position changes the account's roles: its sessions get them at the next session check (at most 30 seconds). Moving the last active administrator away gives 409 Identity.LastAdministrator. Permission Organisation.Employee.Edit.",
+        "operationId": "UpdateEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Employee id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag, e.g. \"8841\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEmployeeRequest"
+              },
+              "example": {
+                "fullName": "Tomas Radzevičius",
+                "email": "tomas.radzevicius@dealer.example",
+                "phone": null,
+                "positionId": 3,
+                "hiredOn": "2024-03-01"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Tomas Radzevičius",
+                  "email": "tomas.radzevicius@dealer.example",
+                  "phone": "+370 612 10001",
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": null,
+                  "isArchived": false,
+                  "isAnonymised": false,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "This change would leave SmartSpare without an active administrator.",
+                  "code": "Identity.LastAdministrator",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/employees/{id}/archive": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Records that an employee left.",
+        "description": "Needs If-Match. The employee is archived with the leaving date; the account can no longer sign in, at once, and open sessions end at the next session check. Not for oneself or the last active administrator. Permission Organisation.Employee.Archive.",
+        "operationId": "ArchiveEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Employee id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag, e.g. \"8841\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveEmployeeRequest"
+              },
+              "example": {
+                "leftOn": "2026-12-31"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Tomas Radzevičius",
+                  "email": "tomas.radzevicius@dealer.example",
+                  "phone": "+370 612 10001",
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": "2026-12-31",
+                  "isArchived": true,
+                  "isAnonymised": false,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/employees/{id}/restore": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Restores an employee archived by mistake.",
+        "description": "Needs If-Match. An anonymised employee cannot be restored. Permission Organisation.Employee.Archive.",
+        "operationId": "RestoreEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Employee id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag, e.g. \"8841\".",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Tomas Radzevičius",
+                  "email": "tomas.radzevicius@dealer.example",
+                  "phone": "+370 612 10001",
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": null,
+                  "isArchived": false,
+                  "isAnonymised": false,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/employees/{id}/account": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Creates the user account of an employee.",
+        "description": "The account's roles come from the employee's position; there is no other way to give roles. One account per employee (409 Identity.AccountExists); a used user name gives 409 Identity.UserNameTaken. Permission Organisation.Account.Create.",
+        "operationId": "CreateEmployeeAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Employee id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountRequest"
+              },
+              "example": {
+                "userName": "asta.vaitkiene",
+                "password": "a long initial password"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Tomas Radzevičius",
+                  "email": "tomas.radzevicius@dealer.example",
+                  "phone": "+370 612 10001",
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": null,
+                  "isArchived": false,
+                  "isAnonymised": false,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The employee already has a user account.",
+                  "code": "Identity.AccountExists",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/employees/{id}/anonymise": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Anonymises an employee (GDPR).",
+        "description": "Erases the personal data of the employee and of the account with iam.anonymise_employee; the rows stay for audit references. Not for oneself (403, SS301) or the last active administrator. Permission Organisation.Employee.Anonymise.",
+        "operationId": "AnonymiseEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Employee id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeSummary"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "code": "E0001",
+                  "fullName": "Anonymised Employee",
+                  "email": null,
+                  "phone": null,
+                  "positionId": 2,
+                  "positionCode": "BRAND_MANAGER",
+                  "positionName": "Brand manager",
+                  "hiredOn": "2024-03-01",
+                  "leftOn": null,
+                  "isArchived": true,
+                  "isAnonymised": true,
+                  "accountUserName": "tomas.radzevicius",
+                  "version": "9120"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles": {
+      "get": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Lists the roles with their permissions.",
+        "description": "Every role by code: permissions, whether it is locked or archived, and the positions whose template holds it. Permission Organisation.Role.View.",
+        "operationId": "ListRoles",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleSummary"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 7,
+                    "code": "PURCHASING_CLERK",
+                    "name": "Purchasing clerk",
+                    "description": "Prepares purchase orders.",
+                    "permissions": [
+                      "Procurement.PurchaseOrder.Create",
+                      "Inventory.Part.View"
+                    ],
+                    "isLocked": false,
+                    "isArchived": false,
+                    "positions": [
+                      "PURCHASER"
+                    ],
+                    "hasDefault": false,
+                    "isDefault": false,
+                    "upgradePending": null,
+                    "version": "8841"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Creates a role.",
+        "description": "A named bundle of permissions of the catalogue. A bundle that breaks separation of duties is refused (409 Identity.DutyConflict with the pair). Permission Organisation.Role.Edit.",
+        "operationId": "CreateRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleRequest"
+              },
+              "example": {
+                "code": "PURCHASING_CLERK",
+                "name": "Purchasing clerk",
+                "description": "Prepares purchase orders.",
+                "permissions": [
+                  "Procurement.PurchaseOrder.Create"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
+                  "code": "Identity.DutyConflict",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles/{id}": {
+      "get": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Returns one role.",
+        "description": "The role with its permissions; the ETag header carries its version for If-Match. Permission Organisation.Role.View.",
+        "operationId": "GetRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Role id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                  "title": "Resource not found",
+                  "status": 404,
+                  "detail": "The role does not exist.",
+                  "code": "Identity.RoleNotFound",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Changes a role and its permissions.",
+        "description": "Needs If-Match. Every account whose position holds the role gets the new permissions within the session check (30 seconds). Refused for a locked role (422 Identity.RoleLocked), for a role the caller holds (403 SS301), and when the role or a position holding it would break separation of duties (409 Identity.DutyConflict). Permission Organisation.Role.Edit.",
+        "operationId": "UpdateRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Role id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleRequest"
+              },
+              "example": {
+                "name": "Purchasing clerk",
+                "description": null,
+                "permissions": [
+                  "Procurement.PurchaseOrder.Create",
+                  "Inventory.Part.View"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Business rule violated",
+                  "status": 422,
+                  "detail": "This built-in role is locked: it cannot be changed or archived.",
+                  "code": "Identity.RoleLocked",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles/{id}/archive": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Archives a role.",
+        "description": "Needs If-Match. Refused for a locked role (422) and while a position's template holds it (409 SS501). Permission Organisation.Role.Edit.",
+        "operationId": "ArchiveRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Role id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The role cannot be archived while a position's role template holds it.",
+                  "code": "SS501",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles/{id}/restore": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Restores an archived role.",
+        "description": "Needs If-Match. Permission Organisation.Role.Edit.",
+        "operationId": "RestoreRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Role id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The role cannot be archived while a position's role template holds it.",
+                  "code": "SS501",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles/{id}/confirm-upgrade": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Confirms the permissions an upgrade granted to a customised role.",
+        "description": "Needs If-Match. A migration that gives a new permission to a default role also grants it to the seeded role an administrator changed, audits it as the system user and marks the role \"changed by upgrade\" (upgradePending). This clears the mark, audited. 422 Identity.NoUpgradePending when nothing waits. Permission Organisation.Role.Edit.",
+        "operationId": "ConfirmRoleUpgrade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Role id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The role cannot be archived while a position's role template holds it.",
+                  "code": "SS501",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles/{id}/reset": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Resets a seeded role to its default permissions.",
+        "description": "Needs If-Match. Restores the permission set the role shipped with; name and description stay. Audited, and the holders' sessions follow within the session check. Refused for a role without a default (422 Identity.NoDefaultRole), a locked role (422), a role the caller holds (403 SS301) and when a position holding it would break separation of duties (409). Permission Organisation.Role.Edit.",
+        "operationId": "ResetRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Role id.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version read, as its ETag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "The role cannot be archived while a position's role template holds it.",
+                  "code": "SS501",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/api/v1/identity/roles/{id}/copy": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Copies a role.",
+        "description": "A new, editable role with the permissions and description of the given one, for example a copy of a locked or seeded role to adapt. The code must be new (409); the Superadministrator role is not copied (422). Permission Organisation.Role.Edit.",
+        "operationId": "CopyRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the role to copy.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRoleRequest"
+              },
+              "example": {
+                "code": "SENIOR_PLANNER",
+                "name": "Senior planner"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleSummary"
+                },
+                "example": {
+                  "id": 7,
+                  "code": "PURCHASING_CLERK",
+                  "name": "Purchasing clerk",
+                  "description": "Prepares purchase orders.",
+                  "permissions": [
+                    "Procurement.PurchaseOrder.Create",
+                    "Inventory.Part.View"
+                  ],
+                  "isLocked": false,
+                  "isArchived": false,
+                  "positions": [
+                    "PURCHASER"
+                  ],
+                  "hasDefault": false,
+                  "isDefault": false,
+                  "upgradePending": null,
+                  "version": "8841"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ArchiveEmployeeRequest": {
+        "required": [
+          "leftOn"
+        ],
+        "type": "object",
+        "properties": {
+          "leftOn": {
+            "type": "string",
+            "description": "Leaving date.",
+            "format": "date"
+          }
+        },
+        "description": "An employee leaves the company: archived, the account can no longer sign in."
+      },
+      "ChangePasswordRequest": {
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "description": "The current password."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "The new password: at least 12 characters, 4 different ones."
+          }
+        },
+        "description": "A user's own password change."
+      },
+      "CopyRoleRequest": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Business key of the copy: 3 to 30 capital letters or '_'."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the copy."
+          }
+        },
+        "description": "A new role with the permissions of an existing one."
+      },
+      "CreateAccountRequest": {
+        "required": [
+          "userName",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "description": "Sign-in name: 3 to 50 letters, digits, '.', '_' or '-'; stored in lower case."
+          },
+          "password": {
+            "type": "string",
+            "description": "Initial password: at least 12 characters, 4 different ones."
+          }
+        },
+        "description": "A user account for an employee: the employee's position gives its roles."
+      },
+      "CreateEmployeeRequest": {
+        "required": [
+          "code",
+          "fullName",
+          "email",
+          "phone",
+          "positionId",
+          "hiredOn"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Employee number: 'E' and 4 to 6 digits."
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Corporate e-mail, optional."
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Phone, optional."
+          },
+          "positionId": {
+            "type": "integer",
+            "description": "Position id; its role template gives the account's roles.",
+            "format": "int16"
+          },
+          "hiredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hiring date, optional.",
+            "format": "date"
+          }
+        },
+        "description": "A new employee."
+      },
+      "CreatePositionRequest": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Business key: 2 to 30 letters, digits or '_'; stored in capitals."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the position does; optional."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Role codes of the template; may be empty for staff without system roles."
+          }
+        },
+        "description": "A new position with its role template."
+      },
+      "CreateRoleRequest": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Business key: 3 to 30 capital letters or '_'."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the role is for; optional."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permissions of the catalogue."
+          }
+        },
+        "description": "A new role with its permissions."
+      },
+      "EffectiveRightDto": {
+        "required": [
+          "kind",
+          "value",
+          "origin",
+          "originName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Role, Brand or Hub."
+          },
+          "value": {
+            "type": "string",
+            "description": "Role code, brand code or hub code."
+          },
+          "origin": {
+            "type": "string",
+            "description": "Position, BrandAssignment or WarehouseAssignment."
+          },
+          "originName": {
+            "type": "string",
+            "description": "The position or assignment it comes from, e.g. 'Brand manager'."
+          }
+        },
+        "description": "One effective right of an account with where it comes from."
+      },
+      "EmployeeSummary": {
+        "required": [
+          "id",
+          "code",
+          "fullName",
+          "email",
+          "phone",
+          "positionId",
+          "positionCode",
+          "positionName",
+          "hiredOn",
+          "leftOn",
+          "isArchived",
+          "isAnonymised",
+          "accountUserName",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Employee id.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Employee number, e.g. E0001."
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Corporate e-mail, optional."
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Phone, optional."
+          },
+          "positionId": {
+            "type": "integer",
+            "description": "Position id.",
+            "format": "int16"
+          },
+          "positionCode": {
+            "type": "string",
+            "description": "Position code."
+          },
+          "positionName": {
+            "type": "string",
+            "description": "Position name."
+          },
+          "hiredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hiring date, optional.",
+            "format": "date"
+          },
+          "leftOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Leaving date of an employee who left.",
+            "format": "date"
+          },
+          "isArchived": {
+            "type": "boolean",
+            "description": "Whether the employee left (archived)."
+          },
+          "isAnonymised": {
+            "type": "boolean",
+            "description": "Whether the personal data was anonymised (GDPR)."
+          },
+          "accountUserName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "User name of the employee's account, if there is one."
+          },
+          "version": {
+            "type": "string",
+            "description": "Concurrency version; send it back as If-Match."
+          }
+        },
+        "description": "An employee of the dealership; personal data in full (policy Administration)."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (docs/api/concepts/errors.md)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          }
+        }
+      },
+      "HubOption": {
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Hub id.",
+            "format": "int16"
+          },
+          "code": {
+            "type": "string",
+            "description": "Hub code."
+          },
+          "name": {
+            "type": "string",
+            "description": "Hub name."
+          }
+        },
+        "description": "A hub a keeper can be assigned to."
+      },
+      "PagedResponseOfEmployeeSummary": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeSummary"
+            },
+            "description": "The items of this page."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Requested page size.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Number of all matches across every page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PagedResponseOfPositionSummary": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PositionSummary"
+            },
+            "description": "The items of this page."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Requested page size.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Number of all matches across every page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PagedResponseOfUserSummary": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSummary"
+            },
+            "description": "The items of this page."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Requested page size.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Number of all matches across every page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PermissionDto": {
+        "required": [
+          "name",
+          "module",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name, e.g. Inventory.Transfer.Approve."
+          },
+          "module": {
+            "type": "string",
+            "description": "Module, for grouping."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it allows."
+          }
+        },
+        "description": "A permission of the catalogue."
+      },
+      "PositionSummary": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "roles",
+          "isLocked",
+          "isArchived",
+          "activeEmployees",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Position id.",
+            "format": "int16"
+          },
+          "code": {
+            "type": "string",
+            "description": "Business key, e.g. BRAND_MANAGER."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the position does."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Role codes of the template."
+          },
+          "isLocked": {
+            "type": "boolean",
+            "description": "A built-in position (the Superadministrator) that cannot be changed or archived."
+          },
+          "isArchived": {
+            "type": "boolean",
+            "description": "Whether the position is archived (cannot be chosen)."
+          },
+          "activeEmployees": {
+            "type": "integer",
+            "description": "Active employees in the position.",
+            "format": "int32"
+          },
+          "version": {
+            "type": "string",
+            "description": "Concurrency version; send it back as If-Match."
+          }
+        },
+        "description": "A job position and its role template: every employee of the position has exactly these roles."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (docs/api/concepts/errors.md)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          }
+        }
+      },
+      "RoleSummary": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "description",
+          "permissions",
+          "isLocked",
+          "isArchived",
+          "positions",
+          "hasDefault",
+          "isDefault",
+          "upgradePending",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Role id.",
+            "format": "int16"
+          },
+          "code": {
+            "type": "string",
+            "description": "Business key, e.g. INVENTORY_PLANNER."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the role is for."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions of the role."
+          },
+          "isLocked": {
+            "type": "boolean",
+            "description": "A built-in role that cannot be edited, archived or deleted."
+          },
+          "isArchived": {
+            "type": "boolean",
+            "description": "Archived roles cannot be put in a role template."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Codes of the positions whose template holds the role."
+          },
+          "hasDefault": {
+            "type": "boolean",
+            "description": "A seeded role shipped with a default permission set, which reset-to-default restores."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Whether the permissions equal the shipped default set (false for roles without one)."
+          },
+          "upgradePending": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Version whose upgrade granted a permission to this customised seeded role, until an administrator confirms it; null otherwise."
+          },
+          "version": {
+            "type": "string",
+            "description": "Concurrency version; send it back as If-Match."
+          }
+        },
+        "description": "A role: a named bundle of permissions."
+      },
+      "UpdateEmployeeRequest": {
+        "required": [
+          "fullName",
+          "email",
+          "phone",
+          "positionId",
+          "hiredOn"
+        ],
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "description": "Full name."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Corporate e-mail, optional."
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Phone, optional."
+          },
+          "positionId": {
+            "type": "integer",
+            "description": "Position id.",
+            "format": "int16"
+          },
+          "hiredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hiring date, optional.",
+            "format": "date"
+          }
+        },
+        "description": "Changed data or position of an employee; the number never changes. A new position changes the account's roles at once."
+      },
+      "UpdatePositionRequest": {
+        "required": [
+          "name",
+          "description",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the position does; optional."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Role codes of the template."
+          }
+        },
+        "description": "Changed name, description or role template of a position; the code never changes."
+      },
+      "UpdateRoleRequest": {
+        "required": [
+          "name",
+          "description",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the role is for; optional."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permissions of the catalogue."
+          }
+        },
+        "description": "Changed name, description or permissions of a role; the code never changes."
+      },
+      "UserFormOptions": {
+        "required": [
+          "roles",
+          "brands",
+          "hubs"
+        ],
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every role code."
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every brand code."
+          },
+          "hubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HubOption"
+            },
+            "description": "Active hubs: id and code."
+          }
+        },
+        "description": "What the user form can choose from: roles, brands and hubs."
+      },
+      "UserSummary": {
+        "required": [
+          "id",
+          "userName",
+          "fullNameMasked",
+          "emailMasked",
+          "isActive",
+          "isLockedOut",
+          "isAnonymised",
+          "homeWarehouseId",
+          "roles",
+          "brands",
+          "lastLoginAt",
+          "employeeId",
+          "employeeCode",
+          "positionName",
+          "rights",
+          "withoutEffect",
+          "inactiveReason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "User id.",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": "string",
+            "description": "Sign-in name."
+          },
+          "fullNameMasked": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Full name, masked to initials."
+          },
+          "emailMasked": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "E-mail, partly hidden."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the user may sign in."
+          },
+          "isLockedOut": {
+            "type": "boolean",
+            "description": "Whether the account is locked out after failed sign-ins now."
+          },
+          "isAnonymised": {
+            "type": "boolean",
+            "description": "Whether the personal data was anonymised (GDPR); such a user is inactive for good."
+          },
+          "homeWarehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Home hub of a warehouse keeper, if any.",
+            "format": "int16"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Effective role codes (from the position), for example INVENTORY_PLANNER."
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Effective brand codes of the approval scope."
+          },
+          "lastLoginAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last successful sign-in.",
+            "format": "date-time"
+          },
+          "employeeId": {
+            "type": "string",
+            "description": "The employee the account belongs to.",
+            "format": "uuid"
+          },
+          "employeeCode": {
+            "type": "string",
+            "description": "Employee number."
+          },
+          "positionName": {
+            "type": "string",
+            "description": "Name of the employee's position."
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffectiveRightDto"
+            },
+            "description": "Every effective right with its origin (ADR 0026)."
+          },
+          "withoutEffect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffectiveRightDto"
+            },
+            "description": "Facts that give no right, e.g. a brand assignment without the BRAND_MANAGER role."
+          },
+          "inactiveReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the account has no rights at all, if so."
+          }
+        },
+        "description": "A user in the administration list; personal data masked."
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "description": "The HttpOnly session cookie POST /bff/login sets; the browser sends it with every call. Clients never hold a token (ADR 0014, 0016).",
+        "name": "__Host-SmartSpare",
+        "in": "cookie"
+      },
+      "antiforgery": {
+        "type": "apiKey",
+        "description": "The antiforgery request token of GET /bff/antiforgery, required on every POST, PUT, PATCH and DELETE; fetch a new one after sign-in, because it is bound to the user.",
+        "name": "X-XSRF-TOKEN",
+        "in": "header"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Identity",
+      "description": "User accounts, their rights and the own password."
+    },
+    {
+      "name": "Organisation",
+      "description": "Employees, positions and roles: the single source of rights (ADR 0026, 0028)."
+    }
+  ]
+}

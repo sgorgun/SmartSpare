@@ -1,0 +1,439 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SmartSpare Session API (BFF)",
+    "description": "Sign-in, sign-out and the current user of the browser session (ADR 0014, ADR 0016). The session is an HttpOnly cookie, __Host-SmartSpare; no token ever reaches the client. Every POST needs the antiforgery token from GET /bff/antiforgery in the X-XSRF-TOKEN header, and a new token after sign-in, because it is bound to the user.",
+    "version": "v1"
+  },
+  "paths": {
+    "/bff/login": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Signs in with a user name and password.",
+        "description": "Checks the credentials with the Identity module and, on success, sets the session cookie __Host-SmartSpare (HttpOnly, Secure, SameSite=Strict, 8 h sliding; persistent only with rememberMe) and answers 204. Every failure, including an invalid body, an unknown user, a wrong password, a locked or inactive account, is the same 400 with code SS-AUTH-001, so the answer never reveals whether an account exists. A missing or invalid X-XSRF-TOKEN header gives 400 SS-AUTH-002. Sign-in attempts are rate-limited per client: 429 SS-AUTH-005 with Retry-After.",
+        "operationId": "BffLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "userName": "tomas.radzevicius",
+                "password": "your password",
+                "rememberMe": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Sign-in failed",
+                  "status": 400,
+                  "detail": "The user name or password is incorrect.",
+                  "code": "SS-AUTH-001",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next attempt.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc6585#section-4",
+                  "title": "Too Many Requests",
+                  "status": 429,
+                  "code": "SS-AUTH-005",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/bff/logout": {
+      "post": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Signs out and removes the session cookie.",
+        "description": "Ends the session of the cookie and answers 204. Needs the X-XSRF-TOKEN header (400 SS-AUTH-002 without it) and a signed-in session (401 SS-AUTH-003 without one).",
+        "operationId": "BffLogout",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Antiforgery validation failed",
+                  "status": 400,
+                  "detail": "The request is missing a valid antiforgery token. Reload the page and try again.",
+                  "code": "SS-AUTH-002",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": "SS-AUTH-003",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
+    "/bff/version": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Returns the version this deployment runs.",
+        "description": "The release tag after a release deploy (for example v0.9.0), otherwise the deployed commit, and the commit; \"development\" and null where no deploy set them. Anonymous, so anyone can see which version production runs; the web app shows it in its footer.",
+        "operationId": "BffVersion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionResponse"
+                },
+                "example": {
+                  "version": "v0.9.0",
+                  "commit": "3036e2e7c1f0a9b8d7e6f5a4b3c2d1e0f9a8b7c6"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/bff/me": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Returns the current user of the session.",
+        "description": "Built from the claims of the session; the permissions come from the roles (ADR 0028, cached). Anonymous callers get 200 with isAuthenticated false and empty lists, so the client can check the session without an error.",
+        "operationId": "BffMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                },
+                "example": {
+                  "isAuthenticated": true,
+                  "userId": "7d3e6f0a-2b1c-4d5e-8f9a-0b1c2d3e4f5a",
+                  "userName": "tomas.radzevicius",
+                  "roles": [
+                    "BRAND_MANAGER"
+                  ],
+                  "brandIds": [
+                    1,
+                    5
+                  ],
+                  "homeWarehouseIds": [],
+                  "permissions": [
+                    "Inventory.Transfer.Approve",
+                    "Inventory.Transfer.View"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/bff/antiforgery": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Returns an antiforgery request token for the current session.",
+        "description": "Send requestToken in the header named by headerName (X-XSRF-TOKEN) on every POST, PUT, PATCH and DELETE. The token is bound to the user, so fetch a new one after signing in or out. The web app normally receives it with the first page and calls this only as a fallback.",
+        "operationId": "BffAntiforgery",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AntiforgeryTokenResponse"
+                },
+                "example": {
+                  "requestToken": "CfDJ8…",
+                  "headerName": "X-XSRF-TOKEN"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AntiforgeryTokenResponse": {
+        "required": [
+          "requestToken",
+          "headerName"
+        ],
+        "type": "object",
+        "properties": {
+          "requestToken": {
+            "type": "string",
+            "description": "The request token, bound to the current user."
+          },
+          "headerName": {
+            "type": "string",
+            "description": "Header to send it in on unsafe requests: X-XSRF-TOKEN."
+          }
+        },
+        "description": "An antiforgery request token and the header to send it in."
+      },
+      "AppVersionResponse": {
+        "required": [
+          "version",
+          "commit"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The release tag (for example v0.9.0) after a release deploy, otherwise the deployed commit; \"development\" locally."
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The deployed commit; null locally."
+          }
+        },
+        "description": "The version this deployment runs."
+      },
+      "CurrentUserResponse": {
+        "required": [
+          "isAuthenticated",
+          "userId",
+          "userName",
+          "roles",
+          "brandIds",
+          "homeWarehouseIds",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "isAuthenticated": {
+            "type": "boolean",
+            "description": "False for an anonymous caller; the other members are then empty."
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "User id.",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "User name."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Role codes, for example BRAND_MANAGER."
+          },
+          "brandIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int16"
+            },
+            "description": "Ids of the brands the user is responsible for (brand scope of approvals)."
+          },
+          "homeWarehouseIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int16"
+            },
+            "description": "Hubs the user may write at (keeper or service-base assignments, ADR 0026); empty for none."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permissions from the user's roles (ADR 0028), for example Inventory.Transfer.Approve."
+          }
+        },
+        "description": "The user of the current session, or an anonymous one."
+      },
+      "LoginRequest": {
+        "required": [
+          "userName",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "description": "User name, 1 to 50 characters."
+          },
+          "password": {
+            "type": "string",
+            "description": "Password, 1 to 256 characters."
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "description": "True keeps the cookie after the browser closes (8 hours at most).",
+            "default": false
+          }
+        },
+        "description": "Credentials for signing in."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (docs/api/concepts/errors.md)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "antiforgery": {
+        "type": "apiKey",
+        "description": "The antiforgery request token of GET /bff/antiforgery, required on every POST, PUT, PATCH and DELETE; fetch a new one after sign-in, because it is bound to the user.",
+        "name": "X-XSRF-TOKEN",
+        "in": "header"
+      },
+      "session": {
+        "type": "apiKey",
+        "description": "The HttpOnly session cookie POST /bff/login sets; the browser sends it with every call. Clients never hold a token (ADR 0014, 0016).",
+        "name": "__Host-SmartSpare",
+        "in": "cookie"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Session",
+      "description": "Sign-in, sign-out, the current user, the antiforgery token and the deployed version: the BFF's own endpoints."
+    }
+  ]
+}

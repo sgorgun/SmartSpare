@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -20,11 +21,50 @@ public sealed class RetryAfterMetadata
 
 /// <summary>
 /// What every SmartSpare API document adds to the generated descriptions (ADR 0019 §1): request and response examples
-/// declared on the endpoint, the <c>code</c> and <c>traceId</c> members of every ProblemDetails, and the
-/// <c>Retry-After</c> header of 429 responses.
+/// declared on the endpoint, the <c>code</c> and <c>traceId</c> members of every ProblemDetails, the
+/// <c>Retry-After</c> header of 429 responses, how each operation authenticates (the session cookie, and the antiforgery
+/// header on unsafe methods; docs/api/concepts/authentication.md) and a description of every tag.
 /// </summary>
 public static class OpenApiConventions
 {
+    /// <summary>The security scheme of the BFF session: the HttpOnly cookie the browser sends (ADR 0014, 0016).</summary>
+    public const string SessionScheme = "session";
+
+    /// <summary>The security scheme of the antiforgery request token every unsafe request sends (ADR 0014).</summary>
+    public const string AntiforgeryScheme = "antiforgery";
+
+    /// <summary>The session cookie's name (<c>BffDefaults.CookieName</c>, which this building block cannot reference).</summary>
+    public const string SessionCookieName = "__Host-SmartSpare";
+
+    /// <summary>
+    /// What each tag of the documents groups. A tag without an entry keeps no description and fails the lint of the
+    /// committed documents (docs/api/redocly.yaml, rule <c>tag-description</c>).
+    /// </summary>
+    private static readonly Dictionary<string, string> TagDescriptions = new(StringComparer.Ordinal)
+    {
+        ["Session"] = "Sign-in, sign-out, the current user, the antiforgery token and the deployed version: the BFF's own endpoints.",
+        ["Identity"] = "User accounts, their rights and the own password.",
+        ["Organisation"] = "Employees, positions and roles: the single source of rights (ADR 0026, 0028).",
+        ["Inventory"] = "Stock, the stock ledger, adjustments, counter sales, transfers, imports and reference data.",
+        ["Parts"] = "The parts catalogue, part analogues and the parts' responsible employees.",
+        ["Adjustment reasons"] = "The catalogue of reasons a stock adjustment may give.",
+        ["Brands"] = "The brand catalogue and its responsible employees.",
+        ["Manufacturers"] = "The manufacturer catalogue and its account managers.",
+        ["Warehouses"] = "The warehouse catalogue, the routes between warehouses and their responsible employees.",
+        ["Exceptional demand"] = "Demand lines flagged as exceptional, which leave the forecasting series (US08).",
+        ["Fleet"] = "Engine-hour readings, maintenance plans, due maintenance and service orders.",
+        ["Machines"] = "The machine catalogue: customers' machines with their home hub.",
+        ["Customers"] = "The customer catalogue; private customers' names are personal data and masked without the permission.",
+        ["Machine models"] = "The machine model catalogue and the reference data a model picks from.",
+        ["Service works"] = "The service work catalogue: operations with norm hours and standard kits.",
+        ["Procurement"] = "Procurement's own endpoints.",
+        ["Suppliers"] = "Suppliers, their contacts, the parts they offer with prices, and the default lead time.",
+        ["Purchase orders"] = "Purchase orders with the four-eyes rule, approval thresholds and the supplier's export file.",
+        ["Goods receipts"] = "Goods received against released purchase orders.",
+        ["Forecasting"] = "Model versions, the planning policy, forecast runs, recommendations and their decisions, and \"try a series\".",
+        ["Reporting"] = "The KPI dashboard and the audit ledger.",
+    };
+
     /// <summary>A synthetic W3C trace id for examples.</summary>
     public const string ExampleTraceId = "0af7651916cd43dd8448eb211c80319c";
 
@@ -98,8 +138,81 @@ public static class OpenApiConventions
     {
         ArgumentNullException.ThrowIfNull(options);
         options.AddOperationTransformer(TransformOperation);
+        options.AddOperationTransformer(DescribeSecurity);
         options.AddSchemaTransformer(TransformSchema);
         options.AddDocumentTransformer(DescribeNullableReferences);
+        options.AddDocumentTransformer(DescribeTags);
+    }
+
+    /// <summary>
+    /// How the operation authenticates: the session cookie unless the endpoint allows anonymous calls, and the antiforgery
+    /// header on every unsafe method (sign-in included; <c>AntiforgeryValidationFilter</c>). An anonymous safe operation gets
+    /// an empty requirement, which OpenAPI reads as "no authentication".
+    /// </summary>
+    private static Task DescribeSecurity(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        var document = context.Document;
+        if (document is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        var requirement = new OpenApiSecurityRequirement();
+        if (!metadata.OfType<IAllowAnonymous>().Any())
+        {
+            requirement[Scheme(document, SessionScheme)] = [];
+        }
+
+        if (context.Description.HttpMethod is { } method && !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method))
+        {
+            requirement[Scheme(document, AntiforgeryScheme)] = [];
+        }
+
+        operation.Security = [requirement];
+        return Task.CompletedTask;
+    }
+
+    /// <summary>A reference to one of the two schemes, declared in the document's components the first time an operation uses it.</summary>
+    private static OpenApiSecuritySchemeReference Scheme(OpenApiDocument document, string name)
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>(StringComparer.Ordinal);
+        if (!document.Components.SecuritySchemes.ContainsKey(name))
+        {
+            document.Components.SecuritySchemes[name] = name == SessionScheme
+                ? new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.ApiKey,
+                    In = ParameterLocation.Cookie,
+                    Name = SessionCookieName,
+                    Description = "The HttpOnly session cookie POST /bff/login sets; the browser sends it with every call. "
+                        + "Clients never hold a token (ADR 0014, 0016).",
+                }
+                : new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.ApiKey,
+                    In = ParameterLocation.Header,
+                    Name = SmartSpare.ApiContracts.HttpHeaderNames.Antiforgery,
+                    Description = "The antiforgery request token of GET /bff/antiforgery, required on every POST, PUT, PATCH and "
+                        + "DELETE; fetch a new one after sign-in, because it is bound to the user.",
+                };
+        }
+
+        return new OpenApiSecuritySchemeReference(name, document);
+    }
+
+    private static Task DescribeTags(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
+    {
+        foreach (var tag in document.Tags?.OfType<OpenApiTag>() ?? [])
+        {
+            if (string.IsNullOrEmpty(tag.Description) && tag.Name is { } name && TagDescriptions.TryGetValue(name, out var description))
+            {
+                tag.Description = description;
+            }
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -177,7 +290,7 @@ public static class OpenApiConventions
             schema.Properties[ProblemDetailsRegistration.CodeKey] = new OpenApiSchema
             {
                 Type = JsonSchemaType.String,
-                Description = "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (API_DOCUMENTATION.md §3).",
+                Description = "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (docs/api/concepts/errors.md).",
             };
             schema.Properties[ProblemDetailsRegistration.TraceIdKey] = new OpenApiSchema
             {

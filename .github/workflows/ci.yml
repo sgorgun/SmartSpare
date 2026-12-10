@@ -623,6 +623,22 @@ jobs:
           python3 -m pip install --quiet pyyaml
           tools/check.sh stale-terms docs
 
+      # The committed OpenAPI documents (docs/api/schemas): Redocly CLI lints them with docs/api/redocly.yaml (zero problems)
+      # and renders each as a static Redoc page. Their drift against the code is checked in "Build and test".
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Lint the OpenAPI documents and render the static reference
+        run: tools/check.sh api-lint api-html
+
+      - name: Upload the static API reference
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-reference
+          path: artifacts/api-reference
+          if-no-files-found: error
+
       - name: SQL allowlist entries and the pinned assertion count
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

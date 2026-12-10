@@ -1,0 +1,22 @@
+# Lint ruleset of the committed OpenAPI documents (docs/api/schemas/*.json), run by `tools/check.sh api-lint` and by CI's
+# "Docs and repository checks" job with Redocly CLI (version pinned in tools/check.sh). The build fails on any error.
+# The base is Redocly's "recommended" ruleset; a rule is changed only with its reason written next to it
+# (docs/api/concepts/documentation-strategy.md, "Lint rules and their exceptions").
+extends:
+  - recommended
+
+rules:
+  # ADR 0019 §3: a document names no server address, internal or public, and the gateway serves each document from the
+  # origin its API is called on. OpenAPI 3.1 (section 4.8.1) defines an absent or empty `servers` as a single server
+  # with the URL "/", which is exactly that origin, so the empty list is valid and intended.
+  no-empty-servers: off
+
+  # The repository has no licence file and grants no licence (a diploma project), so the documents must not claim one.
+  info-license: off
+
+  # Fail on warnings too: every remaining rule is an error, so the lint is "zero problems", not "zero errors".
+  operation-4xx-response: error
+  tag-description: error
+  operation-summary: error
+  operation-operationId: error
+  security-defined: error

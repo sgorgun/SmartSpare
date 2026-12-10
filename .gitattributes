@@ -5,3 +5,4 @@
 *.png binary
 *.sha256 text eol=lf
 *.gz binary
+docs/api/schemas/*.json text eol=lf
