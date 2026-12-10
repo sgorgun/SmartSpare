@@ -109,7 +109,17 @@ step_duplication() { npx --yes "jscpd@$JSCPD_VERSION" --config .jscpd.json --sil
 # reasoned exceptions of docs/api/.redocly.lint-ignore.yaml, and fails on any problem. api-html renders each document as a
 # static Redoc page into artifacts/api-reference/ (CI uploads it as the "api-reference" artifact).
 REDOCLY_VERSION=2.90.0
-step_api_lint() { (cd docs/api && npx --yes "@redocly/cli@$REDOCLY_VERSION" lint --config redocly.yaml schemas/*.json); }
+# Redocly exits 0 on warnings, so the summary line is read too: "zero problems" means no error and no warning.
+step_api_lint() {
+  local out
+  out="$(cd docs/api && npx --yes "@redocly/cli@$REDOCLY_VERSION" lint --config redocly.yaml --format=summary schemas/*.json 2>&1)" \
+    || { echo "$out"; return 1; }
+  echo "$out"
+  if grep -Eq '[0-9]+ warnings?' <<< "$out"; then
+    echo "api-lint: warnings are problems too (docs/api/redocly.yaml)" >&2
+    return 1
+  fi
+}
 step_api_html() {
   local spec name
   mkdir -p artifacts/api-reference
