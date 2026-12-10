@@ -8,7 +8,7 @@ their first three. The operations and their permissions are in the [reference](.
 
 **Typical: 200**
 
-Request: `GET /api/v1/reporting/audit?table=test.audit_ledger_9d&record=97afe9bda23c&limit=2&cursor=639325155444010180.323`
+Request: `GET /api/v1/reporting/audit?table=test.audit_ledger_9d&record=868e4c7497b6&limit=2&cursor=639325185044715200.323`
 
 Response: `200`
 
@@ -17,10 +17,10 @@ Response: `200`
   "entries": [
     {
       "id": 322,
-      "occurredAt": "2026-12-10T16:04:44.401018+00:00",
+      "occurredAt": "2026-12-10T16:54:04.47152+00:00",
       "action": "INSERT",
       "table": "test.audit_ledger_9d",
-      "recordId": "97afe9bda23c",
+      "recordId": "868e4c7497b6",
       "changedColumns": [],
       "oldValues": null,
       "newValues": "{\"id\": 7, \"name\": \"A\"}",
@@ -52,7 +52,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "8e27a902c6951164e5360db99d42d6da"
+  "traceId": "442b864c6bd488765a03b4fd00986c77"
 }
 ```
 
@@ -67,7 +67,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "683c4f0f40ac891f38a94e86af81288a",
+  "traceId": "6cf4373284051efd4bb1c9d36851c44f",
   "code": "SS-AUTH-004"
 }
 ```
@@ -124,7 +124,7 @@ Response: `200`
       "target": 15.0,
       "comparison": "AtMost",
       "basis": "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
-      "asOf": "2026-12-10T16:07:06.214005+00:00",
+      "asOf": "2026-12-10T16:56:26.998518+00:00",
       "sampleSize": 140,
       "breakdown": [],
       "classesPassing": null,
@@ -132,7 +132,7 @@ Response: `200`
       "sourceId": 1
     }
   ],
-  "generatedAt": "2026-12-10T16:07:06.1942258+00:00"
+  "generatedAt": "2026-12-10T16:56:26.9742138+00:00"
 }
 ```
 
@@ -147,7 +147,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "e5b80f37bb731b93b3c892b004224ae4",
+  "traceId": "7fc72e2e82398a289956e83b87ce1db1",
   "code": "SS-AUTH-004"
 }
 ```
@@ -163,7 +163,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a3f6d31e79647976713694921e067b2b",
+  "traceId": "41f8e8fe4a982090474d5d7e8edf1fc0",
   "code": "SS-AUTH-003"
 }
 ```

@@ -178,7 +178,7 @@ HTTP 200
     "id": 485,
     "kind": "Transfer",
     "status": "Accepted",
-    "createdAt": "2026-12-10T16:10:21.57111+00:00",
+    "createdAt": "2026-12-10T17:00:52.493996+00:00",
     "warehouseId": 5,
     "hub": "PNV",
     "partId": 201,
@@ -197,7 +197,7 @@ HTTP 200
     "estimatedCostEur": 45.0,
     "savingEur": 417.0,
     "awaitingFulfilment": false,
-    "version": "2015"
+    "version": "2016"
   }
 ]
 ```
@@ -216,7 +216,7 @@ HTTP 200
   "id": 485,
   "kind": "Transfer",
   "status": "Accepted",
-  "createdAt": "2026-12-10T16:10:21.57111+00:00",
+  "createdAt": "2026-12-10T17:00:52.493996+00:00",
   "runId": 1,
   "modelVersion": "v1.1",
   "hub": "PNV",
@@ -324,11 +324,11 @@ HTTP 200
   },
   "finalQuantity": 12.0,
   "decisionReason": null,
-  "decidedAt": "2026-12-10T16:10:21.775158+00:00",
+  "decidedAt": "2026-12-10T17:00:52.773287+00:00",
   "transferOrderId": 1,
   "purchaseOrderId": null,
   "awaitingFulfilment": false,
-  "version": "2015"
+  "version": "2016"
 }
 ```
 
@@ -475,13 +475,13 @@ Location: /api/v1/procurement/purchase-orders/46
     "currencyCode": "EUR",
     "totalAmount": 77.0,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:10:32.208746+00:00",
+    "createdAt": "2026-12-10T17:01:06.493303+00:00",
     "submittedAt": null,
     "approvalRequired": null,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "2535"
+    "version": "2536"
   },
   "urgentReason": null,
   "lines": [
@@ -531,13 +531,13 @@ HTTP 200
     "currencyCode": "EUR",
     "totalAmount": 77.0,
     "expectedArrivalDate": "2027-01-13",
-    "createdAt": "2026-12-10T16:10:32.208746+00:00",
-    "submittedAt": "2026-12-10T16:10:32.449992+00:00",
+    "createdAt": "2026-12-10T17:01:06.493303+00:00",
+    "submittedAt": "2026-12-10T17:01:06.880499+00:00",
     "approvalRequired": false,
     "releaseKind": "AUTO_BELOW_THRESHOLD",
-    "releasedAt": "2026-12-10T16:10:32.449992+00:00",
+    "releasedAt": "2026-12-10T17:01:06.880499+00:00",
     "releaseNote": "Released automatically: below the EUR threshold",
-    "version": "2536"
+    "version": "2537"
   },
   "urgentReason": null,
   "lines": [
@@ -585,7 +585,7 @@ HTTP 409
   "status": 409,
   "detail": "A purchase order that is approved cannot be changed; only a draft can.",
   "code": "SS300",
-  "traceId": "0d9d32cc3fbd18e7605f0346addca16a"
+  "traceId": "a7cdd6897636153fef40e29fd2f5220a"
 }
 ```
 

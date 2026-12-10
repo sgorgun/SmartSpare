@@ -81,7 +81,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "0e14c3e40d733a017fcc34698e98b5b8",
+  "traceId": "40de06b7fd73ee15dfafbfe603b9232c",
   "code": "SS-AUTH-004"
 }
 ```
@@ -97,7 +97,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "365613ec82d89269a4d02c70aaf439f2",
+  "traceId": "e7dc1d7bd8e4684a8b0e565c6c8ed89c",
   "code": "SS-AUTH-003"
 }
 ```
@@ -106,26 +106,26 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/identity/employees/30182cb7-7260-4bf1-8ef5-f72875436a53`
+Request: `GET /api/v1/identity/employees/d03cafaf-d8ae-475f-9eac-30cb37f32f25`
 
-Response: `200` with `ETag: "2011"`
+Response: `200` with `ETag: "2046"`
 
 ```json
 {
-  "id": "30182cb7-7260-4bf1-8ef5-f72875436a53",
-  "code": "E131883",
+  "id": "d03cafaf-d8ae-475f-9eac-30cb37f32f25",
+  "code": "E672290",
   "fullName": "Test User",
   "email": null,
   "phone": null,
-  "positionId": 42,
-  "positionCode": "T_30182CB77260",
+  "positionId": 44,
+  "positionCode": "T_D03CAFAFD8AE",
   "positionName": "Test position",
   "hiredOn": null,
   "leftOn": null,
   "isArchived": false,
   "isAnonymised": false,
-  "accountUserName": "rdnace.admin",
-  "version": "2011"
+  "accountUserName": "roxnbm.admin",
+  "version": "2046"
 }
 ```
 
@@ -140,7 +140,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f1737326c3cf0068dab98eb7edb148b1",
+  "traceId": "4a273e49c100c8514b1a36ae43ea56c6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -184,7 +184,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "80b6afea8b6602a0fc0cdca31b6218f3",
+  "traceId": "f4264bc09d844957f6af2f4030823bed",
   "code": "SS-AUTH-003"
 }
 ```
@@ -231,7 +231,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "0e662e602138f19b9e44d3bc464161da",
+  "traceId": "1bebdddb73a228daf250db6b6af82f51",
   "code": "SS-AUTH-004"
 }
 ```
@@ -247,7 +247,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3398952b79c5a05b5b5d14d55a5531ee",
+  "traceId": "1c8a92a4062d29deae12ab99f5e54a5f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -256,14 +256,14 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/identity/positions/42`
+Request: `GET /api/v1/identity/positions/44`
 
-Response: `200` with `ETag: "2011"`
+Response: `200` with `ETag: "2046"`
 
 ```json
 {
-  "id": 42,
-  "code": "T_30182CB77260",
+  "id": 44,
+  "code": "T_D03CAFAFD8AE",
   "name": "Test position",
   "description": null,
   "roles": [
@@ -272,7 +272,7 @@ Response: `200` with `ETag: "2011"`
   "isLocked": false,
   "isArchived": false,
   "activeEmployees": 1,
-  "version": "2011"
+  "version": "2046"
 }
 ```
 
@@ -287,7 +287,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "37fc811084d64b273893384fbfbc2978",
+  "traceId": "b72bbd1d6d832177ec9b30f89697cc55",
   "code": "SS-AUTH-003"
 }
 ```
@@ -377,7 +377,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "94e0977e802dfd1995cf4a88f1dfc1e6",
+  "traceId": "db69ace173f800d9f6f5eb1cf83ea884",
   "code": "SS-AUTH-003"
 }
 ```
@@ -425,7 +425,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "8571454363ce3164f371558948783a0b",
+  "traceId": "c472815aa7ad761098a4471490f92c3f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -434,7 +434,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/identity/users?search=ua8d701c.self`
+Request: `GET /api/v1/identity/users?search=ua23e3f0.self`
 
 Response: `200`
 
@@ -442,8 +442,8 @@ Response: `200`
 {
   "items": [
     {
-      "id": "783e0bf7-e7a0-4f78-9294-d4e8b94db60c",
-      "userName": "ua8d701c.self",
+      "id": "0ce069dd-9619-4c6e-b9fd-a7206a6cb3fd",
+      "userName": "ua23e3f0.self",
       "fullNameMasked": "T. P.",
       "emailMasked": null,
       "isActive": true,
@@ -455,8 +455,8 @@ Response: `200`
       ],
       "brands": [],
       "lastLoginAt": null,
-      "employeeId": "887b1141-05e0-4172-9bb9-bec168a70f87",
-      "employeeCode": "E299179",
+      "employeeId": "cb95f57c-9b7b-48ed-8cd9-d42dba28e88d",
+      "employeeCode": "E383943",
       "positionName": "Position self",
       "rights": [
         {
@@ -487,7 +487,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "4d0b9d1b7589332dc00739dc63159ded",
+  "traceId": "e1e761d1f73e2aed158549268be26945",
   "code": "SS-AUTH-004"
 }
 ```
@@ -503,7 +503,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6dddb9607edc49256be305b3c5ff8c0c",
+  "traceId": "93a2704380d4bc833e5958ef95d363ae",
   "code": "SS-AUTH-003"
 }
 ```
@@ -559,7 +559,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "838129c3e942b530f9a7ca9d92b41d42",
+  "traceId": "a0eba128b3ecd96afdba7e5ba63ae535",
   "code": "SS-AUTH-003"
 }
 ```
@@ -581,11 +581,11 @@ Request: `POST /api/v1/identity/employees`
 }
 ```
 
-Response: `201` with `Location: /api/v1/identity/employees/320cf3a5-b97e-49b7-8e34-366f1a825aff`
+Response: `201` with `Location: /api/v1/identity/employees/8e244aa3-301d-42e1-855c-7933602c83f6`
 
 ```json
 {
-  "id": "320cf3a5-b97e-49b7-8e34-366f1a825aff",
+  "id": "8e244aa3-301d-42e1-855c-7933602c83f6",
   "code": "E0901",
   "fullName": "Leaving Keeper",
   "email": null,
@@ -598,7 +598,7 @@ Response: `201` with `Location: /api/v1/identity/employees/320cf3a5-b97e-49b7-8e
   "isArchived": false,
   "isAnonymised": false,
   "accountUserName": null,
-  "version": "2508"
+  "version": "2509"
 }
 ```
 
@@ -617,7 +617,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3f8e7ff4f564a1695f33470910c9c6be",
+  "traceId": "74a3f96d99452f04310a2f10b1312bc6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -626,7 +626,7 @@ Response: `401`
 
 **Typical: 201**
 
-Request: `POST /api/v1/identity/employees/320cf3a5-b97e-49b7-8e34-366f1a825aff/account`
+Request: `POST /api/v1/identity/employees/8e244aa3-301d-42e1-855c-7933602c83f6/account`
 
 ```json
 {
@@ -635,11 +635,11 @@ Request: `POST /api/v1/identity/employees/320cf3a5-b97e-49b7-8e34-366f1a825aff/a
 }
 ```
 
-Response: `201` with `Location: /api/v1/identity/employees/320cf3a5-b97e-49b7-8e34-366f1a825aff`
+Response: `201` with `Location: /api/v1/identity/employees/8e244aa3-301d-42e1-855c-7933602c83f6`
 
 ```json
 {
-  "id": "320cf3a5-b97e-49b7-8e34-366f1a825aff",
+  "id": "8e244aa3-301d-42e1-855c-7933602c83f6",
   "code": "E0901",
   "fullName": "Leaving Keeper",
   "email": null,
@@ -652,17 +652,17 @@ Response: `201` with `Location: /api/v1/identity/employees/320cf3a5-b97e-49b7-8e
   "isArchived": false,
   "isAnonymised": false,
   "accountUserName": "leaving.keeper",
-  "version": "2508"
+  "version": "2509"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/identity/employees/03810ca6-ee89-4139-a042-758f97571ef4/account`
+Request: `POST /api/v1/identity/employees/a7121820-9ba1-46e5-a986-5efd3403b4ae/account`
 
 ```json
 {
-  "userName": "ua228da9.other",
+  "userName": "uaecd728.other",
   "password": "<password>"
 }
 ```
@@ -676,17 +676,17 @@ Response: `409`
   "status": 409,
   "detail": "The employee already has a user account.",
   "code": "Identity.AccountExists",
-  "traceId": "e3afac6c1cb503c44f4cbb60f38eb830"
+  "traceId": "8299dd311fb2eed06aaad709b6c37da5"
 }
 ```
 
 **Error: 400**
 
-Request: `POST /api/v1/identity/employees/35e81efc-2c22-4e2c-a247-5702bd1265c9/account`
+Request: `POST /api/v1/identity/employees/fda324bb-ad38-4fb9-8429-70386def6a91/account`
 
 ```json
 {
-  "userName": "ua228da9.weak",
+  "userName": "uaecd728.weak",
   "password": "<password>"
 }
 ```
@@ -705,7 +705,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "10c458ec3fcd76bcc7fd0b04a9e30bb3"
+  "traceId": "b9473c6bdcf39e4ad533ccdd5b530f2f"
 }
 ```
 
@@ -713,14 +713,14 @@ Response: `400`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/employees/ce198395-206e-4851-b2e2-925c7e4d2ca0/anonymise`
+Request: `POST /api/v1/identity/employees/47eebe8d-1122-491b-83d6-c0e18f5e05de/anonymise`
 
 Response: `200`
 
 ```json
 {
-  "id": "ce198395-206e-4851-b2e2-925c7e4d2ca0",
-  "code": "E903534",
+  "id": "47eebe8d-1122-491b-83d6-c0e18f5e05de",
+  "code": "E983481",
   "fullName": "Anonymised Employee",
   "email": null,
   "phone": null,
@@ -731,8 +731,8 @@ Response: `200`
   "leftOn": "2026-12-10",
   "isArchived": true,
   "isAnonymised": true,
-  "accountUserName": "anon_2d7254244f80",
-  "version": "1156"
+  "accountUserName": "anon_269c9c513e24",
+  "version": "1161"
 }
 ```
 
@@ -751,7 +751,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b694229d0eed5baebeae7b2a9f5d3d93",
+  "traceId": "0b52e12b781a200e3d9d4c9605ceef33",
   "code": "SS-AUTH-003"
 }
 ```
@@ -760,11 +760,11 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/employees/320cf3a5-b97e-49b7-8e34-366f1a825aff/archive` with `If-Match: "2508"`
+Request: `POST /api/v1/identity/employees/57590be4-4704-4cab-bba3-49c7ed8fd0f9/archive` with `If-Match: "1470"`
 
 ```json
 {
-  "leftOn": "2026-12-31"
+  "leftOn": "2026-12-10"
 }
 ```
 
@@ -772,26 +772,26 @@ Response: `200`
 
 ```json
 {
-  "id": "320cf3a5-b97e-49b7-8e34-366f1a825aff",
-  "code": "E0901",
-  "fullName": "Leaving Keeper",
+  "id": "57590be4-4704-4cab-bba3-49c7ed8fd0f9",
+  "code": "E91624",
+  "fullName": "Example Employee LUCNVR",
   "email": null,
   "phone": null,
-  "positionId": 4,
-  "positionCode": "WAREHOUSE_KEEPER",
-  "positionName": "Warehouse keeper",
-  "hiredOn": "2026-01-01",
-  "leftOn": "2026-12-31",
+  "positionId": 31,
+  "positionCode": "EX_LUCNVR",
+  "positionName": "Example position LUCNVR",
+  "hiredOn": null,
+  "leftOn": "2026-12-10",
   "isArchived": true,
   "isAnonymised": false,
-  "accountUserName": "leaving.keeper",
-  "version": "2516"
+  "accountUserName": null,
+  "version": "1473"
 }
 ```
 
 **Error: 422**
 
-Request: `POST /api/v1/identity/employees/887b1141-05e0-4172-9bb9-bec168a70f87/archive` with `If-Match: "1296"`
+Request: `POST /api/v1/identity/employees/cb95f57c-9b7b-48ed-8cd9-d42dba28e88d/archive` with `If-Match: "1304"`
 
 ```json
 {
@@ -808,7 +808,7 @@ Response: `422`
   "status": 422,
   "detail": "You cannot deactivate yourself or remove your own Administrator role.",
   "code": "Identity.OwnAdministration",
-  "traceId": "5a989a1a3336e25dc153691413574697"
+  "traceId": "52eb1889b1b1368f1a963fbd18f69654"
 }
 ```
 
@@ -831,11 +831,36 @@ Response: `409`
   "status": 409,
   "detail": "This change would leave SmartSpare without an active administrator.",
   "code": "Identity.LastAdministrator",
-  "traceId": "101b74b6aab42b884dea5d6da94d945a"
+  "traceId": "592cbaa365e0ed99a53477699cfecbba"
 }
 ```
 
 ## `POST /api/v1/identity/employees/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/identity/employees/57590be4-4704-4cab-bba3-49c7ed8fd0f9/restore` with `If-Match: "1473"`
+
+Response: `200`
+
+```json
+{
+  "id": "57590be4-4704-4cab-bba3-49c7ed8fd0f9",
+  "code": "E91624",
+  "fullName": "Example Employee LUCNVR",
+  "email": null,
+  "phone": null,
+  "positionId": 31,
+  "positionCode": "EX_LUCNVR",
+  "positionName": "Example position LUCNVR",
+  "hiredOn": null,
+  "leftOn": null,
+  "isArchived": false,
+  "isAnonymised": false,
+  "accountUserName": null,
+  "version": "1476"
+}
+```
 
 **Error: 401**
 
@@ -852,7 +877,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f9daafb14ea7e2817a5afd46298ef4ad",
+  "traceId": "5497b0ec4ef599dab02c623bfbdd9bb7",
   "code": "SS-AUTH-003"
 }
 ```
@@ -892,7 +917,7 @@ Response: `400`
   "status": 400,
   "detail": "The current password is not correct.",
   "code": "Identity.WrongPassword",
-  "traceId": "0c9cdf74e137594e5e8af2ebdae0ec74"
+  "traceId": "206ca412c0da87e425d56a66d25f9fe5"
 }
 ```
 
@@ -911,7 +936,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "fc2236435e4cf835b8d33f28039ecc5f",
+  "traceId": "a4762d0b85d3cfb46a512642cdfbeeb1",
   "code": "SS-AUTH-003"
 }
 ```
@@ -924,7 +949,7 @@ Request: `POST /api/v1/identity/positions`
 
 ```json
 {
-  "code": "UA228DA9_TAKEN",
+  "code": "UAECD728_TAKEN",
   "name": "Position taken",
   "description": null,
   "roles": [
@@ -938,7 +963,7 @@ Response: `201` with `Location: /api/v1/identity/positions/21`
 ```json
 {
   "id": 21,
-  "code": "UA228DA9_TAKEN",
+  "code": "UAECD728_TAKEN",
   "name": "Position taken",
   "description": null,
   "roles": [
@@ -947,7 +972,7 @@ Response: `201` with `Location: /api/v1/identity/positions/21`
   "isLocked": false,
   "isArchived": false,
   "activeEmployees": 0,
-  "version": "1317"
+  "version": "1332"
 }
 ```
 
@@ -957,11 +982,11 @@ Request: `POST /api/v1/identity/positions`
 
 ```json
 {
-  "code": "RDMNZG_OLD",
+  "code": "RDUHNR_OLD",
   "name": "Old",
   "description": null,
   "roles": [
-    "RDMNZG_UNUSED"
+    "RDUHNR_UNUSED"
   ]
 }
 ```
@@ -975,7 +1000,7 @@ Response: `422`
   "status": 422,
   "detail": "The role is archived and cannot be put in a role template.",
   "code": "SS500",
-  "traceId": "a9ccd50539a6dd4b3d0d7eb5ca043d5c"
+  "traceId": "00a29d6404f585501c08b87e5a0dc7cb"
 }
 ```
 
@@ -985,12 +1010,12 @@ Request: `POST /api/v1/identity/positions`
 
 ```json
 {
-  "code": "RPJBUE_BUYER",
+  "code": "RQYCDH_BUYER",
   "name": "Buyer",
   "description": null,
   "roles": [
     "BRAND_MANAGER",
-    "RPJBUE_SUPPLIER"
+    "RQYCDH_SUPPLIER"
   ]
 }
 ```
@@ -1004,11 +1029,33 @@ Response: `409`
   "status": 409,
   "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
   "code": "Identity.DutyConflict",
-  "traceId": "62fcb51fb89a2ba0a02019b99b2b834d"
+  "traceId": "924b0eacaf6cf60a65913c672c7fb52c"
 }
 ```
 
 ## `POST /api/v1/identity/positions/{id}/archive`
+
+**Typical: 200**
+
+Request: `POST /api/v1/identity/positions/31/archive` with `If-Match: "1461"`
+
+Response: `200`
+
+```json
+{
+  "id": 31,
+  "code": "EX_LUCNVR",
+  "name": "Example position LUCNVR",
+  "description": null,
+  "roles": [
+    "INVENTORY_PLANNER"
+  ],
+  "isLocked": false,
+  "isArchived": true,
+  "activeEmployees": 0,
+  "version": "1463"
+}
+```
 
 **Error: 422**
 
@@ -1023,13 +1070,13 @@ Response: `422`
   "status": 422,
   "detail": "This built-in position is locked: it cannot be changed or archived.",
   "code": "Identity.PositionLocked",
-  "traceId": "a8ae036e462a11073d64d282a4b66d12"
+  "traceId": "961c51d410eff48002578d67ddab99af"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/identity/positions/12/archive` with `If-Match: "1188"`
+Request: `POST /api/v1/identity/positions/12/archive` with `If-Match: "1185"`
 
 Response: `409`
 
@@ -1040,11 +1087,33 @@ Response: `409`
   "status": 409,
   "detail": "The position cannot be archived while active employees hold it.",
   "code": "SS501",
-  "traceId": "8a1edde9b753cce899f658072d272733"
+  "traceId": "a0510087e951da18c8c38c97dddd0cb1"
 }
 ```
 
 ## `POST /api/v1/identity/positions/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/identity/positions/31/restore` with `If-Match: "1463"`
+
+Response: `200`
+
+```json
+{
+  "id": 31,
+  "code": "EX_LUCNVR",
+  "name": "Example position LUCNVR",
+  "description": null,
+  "roles": [
+    "INVENTORY_PLANNER"
+  ],
+  "isLocked": false,
+  "isArchived": false,
+  "activeEmployees": 0,
+  "version": "1467"
+}
+```
 
 **Error: 401**
 
@@ -1061,7 +1130,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c216826422d80730bc38029d9cc4e330",
+  "traceId": "c157602033e7a2d21bee2a8e10c7b293",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1074,19 +1143,19 @@ Request: `POST /api/v1/identity/roles`
 
 ```json
 {
-  "code": "RDMNZG_UNUSED",
+  "code": "RDUHNR_UNUSED",
   "name": "UNUSED",
   "description": null,
   "permissions": []
 }
 ```
 
-Response: `201` with `Location: /api/v1/identity/roles/15`
+Response: `201` with `Location: /api/v1/identity/roles/16`
 
 ```json
 {
-  "id": 15,
-  "code": "RDMNZG_UNUSED",
+  "id": 16,
+  "code": "RDUHNR_UNUSED",
   "name": "UNUSED",
   "description": null,
   "permissions": [],
@@ -1096,7 +1165,7 @@ Response: `201` with `Location: /api/v1/identity/roles/15`
   "hasDefault": false,
   "isDefault": false,
   "upgradePending": null,
-  "version": "2252"
+  "version": "2230"
 }
 ```
 
@@ -1106,7 +1175,7 @@ Request: `POST /api/v1/identity/roles`
 
 ```json
 {
-  "code": "RONSCV_CLERK",
+  "code": "RXMFHC_CLERK",
   "name": "Again",
   "description": null,
   "permissions": []
@@ -1122,7 +1191,7 @@ Response: `409`
   "status": 409,
   "detail": "This code is already used.",
   "code": "Identity.CodeTaken",
-  "traceId": "ff69d55c81c5295583c42ae96966c940"
+  "traceId": "0f6e17a060b2a070cd62c7100d4a66c2"
 }
 ```
 
@@ -1141,7 +1210,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "56f1d0769730a221f29f4db3b7899c6c",
+  "traceId": "95eafe3e211cf832bb19359eadb0b223",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1150,14 +1219,14 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/roles/15/archive` with `If-Match: "2252"`
+Request: `POST /api/v1/identity/roles/16/archive` with `If-Match: "2230"`
 
 Response: `200`
 
 ```json
 {
-  "id": 15,
-  "code": "RDMNZG_UNUSED",
+  "id": 16,
+  "code": "RDUHNR_UNUSED",
   "name": "UNUSED",
   "description": null,
   "permissions": [],
@@ -1167,13 +1236,13 @@ Response: `200`
   "hasDefault": false,
   "isDefault": false,
   "upgradePending": null,
-  "version": "2254"
+  "version": "2232"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/identity/roles/14/archive` with `If-Match: "2249"`
+Request: `POST /api/v1/identity/roles/15/archive` with `If-Match: "2227"`
 
 Response: `409`
 
@@ -1184,7 +1253,7 @@ Response: `409`
   "status": 409,
   "detail": "The role cannot be archived while a position's role template holds it.",
   "code": "SS501",
-  "traceId": "3b6c3414ebb166f1f629a53e0b774e68"
+  "traceId": "20c35bc8072be1dacd05ef4793030592"
 }
 ```
 
@@ -1203,7 +1272,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "1f13da0abd2633457d4aafaabe5ebc71",
+  "traceId": "55934cb7896b3a7d4bca9dad403efe3a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1212,7 +1281,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/roles/5/confirm-upgrade` with `If-Match: "2213"`
+Request: `POST /api/v1/identity/roles/5/confirm-upgrade` with `If-Match: "2197"`
 
 Response: `200`
 
@@ -1232,18 +1301,18 @@ Response: `200`
   "positions": [
     "COMMERCIAL_DIRECTOR",
     "MANAGING_DIRECTOR",
-    "T_7AC6E3D30C35"
+    "T_0FB09285F93D"
   ],
   "hasDefault": true,
   "isDefault": true,
   "upgradePending": null,
-  "version": "2215"
+  "version": "2199"
 }
 ```
 
 **Error: 422**
 
-Request: `POST /api/v1/identity/roles/5/confirm-upgrade` with `If-Match: "2215"`
+Request: `POST /api/v1/identity/roles/5/confirm-upgrade` with `If-Match: "2199"`
 
 Response: `422`
 
@@ -1254,7 +1323,7 @@ Response: `422`
   "status": 422,
   "detail": "No upgrade change of this role is waiting for confirmation.",
   "code": "Identity.NoUpgradePending",
-  "traceId": "2ddec1551f08b23ca978b0a719af3eb7"
+  "traceId": "9175adcbc2e422bd5afcac2abce52f41"
 }
 ```
 
@@ -1273,7 +1342,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4aa2636b7a44eb84c18c40947bf690ee",
+  "traceId": "1987cde55ed63831323bd3ab0e8a2ee8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1286,17 +1355,17 @@ Request: `POST /api/v1/identity/roles/6/copy`
 
 ```json
 {
-  "code": "RZDNRE_ADMIN",
+  "code": "RJPQXH_ADMIN",
   "name": "Deputy administrator"
 }
 ```
 
-Response: `201` with `Location: /api/v1/identity/roles/17`
+Response: `201` with `Location: /api/v1/identity/roles/18`
 
 ```json
 {
-  "id": 17,
-  "code": "RZDNRE_ADMIN",
+  "id": 18,
+  "code": "RJPQXH_ADMIN",
   "name": "Deputy administrator",
   "description": "Manages users, roles and reference data.",
   "permissions": [
@@ -1320,7 +1389,7 @@ Request: `POST /api/v1/identity/roles/7/copy`
 
 ```json
 {
-  "code": "RZDNRE_ALL",
+  "code": "RJPQXH_ALL",
   "name": "Everything"
 }
 ```
@@ -1334,7 +1403,7 @@ Response: `422`
   "status": 422,
   "detail": "The Superadministrator role belongs only to the locked Superadministrator position.",
   "code": "Identity.SuperadministratorRole",
-  "traceId": "0e221bb281ccfbcbfdc97893b488df05"
+  "traceId": "c81f0ce944bbd832718f5e9b21e87ee0"
 }
 ```
 
@@ -1344,7 +1413,7 @@ Request: `POST /api/v1/identity/roles/6/copy`
 
 ```json
 {
-  "code": "RZDNRE_ADMIN",
+  "code": "RJPQXH_ADMIN",
   "name": "Twice"
 }
 ```
@@ -1358,7 +1427,7 @@ Response: `409`
   "status": 409,
   "detail": "This code is already used.",
   "code": "Identity.CodeTaken",
-  "traceId": "bd2334073ead852dd2345b55528a1ca6"
+  "traceId": "8bbce2652a899074bc9ed0b551a5e8a4"
 }
 ```
 
@@ -1366,7 +1435,7 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/roles/5/reset` with `If-Match: "2334"`
+Request: `POST /api/v1/identity/roles/5/reset` with `If-Match: "2330"`
 
 Response: `200`
 
@@ -1386,18 +1455,18 @@ Response: `200`
   "positions": [
     "COMMERCIAL_DIRECTOR",
     "MANAGING_DIRECTOR",
-    "T_7AC6E3D30C35"
+    "T_0FB09285F93D"
   ],
   "hasDefault": true,
   "isDefault": true,
   "upgradePending": null,
-  "version": "2336"
+  "version": "2332"
 }
 ```
 
 **Error: 422**
 
-Request: `POST /api/v1/identity/roles/12/reset` with `If-Match: "2106"`
+Request: `POST /api/v1/identity/roles/13/reset` with `If-Match: "2125"`
 
 Response: `422`
 
@@ -1408,7 +1477,7 @@ Response: `422`
   "status": 422,
   "detail": "Only a seeded role has a default permission set to reset to.",
   "code": "Identity.NoDefaultRole",
-  "traceId": "6ee633a08b7ff0389f26101055851ec5"
+  "traceId": "d512843ad3b56444ed9dd020454d5509"
 }
 ```
 
@@ -1425,11 +1494,36 @@ Response: `403`
   "status": 403,
   "detail": "You cannot change a role you hold: someone else must grant you rights.",
   "code": "SS301",
-  "traceId": "f18b1b282b7c2c7772aaec24fb09fe95"
+  "traceId": "17d066a15a31dd16152d5aaf4afbc8bd"
 }
 ```
 
 ## `POST /api/v1/identity/roles/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/identity/roles/8/restore` with `If-Match: "1483"`
+
+Response: `200`
+
+```json
+{
+  "id": 8,
+  "code": "EXAMPLE_LUCNVR",
+  "name": "Example role LUCNVR",
+  "description": null,
+  "permissions": [
+    "Inventory.Part.View"
+  ],
+  "isLocked": false,
+  "isArchived": false,
+  "positions": [],
+  "hasDefault": false,
+  "isDefault": false,
+  "upgradePending": null,
+  "version": "1485"
+}
+```
 
 **Error: 401**
 
@@ -1446,7 +1540,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "540635282eb67900706ff86a53053735",
+  "traceId": "7ae3aeeec4027fd1cfd8be4d9c6f4b03",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1455,14 +1549,14 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/users/056ad8ab-2faf-49ce-8de7-67990c94c889/anonymise`
+Request: `POST /api/v1/identity/users/8db21243-7e87-46a7-ba83-0858da795f27/anonymise`
 
 Response: `200`
 
 ```json
 {
-  "id": "056ad8ab-2faf-49ce-8de7-67990c94c889",
-  "userName": "anon_79e5c3a902d8",
+  "id": "8db21243-7e87-46a7-ba83-0858da795f27",
+  "userName": "anon_c506387a4cc9",
   "fullNameMasked": "A. E.",
   "emailMasked": null,
   "isActive": false,
@@ -1472,8 +1566,8 @@ Response: `200`
   "roles": [],
   "brands": [],
   "lastLoginAt": null,
-  "employeeId": "288e1e06-a2be-4112-9ecc-82099fd1764e",
-  "employeeCode": "E268084",
+  "employeeId": "688e2278-679e-4d8d-8a7c-f5538e1858b9",
+  "employeeCode": "E510227",
   "positionName": "Position locked",
   "rights": [],
   "withoutEffect": [
@@ -1490,7 +1584,7 @@ Response: `200`
 
 **Error: 403**
 
-Request: `POST /api/v1/identity/users/783e0bf7-e7a0-4f78-9294-d4e8b94db60c/anonymise`
+Request: `POST /api/v1/identity/users/0ce069dd-9619-4c6e-b9fd-a7206a6cb3fd/anonymise`
 
 Response: `403`
 
@@ -1501,7 +1595,7 @@ Response: `403`
   "status": 403,
   "detail": "Administrators cannot anonymise themselves",
   "code": "SS301",
-  "traceId": "4eb06c2afaa0d7f34c53232a0a40695d"
+  "traceId": "dca06c267bdc900c1442a2650bea65c2"
 }
 ```
 
@@ -1520,7 +1614,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "636a8c6f52e1bba6463e794979e5f59c",
+  "traceId": "79ea73f0b67172de3f35249d3d66ec95",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1529,14 +1623,14 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/users/056ad8ab-2faf-49ce-8de7-67990c94c889/deactivate`
+Request: `POST /api/v1/identity/users/8db21243-7e87-46a7-ba83-0858da795f27/deactivate`
 
 Response: `200`
 
 ```json
 {
-  "id": "056ad8ab-2faf-49ce-8de7-67990c94c889",
-  "userName": "ua2dcf5f.locked",
+  "id": "8db21243-7e87-46a7-ba83-0858da795f27",
+  "userName": "ua5073a2.locked",
   "fullNameMasked": "T. P.",
   "emailMasked": null,
   "isActive": false,
@@ -1546,8 +1640,8 @@ Response: `200`
   "roles": [],
   "brands": [],
   "lastLoginAt": null,
-  "employeeId": "288e1e06-a2be-4112-9ecc-82099fd1764e",
-  "employeeCode": "E268084",
+  "employeeId": "688e2278-679e-4d8d-8a7c-f5538e1858b9",
+  "employeeCode": "E510227",
   "positionName": "Position locked",
   "rights": [],
   "withoutEffect": [
@@ -1564,7 +1658,7 @@ Response: `200`
 
 **Error: 422**
 
-Request: `POST /api/v1/identity/users/783e0bf7-e7a0-4f78-9294-d4e8b94db60c/deactivate`
+Request: `POST /api/v1/identity/users/0ce069dd-9619-4c6e-b9fd-a7206a6cb3fd/deactivate`
 
 Response: `422`
 
@@ -1575,13 +1669,13 @@ Response: `422`
   "status": 422,
   "detail": "You cannot deactivate yourself or remove your own Administrator role.",
   "code": "Identity.OwnAdministration",
-  "traceId": "c9295927d09734949ff60feca1c3ff38"
+  "traceId": "e9b77811804455e21cc9f9362527487a"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/identity/users/96207ee3-4b2f-4212-8b34-c4f959eebe39/deactivate`
+Request: `POST /api/v1/identity/users/355e83bc-7a28-47ca-a18c-9568b6c5b88a/deactivate`
 
 ```json
 {}
@@ -1596,7 +1690,7 @@ Response: `409`
   "status": 409,
   "detail": "The last active superadministrator cannot be removed, deactivated or anonymised.",
   "code": "Identity.LastSuperadministrator",
-  "traceId": "4c533ec20b65fe9af2625c8f430a2262"
+  "traceId": "4a7c013cc0fff568fb1064ad6ab36d99"
 }
 ```
 
@@ -1604,14 +1698,14 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `POST /api/v1/identity/users/056ad8ab-2faf-49ce-8de7-67990c94c889/unlock`
+Request: `POST /api/v1/identity/users/8db21243-7e87-46a7-ba83-0858da795f27/unlock`
 
 Response: `200`
 
 ```json
 {
-  "id": "056ad8ab-2faf-49ce-8de7-67990c94c889",
-  "userName": "ua2dcf5f.locked",
+  "id": "8db21243-7e87-46a7-ba83-0858da795f27",
+  "userName": "ua5073a2.locked",
   "fullNameMasked": "T. P.",
   "emailMasked": null,
   "isActive": true,
@@ -1623,8 +1717,8 @@ Response: `200`
   ],
   "brands": [],
   "lastLoginAt": null,
-  "employeeId": "288e1e06-a2be-4112-9ecc-82099fd1764e",
-  "employeeCode": "E268084",
+  "employeeId": "688e2278-679e-4d8d-8a7c-f5538e1858b9",
+  "employeeCode": "E510227",
   "positionName": "Position locked",
   "rights": [
     {
@@ -1641,7 +1735,7 @@ Response: `200`
 
 **Error: 422**
 
-Request: `POST /api/v1/identity/users/056ad8ab-2faf-49ce-8de7-67990c94c889/unlock`
+Request: `POST /api/v1/identity/users/8db21243-7e87-46a7-ba83-0858da795f27/unlock`
 
 Response: `422`
 
@@ -1652,7 +1746,7 @@ Response: `422`
   "status": 422,
   "detail": "The user was anonymised and cannot be changed.",
   "code": "Identity.Anonymised",
-  "traceId": "d2a8c61b090441b11eebc9a71a915264"
+  "traceId": "e1c74aaea9a7ce4233e495b77deb8b18"
 }
 ```
 
@@ -1671,7 +1765,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "2766ad8b1c05e9070f6dd651ef8794b9",
+  "traceId": "dbae7981c5317ed0dddf6d89f812c549",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1680,7 +1774,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/identity/employees/49d4be8b-5843-4412-9814-4ea073ce5ebc` with `If-Match: "2274"`
+Request: `PUT /api/v1/identity/employees/778e8156-aea7-487e-83ef-99ae5bfe5b44` with `If-Match: "2268"`
 
 ```json
 {
@@ -1696,8 +1790,8 @@ Response: `200`
 
 ```json
 {
-  "id": "49d4be8b-5843-4412-9814-4ea073ce5ebc",
-  "code": "E115087",
+  "id": "778e8156-aea7-487e-83ef-99ae5bfe5b44",
+  "code": "E333181",
   "fullName": "Test User",
   "email": null,
   "phone": null,
@@ -1708,14 +1802,14 @@ Response: `200`
   "leftOn": null,
   "isArchived": false,
   "isAnonymised": false,
-  "accountUserName": "sfd8cff.staff",
-  "version": "2277"
+  "accountUserName": "s1457ec.staff",
+  "version": "2271"
 }
 ```
 
 **Error: 403**
 
-Request: `PUT /api/v1/identity/employees/30182cb7-7260-4bf1-8ef5-f72875436a53` with `If-Match: "2011"`
+Request: `PUT /api/v1/identity/employees/d03cafaf-d8ae-475f-9eac-30cb37f32f25` with `If-Match: "2046"`
 
 ```json
 {
@@ -1736,7 +1830,7 @@ Response: `403`
   "status": 403,
   "detail": "You cannot change your own position or its role template: someone else must grant you rights.",
   "code": "SS301",
-  "traceId": "caf219618a072dd77167341caf8c44c9"
+  "traceId": "32a8f0b1c40a573b053ee8e0b4bc50a8"
 }
 ```
 
@@ -1755,7 +1849,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c73976ab0a02c0ca50869fbec0c392cc",
+  "traceId": "d78735f515029ce50d2d83acca1959fc",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1764,7 +1858,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/identity/positions/17` with `If-Match: "1273"`
+Request: `PUT /api/v1/identity/positions/17` with `If-Match: "1274"`
 
 ```json
 {
@@ -1782,7 +1876,7 @@ Response: `200`
 ```json
 {
   "id": 17,
-  "code": "UA79F2F0_PLANNERS",
+  "code": "UAF275E6_PLANNERS",
   "name": "Position planners",
   "description": null,
   "roles": [
@@ -1792,7 +1886,7 @@ Response: `200`
   "isLocked": false,
   "isArchived": false,
   "activeEmployees": 1,
-  "version": "1278"
+  "version": "1279"
 }
 ```
 
@@ -1817,13 +1911,13 @@ Response: `422`
   "status": 422,
   "detail": "This built-in position is locked: it cannot be changed or archived.",
   "code": "Identity.PositionLocked",
-  "traceId": "ebf9d611b4ff13e6631ab5b31a36386b"
+  "traceId": "d9ced4f71f53fc724810c56494697657"
 }
 ```
 
 **Error: 409**
 
-Request: `PUT /api/v1/identity/positions/17` with `If-Match: "1273"`
+Request: `PUT /api/v1/identity/positions/17` with `If-Match: "1274"`
 
 ```json
 {
@@ -1844,7 +1938,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "798a626175893f8fcc6d57f0ea1a0f52"
+  "traceId": "70b0a59f9906baa6acbf9882d8e5a647"
 }
 ```
 
@@ -1852,7 +1946,7 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/identity/roles/17` with `If-Match: "2322"`
+Request: `PUT /api/v1/identity/roles/18` with `If-Match: "2322"`
 
 ```json
 {
@@ -1868,8 +1962,8 @@ Response: `200`
 
 ```json
 {
-  "id": 17,
-  "code": "RZDNRE_ADMIN",
+  "id": 18,
+  "code": "RJPQXH_ADMIN",
   "name": "Deputy administrator",
   "description": null,
   "permissions": [
@@ -1906,13 +2000,13 @@ Response: `422`
   "status": 422,
   "detail": "This built-in role is locked: it cannot be changed or archived.",
   "code": "Identity.RoleLocked",
-  "traceId": "5e5ff19afe17c19ae3223aed3807f8c2"
+  "traceId": "f2edb8410ef067a7ff48585a6b576b1c"
 }
 ```
 
 **Error: 409**
 
-Request: `PUT /api/v1/identity/roles/10` with `If-Match: "2057"`
+Request: `PUT /api/v1/identity/roles/11` with `If-Match: "2079"`
 
 ```json
 {
@@ -1933,6 +2027,6 @@ Response: `409`
   "status": 409,
   "detail": "Separation of duties: Procurement.PurchaseOrder.Create and Procurement.Supplier.Edit cannot be held together (ADR 0028).",
   "code": "Identity.DutyConflict",
-  "traceId": "d62a953a6aa4dce8aa3f8b3f4d7a17c5"
+  "traceId": "200d46296098556e1eddc1dfd7e46aae"
 }
 ```

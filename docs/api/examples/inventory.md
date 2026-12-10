@@ -8,7 +8,7 @@ their first three. The operations and their permissions are in the [reference](.
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/adjustment-reasons?search=CV2A78AC&pageSize=100`
+Request: `GET /api/v1/inventory/adjustment-reasons?search=CV0F08DB&pageSize=100`
 
 Response: `200`
 
@@ -17,12 +17,12 @@ Response: `200`
   "items": [
     {
       "id": 7,
-      "code": "CV2A78AC_OLD",
+      "code": "CV0F08DB_OLD",
       "name": "Old",
       "direction": "OUT",
       "requiresNote": false,
       "isArchived": false,
-      "version": "2366"
+      "version": "2356"
     }
   ],
   "page": 1,
@@ -42,7 +42,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d587787942beb6b4712dfc51a2371b4a",
+  "traceId": "2673d3f30e4baa094f2fddccb962ee9b",
   "code": "SS-AUTH-003"
 }
 ```
@@ -76,7 +76,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6c89913a50bea69e85f505b32235e395",
+  "traceId": "3b9e4b89902071bc1dda38f52311e8fb",
   "code": "SS-AUTH-003"
 }
 ```
@@ -105,7 +105,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a2aa58b0c3b24b38ed4486657f8168ea",
+  "traceId": "5eda612e1203071f6098ea84fbb5e1ef",
   "code": "SS-AUTH-003"
 }
 ```
@@ -152,7 +152,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "226fda92baf144ee0316e484b5662326",
+  "traceId": "66beda5579620fff7a671e9991d37be0",
   "code": "SS-AUTH-003"
 }
 ```
@@ -188,7 +188,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "de4a1dfd3a7e7dcec20dcc6d390b47dc",
+  "traceId": "efc2b2382f980db04016543e515f964e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -205,7 +205,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:27.879636+00:00",
+      "at": "2026-12-10T16:57:10.060605+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -247,7 +247,7 @@ Response: `404`
   "status": 404,
   "detail": "The record does not exist.",
   "code": "Catalog.NotFound",
-  "traceId": "ecb411d8fc87b84f4133b9c3a359db96"
+  "traceId": "02ca4a31b88c298a5aba3c18ba2e274e"
 }
 ```
 
@@ -262,7 +262,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "923a98873f72e06c51c933432f341acb",
+  "traceId": "55f67efe1e9f99e58e219ef292784d70",
   "code": "SS-AUTH-003"
 }
 ```
@@ -309,7 +309,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "126f1be169bc694ebf4a018d698549f4",
+  "traceId": "67ed385f1d792d578b333791ecaeb058",
   "code": "SS-AUTH-003"
 }
 ```
@@ -351,7 +351,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c099b5c91937d54d6cb5c4147badbefa",
+  "traceId": "7a4bb33fe90559c669199bb2085ae7c3",
   "code": "SS-AUTH-003"
 }
 ```
@@ -387,7 +387,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "81d7ed9621b63d6fd69c2cfea482afe1",
+  "traceId": "de13c58ac97191d18d21d5652589c469",
   "code": "SS-AUTH-003"
 }
 ```
@@ -416,7 +416,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "8e7d0bd7e7c61cf0db5067c67a2f1d3b",
+  "traceId": "c97cef0f76bcec20eacfe3530306bb7e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -425,28 +425,16 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/brands/lookup`
+Request: `GET /api/v1/inventory/brands/lookup?search=CLAAS`
 
 Response: `200`
 
 ```json
 [
   {
-    "id": 7,
-    "code": "CASE",
-    "name": "Case IH",
-    "detail": "US"
-  },
-  {
     "id": 1,
     "code": "CLAAS",
     "name": "Claas",
-    "detail": "DE"
-  },
-  {
-    "id": 3,
-    "code": "FENDT",
-    "name": "Fendt",
     "detail": "DE"
   }
 ]
@@ -463,7 +451,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "004603e54580e9dd3fd9797e2c5796f5",
+  "traceId": "da7cec09a2deb8b5a533aa2a3cda24a8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -498,7 +486,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c81cba2aabfa33d4ec3af5db50318a04",
+  "traceId": "db320e8d1f18cf99f90b745077a2ce27",
   "code": "SS-AUTH-003"
 }
 ```
@@ -531,7 +519,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9cfaaadc4d5c37279e822eb0d7552f33",
+  "traceId": "9cc5aaacbcc57f5cffaf6c0dac67eaeb",
   "code": "SS-AUTH-003"
 }
 ```
@@ -569,7 +557,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "27a89e24e17234429656e18ca759b7a1",
+  "traceId": "60dbfc49fe3c7f0798c3be23a60739c0",
   "code": "SS-AUTH-003"
 }
 ```
@@ -603,7 +591,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c6145b4e262157416c94a1cd3cb1c19c",
+  "traceId": "ab393467d18d0cc2364c89dbf91e00f0",
   "code": "SS-AUTH-003"
 }
 ```
@@ -620,15 +608,15 @@ Response: `200`
 [
   {
     "movementId": 2,
-    "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+    "occurredAt": "2026-12-03T16:57:12.903655+00:00",
     "warehouseCode": "KLP",
     "partId": 1,
-    "oemPartNumber": "EX8BC913",
+    "oemPartNumber": "EX216F74",
     "description": "Exceptional demand test part",
     "quantity": 100.0,
     "reason": "One-off export order",
     "detectionMethod": "manual",
-    "flaggedAt": "2026-12-10T16:07:33.123727+00:00"
+    "flaggedAt": "2026-12-10T16:57:14.098979+00:00"
   }
 ]
 ```
@@ -644,7 +632,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "be3c7f35b842aed23f755cfc0d27ffbb",
+  "traceId": "4c03d6f97e406bca658ec51c993fe17e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -661,11 +649,11 @@ Response: `200`
 [
   {
     "movementId": 2,
-    "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+    "occurredAt": "2026-12-03T16:57:12.903655+00:00",
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "partId": 1,
-    "oemPartNumber": "EX8BC913",
+    "oemPartNumber": "EX216F74",
     "description": "Exceptional demand test part",
     "movementType": "ISSUE_SALE",
     "quantity": 100.0,
@@ -687,7 +675,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "62a9b1ef2f7a5dc46bdb4659a30e103f",
+  "traceId": "270e621eee6bace6651ac5944c270c20",
   "code": "SS-AUTH-003"
 }
 ```
@@ -713,8 +701,8 @@ Response: `200`
       "errorRows": 3,
       "loadedRows": 0,
       "uploadedBy": "00000000-0000-4000-8000-000000000001",
-      "uploadedAt": "2026-12-10T16:07:35.592903+00:00",
-      "processedAt": "2026-12-10T16:07:35.592903+00:00",
+      "uploadedAt": "2026-12-10T16:57:19.937425+00:00",
+      "processedAt": "2026-12-10T16:57:19.937425+00:00",
       "message": "3 of 8 rows invalid (37.5%) > threshold 5.0%: nothing loaded"
     },
     {
@@ -727,8 +715,8 @@ Response: `200`
       "errorRows": 10,
       "loadedRows": 0,
       "uploadedBy": "00000000-0000-4000-8000-000000000009",
-      "uploadedAt": "2026-12-10T16:07:35.592903+00:00",
-      "processedAt": "2026-12-10T16:07:35.592903+00:00",
+      "uploadedAt": "2026-12-10T16:57:19.937425+00:00",
+      "processedAt": "2026-12-10T16:57:19.937425+00:00",
       "message": "10 of 47 rows invalid (21.3%) > threshold 5.0%: nothing loaded"
     },
     {
@@ -741,8 +729,8 @@ Response: `200`
       "errorRows": 0,
       "loadedRows": 24388,
       "uploadedBy": "00000000-0000-4000-8000-000000000009",
-      "uploadedAt": "2026-12-10T16:07:35.592903+00:00",
-      "processedAt": "2026-12-10T16:07:35.592903+00:00",
+      "uploadedAt": "2026-12-10T16:57:19.937425+00:00",
+      "processedAt": "2026-12-10T16:57:19.937425+00:00",
       "message": "24388 rows: 24388 loaded/updated, 0 invalid, 0 duplicates skipped"
     }
   ],
@@ -763,7 +751,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "75526385ab559638cd62c0383c96e984",
+  "traceId": "512c7f29d86467381744e1a5babbee4b",
   "code": "SS-AUTH-003"
 }
 ```
@@ -791,7 +779,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "53ce1ec332253c1d4922d07fc4d061ff",
+  "traceId": "963354af8a8c4dae893abc3f089aa9d6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -820,7 +808,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "fed559dbca0a79705b4d25e25b3872fe",
+  "traceId": "37476e056ee75e41daf3170ab47671e7",
   "code": "SS-AUTH-003"
 }
 ```
@@ -845,8 +833,8 @@ Response: `200`
     "errorRows": 0,
     "loadedRows": 232,
     "uploadedBy": "00000000-0000-4000-8000-000000000009",
-    "uploadedAt": "2026-12-10T16:07:35.592903+00:00",
-    "processedAt": "2026-12-10T16:07:35.592903+00:00",
+    "uploadedAt": "2026-12-10T16:57:19.937425+00:00",
+    "processedAt": "2026-12-10T16:57:19.937425+00:00",
     "message": "232 rows: 232 loaded/updated, 0 invalid, 0 duplicates skipped"
   },
   "errors": [],
@@ -865,7 +853,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "7ac1475d6483dfa57cfd0bc96ffd3c1a",
+  "traceId": "b88b1ab79b37a02a13775376aa624e80",
   "code": "SS-AUTH-003"
 }
 ```
@@ -911,7 +899,7 @@ Response: `200`
   ],
   "page": 1,
   "pageSize": 25,
-  "totalCount": 3
+  "totalCount": 4
 }
 ```
 
@@ -926,7 +914,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "563dd75a610436889548880add2c99f0",
+  "traceId": "382aca619500261ae4d5aa35798035f6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -957,7 +945,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3121036a0ab5b61091c5d1e3281767c0",
+  "traceId": "3d6840032a1103477954af2d91ba42a3",
   "code": "SS-AUTH-003"
 }
 ```
@@ -986,7 +974,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "0f21b4c0b5f418dae8e7306dbf1665ca",
+  "traceId": "460dfd8baa65d64c0c5c7961eb2d40fb",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1033,7 +1021,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a034c9a16517c1b6f58a475f45cc57ac",
+  "traceId": "bd0d0b1df2aeae5e391abdca57edb74b",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1069,7 +1057,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "56d50d0f6ee76e9006c24f4465038851",
+  "traceId": "0fad5c478f1a300606888dd1157e211e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1086,7 +1074,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:42.348667+00:00",
+      "at": "2026-12-10T16:57:28.726731+00:00",
       "action": "created",
       "actor": "SmartSpare A.",
       "changes": [
@@ -1126,7 +1114,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a7b73e16aea3dd6413958d24d12f76bc",
+  "traceId": "02b730679a919b6f10df738b38ff8683",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1154,7 +1142,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "61ac9794d363ab67103b8b953be00b5a",
+  "traceId": "f0cfa0a970dab6ebe53f8ee4056131db",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1172,11 +1160,11 @@ Response: `200`
   "items": [
     {
       "id": 20,
-      "occurredAt": "2026-12-10T16:08:07.066061+00:00",
+      "occurredAt": "2026-12-10T16:57:28.068259+00:00",
       "warehouseId": 3,
       "warehouseCode": "KLP",
       "partId": 18,
-      "oemPartNumber": "SQ3E29D3-050",
+      "oemPartNumber": "SQ81FDDF-050",
       "movementType": "OPENING_BALANCE",
       "quantity": 3.0,
       "document": null,
@@ -1184,11 +1172,11 @@ Response: `200`
     },
     {
       "id": 21,
-      "occurredAt": "2026-12-10T16:08:07.060948+00:00",
+      "occurredAt": "2026-12-10T16:57:28.061072+00:00",
       "warehouseId": 3,
       "warehouseCode": "KLP",
       "partId": 18,
-      "oemPartNumber": "SQ3E29D3-050",
+      "oemPartNumber": "SQ81FDDF-050",
       "movementType": "ADJUSTMENT_IN",
       "quantity": 2.0,
       "document": null,
@@ -1219,7 +1207,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "9ef4f171d5f5ed332243b3f5d3921e07"
+  "traceId": "2dd808b2ac0fc34d0d4108aeb5cdc5df"
 }
 ```
 
@@ -1234,7 +1222,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "639f475faf81b79cc145e87b3201709f",
+  "traceId": "37b185b7e18c724aa4cdb4be1f9be962",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1265,7 +1253,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e5aedb106e65166c3ad10d1c6f649b6a",
+  "traceId": "e24b75851b0ffd6823683741e57cd03d",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1294,7 +1282,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ff0d5a5a8486d3be4e85c0fbd82f6827",
+  "traceId": "b6b22ba698f5a2d4b8c70dc713a7a77d",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1338,7 +1326,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "2add6a49a09b6ffb8f369adbbd21c34e",
+  "traceId": "f6b2c8d80a2cf0fb72cd2fc8a536bc10",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1347,7 +1335,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/parts?search=ZQAA8D85-200`
+Request: `GET /api/v1/inventory/parts?search=ZQB66496-200`
 
 Response: `200`
 
@@ -1357,7 +1345,7 @@ Response: `200`
     {
       "id": 2,
       "brandCode": "JD",
-      "oemPartNumber": "ZQAA8D85-200",
+      "oemPartNumber": "ZQB66496-200",
       "description": "Clamp",
       "categoryName": "Engine oil filters",
       "unitOfMeasure": "PCS",
@@ -1371,7 +1359,7 @@ Response: `200`
       "manufacturerId": null,
       "manufacturerCode": null,
       "isArchived": false,
-      "version": "1717"
+      "version": "1728"
     }
   ],
   "page": 1,
@@ -1393,7 +1381,7 @@ Response: `400`
   "status": 400,
   "detail": "The page starts at 1 and holds 1 to 100 records.",
   "code": "Catalog.InvalidPaging",
-  "traceId": "570d167c1d9ece58a04962a866db5532"
+  "traceId": "92c6c700afb270cd07220a008db34e6b"
 }
 ```
 
@@ -1408,7 +1396,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b6f1e52ecadfcd35df93f1fc2818db99",
+  "traceId": "acc33ac5ad2acb9949d560d476f8ce2d",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1425,7 +1413,7 @@ Response: `200`
 [
   {
     "id": 3,
-    "code": "KE2659BD-REP",
+    "code": "KECB423A-REP",
     "name": "Kit flow test part",
     "detail": "JD"
   }
@@ -1443,7 +1431,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "00144db750d1448155e29aefc407b854",
+  "traceId": "d17f87eadd0c9f59abcf7f878925a885",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1461,7 +1449,7 @@ Response: `200`
   "id": 3,
   "brandCode": "JD",
   "brandName": "John Deere",
-  "oemPartNumber": "ZQ610ADC-300",
+  "oemPartNumber": "ZQE4D24A-300",
   "description": "Old belt",
   "categoryCode": "OIL_FILTER",
   "categoryName": "Engine oil filters",
@@ -1487,7 +1475,7 @@ Response: `404`
   "status": 404,
   "detail": "Part 999999999 does not exist.",
   "code": "Inventory.PartNotFound",
-  "traceId": "5db3e9db89a00d96a27e01006793ddea"
+  "traceId": "5fa37cd60d7bf29ad39f460ed1fab2cf"
 }
 ```
 
@@ -1502,7 +1490,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6637564b1ef047229c94451fa4e5932f",
+  "traceId": "7f25a8956bef51fddc0b6088fe152d9e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1520,7 +1508,7 @@ Response: `200`
   "part": {
     "id": 10,
     "brandCode": "JD",
-    "oemPartNumber": "A888A25-22",
+    "oemPartNumber": "AF78A1F-22",
     "description": "Analogue test part",
     "isArchived": false
   },
@@ -1529,7 +1517,7 @@ Response: `200`
     {
       "id": 10,
       "brandCode": "JD",
-      "oemPartNumber": "A888A25-22",
+      "oemPartNumber": "AF78A1F-22",
       "description": "Analogue test part",
       "isArchived": false
     }
@@ -1538,7 +1526,7 @@ Response: `200`
     {
       "id": 10,
       "brandCode": "JD",
-      "oemPartNumber": "A888A25-22",
+      "oemPartNumber": "AF78A1F-22",
       "description": "Analogue test part",
       "isArchived": false
     }
@@ -1557,7 +1545,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "76997f33e7add8a3667e7ed564b2116f",
+  "traceId": "a94adcf654e41172c2f01d99387466eb",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1589,7 +1577,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "bd6c412e7e10c98d14f3d7d1edc20507",
+  "traceId": "bbdf69624d9cdfa9f5e239b7050018c1",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1606,7 +1594,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:35.68566+00:00",
+      "at": "2026-12-10T16:57:20.079775+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -1646,7 +1634,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e66d5f6d703f1b4ed17557e08d298582",
+  "traceId": "9077d8a01b4f0225ecf898046980407a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1674,7 +1662,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "dab46618124570ed91c6f31bdb0ec97b",
+  "traceId": "727ca0133af0c02d387ea98c42135742",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1683,7 +1671,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/stock?search=SQDB6426&status=belowSafety`
+Request: `GET /api/v1/inventory/stock?search=SQE1CE18&status=belowSafety`
 
 Response: `200`
 
@@ -1695,7 +1683,7 @@ Response: `200`
       "warehouseCode": "KLP",
       "partId": 13,
       "brandCode": "JD",
-      "oemPartNumber": "SQDB6426-002",
+      "oemPartNumber": "SQE1CE18-002",
       "description": "Stock test part",
       "unitOfMeasure": "PCS",
       "onHand": 3.0,
@@ -1705,7 +1693,7 @@ Response: `200`
       "maxStock": null,
       "inTransit": 0,
       "status": "belowSafety",
-      "lastMovementAt": "2026-12-10T16:07:59.768711+00:00"
+      "lastMovementAt": "2026-12-10T16:57:20.178731+00:00"
     }
   ],
   "page": 1,
@@ -1732,7 +1720,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "c63d47c7de87aa9e9fcccfcafef81411"
+  "traceId": "21407d2188a8bba7301d0032c639adbe"
 }
 ```
 
@@ -1747,7 +1735,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "75549bcfe05cf76c673b759a84f9ec99",
+  "traceId": "04f8747f13651ca339b035f9ef04fa93",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1758,7 +1746,7 @@ Response: `401`
 
 Request: `GET /api/v1/inventory/stock/3/30`
 
-Response: `200` with `ETag: "1971"`
+Response: `200` with `ETag: "1982"`
 
 ```json
 {
@@ -1767,7 +1755,7 @@ Response: `200` with `ETag: "1971"`
     "warehouseCode": "KLP",
     "partId": 30,
     "brandCode": "JD",
-    "oemPartNumber": "AR4DC1D0-ACTIVE",
+    "oemPartNumber": "ARD8AB1F-ACTIVE",
     "description": "Parity test part",
     "unitOfMeasure": "PCS",
     "onHand": 0,
@@ -1780,7 +1768,7 @@ Response: `200` with `ETag: "1971"`
     "lastMovementAt": null
   },
   "binLocation": null,
-  "version": "1971",
+  "version": "1982",
   "reservations": [],
   "recentMovements": [],
   "adjustBlockedBy": null,
@@ -1803,7 +1791,7 @@ Response: `404`
   "status": 404,
   "detail": "The part is not stocked in this warehouse.",
   "code": "Inventory.StockPositionNotFound",
-  "traceId": "c3abe72d0f4dfe887482d13c5486fd70"
+  "traceId": "3cce4d45c47692c8a0b4b49a6576b700"
 }
 ```
 
@@ -1818,7 +1806,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4fa58f90118473cf6beae2f2f2d43a4f",
+  "traceId": "2c32ca145ec0c1d7d068594a812593b3",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1845,8 +1833,8 @@ Response: `200`
       "isUrgent": false,
       "lineCount": 1,
       "totalQuantity": 1.0,
-      "createdAt": "2026-12-10T16:07:50.924374+00:00",
-      "updatedAt": "2026-12-10T16:07:50.924374+00:00"
+      "createdAt": "2026-12-10T16:57:11.058962+00:00",
+      "updatedAt": "2026-12-10T16:57:11.058962+00:00"
     }
   ],
   "page": 1,
@@ -1873,7 +1861,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "44bb27e370b48fcc3f05838197db7d2a"
+  "traceId": "0c0765506ad9b2db1cc0b8f364fef1e4"
 }
 ```
 
@@ -1888,7 +1876,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "246b07f1f86e0aa1c7fd97431152d27e",
+  "traceId": "f79dff9bb4bd6ee60d456bea908db852",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1914,15 +1902,15 @@ Response: `200`
     "isUrgent": false,
     "lineCount": 1,
     "totalQuantity": 11.0,
-    "createdAt": "2026-12-10T16:07:49.45747+00:00",
-    "updatedAt": "2026-12-10T16:07:49.45747+00:00"
+    "createdAt": "2026-12-10T16:57:09.560783+00:00",
+    "updatedAt": "2026-12-10T16:57:09.560783+00:00"
   },
   "lines": [
     {
       "id": 1,
       "partId": 1,
       "brandCode": "JD",
-      "oemPartNumber": "TQ8173EB-001",
+      "oemPartNumber": "TQ553130-001",
       "description": "Transfer test part",
       "unitOfMeasure": "PCS",
       "quantity": 11.0,
@@ -1934,8 +1922,8 @@ Response: `200`
   "timeline": [
     {
       "step": "requested",
-      "userId": "63cac8ab-14a7-4371-813e-8a779b57f3f0",
-      "at": "2026-12-10T16:07:49.45747+00:00"
+      "userId": "79b71c02-75b2-478f-aa87-fd2d93f720bf",
+      "at": "2026-12-10T16:57:09.560783+00:00"
     }
   ],
   "cancelReason": null,
@@ -1956,7 +1944,7 @@ Response: `404`
   "status": 404,
   "detail": "The transfer order does not exist.",
   "code": "Inventory.TransferNotFound",
-  "traceId": "e1bb29e78322a8d2304df3781ece7d7d"
+  "traceId": "9e2ba48980393570e08e518c0597b5da"
 }
 ```
 
@@ -1971,7 +1959,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "dfaee9c8a6277360c341e03f60e5c0a5",
+  "traceId": "4d904e358bdbe1b7f96fb460d36d2794",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2015,7 +2003,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "efb6fefe7a2b8d498e914ef09b2d665b",
+  "traceId": "e7db6cd02808283417b56c91aa2415fc",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2051,7 +2039,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "de05886cdc561e4ac3d44db71952d904",
+  "traceId": "2d61b6cfa48045fed0fbf9a858421e3e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2080,7 +2068,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b8021c032123bf07a6c9de4d4f069a33",
+  "traceId": "7ebf80be7bc50be6017db935fee7bb68",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2136,7 +2124,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a25496f43c0b9ab515926dda236222f8",
+  "traceId": "bb212691e2a2dc3616ef3a1813cd2b59",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2209,7 +2197,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "1877328aab9fbfa1e0b440368c9c77eb",
+  "traceId": "42ec3ab5bf302505e02e97bc6760babd",
   "code": "SS-AUTH-004"
 }
 ```
@@ -2225,7 +2213,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e7c0d8acd84eb941fe64cf867abcda36",
+  "traceId": "26bff798f6865a0eeb0c37ce3738880a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2260,7 +2248,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "81996d4c7758bd9d41bcafbcb90e4647",
+  "traceId": "e00bb7e8a691cc51a86b4372d894c937",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2289,7 +2277,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "58ba4d7bbedb58d7b86338a83ae5f359",
+  "traceId": "b165bdaf7874e5bb25f1ca2689cd5470",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2298,29 +2286,17 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/warehouses/lookup`
+Request: `GET /api/v1/inventory/warehouses/lookup?search=PNV`
 
 Response: `200`
 
 ```json
 [
   {
-    "id": 3,
-    "code": "KLP",
-    "name": "Klaipėda Regional Depot",
-    "detail": "Klaipėda"
-  },
-  {
-    "id": 2,
-    "code": "KNS",
-    "name": "Kaunas Regional Depot",
-    "detail": "Kaunas"
-  },
-  {
-    "id": 6,
-    "code": "MRJ",
-    "name": "Marijampolė Regional Depot",
-    "detail": "Marijampolė"
+    "id": 5,
+    "code": "PNV",
+    "name": "Panevėžys Regional Depot",
+    "detail": "Panevėžys"
   }
 ]
 ```
@@ -2336,7 +2312,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "592d256499fa8c02408c3e0ec1ac53fd",
+  "traceId": "36706d3d49e338aa0554babbe2178b4f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2376,7 +2352,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b308eab31c07f1c5da994345d27501a9",
+  "traceId": "e8f7c36df03de166e422c2b9a2394d72",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2409,7 +2385,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e2e3755e49cd55fb94f5ec8182c87b25",
+  "traceId": "7276e51566f20b09fca0e5c9a27418a2",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2447,7 +2423,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3996db592ea2374eb8ded4edee4e7ba9",
+  "traceId": "830cb9120adfdfe28196de909cadb896",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2464,15 +2440,15 @@ Response: `200`
 [
   {
     "fromWarehouseId": 10,
-    "fromCode": "RVDMEWR",
+    "fromCode": "RWLLXSY",
     "toWarehouseId": 11,
-    "toCode": "RLDHGFM",
+    "toCode": "RCMOSOG",
     "distanceKm": 120.5,
     "transitHours": 2.5,
     "transportCostEur": 75.0,
     "isArchived": false,
     "openTransfers": 0,
-    "version": "1608"
+    "version": "1605"
   }
 ]
 ```
@@ -2488,7 +2464,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "2eb71e4ed99f7ee2cafd2349da3c8512",
+  "traceId": "7c02e9eb3563ddb81370c28052daba85",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2501,24 +2477,24 @@ Request: `POST /api/v1/inventory/adjustment-reasons`
 
 ```json
 {
-  "code": "CT8998DB_THEFT",
+  "code": "CT8FE0CF_THEFT",
   "name": "Theft",
   "direction": "OUT",
   "requiresNote": false
 }
 ```
 
-Response: `201` with `Location: /api/v1/inventory/adjustment-reasons/10`, `ETag: "1664"`
+Response: `201` with `Location: /api/v1/inventory/adjustment-reasons/10`, `ETag: "1674"`
 
 ```json
 {
   "id": 10,
-  "code": "CT8998DB_THEFT",
+  "code": "CT8FE0CF_THEFT",
   "name": "Theft",
   "direction": "OUT",
   "requiresNote": false,
   "isArchived": false,
-  "version": "1664"
+  "version": "1674"
 }
 ```
 
@@ -2528,7 +2504,7 @@ Request: `POST /api/v1/inventory/adjustment-reasons`
 
 ```json
 {
-  "code": "CT02324F_SCRAP",
+  "code": "CTBF0C3A_SCRAP",
   "name": "Again",
   "direction": "OUT",
   "requiresNote": false
@@ -2544,7 +2520,7 @@ Response: `409`
   "status": 409,
   "detail": "Another record already has this code.",
   "code": "Catalog.CodeTaken",
-  "traceId": "2ab90dd3f1c686ea88a385101f429bec"
+  "traceId": "dfdeee6bde411b6ec6b2a3895c7346a3"
 }
 ```
 
@@ -2554,7 +2530,7 @@ Request: `POST /api/v1/inventory/adjustment-reasons`
 
 ```json
 {
-  "code": "CT02324F_X",
+  "code": "CTBF0C3A_X",
   "name": "",
   "direction": "SIDEWAYS",
   "requiresNote": false
@@ -2578,7 +2554,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "94b9b6b53fac66cc25bf24ac21d92705"
+  "traceId": "3a2fbcd026a3f8b25cae2f8b763821c4"
 }
 ```
 
@@ -2589,14 +2565,14 @@ Response: `400`
 Request: `POST /api/v1/inventory/adjustment-reasons/csv?dryRun=false`
 
 ```text
---4b5dbf76-f6b5-495b-a9e3-63ea4d1d6dbb
+--265ae33c-68e9-4842-b5e7-f4495cf963a4
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=reasons.csv; filename*=utf-8''reasons.csv
 
 code,name,direction,requires_note
-CV2A78AC_OLD,Old,out,false
+CV0F08DB_OLD,Old,out,false
 
---4b5dbf76-f6b5-495b-a9e3-63ea4d1d6dbb--
+--265ae33c-68e9-4842-b5e7-f4495cf963a4--
 ```
 
 Response: `200`
@@ -2618,14 +2594,14 @@ Response: `200`
 Request: `POST /api/v1/inventory/adjustment-reasons/csv?dryRun=false`
 
 ```text
---0376e766-5183-426d-a9fb-1b643213f7d2
+--10d687a0-2f5c-48c7-be6f-7da6eb08f4ee
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=reasons.csv; filename*=utf-8''reasons.csv
 
 code,name
 A,B
 
---0376e766-5183-426d-a9fb-1b643213f7d2--
+--10d687a0-2f5c-48c7-be6f-7da6eb08f4ee--
 ```
 
 Response: `400`
@@ -2637,7 +2613,7 @@ Response: `400`
   "status": 400,
   "detail": "The header must name exactly these columns: code, name, direction, requires_note. Missing: direction, requires_note.",
   "code": "MasterData.CsvHeader",
-  "traceId": "704f5ea99509f5416eecf5fb3f29b687"
+  "traceId": "26fb2b5e1841ef37cb28c62be544bf0a"
 }
 ```
 
@@ -2646,14 +2622,14 @@ Response: `400`
 Request: `POST /api/v1/inventory/adjustment-reasons/csv?dryRun=false`
 
 ```text
---357fedf0-1634-4ebd-8da2-ef43a738fae8
+--70bcfef6-d212-4d79-a493-cac3ed1db79d
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=reasons.csv; filename*=utf-8''reasons.csv
 
 code,name,direction,requires_note
-CV77DD84_Z,Z,in,false
+CVE1758F_Z,Z,in,false
 
---357fedf0-1634-4ebd-8da2-ef43a738fae8--
+--70bcfef6-d212-4d79-a493-cac3ed1db79d--
 ```
 
 Response: `403`
@@ -2663,7 +2639,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "b90270220a012c4125b129f93b566608",
+  "traceId": "7ab9160efa2bd80c3e3f43232800da6b",
   "code": "SS-AUTH-004"
 }
 ```
@@ -2672,19 +2648,19 @@ Response: `403`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/adjustment-reasons/7/archive` with `If-Match: "2366"`
+Request: `POST /api/v1/inventory/adjustment-reasons/7/archive` with `If-Match: "2356"`
 
 Response: `200`
 
 ```json
 {
   "id": 7,
-  "code": "CV2A78AC_OLD",
+  "code": "CV0F08DB_OLD",
   "name": "Old",
   "direction": "OUT",
   "requiresNote": false,
   "isArchived": true,
-  "version": "2368"
+  "version": "2360"
 }
 ```
 
@@ -2703,7 +2679,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f396edb895cc718f5db712db97b50d02",
+  "traceId": "4121ebc435cfa705529db4a669052d72",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2712,19 +2688,19 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/adjustment-reasons/10/restore` with `If-Match: "1668"`
+Request: `POST /api/v1/inventory/adjustment-reasons/10/restore` with `If-Match: "1678"`
 
 Response: `200`
 
 ```json
 {
   "id": 10,
-  "code": "CT8998DB_THEFT",
+  "code": "CT8FE0CF_THEFT",
   "name": "Theft",
   "direction": "OUT",
   "requiresNote": false,
   "isArchived": false,
-  "version": "1670"
+  "version": "1680"
 }
 ```
 
@@ -2743,7 +2719,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6ea1399647d9f88ff88d0e1794c0807a",
+  "traceId": "93a03b81ccc7992dc570ac7730637abe",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2756,22 +2732,22 @@ Request: `POST /api/v1/inventory/brands`
 
 ```json
 {
-  "code": "KA9EAa",
+  "code": "KB82Ca",
   "name": "New brand",
   "countryCode": "de"
 }
 ```
 
-Response: `201` with `Location: /api/v1/inventory/brands/9`, `ETag: "2058"`
+Response: `201` with `Location: /api/v1/inventory/brands/9`, `ETag: "2070"`
 
 ```json
 {
   "id": 9,
-  "code": "KA9EAA",
+  "code": "KB82CA",
   "name": "New brand",
   "countryCode": "DE",
   "isArchived": false,
-  "version": "2058"
+  "version": "2070"
 }
 ```
 
@@ -2781,7 +2757,7 @@ Request: `POST /api/v1/inventory/brands`
 
 ```json
 {
-  "code": "KADC7k",
+  "code": "KD02Ak",
   "name": "Keeper's brand",
   "countryCode": "DE"
 }
@@ -2794,7 +2770,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "898d35b82ee733e994fd7b5bd5060a5a",
+  "traceId": "5e58528e4c82d570df52d5af4fdcb2ee",
   "code": "SS-AUTH-004"
 }
 ```
@@ -2814,7 +2790,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3179a60eaff5cbc438619eb5d3dcf517",
+  "traceId": "05709550ae6093fbd492aaabd485ee92",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2826,13 +2802,13 @@ Response: `401`
 Request: `POST /api/v1/inventory/brands/csv?dryRun=false`
 
 ```text
---d01e5979-cd88-4916-98ce-ed94e7d55802
+--e7c1cb44-1c18-439a-b2a1-fbba7a4fb4db
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=brands.csv; filename*=utf-8''brands.csv
 
 code,name,country_code
-K8B4EC1,Imported one,DE
-K8B4EC2,Imported two,IT
+KF986C1,Imported one,DE
+KF986C2,Imported two,IT
 
 …
 ```
@@ -2856,12 +2832,12 @@ Response: `200`
 Request: `POST /api/v1/inventory/brands/csv`
 
 ```text
---4e573bdc-c617-4e98-aa41-b5c783525b80
+--6cea5acd-e49a-4ae4-ae1d-dd68a77cf9f9
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---4e573bdc-c617-4e98-aa41-b5c783525b80--
+--6cea5acd-e49a-4ae4-ae1d-dd68a77cf9f9--
 ```
 
 Response: `401`
@@ -2871,7 +2847,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "81786a028f4400ede6edc9a3648e700d",
+  "traceId": "df073d5b6437b2891612b6ed22561da9",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2880,24 +2856,24 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/brands/16/archive` with `If-Match: "2175"`
+Request: `POST /api/v1/inventory/brands/16/archive` with `If-Match: "2190"`
 
 Response: `200`
 
 ```json
 {
   "id": 16,
-  "code": "KC27AF",
-  "name": "Brand KC27AF",
+  "code": "K916BF",
+  "name": "Brand K916BF",
   "countryCode": "DE",
   "isArchived": true,
-  "version": "2204"
+  "version": "2219"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/inventory/brands/15/archive` with `If-Match: "2167"`
+Request: `POST /api/v1/inventory/brands/15/archive` with `If-Match: "2182"`
 
 Response: `409`
 
@@ -2912,7 +2888,7 @@ Response: `409`
     "1 active part(s)",
     "1 responsible employee(s); remove them on the Responsibilities page first"
   ],
-  "traceId": "c919bb61d5970ea035edff44351313f3"
+  "traceId": "49ed5b08c8ee84007e847e1c5167f7ac"
 }
 ```
 
@@ -2931,12 +2907,29 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "426bb024f89d4e69477c4f9d3d7a5c0b",
+  "traceId": "b025459f5d52abaffa4ca56ec3996f0d",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/inventory/brands/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/inventory/brands/9/restore` with `If-Match: "2643"`
+
+Response: `200`
+
+```json
+{
+  "id": 9,
+  "code": "XJDEUTG",
+  "name": "Example brand JDEUTG",
+  "countryCode": "DE",
+  "isArchived": false,
+  "version": "2646"
+}
+```
 
 **Error: 401**
 
@@ -2953,7 +2946,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "faa62606b7958b51cb72252ab72495ba",
+  "traceId": "be47c29cdaecdc011207c8a7000e6890",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2967,7 +2960,7 @@ Request: `POST /api/v1/inventory/exceptional-demand/flag`
 ```json
 {
   "movementId": 2,
-  "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+  "occurredAt": "2026-12-03T16:57:12.903655+00:00",
   "reason": "One-off export order"
 }
 ```
@@ -2981,7 +2974,7 @@ Request: `POST /api/v1/inventory/exceptional-demand/flag`
 ```json
 {
   "movementId": 2,
-  "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+  "occurredAt": "2026-12-03T16:57:12.903655+00:00",
   "reason": "One-off export order"
 }
 ```
@@ -2995,7 +2988,7 @@ Response: `409`
   "status": 409,
   "detail": "The demand line is flagged already.",
   "code": "Inventory.DemandAlreadyFlagged",
-  "traceId": "d0d35f13213ec60fde5a4036e6a57469"
+  "traceId": "d853bd3120e17677c890d317c794f104"
 }
 ```
 
@@ -3006,7 +2999,7 @@ Request: `POST /api/v1/inventory/exceptional-demand/flag`
 ```json
 {
   "movementId": 2,
-  "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+  "occurredAt": "2026-12-03T16:57:12.903655+00:00",
   "reason": "One-off export order"
 }
 ```
@@ -3018,7 +3011,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "679e1e8a371c4fd3e28eca033e30b2d6",
+  "traceId": "705d3a0a1cf270040bb102c023614d65",
   "code": "SS-AUTH-004"
 }
 ```
@@ -3032,7 +3025,7 @@ Request: `POST /api/v1/inventory/exceptional-demand/unflag`
 ```json
 {
   "movementId": 2,
-  "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+  "occurredAt": "2026-12-03T16:57:12.903655+00:00",
   "reason": "Regular customer order"
 }
 ```
@@ -3046,7 +3039,7 @@ Request: `POST /api/v1/inventory/exceptional-demand/unflag`
 ```json
 {
   "movementId": 2,
-  "occurredAt": "2026-12-03T16:07:31.266407+00:00",
+  "occurredAt": "2026-12-03T16:57:12.903655+00:00",
   "reason": "Regular customer order"
 }
 ```
@@ -3060,7 +3053,7 @@ Response: `404`
   "status": 404,
   "detail": "The demand line is not flagged as exceptional.",
   "code": "Inventory.DemandNotFlagged",
-  "traceId": "c0039b54dfb50465ce668b0546a7188b"
+  "traceId": "c8a914ac07698670d767b072dd267b80"
 }
 ```
 
@@ -3079,7 +3072,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a6d9a6c21950975567c24bf7dcd7c589",
+  "traceId": "f4f5483356821829f1cd97f9842912a3",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3091,14 +3084,14 @@ Response: `401`
 Request: `POST /api/v1/inventory/imports`
 
 ```text
---f16c25c8-0f92-43df-bd2b-8b2b37e65a1c
+--af146ba6-3d31-42a2-ae73-100122d683ae
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=source
 
 partCatalog
---f16c25c8-0f92-43df-bd2b-8b2b37e65a1c
+--af146ba6-3d31-42a2-ae73-100122d683ae
 Content-Type: text/csv
-Content-Disposition: form-data; name=file; filename=IM2F081F.csv; filename*=utf-8''IM2F081F.csv
+Content-Disposition: form-data; name=file; filename=IMB90D77.csv; filename*=utf-8''IMB90D77.csv
 …
 ```
 
@@ -3109,15 +3102,15 @@ Response: `201` with `Location: /api/v1/inventory/imports/9`
   "batch": {
     "id": 9,
     "source": "partCatalog",
-    "fileName": "IM2F081F.csv",
+    "fileName": "IMB90D77.csv",
     "status": "loaded",
     "totalRows": 1,
     "validRows": 1,
     "errorRows": 0,
     "loadedRows": 1,
-    "uploadedBy": "18f0fa6a-ac06-43cd-b95a-85b867fadd92",
-    "uploadedAt": "2026-12-10T16:07:33.628788+00:00",
-    "processedAt": "2026-12-10T16:07:33.628788+00:00",
+    "uploadedBy": "019fb453-ec82-43bb-9234-81ab10c16544",
+    "uploadedAt": "2026-12-10T16:57:12.292774+00:00",
+    "processedAt": "2026-12-10T16:57:12.292774+00:00",
     "message": "1 rows: 1 loaded/updated, 0 invalid, 0 duplicates skipped"
   },
   "errors": [],
@@ -3130,14 +3123,14 @@ Response: `201` with `Location: /api/v1/inventory/imports/9`
 Request: `POST /api/v1/inventory/imports`
 
 ```text
---7937d1fc-f38a-4ab1-a861-9dfc8dab5d8d
+--c2b80a4f-ae02-4267-a4ef-b155e10d731e
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=source
 
 demandHistory
---7937d1fc-f38a-4ab1-a861-9dfc8dab5d8d
+--c2b80a4f-ae02-4267-a4ef-b155e10d731e
 Content-Type: text/csv
-Content-Disposition: form-data; name=file; filename=IM2F081F.csv; filename*=utf-8''IM2F081F.csv
+Content-Disposition: form-data; name=file; filename=IMB90D77.csv; filename*=utf-8''IMB90D77.csv
 …
 ```
 
@@ -3150,7 +3143,7 @@ Response: `409`
   "status": 409,
   "detail": "This file was imported before (same content). Change the file or open the earlier batch.",
   "code": "Inventory.ImportDuplicate",
-  "traceId": "177dcbb656afcec94ac8e1c91a341d01"
+  "traceId": "b3564f5436a4b5993a2f237d0abf189b"
 }
 ```
 
@@ -3159,14 +3152,14 @@ Response: `409`
 Request: `POST /api/v1/inventory/imports`
 
 ```text
---60dd9fe6-5b12-433c-9f11-0f08e2ced786
+--733bbe5a-4a76-4687-bf91-40d1cf6c566c
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=source
 
 partCatalog
---60dd9fe6-5b12-433c-9f11-0f08e2ced786
+--733bbe5a-4a76-4687-bf91-40d1cf6c566c
 Content-Type: text/csv
-Content-Disposition: form-data; name=file; filename=IMBD636A.csv; filename*=utf-8''IMBD636A.csv
+Content-Disposition: form-data; name=file; filename=IM2E8212.csv; filename*=utf-8''IM2E8212.csv
 …
 ```
 
@@ -3179,7 +3172,7 @@ Response: `400`
   "status": 400,
   "detail": "The header must name exactly these columns: brand_code, oem_part_number, description, category_code, uom_code, weight_kg, unit_cost, condition_based. Optional: manufacturer_code. Missing: brand_code, oem_part_number, description, category_code, uom_code, weight_kg, unit_cost, condition_based. Unknown: brand, part.",
   "code": "Inventory.ImportHeader",
-  "traceId": "ecc0d591e07953668c32c3fc75629548"
+  "traceId": "8bbb02b9066cfacecc9fcb98800a352e"
 }
 ```
 
@@ -3191,24 +3184,24 @@ Request: `POST /api/v1/inventory/manufacturers`
 
 ```json
 {
-  "code": "P6BE516A",
+  "code": "PCEAE8AA",
   "name": "Maker A",
   "countryCode": "DE",
   "website": null
 }
 ```
 
-Response: `201` with `Location: /api/v1/inventory/manufacturers/1`, `ETag: "1697"`
+Response: `201` with `Location: /api/v1/inventory/manufacturers/1`, `ETag: "1711"`
 
 ```json
 {
   "id": 1,
-  "code": "P6BE516A",
+  "code": "PCEAE8AA",
   "name": "Maker A",
   "countryCode": "DE",
   "website": null,
   "isArchived": false,
-  "version": "1697"
+  "version": "1711"
 }
 ```
 
@@ -3227,24 +3220,54 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "8b9c0b83298c157535553d33ce781e66",
+  "traceId": "82e3acdbe4d2eca61f3d13cf69a6ab39",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/inventory/manufacturers/csv`
 
+**Typical: 200**
+
+Request: `POST /api/v1/inventory/manufacturers/csv?dryRun=true`
+
+```text
+--4573bc57-6234-4d3d-afef-826680a5855d
+Content-Disposition: form-data; name=file; filename=export.csv; filename*=utf-8''export.csv
+
+﻿code,name,country_code,website
+BOSCH,Robert Bosch,DE,https://www.bosch.com
+DONALDSON,Donaldson,US,https://www.donaldson.com
+MANN,MANN+HUMMEL,DE,https://www.mann-hummel.com
+
+…
+```
+
+Response: `200`
+
+```json
+{
+  "dryRun": true,
+  "applied": false,
+  "rows": 3,
+  "created": 0,
+  "updated": 0,
+  "unchanged": 3,
+  "errors": []
+}
+```
+
 **Error: 401**
 
 Request: `POST /api/v1/inventory/manufacturers/csv`
 
 ```text
---07b9107f-a99e-4758-975f-f3097a912c1d
+--ec2fbb1a-82d2-4990-91ea-7b95bbc1beb0
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---07b9107f-a99e-4758-975f-f3097a912c1d--
+--ec2fbb1a-82d2-4990-91ea-7b95bbc1beb0--
 ```
 
 Response: `401`
@@ -3254,16 +3277,34 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9707615fbfc45ec624705e76b3ce05f8",
+  "traceId": "53258678db22f868a328c75949c1af41",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/inventory/manufacturers/{id}/archive`
 
+**Typical: 200**
+
+Request: `POST /api/v1/inventory/manufacturers/4/archive` with `If-Match: "2651"`
+
+Response: `200`
+
+```json
+{
+  "id": 4,
+  "code": "M_JDEUTG",
+  "name": "Example maker JDEUTG GmbH",
+  "countryCode": "DE",
+  "website": null,
+  "isArchived": true,
+  "version": "2653"
+}
+```
+
 **Error: 409**
 
-Request: `POST /api/v1/inventory/manufacturers/1/archive` with `If-Match: "2155"`
+Request: `POST /api/v1/inventory/manufacturers/1/archive` with `If-Match: "2159"`
 
 Response: `409`
 
@@ -3277,7 +3318,7 @@ Response: `409`
   "reasons": [
     "1 active part(s)"
   ],
-  "traceId": "4926fef2abff03f78fecf406da175b2f"
+  "traceId": "b929ddb0dede3640f6eec965189c1655"
 }
 ```
 
@@ -3296,12 +3337,30 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "cced1ca55a7435a95f0ace61f7f4fe57",
+  "traceId": "29853d1398e0396cac4d4fd93d9fcdce",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/inventory/manufacturers/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/inventory/manufacturers/4/restore` with `If-Match: "2653"`
+
+Response: `200`
+
+```json
+{
+  "id": 4,
+  "code": "M_JDEUTG",
+  "name": "Example maker JDEUTG GmbH",
+  "countryCode": "DE",
+  "website": null,
+  "isArchived": false,
+  "version": "2655"
+}
+```
 
 **Error: 401**
 
@@ -3318,7 +3377,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "03926e3f05e15c68d20bc927cefd435a",
+  "traceId": "ffab6b7f0bf313c1d758a9acc106fa8f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3351,7 +3410,7 @@ Response: `201` with `Location: /api/v1/inventory/part-analogues/1`
   "scalingFactor": 1.0,
   "validFrom": "2026-12-10",
   "note": null,
-  "version": "2001"
+  "version": "2007"
 }
 ```
 
@@ -3379,7 +3438,7 @@ Response: `422`
   "status": 422,
   "detail": "A part cannot be its own analogue.",
   "code": "SS502",
-  "traceId": "54fb3dc66a77fc41e17cac8f9b844f28"
+  "traceId": "030200b690bca91e474daee52a461dad"
 }
 ```
 
@@ -3398,7 +3457,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "78d9df35919a303adad723d32c9638af",
+  "traceId": "7644dd75753188fcbac32accb78852a3",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3410,13 +3469,13 @@ Response: `401`
 Request: `POST /api/v1/inventory/part-analogues/csv?dryRun=false`
 
 ```text
---b648f457-6d63-4503-b2a8-1fbbeb9c2317
+--bf0f7d44-faea-4cae-a35f-9e373a63d04d
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=analogues.csv; filename*=utf-8''analogues.csv
 
 brand_code,oem_part_number,analogue_brand_code,analogue_oem_part_number,link_type,scaling_factor,valid_from,note
-JD,ACA0935-30,JD,ACA0935-31,interchangeable,1,2026-11-01,OEM and aftermarket
-JD,ACA0935-32,JD,ACA0935-30,supersedes,1.2,2026-11-15,
+JD,A917741-30,JD,A917741-31,interchangeable,1,2026-11-01,OEM and aftermarket
+JD,A917741-32,JD,A917741-30,supersedes,1.2,2026-11-15,
 
 …
 ```
@@ -3440,12 +3499,12 @@ Response: `200`
 Request: `POST /api/v1/inventory/part-analogues/csv`
 
 ```text
---efb9b390-07c7-4210-b990-e1bb56c7b9cf
+--c7a56eb3-504c-4dc2-8745-1396d726357c
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---efb9b390-07c7-4210-b990-e1bb56c7b9cf--
+--c7a56eb3-504c-4dc2-8745-1396d726357c--
 ```
 
 Response: `401`
@@ -3455,7 +3514,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "474bb656a956864ab1c26877d32f08b7",
+  "traceId": "e8102d4c8b27d352d975ce31d71e9b72",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3464,11 +3523,11 @@ Response: `401`
 
 **Typical: 204**
 
-Request: `POST /api/v1/inventory/part-analogues/10/remove` with `If-Match: "2066"`
+Request: `POST /api/v1/inventory/part-analogues/10/remove` with `If-Match: "2075"`
 
 ```json
 {
-  "reason": "A5A2356 pressure test failed"
+  "reason": "A16A5CF pressure test failed"
 }
 ```
 
@@ -3476,7 +3535,7 @@ Response: `204`, no body
 
 **Error: 400**
 
-Request: `POST /api/v1/inventory/part-analogues/10/remove` with `If-Match: "2066"`
+Request: `POST /api/v1/inventory/part-analogues/10/remove` with `If-Match: "2075"`
 
 ```json
 {
@@ -3493,7 +3552,7 @@ Response: `400`
   "status": 400,
   "detail": "Give a reason: removing or retyping a link changes future forecasts and is audited (ADR 0027).",
   "code": "Inventory.ReasonRequired",
-  "traceId": "cc2b3fdcfcb9b65fb5a14d8dadc8de49"
+  "traceId": "8844567d86f6b173f23f9b966140aa0a"
 }
 ```
 
@@ -3512,7 +3571,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f4f45e003d9cb76ba9f7549c1eaa72cf",
+  "traceId": "eca63b5fb66ec7951d527bd99cc8ec87",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3525,7 +3584,7 @@ Request: `POST /api/v1/inventory/parts`
 
 ```json
 {
-  "code": "P195C6B-1",
+  "code": "P95853F-1",
   "name": "Engine oil filter",
   "brandId": 2,
   "categoryId": 13,
@@ -3537,13 +3596,13 @@ Request: `POST /api/v1/inventory/parts`
 }
 ```
 
-Response: `201` with `Location: /api/v1/inventory/parts/11`, `ETag: "1711"`
+Response: `201` with `Location: /api/v1/inventory/parts/11`, `ETag: "1724"`
 
 ```json
 {
   "id": 11,
   "brandCode": "JD",
-  "oemPartNumber": "P195C6B-1",
+  "oemPartNumber": "P95853F-1",
   "description": "Engine oil filter",
   "categoryName": "Engine oil filters",
   "unitOfMeasure": "PCS",
@@ -3555,9 +3614,9 @@ Response: `201` with `Location: /api/v1/inventory/parts/11`, `ETag: "1711"`
   "weightKg": 0.45,
   "isConditionBased": false,
   "manufacturerId": 2,
-  "manufacturerCode": "P195C6BM",
+  "manufacturerCode": "P95853FM",
   "isArchived": false,
-  "version": "1711"
+  "version": "1724"
 }
 ```
 
@@ -3567,7 +3626,7 @@ Request: `POST /api/v1/inventory/parts`
 
 ```json
 {
-  "code": "P6BE516-2",
+  "code": "PCEAE8A-2",
   "name": "Engine oil filter",
   "brandId": 2,
   "categoryId": 13,
@@ -3588,7 +3647,7 @@ Response: `422`
   "status": 422,
   "detail": "Manufacturer 1 is archived and cannot be chosen",
   "code": "SS500",
-  "traceId": "f5b22b14493293eb87cf8c779a6aad21"
+  "traceId": "75ea22a3c8994283f68272e183ff81d0"
 }
 ```
 
@@ -3598,7 +3657,7 @@ Request: `POST /api/v1/inventory/parts`
 
 ```json
 {
-  "code": "p195c6b-1",
+  "code": "p95853f-1",
   "name": "Engine oil filter",
   "brandId": 2,
   "categoryId": 13,
@@ -3619,7 +3678,7 @@ Response: `409`
   "status": 409,
   "detail": "Another record already has this code.",
   "code": "Catalog.CodeTaken",
-  "traceId": "473d1031a72136e95c89c7c32e9e593e"
+  "traceId": "8bd9aebcd1f85f1277cbd010da09a046"
 }
 ```
 
@@ -3627,35 +3686,35 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/parts/14/archive` with `If-Match: "1757"`
+Request: `POST /api/v1/inventory/parts/233/archive` with `If-Match: "2657"`
 
 Response: `200`
 
 ```json
 {
-  "id": 14,
-  "brandCode": "JD",
-  "oemPartNumber": "P3B0B63-4",
-  "description": "Engine oil filter",
-  "categoryName": "Engine oil filters",
-  "unitOfMeasure": "PCS",
-  "unitCost": 18.4,
-  "brandId": 2,
-  "categoryId": 13,
-  "categoryCode": "OIL_FILTER",
-  "uomId": 1,
-  "weightKg": 0.45,
+  "id": 233,
+  "brandCode": "XJDEUTG",
+  "oemPartNumber": "EX-JDEUTG",
+  "description": "Example part JDEUTG",
+  "categoryName": "Air filters",
+  "unitOfMeasure": "KG",
+  "unitCost": 12.5,
+  "brandId": 9,
+  "categoryId": 10,
+  "categoryCode": "AIR_FILTER",
+  "uomId": 4,
+  "weightKg": null,
   "isConditionBased": false,
   "manufacturerId": null,
   "manufacturerCode": null,
   "isArchived": true,
-  "version": "1762"
+  "version": "2660"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/inventory/parts/13/archive` with `If-Match: "1753"`
+Request: `POST /api/v1/inventory/parts/13/archive` with `If-Match: "1774"`
 
 Response: `409`
 
@@ -3669,7 +3728,7 @@ Response: `409`
   "reasons": [
     "on hand 4 at KLP"
   ],
-  "traceId": "97b0be1bb571f6716e3c2d5581b0f243"
+  "traceId": "d778ef8e68d222319c993948e38240d9"
 }
 ```
 
@@ -3688,12 +3747,40 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "0b7671de6c54624fefdd77d0748e4003",
+  "traceId": "68519699f7b3aa1a2babfc74b0f44d61",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/inventory/parts/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/inventory/parts/233/restore` with `If-Match: "2660"`
+
+Response: `200`
+
+```json
+{
+  "id": 233,
+  "brandCode": "XJDEUTG",
+  "oemPartNumber": "EX-JDEUTG",
+  "description": "Example part JDEUTG",
+  "categoryName": "Air filters",
+  "unitOfMeasure": "KG",
+  "unitCost": 12.5,
+  "brandId": 9,
+  "categoryId": 10,
+  "categoryCode": "AIR_FILTER",
+  "uomId": 4,
+  "weightKg": null,
+  "isConditionBased": false,
+  "manufacturerId": null,
+  "manufacturerCode": null,
+  "isArchived": false,
+  "version": "2663"
+}
+```
 
 **Error: 401**
 
@@ -3710,7 +3797,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3909f99f4c095ea44da178db23a6f216",
+  "traceId": "f50a01395f0de2542325e576855ad20b",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3726,7 +3813,7 @@ Request: `POST /api/v1/inventory/sales`
   "warehouseId": 3,
   "partId": 3,
   "quantity": 3,
-  "documentRef": "POS-CSE09DB2"
+  "documentRef": "POS-CS550249"
 }
 ```
 
@@ -3740,7 +3827,7 @@ Response: `201`
     "warehouseCode": "KLP",
     "partId": 3,
     "brandCode": "JD",
-    "oemPartNumber": "CSE09DB2",
+    "oemPartNumber": "CS550249",
     "description": "Counter sale test part",
     "unitOfMeasure": "PCS",
     "onHand": 7.0,
@@ -3750,7 +3837,7 @@ Response: `201`
     "maxStock": null,
     "inTransit": 0,
     "status": "ok",
-    "lastMovementAt": "2026-12-10T16:07:49.217115+00:00"
+    "lastMovementAt": "2026-12-10T16:57:25.99223+00:00"
   }
 }
 ```
@@ -3777,7 +3864,7 @@ Response: `409`
   "status": 409,
   "detail": "Insufficient stock of part 2 in warehouse 3: available 10.000, requested 11.000 (ISSUE_SALE)",
   "code": "SS200",
-  "traceId": "738046a26d62cd4debbde09e8be562b0"
+  "traceId": "60bd04eaf473f3676ebed27bb3ad8409"
 }
 ```
 
@@ -3808,7 +3895,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "d58ddd5984158e05f0ea0ae93985f636"
+  "traceId": "01acf870af6f5bde8abf1d07fedd4e86"
 }
 ```
 
@@ -3838,7 +3925,7 @@ Response: `201`
     "warehouseCode": "KLP",
     "partId": 9,
     "brandCode": "JD",
-    "oemPartNumber": "CT8998DB-P1",
+    "oemPartNumber": "CT8FE0CF-P1",
     "description": "Catalogue test part",
     "unitOfMeasure": "PCS",
     "onHand": 4.0,
@@ -3848,7 +3935,7 @@ Response: `201`
     "maxStock": null,
     "inTransit": 0,
     "status": "ok",
-    "lastMovementAt": "2026-12-10T16:07:42.836094+00:00"
+    "lastMovementAt": "2026-12-10T16:57:02.806487+00:00"
   }
 }
 ```
@@ -3874,9 +3961,9 @@ Response: `422`
   "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
   "title": "Business rule violated",
   "status": 422,
-  "detail": "The warehouse ARDMCMPJ is archived and cannot be chosen.",
+  "detail": "The warehouse ARKGHLPK is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "5ea4c7b97aa251f75f2287d00b6c82b1"
+  "traceId": "510957ff32842e3fe935d975a4308352"
 }
 ```
 
@@ -3903,7 +3990,7 @@ Response: `409`
   "status": 409,
   "detail": "Insufficient stock of part 18 in warehouse 3: available 5.000, requested 6.000 (ADJUSTMENT_OUT)",
   "code": "SS200",
-  "traceId": "895ffd49aef4511579460c265fc76e82"
+  "traceId": "db7843ca2841418952d467e870221db5"
 }
 ```
 
@@ -3911,7 +3998,7 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/stock/3/17/levels/revert` with `If-Match: "1974"`
+Request: `POST /api/v1/inventory/stock/3/17/levels/revert` with `If-Match: "1985"`
 
 Response: `200`
 
@@ -3921,7 +4008,7 @@ Response: `200`
   "warehouseCode": "KLP",
   "partId": 17,
   "brandCode": "JD",
-  "oemPartNumber": "SQDF121C-045",
+  "oemPartNumber": "SQC63C47-045",
   "description": "Stock test part",
   "unitOfMeasure": "PCS",
   "onHand": 12.0,
@@ -3931,13 +4018,13 @@ Response: `200`
   "maxStock": null,
   "inTransit": 0,
   "status": "ok",
-  "lastMovementAt": "2026-12-10T16:08:05.705392+00:00"
+  "lastMovementAt": "2026-12-10T16:57:26.609831+00:00"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/inventory/stock/3/17/levels/revert` with `If-Match: "1966"`
+Request: `POST /api/v1/inventory/stock/3/17/levels/revert` with `If-Match: "1977"`
 
 Response: `409`
 
@@ -3948,7 +4035,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "348757ab7909c03552f66f85936d5cfe"
+  "traceId": "93f956da778d11b416aeacc74f6c90b1"
 }
 ```
 
@@ -3965,7 +4052,7 @@ Response: `400`
   "status": 400,
   "detail": "Send the version of the stock levels you changed as If-Match (the ETag of the position).",
   "code": "Inventory.VersionRequired",
-  "traceId": "e290eb68a420eb4b4212fd4b8dcaebea"
+  "traceId": "2bf2ead8a63396bc1e74d9c443543c00"
 }
 ```
 
@@ -4004,15 +4091,15 @@ Response: `201` with `Location: /api/v1/inventory/transfers/8`
     "isUrgent": true,
     "lineCount": 1,
     "totalQuantity": 5.0,
-    "createdAt": "2026-12-10T16:07:57.40095+00:00",
-    "updatedAt": "2026-12-10T16:07:57.40095+00:00"
+    "createdAt": "2026-12-10T16:57:17.761386+00:00",
+    "updatedAt": "2026-12-10T16:57:17.761386+00:00"
   },
   "lines": [
     {
       "id": 9,
       "partId": 9,
       "brandCode": "JD",
-      "oemPartNumber": "TQ97432D-003",
+      "oemPartNumber": "TQ360F36-003",
       "description": "Transfer test part",
       "unitOfMeasure": "PCS",
       "quantity": 5.0,
@@ -4024,8 +4111,8 @@ Response: `201` with `Location: /api/v1/inventory/transfers/8`
   "timeline": [
     {
       "step": "requested",
-      "userId": "e96fdb61-1447-4c6e-9f2a-24a0acd55eb5",
-      "at": "2026-12-10T16:07:57.40095+00:00"
+      "userId": "624b797d-0655-4197-b7cf-f09505fdb43b",
+      "at": "2026-12-10T16:57:17.761386+00:00"
     }
   ],
   "cancelReason": null,
@@ -4063,7 +4150,7 @@ Response: `422`
   "status": 422,
   "detail": "The transport route is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "64f7b54dd6131e97c8e11b104f8ed511"
+  "traceId": "284515b76aa50a2a588f00e70c196fd5"
 }
 ```
 
@@ -4099,7 +4186,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "5cdaef221bd141dae65f9929ef2c9902"
+  "traceId": "7e4acc009bf6b7b3f23ff50c407d784d"
 }
 ```
 
@@ -4107,50 +4194,50 @@ Response: `400`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/transfers/7/approve`
+Request: `POST /api/v1/inventory/transfers/4/approve`
 
 Response: `200`
 
 ```json
 {
   "order": {
-    "id": 7,
-    "number": "TR-2026-000007",
+    "id": 4,
+    "number": "TR-2026-000004",
     "fromWarehouseId": 3,
     "fromWarehouseCode": "KLP",
     "toWarehouseId": 5,
     "toWarehouseCode": "PNV",
     "status": "approved",
-    "isUrgent": true,
+    "isUrgent": false,
     "lineCount": 1,
-    "totalQuantity": 6.0,
-    "createdAt": "2026-12-10T16:07:57.365316+00:00",
-    "updatedAt": "2026-12-10T16:07:57.381173+00:00"
+    "totalQuantity": 1.0,
+    "createdAt": "2026-12-10T16:57:16.332892+00:00",
+    "updatedAt": "2026-12-10T16:57:16.40617+00:00"
   },
   "lines": [
     {
-      "id": 8,
-      "partId": 9,
+      "id": 4,
+      "partId": 7,
       "brandCode": "JD",
-      "oemPartNumber": "TQ97432D-003",
+      "oemPartNumber": "TQ149017-004",
       "description": "Transfer test part",
       "unitOfMeasure": "PCS",
-      "quantity": 6.0,
+      "quantity": 1.0,
       "proposedQty": null,
       "overrideReason": null,
-      "donorAvailable": 4.0
+      "donorAvailable": 19.0
     }
   ],
   "timeline": [
     {
       "step": "requested",
-      "userId": "283a7b00-13ea-48e4-bab8-012d2ecba910",
-      "at": "2026-12-10T16:07:57.365316+00:00"
+      "userId": "8b7ede58-3a12-4e8f-ad75-40efe87249b6",
+      "at": "2026-12-10T16:57:16.332892+00:00"
     },
     {
       "step": "approved",
-      "userId": "b2225980-5ec9-4717-8fa1-cacc5eab0b3e",
-      "at": "2026-12-10T16:07:57.381173+00:00"
+      "userId": "ad5df376-cbca-4d02-bd82-9da7a1913619",
+      "at": "2026-12-10T16:57:16.40617+00:00"
     }
   ],
   "cancelReason": null,
@@ -4173,7 +4260,7 @@ Response: `409`
   "status": 409,
   "detail": "Insufficient available stock of part 9 in warehouse 3: available 4.000, to reserve 5.000",
   "code": "SS200",
-  "traceId": "32d7170bfd9404bc9cc9cf469acc5c8a"
+  "traceId": "202e732921b374294ef92345082af2e7"
 }
 ```
 
@@ -4190,7 +4277,7 @@ Response: `403`
   "status": 403,
   "detail": "Every part of the transfer must belong to one of your brands.",
   "code": "Inventory.OutOfBrandScope",
-  "traceId": "3158b6129659fe299e60d7bc99e85561"
+  "traceId": "f36d926ce7327ecfdc5c1a275855a2f1"
 }
 ```
 
@@ -4221,15 +4308,15 @@ Response: `200`
     "isUrgent": false,
     "lineCount": 1,
     "totalQuantity": 1.0,
-    "createdAt": "2026-12-10T16:07:59.689049+00:00",
-    "updatedAt": "2026-12-10T16:07:59.707115+00:00"
+    "createdAt": "2026-12-10T16:57:20.115224+00:00",
+    "updatedAt": "2026-12-10T16:57:20.139308+00:00"
   },
   "lines": [
     {
       "id": 11,
       "partId": 11,
       "brandCode": "JD",
-      "oemPartNumber": "TQA9E98D-002",
+      "oemPartNumber": "TQE7BA7B-002",
       "description": "Transfer test part",
       "unitOfMeasure": "PCS",
       "quantity": 1.0,
@@ -4241,13 +4328,13 @@ Response: `200`
   "timeline": [
     {
       "step": "requested",
-      "userId": "d94ed2c1-7e1e-46f1-8639-21b37ee41890",
-      "at": "2026-12-10T16:07:59.689049+00:00"
+      "userId": "ce1a74eb-3098-4a56-8a6c-8ed43e74ea1c",
+      "at": "2026-12-10T16:57:20.115224+00:00"
     },
     {
       "step": "cancelled",
       "userId": null,
-      "at": "2026-12-10T16:07:59.707115+00:00"
+      "at": "2026-12-10T16:57:20.139308+00:00"
     }
   ],
   "cancelReason": "Not needed",
@@ -4274,7 +4361,7 @@ Response: `403`
   "status": 403,
   "detail": "Every part of the transfer must belong to one of your brands.",
   "code": "Inventory.OutOfBrandScope",
-  "traceId": "ac6000b221940621f0155d286756c6cc"
+  "traceId": "67958ae5d1cc0c5c7036b33e0a0373a8"
 }
 ```
 
@@ -4293,7 +4380,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "579a1d2a37593007dbf4b050d1816546",
+  "traceId": "b1472dd793062db426ea2988e474c993",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4319,15 +4406,15 @@ Response: `200`
     "isUrgent": false,
     "lineCount": 1,
     "totalQuantity": 11.0,
-    "createdAt": "2026-12-10T16:07:49.45747+00:00",
-    "updatedAt": "2026-12-10T16:07:49.735614+00:00"
+    "createdAt": "2026-12-10T16:57:09.560783+00:00",
+    "updatedAt": "2026-12-10T16:57:09.863222+00:00"
   },
   "lines": [
     {
       "id": 1,
       "partId": 1,
       "brandCode": "JD",
-      "oemPartNumber": "TQ8173EB-001",
+      "oemPartNumber": "TQ553130-001",
       "description": "Transfer test part",
       "unitOfMeasure": "PCS",
       "quantity": 11.0,
@@ -4339,18 +4426,18 @@ Response: `200`
   "timeline": [
     {
       "step": "requested",
-      "userId": "63cac8ab-14a7-4371-813e-8a779b57f3f0",
-      "at": "2026-12-10T16:07:49.45747+00:00"
+      "userId": "79b71c02-75b2-478f-aa87-fd2d93f720bf",
+      "at": "2026-12-10T16:57:09.560783+00:00"
     },
     {
       "step": "approved",
-      "userId": "878dc3ac-a5ab-4942-972d-e1d9ddfcec2e",
-      "at": "2026-12-10T16:07:49.680293+00:00"
+      "userId": "dec283d0-4205-4dc6-915a-c8e62979dbf1",
+      "at": "2026-12-10T16:57:09.810649+00:00"
     },
     {
       "step": "dispatched",
-      "userId": "e8e3fdaf-1a17-46ce-a087-99b96b222948",
-      "at": "2026-12-10T16:07:49.735614+00:00"
+      "userId": "803d0188-5e45-4940-ada8-3bfb30d121af",
+      "at": "2026-12-10T16:57:09.863222+00:00"
     }
   ],
   "cancelReason": null,
@@ -4369,7 +4456,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "ebf549fd8732ccc3254e27d47858af4e",
+  "traceId": "015eff88d2793842979cc98dd2533b1f",
   "code": "SS-AUTH-004"
 }
 ```
@@ -4389,7 +4476,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6c42b5854107cf68660314adef26f5e7",
+  "traceId": "fd1af564b6d51a5549e2401aa0b33103",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4415,15 +4502,15 @@ Response: `200`
     "isUrgent": false,
     "lineCount": 1,
     "totalQuantity": 11.0,
-    "createdAt": "2026-12-10T16:07:49.45747+00:00",
-    "updatedAt": "2026-12-10T16:07:49.801317+00:00"
+    "createdAt": "2026-12-10T16:57:09.560783+00:00",
+    "updatedAt": "2026-12-10T16:57:09.891424+00:00"
   },
   "lines": [
     {
       "id": 1,
       "partId": 1,
       "brandCode": "JD",
-      "oemPartNumber": "TQ8173EB-001",
+      "oemPartNumber": "TQ553130-001",
       "description": "Transfer test part",
       "unitOfMeasure": "PCS",
       "quantity": 11.0,
@@ -4435,18 +4522,18 @@ Response: `200`
   "timeline": [
     {
       "step": "requested",
-      "userId": "63cac8ab-14a7-4371-813e-8a779b57f3f0",
-      "at": "2026-12-10T16:07:49.45747+00:00"
+      "userId": "79b71c02-75b2-478f-aa87-fd2d93f720bf",
+      "at": "2026-12-10T16:57:09.560783+00:00"
     },
     {
       "step": "approved",
-      "userId": "878dc3ac-a5ab-4942-972d-e1d9ddfcec2e",
-      "at": "2026-12-10T16:07:49.680293+00:00"
+      "userId": "dec283d0-4205-4dc6-915a-c8e62979dbf1",
+      "at": "2026-12-10T16:57:09.810649+00:00"
     },
     {
       "step": "dispatched",
-      "userId": "e8e3fdaf-1a17-46ce-a087-99b96b222948",
-      "at": "2026-12-10T16:07:49.735614+00:00"
+      "userId": "803d0188-5e45-4940-ada8-3bfb30d121af",
+      "at": "2026-12-10T16:57:09.863222+00:00"
     }
   ],
   "cancelReason": null,
@@ -4467,7 +4554,7 @@ Response: `409`
   "status": 409,
   "detail": "A transfer order that is approved cannot be received.",
   "code": "SS300",
-  "traceId": "4c997eead837882262e0c370452aa56a"
+  "traceId": "8971bbfb46b55372d51fd598698be4ff"
 }
 ```
 
@@ -4486,7 +4573,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ee66d1de7805b67df4302cc1a6dd52e3",
+  "traceId": "260ef96d054ba9f18b2181b5b72bcee8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4512,15 +4599,15 @@ Response: `201` with `Location: /api/v1/inventory/warehouse-routes/10/11`
 ```json
 {
   "fromWarehouseId": 10,
-  "fromCode": "RVDMEWR",
+  "fromCode": "RWLLXSY",
   "toWarehouseId": 11,
-  "toCode": "RLDHGFM",
+  "toCode": "RCMOSOG",
   "distanceKm": 120.5,
   "transitHours": 2.5,
   "transportCostEur": 75.0,
   "isArchived": false,
   "openTransfers": 0,
-  "version": "1608"
+  "version": "1605"
 }
 ```
 
@@ -4547,7 +4634,7 @@ Response: `422`
   "status": 422,
   "detail": "The warehouse is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "200d8aa31c9fe8756bfa1acd76c5d92d"
+  "traceId": "d00ad695e56929f12807f6861d9ac728"
 }
 ```
 
@@ -4574,7 +4661,7 @@ Response: `409`
   "status": 409,
   "detail": "A route between these warehouses in this direction already exists.",
   "code": "Inventory.RouteExists",
-  "traceId": "859d11e3102dd900742b8ee6c160a4d7"
+  "traceId": "b47eb89195f17a57be4d48bd2da6acdf"
 }
 ```
 
@@ -4585,14 +4672,14 @@ Response: `409`
 Request: `POST /api/v1/inventory/warehouse-routes/csv?dryRun=false`
 
 ```text
---23d443d6-57d0-4ebe-a933-baa7b4b2113c
+--a0c8c552-78f1-4ea9-b0b9-7bdd8d307994
 Content-Disposition: form-data; name=file; filename=routes.csv; filename*=utf-8''routes.csv
 
 from_code,to_code,distance_km,transit_hours,transport_cost_eur
-RXICATN,RUJHRAP,50,2,30
-RUJHRAP,RXICATN,50,2.5,30
+RNVRSSE,ROXMNHF,50,2,30
+ROXMNHF,RNVRSSE,50,2.5,30
 
---23d443d6-57d0-4ebe-a933-baa7b4b2113c--
+--a0c8c552-78f1-4ea9-b0b9-7bdd8d307994--
 ```
 
 Response: `200`
@@ -4614,12 +4701,12 @@ Response: `200`
 Request: `POST /api/v1/inventory/warehouse-routes/csv`
 
 ```text
---bae8d69f-5c35-4e87-8fa0-864e24acf070
+--96281a2e-2788-4d6b-bbd9-eba33441219e
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---bae8d69f-5c35-4e87-8fa0-864e24acf070--
+--96281a2e-2788-4d6b-bbd9-eba33441219e--
 ```
 
 Response: `401`
@@ -4629,7 +4716,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "220b8469ab7cf62038ce71349883608d",
+  "traceId": "b3e388d0d14dff36b8b12601c443ea0f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4638,22 +4725,22 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/warehouse-routes/10/11/archive` with `If-Match: "1621"`
+Request: `POST /api/v1/inventory/warehouse-routes/10/11/archive` with `If-Match: "1630"`
 
 Response: `200`
 
 ```json
 {
   "fromWarehouseId": 10,
-  "fromCode": "RVDMEWR",
+  "fromCode": "RWLLXSY",
   "toWarehouseId": 11,
-  "toCode": "RLDHGFM",
+  "toCode": "RCMOSOG",
   "distanceKm": 121.0,
   "transitHours": 3.0,
   "transportCostEur": 80.0,
   "isArchived": true,
   "openTransfers": 0,
-  "version": "1623"
+  "version": "1632"
 }
 ```
 
@@ -4670,7 +4757,7 @@ Response: `409`
   "status": 409,
   "detail": "The route cannot be changed while it is in use: 10 open transfer(s) between these warehouses in this direction.",
   "code": "SS501",
-  "traceId": "90f381e66b8aa0ba8d393585ef541b37"
+  "traceId": "91be7924b748e6d79f8278217c7635a6"
 }
 ```
 
@@ -4689,7 +4776,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a9729c6cfe0c58dc19095696f95b8116",
+  "traceId": "53471880cf38bb93f676088918260d16",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4698,22 +4785,22 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/warehouse-routes/10/11/restore` with `If-Match: "1623"`
+Request: `POST /api/v1/inventory/warehouse-routes/10/11/restore` with `If-Match: "1632"`
 
 Response: `200`
 
 ```json
 {
   "fromWarehouseId": 10,
-  "fromCode": "RVDMEWR",
+  "fromCode": "RWLLXSY",
   "toWarehouseId": 11,
-  "toCode": "RLDHGFM",
+  "toCode": "RCMOSOG",
   "distanceKm": 121.0,
   "transitHours": 3.0,
   "transportCostEur": 80.0,
   "isArchived": false,
   "openTransfers": 0,
-  "version": "1625"
+  "version": "1634"
 }
 ```
 
@@ -4732,7 +4819,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "143142a16aa537fcb4e3391455fe9f2d",
+  "traceId": "a421856ce1f4325f4e11f03cefcbd6e4",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4745,8 +4832,8 @@ Request: `POST /api/v1/inventory/warehouses`
 
 ```json
 {
-  "code": "QEOAMVV",
-  "name": "Hub QEOAMVV",
+  "code": "QKZDXPA",
+  "name": "Hub QKZDXPA",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
@@ -4755,20 +4842,20 @@ Request: `POST /api/v1/inventory/warehouses`
 }
 ```
 
-Response: `201` with `Location: /api/v1/inventory/warehouses/8`, `ETag: "1457"`
+Response: `201` with `Location: /api/v1/inventory/warehouses/8`, `ETag: "1458"`
 
 ```json
 {
   "id": 8,
-  "code": "QEOAMVV",
-  "name": "Hub QEOAMVV",
+  "code": "QKZDXPA",
+  "name": "Hub QKZDXPA",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
   "latitude": 55.1,
   "longitude": 23.9,
   "isArchived": false,
-  "version": "1457",
+  "version": "1458",
   "isActive": true
 }
 ```
@@ -4779,8 +4866,8 @@ Request: `POST /api/v1/inventory/warehouses`
 
 ```json
 {
-  "code": "QHVODEY",
-  "name": "Hub QHVODEY",
+  "code": "QMTIUZR",
+  "name": "Hub QMTIUZR",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
@@ -4796,7 +4883,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "9c98a7b4c10705c2e3c9ac77bb963eae",
+  "traceId": "4d161ebce347adb1f6d171d8daf5537f",
   "code": "SS-AUTH-004"
 }
 ```
@@ -4816,24 +4903,54 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9d2cda58af35839cdd15249620dcf976",
+  "traceId": "100efd0e64ab507f8707b0ab98d0e99c",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/inventory/warehouses/csv`
 
+**Typical: 200**
+
+Request: `POST /api/v1/inventory/warehouses/csv?dryRun=true`
+
+```text
+--e1be79b7-54c5-4369-a266-590ef776a22e
+Content-Disposition: form-data; name=file; filename=export.csv; filename*=utf-8''export.csv
+
+﻿code,name,city,address,is_central_hub,latitude,longitude
+KLP,Klaipėda Regional Depot,Klaipėda,,no,55.70329,21.14427
+KNS,Kaunas Regional Depot,Kaunas,,no,54.89852,23.90359
+MRJ,Marijampolė Regional Depot,Marijampolė,,no,54.55990,23.35410
+PNV,Panevėžys Regional Depot,Panevėžys,,no,55.73480,24.35750
+…
+```
+
+Response: `200`
+
+```json
+{
+  "dryRun": true,
+  "applied": false,
+  "rows": 7,
+  "created": 0,
+  "updated": 0,
+  "unchanged": 7,
+  "errors": []
+}
+```
+
 **Error: 401**
 
 Request: `POST /api/v1/inventory/warehouses/csv`
 
 ```text
---fea7f3e7-860f-4aa6-b9bf-ab98bfa10e7b
+--58344b3e-240c-4607-94ff-1764bc33af25
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---fea7f3e7-860f-4aa6-b9bf-ab98bfa10e7b--
+--58344b3e-240c-4607-94ff-1764bc33af25--
 ```
 
 Response: `401`
@@ -4843,7 +4960,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d335ac98a9f9e25f0323b476db8de120",
+  "traceId": "e74dc08da3023a97a08cceacb1a31854",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4852,29 +4969,29 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/warehouses/8/archive` with `If-Match: "1474"`
+Request: `POST /api/v1/inventory/warehouses/8/archive` with `If-Match: "1503"`
 
 Response: `200`
 
 ```json
 {
   "id": 8,
-  "code": "QEOAMVV",
-  "name": "Renamed QEOAMVV",
+  "code": "QKZDXPA",
+  "name": "Renamed QKZDXPA",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
   "latitude": 55.1,
   "longitude": 23.9,
   "isArchived": true,
-  "version": "1491",
+  "version": "1539",
   "isActive": false
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/inventory/warehouses/10/archive` with `If-Match: "1550"`
+Request: `POST /api/v1/inventory/warehouses/10/archive` with `If-Match: "1602"`
 
 Response: `409`
 
@@ -4890,7 +5007,7 @@ Response: `409`
     "1 active machine(s) based here",
     "1 responsible employee(s); remove them first"
   ],
-  "traceId": "7f05c313daf1b27b8a409c90b2acce8e"
+  "traceId": "2feffc769350f687d3bc39d53b4e97c9"
 }
 ```
 
@@ -4909,7 +5026,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "7920d45b0cb63a2c7de734e0091cb2b0",
+  "traceId": "a7540079dfe95b5d75aa17143bd6581f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4918,22 +5035,22 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/inventory/warehouses/8/restore` with `If-Match: "1491"`
+Request: `POST /api/v1/inventory/warehouses/8/restore` with `If-Match: "1539"`
 
 Response: `200`
 
 ```json
 {
   "id": 8,
-  "code": "QEOAMVV",
-  "name": "Renamed QEOAMVV",
+  "code": "QKZDXPA",
+  "name": "Renamed QKZDXPA",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
   "latitude": 55.1,
   "longitude": 23.9,
   "isArchived": false,
-  "version": "1517",
+  "version": "1568",
   "isActive": true
 }
 ```
@@ -4953,7 +5070,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "be2c9f18e8d14dadffc6ea7713c25cb2",
+  "traceId": "e4e5daa47448d8e7c4d8dd36b4f49726",
   "code": "SS-AUTH-003"
 }
 ```
@@ -4962,11 +5079,11 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/adjustment-reasons/11` with `If-Match: "1678"`
+Request: `PUT /api/v1/inventory/adjustment-reasons/11` with `If-Match: "1689"`
 
 ```json
 {
-  "code": "CTC20CB9_HIST",
+  "code": "CTE2EEC0_HIST",
   "name": "Broken seal at receipt",
   "direction": "OUT",
   "requiresNote": false
@@ -4978,22 +5095,22 @@ Response: `200`
 ```json
 {
   "id": 11,
-  "code": "CTC20CB9_HIST",
+  "code": "CTE2EEC0_HIST",
   "name": "Broken seal at receipt",
   "direction": "OUT",
   "requiresNote": false,
   "isArchived": false,
-  "version": "1680"
+  "version": "1691"
 }
 ```
 
 **Error: 422**
 
-Request: `PUT /api/v1/inventory/adjustment-reasons/7` with `If-Match: "1648"`
+Request: `PUT /api/v1/inventory/adjustment-reasons/7` with `If-Match: "1658"`
 
 ```json
 {
-  "code": "CT86CD31_DAMP",
+  "code": "CT6FC96C_DAMP",
   "name": "Water damage in storage",
   "direction": "BOTH",
   "requiresNote": false
@@ -5009,17 +5126,17 @@ Response: `422`
   "status": 422,
   "detail": "The code is fixed after creation, because files and other systems refer to it. Only an administrator can change it.",
   "code": "Catalog.CodeFixed",
-  "traceId": "9b218de278e46deb55b721d4bb3df164"
+  "traceId": "09b09622f364087ec7fbf9db58d57bc9"
 }
 ```
 
 **Error: 409**
 
-Request: `PUT /api/v1/inventory/adjustment-reasons/7` with `If-Match: "1646"`
+Request: `PUT /api/v1/inventory/adjustment-reasons/7` with `If-Match: "1656"`
 
 ```json
 {
-  "code": "CT86CD31_WET",
+  "code": "CT6FC96C_WET",
   "name": "Lost edit",
   "direction": "OUT",
   "requiresNote": false
@@ -5035,7 +5152,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "e52d6f9d7dc334f179eb0821a266bd38"
+  "traceId": "a71168328c8fdd41e7c91ef0df70c9ed"
 }
 ```
 
@@ -5043,11 +5160,11 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/brands/9` with `If-Match: "2058"`
+Request: `PUT /api/v1/inventory/brands/9` with `If-Match: "2070"`
 
 ```json
 {
-  "code": "KA9EAA",
+  "code": "KB82CA",
   "name": "Renamed brand",
   "countryCode": "DE"
 }
@@ -5058,11 +5175,11 @@ Response: `200`
 ```json
 {
   "id": 9,
-  "code": "KA9EAA",
+  "code": "KB82CA",
   "name": "Renamed brand",
   "countryCode": "DE",
   "isArchived": false,
-  "version": "2078"
+  "version": "2089"
 }
 ```
 
@@ -5081,7 +5198,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "bb55ca41bb641d3b5dd320a48e655e7a",
+  "traceId": "9252999d190a81d4286e7d7d7be77c0f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5096,7 +5213,7 @@ Request: `PUT /api/v1/inventory/brands/14/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "c8bab44c-cabc-450f-9e5e-57e013624dab",
+      "employeeId": "1a36a5ee-717d-4789-a56d-77384f3546f0",
       "role": "BRAND_MANAGER"
     }
   ]
@@ -5108,8 +5225,8 @@ Response: `200`
 ```json
 [
   {
-    "employeeId": "c8bab44c-cabc-450f-9e5e-57e013624dab",
-    "employeeCode": "E386224",
+    "employeeId": "1a36a5ee-717d-4789-a56d-77384f3546f0",
+    "employeeCode": "E201419",
     "employeeName": "Test User",
     "employeeActive": true,
     "role": "BRAND_MANAGER",
@@ -5127,7 +5244,7 @@ Request: `PUT /api/v1/inventory/brands/9/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "0765fab1-0e1f-4139-b5ad-f9c9e7178bc0",
+      "employeeId": "2d587948-e44f-426d-a527-6262d1eb4c6d",
       "role": "BRAND_MANAGER"
     }
   ]
@@ -5143,7 +5260,7 @@ Response: `422`
   "status": 422,
   "detail": "The brand is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "e98086a8d4c18ed104dec177ec09812e"
+  "traceId": "3a8719d7ed1fe0b865c8ac15ac3f983d"
 }
 ```
 
@@ -5155,7 +5272,7 @@ Request: `PUT /api/v1/inventory/brands/14/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "c8bab44c-cabc-450f-9e5e-57e013624dab",
+      "employeeId": "1a36a5ee-717d-4789-a56d-77384f3546f0",
       "role": "BRAND_MANAGER"
     }
   ]
@@ -5169,12 +5286,39 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "bb983256ae23eb47a79d54d716709401",
+  "traceId": "0cb318b6fc0d8700b4f3af513bbcabb9",
   "code": "SS-AUTH-004"
 }
 ```
 
 ## `PUT /api/v1/inventory/manufacturers/{id}`
+
+**Typical: 200**
+
+Request: `PUT /api/v1/inventory/manufacturers/4` with `If-Match: "2649"`
+
+```json
+{
+  "code": "M_JDEUTG",
+  "name": "Example maker JDEUTG GmbH",
+  "countryCode": "DE",
+  "website": null
+}
+```
+
+Response: `200`
+
+```json
+{
+  "id": 4,
+  "code": "M_JDEUTG",
+  "name": "Example maker JDEUTG GmbH",
+  "countryCode": "DE",
+  "website": null,
+  "isArchived": false,
+  "version": "2651"
+}
+```
 
 **Error: 401**
 
@@ -5191,7 +5335,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "44a233c787ad46c010dd92974e566bd5",
+  "traceId": "a455d2560f51ea7db9606dc5c37ca978",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5206,7 +5350,7 @@ Request: `PUT /api/v1/inventory/manufacturers/2/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "f537348f-a848-47ab-bea8-3350f2373420",
+      "employeeId": "3de08924-1859-420d-8557-6a312fe14fbb",
       "role": "account_manager"
     }
   ]
@@ -5218,8 +5362,8 @@ Response: `200`
 ```json
 [
   {
-    "employeeId": "f537348f-a848-47ab-bea8-3350f2373420",
-    "employeeCode": "E744497",
+    "employeeId": "3de08924-1859-420d-8557-6a312fe14fbb",
+    "employeeCode": "E532947",
     "employeeName": "Test User",
     "employeeActive": true,
     "role": "ACCOUNT_MANAGER",
@@ -5237,7 +5381,7 @@ Request: `PUT /api/v1/inventory/manufacturers/1/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "ffb77b70-5597-41a8-92be-20b2b6950580",
+      "employeeId": "6fdd3734-9b91-4186-b29d-f57de452cfc3",
       "role": "BRAND_MANAGER"
     }
   ]
@@ -5253,7 +5397,7 @@ Response: `400`
   "status": 400,
   "detail": "An assignment role does not exist for this kind of record.",
   "code": "Inventory.UnknownAssignmentRole",
-  "traceId": "6c69cfa2aa42ef3cd478b98b317cdbdb"
+  "traceId": "379a3b78b47b4a9053826ec949b75af3"
 }
 ```
 
@@ -5274,7 +5418,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "caf0bf3638747c9c2c025a138fa632d3",
+  "traceId": "238ed06ca4d697a0d0fc1ce2d312647c",
   "code": "SS-AUTH-004"
 }
 ```
@@ -5283,7 +5427,7 @@ Response: `403`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/part-analogues/10` with `If-Match: "2064"`
+Request: `PUT /api/v1/inventory/part-analogues/10` with `If-Match: "2073"`
 
 ```json
 {
@@ -5292,7 +5436,7 @@ Request: `PUT /api/v1/inventory/part-analogues/10` with `If-Match: "2064"`
   "scalingFactor": 1,
   "validFrom": "2026-12-10",
   "note": null,
-  "reason": "A5A2356 catalogue says A replaces B"
+  "reason": "A16A5CF catalogue says A replaces B"
 }
 ```
 
@@ -5307,13 +5451,13 @@ Response: `200`
   "scalingFactor": 1.0,
   "validFrom": "2026-12-10",
   "note": null,
-  "version": "2066"
+  "version": "2075"
 }
 ```
 
 **Error: 400**
 
-Request: `PUT /api/v1/inventory/part-analogues/10` with `If-Match: "2064"`
+Request: `PUT /api/v1/inventory/part-analogues/10` with `If-Match: "2073"`
 
 ```json
 {
@@ -5335,7 +5479,7 @@ Response: `400`
   "status": 400,
   "detail": "Give a reason: removing or retyping a link changes future forecasts and is audited (ADR 0027).",
   "code": "Inventory.ReasonRequired",
-  "traceId": "3bdea822102ef797617278d7e80bff34"
+  "traceId": "9556f174dd63ae10ca9bd78ad5fc510e"
 }
 ```
 
@@ -5354,7 +5498,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e7845f235244c2e21048aa2e2dc4606b",
+  "traceId": "bdbb28b832f875c7cc8845f4422fa559",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5363,11 +5507,11 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/parts/11` with `If-Match: "1711"`
+Request: `PUT /api/v1/inventory/parts/11` with `If-Match: "1724"`
 
 ```json
 {
-  "code": "P195C6B-1",
+  "code": "P95853F-1",
   "name": "Engine oil filter, long life",
   "brandId": 2,
   "categoryId": 13,
@@ -5385,7 +5529,7 @@ Response: `200`
 {
   "id": 11,
   "brandCode": "JD",
-  "oemPartNumber": "P195C6B-1",
+  "oemPartNumber": "P95853F-1",
   "description": "Engine oil filter, long life",
   "categoryName": "Engine oil filters",
   "unitOfMeasure": "PCS",
@@ -5399,17 +5543,17 @@ Response: `200`
   "manufacturerId": null,
   "manufacturerCode": null,
   "isArchived": false,
-  "version": "1728"
+  "version": "1739"
 }
 ```
 
 **Error: 422**
 
-Request: `PUT /api/v1/inventory/parts/11` with `If-Match: "1728"`
+Request: `PUT /api/v1/inventory/parts/11` with `If-Match: "1739"`
 
 ```json
 {
-  "code": "P195C6B-1",
+  "code": "P95853F-1",
   "name": "Engine oil filter",
   "brandId": 1,
   "categoryId": 13,
@@ -5430,7 +5574,7 @@ Response: `422`
   "status": 422,
   "detail": "The brand is part of the part's key and cannot be changed; create a new part instead.",
   "code": "Inventory.PartBrandFixed",
-  "traceId": "55bd60ece2a3ffcab26d906e2d01d3f7"
+  "traceId": "a0774c69120952e206852819716fb818"
 }
 ```
 
@@ -5449,7 +5593,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "5f42a0c5e6baf747924dee0d77407c17",
+  "traceId": "bd89bb24c88327114110cb27bc34c259",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5464,7 +5608,7 @@ Request: `PUT /api/v1/inventory/parts/15/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "3b6f92a1-27f9-449a-9ae8-4d6ed9f7ea40",
+      "employeeId": "1cf36352-2384-4a36-9f83-7b3a1a7d6d0e",
       "role": "buyer"
     }
   ]
@@ -5476,8 +5620,8 @@ Response: `200`
 ```json
 [
   {
-    "employeeId": "3b6f92a1-27f9-449a-9ae8-4d6ed9f7ea40",
-    "employeeCode": "E613886",
+    "employeeId": "1cf36352-2384-4a36-9f83-7b3a1a7d6d0e",
+    "employeeCode": "E536170",
     "employeeName": "Test User",
     "employeeActive": true,
     "role": "BUYER",
@@ -5504,7 +5648,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "3220c6604a765e0d33167f0a4697a047",
+  "traceId": "9c15a25505d1e83b094aaf06d917ba45",
   "code": "SS-AUTH-004"
 }
 ```
@@ -5524,7 +5668,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "02355fa77cb4854d6e5126e8e6cf618d",
+  "traceId": "166d1a37001b684792b01ede8b652d1f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5533,12 +5677,12 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/stock/3/17/levels` with `If-Match: "1966"`
+Request: `PUT /api/v1/inventory/stock/3/19/levels` with `If-Match: "2004"`
 
 ```json
 {
-  "safetyStock": 2,
-  "maxStock": null
+  "safetyStock": 6,
+  "maxStock": 30
 }
 ```
 
@@ -5548,25 +5692,25 @@ Response: `200`
 {
   "warehouseId": 3,
   "warehouseCode": "KLP",
-  "partId": 17,
+  "partId": 19,
   "brandCode": "JD",
-  "oemPartNumber": "SQDF121C-045",
+  "oemPartNumber": "SQ3EBA74-040",
   "description": "Stock test part",
   "unitOfMeasure": "PCS",
   "onHand": 12.0,
   "reserved": 0.0,
   "available": 12.0,
-  "safetyStock": 2.0,
-  "maxStock": null,
+  "safetyStock": 6.0,
+  "maxStock": 30.0,
   "inTransit": 0,
   "status": "ok",
-  "lastMovementAt": "2026-12-10T16:08:05.705392+00:00"
+  "lastMovementAt": "2026-12-10T16:57:29.36448+00:00"
 }
 ```
 
 **Error: 409**
 
-Request: `PUT /api/v1/inventory/stock/3/19/levels` with `If-Match: "1993"`
+Request: `PUT /api/v1/inventory/stock/3/19/levels` with `If-Match: "2004"`
 
 ```json
 {
@@ -5584,7 +5728,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "d42905566fb629d2f90ea92fef29787d"
+  "traceId": "fb6e58d953271f814d2fadaad7c139f5"
 }
 ```
 
@@ -5608,7 +5752,7 @@ Response: `400`
   "status": 400,
   "detail": "Send the version of the stock levels you changed as If-Match (the ETag of the position).",
   "code": "Inventory.VersionRequired",
-  "traceId": "1e4fa935211980591a1d35eb6090bf69"
+  "traceId": "ba25d897fa75b91017359e814ae77292"
 }
 ```
 
@@ -5616,7 +5760,7 @@ Response: `400`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/warehouse-routes/10/11` with `If-Match: "1608"`
+Request: `PUT /api/v1/inventory/warehouse-routes/10/11` with `If-Match: "1605"`
 
 ```json
 {
@@ -5631,15 +5775,15 @@ Response: `200`
 ```json
 {
   "fromWarehouseId": 10,
-  "fromCode": "RVDMEWR",
+  "fromCode": "RWLLXSY",
   "toWarehouseId": 11,
-  "toCode": "RLDHGFM",
+  "toCode": "RCMOSOG",
   "distanceKm": 121.0,
   "transitHours": 3.0,
   "transportCostEur": 80.0,
   "isArchived": false,
   "openTransfers": 0,
-  "version": "1621"
+  "version": "1630"
 }
 ```
 
@@ -5664,7 +5808,7 @@ Response: `409`
   "status": 409,
   "detail": "The route cannot be changed while it is in use: 10 open transfer(s) between these warehouses in this direction.",
   "code": "SS501",
-  "traceId": "0a3b4dbd60c64381bbbbd3e89322e5d7"
+  "traceId": "48a0bc600fae6dfa0d7a113954b4f200"
 }
 ```
 
@@ -5683,7 +5827,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "1ec08870357e187ea86a88a73b3463a3",
+  "traceId": "78a8fb19ed77282c5712bc16cf4ad523",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5692,12 +5836,12 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/inventory/warehouses/8` with `If-Match: "1457"`
+Request: `PUT /api/v1/inventory/warehouses/8` with `If-Match: "1458"`
 
 ```json
 {
-  "code": "QEOAMVV",
-  "name": "Renamed QEOAMVV",
+  "code": "QKZDXPA",
+  "name": "Renamed QKZDXPA",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
@@ -5711,27 +5855,27 @@ Response: `200`
 ```json
 {
   "id": 8,
-  "code": "QEOAMVV",
-  "name": "Renamed QEOAMVV",
+  "code": "QKZDXPA",
+  "name": "Renamed QKZDXPA",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
   "latitude": 55.1,
   "longitude": 23.9,
   "isArchived": false,
-  "version": "1474",
+  "version": "1503",
   "isActive": true
 }
 ```
 
 **Error: 422**
 
-Request: `PUT /api/v1/inventory/warehouses/9` with `If-Match: "1543"`
+Request: `PUT /api/v1/inventory/warehouses/9` with `If-Match: "1596"`
 
 ```json
 {
   "code": "ZZZZZ",
-  "name": "Hub QYXRNMK",
+  "name": "Hub QARKPZE",
   "city": "Testville",
   "address": null,
   "isCentralHub": false,
@@ -5749,7 +5893,7 @@ Response: `422`
   "status": 422,
   "detail": "The code never changes after creation, for administrators too, because files, the demo data and reports refer to it.",
   "code": "Catalog.CodeImmutable",
-  "traceId": "359f0af2fe30ead817dfe16252245fd2"
+  "traceId": "989f6dd58d654c4d78f6551498230772"
 }
 ```
 
@@ -5768,7 +5912,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "59b61ba4b00f0ebb9f8e02683fd267fa",
+  "traceId": "4c48ece3d3d270bad747ea7f8938961f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -5783,7 +5927,7 @@ Request: `PUT /api/v1/inventory/warehouses/3/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "354e611b-95a2-4105-b1d8-1aac7eae30c5",
+      "employeeId": "1722226d-11d1-46be-89d4-80da62e6d9ad",
       "role": "KEEPER"
     }
   ]
@@ -5795,8 +5939,8 @@ Response: `200`
 ```json
 [
   {
-    "employeeId": "354e611b-95a2-4105-b1d8-1aac7eae30c5",
-    "employeeCode": "E871256",
+    "employeeId": "1722226d-11d1-46be-89d4-80da62e6d9ad",
+    "employeeCode": "E679251",
     "employeeName": "Test User",
     "employeeActive": true,
     "role": "KEEPER",
@@ -5814,7 +5958,7 @@ Request: `PUT /api/v1/inventory/warehouses/3/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "59fa1799-3f1c-4d14-bd24-42c3e8feedd8",
+      "employeeId": "0d9e5737-ea9c-4a3b-9423-516ccb4add29",
       "role": "KEEPER"
     }
   ]
@@ -5830,7 +5974,7 @@ Response: `422`
   "status": 422,
   "detail": "An employee does not exist or has left the company.",
   "code": "Inventory.UnknownEmployee",
-  "traceId": "7cafd6dc4b857e6de3db685ba696687a"
+  "traceId": "ce588505cb8df5332575048f18b5e61f"
 }
 ```
 
@@ -5853,6 +5997,6 @@ Response: `404`
   "status": 404,
   "detail": "The brand, warehouse, manufacturer or part does not exist.",
   "code": "Inventory.RecordNotFound",
-  "traceId": "9d199345b0f76cb198acbed86a639ddc"
+  "traceId": "1fe102cf3b98e8b15badbd974c07bed1"
 }
 ```
