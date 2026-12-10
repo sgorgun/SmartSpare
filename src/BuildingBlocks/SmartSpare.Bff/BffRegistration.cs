@@ -76,16 +76,7 @@ public static class BffRegistration
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 
             // The status-code pages write the 429 ProblemDetails; here only Retry-After is added.
-            options.OnRejected = (context, _) =>
-            {
-                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                {
-                    context.HttpContext.Response.Headers.RetryAfter =
-                        ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-                }
-
-                return ValueTask.CompletedTask;
-            };
+            options.OnRejected = RateLimitRejection.AddRetryAfter;
         });
 
         // The documents change only with a deployment (ADR 0019 §4). The default policy never caches authenticated requests.
@@ -96,7 +87,7 @@ public static class BffRegistration
 
     /// <summary>
     /// The auth cookie <c>__Host-SmartSpare</c> (STAGE_3_PLAN section 1.3): HttpOnly, Secure, SameSite=Strict, <c>Path=/</c>,
-    /// 8 h sliding expiry, 401/403 instead of redirects for <c>/api</c> and <c>/bff</c>, session check every 5 minutes.
+    /// 8 h sliding expiry, 401/403 instead of redirects for <c>/api</c> and <c>/bff</c>, session check every 30 seconds by default (<c>Bff:Session:CheckInterval</c>, at most 5 minutes).
     /// </summary>
     public static AuthenticationBuilder AddBffCookie(this AuthenticationBuilder builder)
     {
@@ -164,9 +155,12 @@ public static class BffRegistration
     {
         ArgumentNullException.ThrowIfNull(app);
         app.UseRouting();
-        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
+
+        // After authentication, as in the services, so a limit "per user" counts per user in both topologies (#567); the
+        // anonymous sign-in and documentation limits count per client IP either way.
+        app.UseRateLimiter();
         app.UseOutputCache();
         return app;
     }

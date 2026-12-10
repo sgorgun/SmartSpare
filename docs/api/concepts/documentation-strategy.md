@@ -149,9 +149,7 @@ What this documentation does not cover yet, on purpose or for lack of time befor
 where work is planned:
 
 - **No `Idempotency-Key`** on creating POSTs ([idempotency](idempotency.md#known-limitations), #566).
-- **Rate limits differ by topology** in partition and `Retry-After` ([rate limits](rate-limits.md#known-limitations), #567).
 - **`SS503` has two statuses, and gateway proxy failures carry no code** ([errors](errors.md#known-limitations), #568).
-- **Three paged orders can tie** ([pagination](pagination.md#known-limitations), #569).
 - **The examples are a snapshot** of one CI run: they are checked to name existing operations and declared statuses, not
   re-recorded on every change; refreshing them is a manual step ([examples](../examples/README.md#checks)).
 - **The served documents carry the declared examples only**; the recorded examples are in the committed files and the

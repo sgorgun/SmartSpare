@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.Host.IntegrationTests.Support;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Infrastructure.Security;
@@ -87,6 +88,42 @@ public sealed class ServiceStartTests
         else
         {
             jobs.ShouldNotContain(SmartSpare.Infrastructure.RabbitMq.BrokerMetricsJob.JobName);
+        }
+    }
+
+    private static readonly int[] TriedWeeks = [1, 0, 2];
+
+    /// <summary>#567: a service's 429 carries Retry-After, as the BFF hosts' do (the limit of "try a series": 10 a minute).</summary>
+    [Fact]
+    public async Task A_service_refusal_by_a_rate_limit_carries_retry_after()
+    {
+        using var factory = Create("forecasting");
+        using var client = factory.CreateClient();
+        var user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim(AppClaimTypes.Subject, Guid.NewGuid().ToString()),
+                new System.Security.Claims.Claim(AppClaimTypes.Name, "limit.planner"),
+                new System.Security.Claims.Claim(AppClaimTypes.Permission, Permissions.Forecasting.Prediction.Try),
+            ],
+            "test"));
+        var token = IdentityServiceFactory.GatewayIssuer.CreateToken(user, Guid.NewGuid().ToString("N"));
+
+        HttpResponseMessage? last = null;
+        for (var call = 0; call < 11; call++)
+        {
+            last?.Dispose();
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/v1/forecasting/predictions", UriKind.Relative))
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(new { weeks = TriedWeeks }),
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            last = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        }
+
+        using (last)
+        {
+            last!.StatusCode.ShouldBe(System.Net.HttpStatusCode.TooManyRequests, "the eleventh call in a minute");
+            last.Headers.RetryAfter.ShouldNotBeNull();
         }
     }
 
