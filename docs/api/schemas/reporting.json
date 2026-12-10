@@ -1,0 +1,697 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SmartSpare Reporting API",
+    "description": "Every operation requires a signed-in session; calls go through the gateway (ADR 0019).",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/reporting/kpis": {
+      "get": {
+        "tags": [
+          "Reporting"
+        ],
+        "summary": "Gets the five business KPIs with their targets and status.",
+        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, NotMeasured when the system cannot measure it, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 needs the inventory simulation, which was not built, so it is always NotMeasured. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
+        "operationId": "GetKpiDashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiDashboard"
+                },
+                "example": {
+                  "kpis": [
+                    {
+                      "code": "KPI-01",
+                      "title": "Unit fill rate",
+                      "status": "NotMeasured",
+                      "value": null,
+                      "unit": "%",
+                      "target": 92.0,
+                      "comparison": "AtLeast",
+                      "basis": "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
+                      "asOf": null,
+                      "sampleSize": null,
+                      "breakdown": [],
+                      "classesPassing": null,
+                      "classesDecided": null,
+                      "sourceId": null
+                    },
+                    {
+                      "code": "KPI-02",
+                      "title": "Forecast accuracy",
+                      "status": "PerClass",
+                      "value": null,
+                      "unit": "% lower RMSSE",
+                      "target": 10.0,
+                      "comparison": "AtLeast",
+                      "basis": "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins. Judged per demand class only: each class passes the 10 % gate or not, with no overall verdict.",
+                      "asOf": "2026-12-06T03:02:00+00:00",
+                      "sampleSize": 7117,
+                      "breakdown": [
+                        {
+                          "label": "INTERMITTENT",
+                          "value": -0.4,
+                          "passed": false,
+                          "count": null
+                        },
+                        {
+                          "label": "LUMPY",
+                          "value": 1.5,
+                          "passed": false,
+                          "count": null
+                        }
+                      ],
+                      "classesPassing": 0,
+                      "classesDecided": 2,
+                      "sourceId": null
+                    },
+                    {
+                      "code": "KPI-03",
+                      "title": "Planning lead time",
+                      "status": "Met",
+                      "value": 0.04,
+                      "unit": "minutes",
+                      "target": 15.0,
+                      "comparison": "AtMost",
+                      "basis": "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
+                      "asOf": "2026-12-07T05:00:03+00:00",
+                      "sampleSize": 7219,
+                      "breakdown": [],
+                      "classesPassing": null,
+                      "classesDecided": null,
+                      "sourceId": 318
+                    },
+                    {
+                      "code": "KPI-04",
+                      "title": "Recommendation acceptance",
+                      "status": "Met",
+                      "value": 83.3,
+                      "unit": "%",
+                      "target": 80.0,
+                      "comparison": "AtLeast",
+                      "basis": "Share of decided recommendations accepted without change, all time; the last six months below.",
+                      "asOf": "2026-12-08T09:15:00+00:00",
+                      "sampleSize": 24,
+                      "breakdown": [
+                        {
+                          "label": "2026-12",
+                          "value": 83.3,
+                          "passed": null,
+                          "count": 24
+                        }
+                      ],
+                      "classesPassing": null,
+                      "classesDecided": null,
+                      "sourceId": null
+                    }
+                  ],
+                  "generatedAt": "2026-12-08T10:00:00+00:00"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reporting/audit": {
+      "get": {
+        "tags": [
+          "Reporting"
+        ],
+        "summary": "Browses the audit ledger across records, newest first.",
+        "description": "The immutable audit trail (UC08, US18): who changed what and when, the old and new value as JSON objects, the changed columns and the reason. Filtered by table, record, actor login, operation and time range; newest first, keyset-paged on (occurredAt, id): pass nextCursor as cursor for the next page (null on the last). The actor's name is masked to initials; personal columns are never audited. Reads mart.audit_ledger(), which checks the permission in the database too (SS301). Permission Audit.Log.View (administrators and the sponsor).",
+        "operationId": "ListAuditLedger",
+        "parameters": [
+          {
+            "name": "table",
+            "in": "query",
+            "description": "Audited table, schema-qualified, for example inventory.warehouse.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "description": "The record's id as the audit stores it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "The actor's login.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "INSERT, UPDATE or DELETE.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "From this moment (inclusive), ISO 8601.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Until this moment (exclusive), ISO 8601.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the previous page; omit for the newest entries.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Entries per page, 1 to 200 (default 50).",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLedgerPage"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "id": 91234,
+                      "occurredAt": "2026-12-08T09:14:02+00:00",
+                      "action": "UPDATE",
+                      "table": "inventory.warehouse",
+                      "recordId": "4",
+                      "changedColumns": [
+                        "name"
+                      ],
+                      "oldValues": "{\"id\": 4, \"code\": \"PNV\", \"name\": \"Panevezys hub\"}",
+                      "newValues": "{\"id\": 4, \"code\": \"PNV\", \"name\": \"Panevėžys hub\"}",
+                      "reason": "Spelling of the hub's name",
+                      "actor": "R. K.",
+                      "userName": "rasa.kazlauskiene",
+                      "dbRole": "smartspare_api"
+                    }
+                  ],
+                  "nextCursor": "639323180420000000.91234"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "One or more validation errors occurred.",
+                  "code": "Validation",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c",
+                  "errors": {
+                    "Action": [
+                      "The operation is INSERT, UPDATE or DELETE."
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuditEntry": {
+        "required": [
+          "id",
+          "occurredAt",
+          "action",
+          "table",
+          "recordId",
+          "changedColumns",
+          "oldValues",
+          "newValues",
+          "reason",
+          "actor",
+          "userName",
+          "dbRole"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The audit entry's id.",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "When the change happened.",
+            "format": "date-time"
+          },
+          "action": {
+            "type": "string",
+            "description": "INSERT, UPDATE or DELETE."
+          },
+          "table": {
+            "type": "string",
+            "description": "Audited table, schema-qualified."
+          },
+          "recordId": {
+            "type": "string",
+            "description": "The record's id."
+          },
+          "changedColumns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The columns an UPDATE changed; empty for INSERT and DELETE."
+          },
+          "oldValues": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The row before the change as a JSON object; null for INSERT. Personal columns are never audited."
+          },
+          "newValues": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The row after the change as a JSON object; null for DELETE."
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reason given for the change, if any."
+          },
+          "actor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The actor's name masked to initials (J. P.); null for a job or a direct database change."
+          },
+          "userName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The actor's login; null for a job or a direct database change."
+          },
+          "dbRole": {
+            "type": "string",
+            "description": "The database login the change ran as."
+          }
+        },
+        "description": "One audited change: who, when, what, the old and new value and the reason."
+      },
+      "AuditLedgerPage": {
+        "required": [
+          "entries",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "description": "The entries, newest first."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pass as cursor for the next (older) page; null on the last page."
+          }
+        },
+        "description": "A page of the audit ledger, newest first, with the cursor of the next page."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (docs/api/concepts/errors.md)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          }
+        }
+      },
+      "KpiBreakdown": {
+        "required": [
+          "label",
+          "value",
+          "passed",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The demand class, the month (yyyy-MM) or the hub code."
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The figure for this part, in the card's unit.",
+            "format": "double"
+          },
+          "passed": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "KPI-02 only: whether this class passed the 10 % gate."
+          },
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "KPI-04 only: decisions in the month.",
+            "format": "int64"
+          }
+        },
+        "description": "The KPI's figure for one demand class, month or hub."
+      },
+      "KpiCard": {
+        "required": [
+          "code",
+          "title",
+          "status",
+          "value",
+          "unit",
+          "target",
+          "comparison",
+          "basis",
+          "asOf",
+          "sampleSize",
+          "breakdown"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "KPI-01 to KPI-05."
+          },
+          "title": {
+            "type": "string",
+            "description": "The KPI's name in the BA."
+          },
+          "status": {
+            "type": "string",
+            "description": "Met, NotMet, NoData (nothing to measure yet), NotMeasured (the system cannot measure it) or PerClass (KPI-02: judged per demand class, no overall verdict)."
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The figure, in Unit; null for NoData, NotMeasured and PerClass.",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string",
+            "description": "%, minutes or % lower RMSSE."
+          },
+          "target": {
+            "type": "number",
+            "description": "The BA's target, in Unit.",
+            "format": "double"
+          },
+          "comparison": {
+            "type": "string",
+            "description": "AtLeast (the figure must reach the target) or AtMost (it must stay at or below it)."
+          },
+          "basis": {
+            "type": "string",
+            "description": "What the figure is and where it comes from, in plain language."
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The moment the figure describes (the training, the run, the last decision); null without data.",
+            "format": "date-time"
+          },
+          "sampleSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "What the figure rests on: series, decisions or hubs; null without data.",
+            "format": "int64"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiBreakdown"
+            },
+            "description": "The figure per demand class, month or hub."
+          },
+          "classesPassing": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "KPI-02 only: the demand classes that pass the 10 % gate; null otherwise.",
+            "format": "int32"
+          },
+          "classesDecided": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "KPI-02 only: the demand classes the newest training decided; null otherwise.",
+            "format": "int32"
+          },
+          "sourceId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "KPI-03 only: the id of the forecast run the figure comes from; null otherwise.",
+            "format": "int64"
+          }
+        },
+        "description": "One KPI with its figure, target, status and basis."
+      },
+      "KpiDashboard": {
+        "required": [
+          "kpis",
+          "generatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "kpis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiCard"
+            },
+            "description": "KPI-01 to KPI-05, in that order."
+          },
+          "generatedAt": {
+            "type": "string",
+            "description": "When the figures were read.",
+            "format": "date-time"
+          }
+        },
+        "description": "The five business KPIs of the BA (section 2.1), each with its figure, target and status."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable error code: SS-AUTH-001…005, SS-SYS-001, SS100–SS402 or <Module>.<Error> (docs/api/concepts/errors.md)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "description": "The HttpOnly session cookie POST /bff/login sets; the browser sends it with every call. Clients never hold a token (ADR 0014, 0016).",
+        "name": "__Host-SmartSpare",
+        "in": "cookie"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Reporting",
+      "description": "The KPI dashboard and the audit ledger."
+    }
+  ]
+}

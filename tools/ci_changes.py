@@ -48,6 +48,8 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/deploy_changed\.py$", {"docs"}),   # the daily deploy (ADR 0009 amendment 6): run by daily-deploy.yml only
     (r"^\.github/workflows/deploy-.+\.yml$|^tools/generate_deploy_workflows\.py$", {"build"}),   # tools/check.sh deploy-paths
     (r"^\.jscpd\.json$", {"build"}),
+    # The committed OpenAPI documents: ApiSpecificationFileTests (their drift against the code) runs in the build job's tests.
+    (r"^docs/api/schemas/", {"build"}),
     (r"^Directory\.Packages\.props$", {"build"}),
 
     # Code: every source and test file builds and runs the unit and integration tests.

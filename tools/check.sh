@@ -14,7 +14,7 @@
 #
 # Steps: stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all integration database
 # schema-diff upgrade demo-dates coverage-combined; optional: e2e topology (they need a build first, e.g. tools/check.sh restore build e2e topology)
-# and shellcheck (needs shellcheck; CI workflow "Shell scripts")
+# and shellcheck (needs shellcheck; CI workflow "Shell scripts"); api-lint and api-html (Node.js; CI job "Docs and repository checks")
 # Everything runs in the Release configuration, like CI. Test results and coverage (XPlat Code Coverage, as in CI) go
 # to TestResults/: the unit tests' to TestResults/<run>/, the integration tests' to TestResults/integration/<run>/.
 #
@@ -103,6 +103,22 @@ step_format() { dotnet format "$SOLUTION" --no-restore --verify-no-changes; }
 # excluded, see .jscpd.json) fails above 3 % duplicated lines. The SonarQube C# rules run in the build itself.
 JSCPD_VERSION=5.4.3
 step_duplication() { npx --yes "jscpd@$JSCPD_VERSION" --config .jscpd.json --silent; }
+
+# The committed OpenAPI documents (docs/api/schemas, exported by tools/export-openapi.sh; their drift against the code is
+# ApiSpecificationFileTests in the test step): Redocly CLI lints them with the ruleset docs/api/redocly.yaml and the
+# reasoned exceptions of docs/api/.redocly.lint-ignore.yaml, and fails on any problem. api-html renders each document as a
+# static Redoc page into artifacts/api-reference/ (CI uploads it as the "api-reference" artifact).
+REDOCLY_VERSION=2.90.0
+step_api_lint() { (cd docs/api && npx --yes "@redocly/cli@$REDOCLY_VERSION" lint --config redocly.yaml schemas/*.json); }
+step_api_html() {
+  local spec name
+  mkdir -p artifacts/api-reference
+  for spec in docs/api/schemas/*.json; do
+    name="$(basename "$spec" .json)"
+    npx --yes "@redocly/cli@$REDOCLY_VERSION" build-docs "$spec" --config docs/api/redocly.yaml \
+      --output "artifacts/api-reference/$name.html"
+  done
+}
 
 step_check_model() {
   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner --no-build --configuration "$CONFIGURATION" -- check-model
@@ -293,7 +309,7 @@ report_containers() {
 
 FAST=(stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all)
 ALL=("${FAST[@]}" integration database schema-diff upgrade demo-dates coverage-combined)
-OPTIONAL=(e2e topology shellcheck ci-paths docs quick)
+OPTIONAL=(e2e topology shellcheck ci-paths docs quick api-lint api-html)
 
 if [ $# -eq 0 ]; then
   STEPS=("${ALL[@]}")

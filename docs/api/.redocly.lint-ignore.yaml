@@ -1,0 +1,10 @@
+# Problems the lint of docs/api/schemas accepts on purpose, each with its reason (docs/api/redocly.yaml).
+#
+# operation-4xx-response: GET /bff/version, GET /bff/me and GET /bff/antiforgery are anonymous, carry no parameters and
+# have no rate limit, so no client error exists for them: they answer 200 to every caller (BffEndpoints.cs; /bff/me
+# answers isAuthenticated false without a session). Declaring an unreachable 4xx would make the document wrong.
+schemas/bff.json:
+  operation-4xx-response:
+    - '#/paths/~1bff~1version/get/responses'
+    - '#/paths/~1bff~1me/get/responses'
+    - '#/paths/~1bff~1antiforgery/get/responses'
