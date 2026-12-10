@@ -152,16 +152,20 @@ public static class CatalogEndpoints
             .RequireAuthorization(d.CreatePermission)
             .WithName($"Create{d.OperationNoun}")
             .WithSummary($"Creates a {d.Noun}.")
-            .WithDescription($"The code is stored in capitals and must be unused (409 Catalog.CodeTaken). {d.Rules}")
+            .WithDescription(
+                $"The code is stored in capitals and must be unused (409 Catalog.CodeTaken). A referenced record that is archived is "
+                + $"refused with 422 SS500 naming it, and one that does not exist with 422 Database.ForeignKeyViolation. {d.Rules}")
             .Accepts<TWrite>("application/json")
             .Produces<TDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithRequestExample(d.WriteExample)
             .WithResponseExample(StatusCodes.Status201Created, d.Example)
-            .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(CatalogErrors.CodeTaken));
+            .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(CatalogErrors.CodeTaken))
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OpenApiConventions.Problem(CatalogErrors.Archived("brand")));
 
         group.MapPut("/{id:long}", async (
                 [Description("Record id.")] long id, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,

@@ -297,6 +297,12 @@ public static class OpenApiConventions
                 Type = JsonSchemaType.String,
                 Description = "W3C trace id of the request, shown to users as \"Reference\".",
             };
+            schema.Properties["reasons"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                Description = "Only with SS501: why the record cannot be archived, one reason per use.",
+            };
         }
 
         return Task.CompletedTask;
