@@ -15,7 +15,6 @@ using SmartSpare.Modules.Fleet.Features.Readings;
 using SmartSpare.Modules.Fleet.Features.ServiceOrders;
 using SmartSpare.Modules.Fleet.Infrastructure.Persistence;
 using SmartSpare.Modules.Fleet.Infrastructure.Queries;
-using SmartSpare.Modules.Fleet.Features.Ping;
 
 namespace SmartSpare.Modules.Fleet;
 
@@ -47,9 +46,6 @@ public sealed class FleetModuleInstaller : IModuleInstaller
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup($"/api/{Name}").WithTags("Fleet");
-        PingEndpoint.Map(group);
-
         // The versioned business API (ADR 0012), described in the module's OpenAPI document (ADR 0019).
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Fleet");
         MachineQueryEndpoints.Map(v1);

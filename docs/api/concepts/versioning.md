@@ -10,7 +10,7 @@ described by OpenAPI.
 |---|---|---|
 | Business endpoints | **in the path**: `/api/v1/{module}/...` | The contract this documentation describes. All six modules are at v1. |
 | Session endpoints | none: `/bff/...` | The BFF's own plumbing (sign-in, antiforgery, the current user), not the business API ([ADR 0019](../../adr/0019-public-api-documentation.md), amendment 1). They change only together with the web client, in one release. |
-| Operational endpoints | none: `/api/{module}/ping`, diagnostics | Must carry `.AsOperational()`; `Every_unversioned_module_endpoint_is_marked_operational` fails otherwise, so no business endpoint escapes versioning. Not in the documents. |
+| Operational endpoints | none: the diagnostics probe (`POST /api/identity/diagnostics/probe`); the stub `/api/{module}/ping` endpoints were removed (#55) | Must carry `.AsOperational()`; `Every_unversioned_module_endpoint_is_marked_operational` fails otherwise, so no business endpoint escapes versioning. Not in the documents. |
 | Service-to-service | `/internal/v1/{module}/...` | Never routed by the gateway (route-table test) and never documented. |
 | Integration events | in the routing key: `<Event>.v<N>` | Consumed only inside SmartSpare ([asynchronous operations](asynchronous-operations.md)). |
 

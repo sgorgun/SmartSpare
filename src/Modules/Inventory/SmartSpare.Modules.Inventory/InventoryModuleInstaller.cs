@@ -16,7 +16,6 @@ using SmartSpare.Modules.Inventory.Features.GetPart;
 using SmartSpare.Modules.Inventory.Features.Imports;
 using SmartSpare.Modules.Inventory.Features.PartCatalog;
 using SmartSpare.Modules.Inventory.Features.ServiceKits;
-using SmartSpare.Modules.Inventory.Features.Ping;
 using SmartSpare.Modules.Inventory.Features.Stock;
 using SmartSpare.Modules.Inventory.Features.Transfers;
 using SmartSpare.Modules.Inventory.Features.Warehouses;
@@ -62,9 +61,6 @@ public sealed class InventoryModuleInstaller : IModuleInstaller
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup($"/api/{Name}").WithTags("Inventory");
-        PingEndpoint.Map(group);
-
         // The versioned business API (ADR 0012), described in the module's OpenAPI document (ADR 0019).
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Inventory");
         GetPartEndpoint.Map(v1);

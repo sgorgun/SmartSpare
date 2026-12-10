@@ -152,7 +152,7 @@ public static class WarmupEndpoint
         endpoints.MapGet("/warmup", async (IHttpClientFactory clients, CancellationToken cancellationToken) =>
             {
                 using var client = clients.CreateClient(HttpClientName);
-                var results = await Task.WhenAll(GatewayRoutes.Modules.Select(m => PingAsync(client, m, cancellationToken))).ConfigureAwait(false);
+                var results = await Task.WhenAll(GatewayRoutes.Modules.Select(m => ProbeReadyAsync(client, m, cancellationToken))).ConfigureAwait(false);
                 foreach (var failed in results.Where(r => r.Status != (int)HttpStatusCode.OK))
                 {
                     Failures.Add(1, new KeyValuePair<string, object?>("service", failed.Service));
@@ -164,7 +164,7 @@ public static class WarmupEndpoint
             .RequireRateLimiting(RateLimitPolicy)
             .ExcludeFromDescription();
 
-    internal static async Task<WarmupResult> PingAsync(HttpClient client, string module, CancellationToken cancellationToken)
+    internal static async Task<WarmupResult> ProbeReadyAsync(HttpClient client, string module, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         try

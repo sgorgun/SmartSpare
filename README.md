@@ -453,9 +453,8 @@ dotnet run --project src/SmartSpare.AppHost      # PostgreSQL 17 + migrations + 
 
 The AppHost starts PostgreSQL 17, runs `SmartSpare.MigrationRunner` (cluster bootstrap and the EF Core migrations of
 every module) and starts the host once the migrations have finished. The Aspire dashboard opens in the browser and
-lists the `host` resource with its URL. Every module answers
-`GET /api/<module>/ping` (`identity`, `inventory`, `fleet`, `procurement`, `forecasting`, `reporting`) to a signed-in
-user; health probes `/health/live` and `/health/ready`, the OpenAPI documents `/openapi/<module>.json` and the API
+lists the `host` resource with its URL. Every module's API is under `/api/v1/<module>/` (`identity`, `inventory`,
+`fleet`, `procurement`, `forecasting`, `reporting`) and needs a signed-in user; health probes `/health/live` and `/health/ready`, the OpenAPI documents `/openapi/<module>.json` and the API
 reference `/scalar` need no sign-in, in every environment (ADR 0019).
 
 **Troubleshooting:** after a WSL or Docker restart, the AppHost may leave `migrations` and `host` waiting because the

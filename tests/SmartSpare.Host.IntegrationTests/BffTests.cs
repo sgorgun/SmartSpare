@@ -145,7 +145,7 @@ public sealed class BffTests(FakeIdentityHostFactory factory) : IClassFixture<Fa
         var cleared = SessionCookie(response);
         Attributes(cleared).ShouldContain(a => a.StartsWith("expires=thu, 01 jan 1970", StringComparison.Ordinal));
         (await browser.MeAsync()).IsAuthenticated.ShouldBeFalse();
-        using var api = await browser.GetAsync("/api/identity/ping");
+        using var api = await browser.GetAsync("/api/v1/identity/permissions");
         api.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
@@ -175,7 +175,7 @@ public sealed class BffTests(FakeIdentityHostFactory factory) : IClassFixture<Fa
 
         // ADR 0026 decision 4: a revoked right or an employee who left reaches an open session within 30 seconds.
         factory.Time.Advance(TimeSpan.FromSeconds(1));
-        using var response = await browser.GetAsync("/api/identity/ping");
+        using var response = await browser.GetAsync("/api/v1/identity/permissions");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         factory.Users.SessionChecks.ShouldBeGreaterThan(checks);

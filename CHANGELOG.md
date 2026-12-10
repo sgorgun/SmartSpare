@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The stub endpoints `GET /api/{module}/ping` are gone (see "Removed"); a client that called them gets 404. Use
+  `/health/live` or `/health/ready` for liveness.
+
+### Removed
+
+- The stub endpoints `GET /api/{module}/ping` of all six modules (`Features/Ping`, from the stage 1 skeleton; expert
+  review of the Backend criterion, #55). Nothing used them: the probes, `/warmup` and the cold-start wake-up call
+  `/health/ready`, and the smoke tests now reach a real endpoint of each module. `/health/live` and `/health/ready` stay.
+  The OpenAPI documents never listed them, so `docs/api/schemas` is unchanged.
+
 ### Changed
 
 - The daily deploy runs on its own schedule, 17:43 UTC, behind a gate: it deploys only when main's post-merge CI on the

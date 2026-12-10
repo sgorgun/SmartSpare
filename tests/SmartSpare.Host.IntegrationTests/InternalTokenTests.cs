@@ -72,17 +72,18 @@ public sealed class InternalTokenTests(FakeIdentityHostFactory factory) : IClass
     [Fact]
     public async Task Module_endpoints_give_the_same_results_with_the_cookie_and_with_an_internal_token()
     {
-        var user = factory.Users.Add(TestUser.Create("tomas.both", [AppRoles.BrandManager, AppRoles.Sponsor], [1, 5], warehouse: 2));
+        var user = factory.Users.Add(TestUser.Create("tomas.both", [AppRoles.BrandManager, AppRoles.Sponsor, AppRoles.Administrator], [1, 5], warehouse: 2));
         using var withCookie = factory.NewBrowser();
         await withCookie.LoginOrFailAsync(user);
         using var withToken = factory.NewBrowser();
         var token = factory.Token(user.Principal());
 
-        foreach (var path in new[] { "/api/identity/ping", "/api/inventory/ping" })
+        foreach (var path in new[] { "/api/v1/identity/permissions" })
         {
             using var cookieResponse = await withCookie.GetAsync(path);
             using var tokenResponse = await withToken.GetAsync(path, bearer: token);
 
+            cookieResponse.StatusCode.ShouldBe(HttpStatusCode.OK, "a real endpoint the user's permissions allow");
             tokenResponse.StatusCode.ShouldBe(cookieResponse.StatusCode);
             (await tokenResponse.Content.ReadAsStringAsync(Ct)).ShouldBe(await cookieResponse.Content.ReadAsStringAsync(Ct));
         }
@@ -129,7 +130,7 @@ public sealed class InternalTokenTests(FakeIdentityHostFactory factory) : IClass
     {
         using var browser = factory.NewBrowser();
 
-        using var response = await browser.GetAsync("/api/identity/ping", bearer: Invalid(kind));
+        using var response = await browser.GetAsync("/api/v1/identity/permissions", bearer: Invalid(kind));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await Problem.ReadAsync(response)).Code.ShouldBe(ProblemCodes.Unauthenticated);
@@ -143,7 +144,7 @@ public sealed class InternalTokenTests(FakeIdentityHostFactory factory) : IClass
         using var browser = factory.NewBrowser();
         await browser.LoginOrFailAsync(user);
 
-        using var response = await browser.GetAsync("/api/identity/ping", bearer: Invalid("signed with another key"));
+        using var response = await browser.GetAsync("/api/v1/identity/permissions", bearer: Invalid("signed with another key"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -154,7 +155,7 @@ public sealed class InternalTokenTests(FakeIdentityHostFactory factory) : IClass
         await using var withoutKey = new HostFactory { WithSigningKey = false };
         using var browser = withoutKey.NewBrowser();
 
-        using var response = await browser.GetAsync("/api/identity/ping", bearer: factory.Token(TestUser.Create("x", []).Principal()));
+        using var response = await browser.GetAsync("/api/v1/identity/permissions", bearer: factory.Token(TestUser.Create("x", []).Principal()));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

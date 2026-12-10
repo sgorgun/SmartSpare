@@ -207,6 +207,12 @@ The owner's answers to the night report and the handoff of section 0.
 17. **The daily deploy's own schedule** (#576): cron at 17:43 UTC, off the hour; it deploys only when main's latest
     post-merge CI is green and the watchdog is green or explained, otherwise it skips with a clear summary; manual dispatch
     stays; documented in DEPLOYMENT.md and SCHEDULES.md and checked by the watchdog (50 h).
+18. **Backend review, remark 1: the leftover `/ping` endpoints** (#55, moved to v0.10.0): removed from all six modules with
+    their queries and handlers; nothing used them (probes, `/warmup` and the gateway's wake-up call `/health/ready`;
+    `tools/smoke-test.sh`, `demo-walk.sh`, KEDA and the Blazor client never call them). The tests that used them as an
+    authenticated target call a real endpoint of each module (`SmokeTests`: 401 without a session and 403 without the
+    permission for one endpoint per module; `InternalTokenTests`: 200 with the permission). CHANGELOG "Removed" and
+    "Breaking changes"; the OpenAPI documents never listed them, so `docs/api/schemas` is unchanged.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

@@ -85,7 +85,7 @@ public sealed class IdentityServiceTests(IdentityDatabaseFixture database) : IAs
         using var client = _identity.Client(null);
         client.DefaultRequestHeaders.Add("Cookie", "__Host-smartspare=anything");
 
-        using var response = await client.GetAsync(new Uri("/api/identity/ping", UriKind.Relative), Ct);
+        using var response = await client.GetAsync(new Uri("/api/v1/identity/permissions", UriKind.Relative), Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

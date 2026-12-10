@@ -15,7 +15,6 @@ using SmartSpare.Modules.Identity.Contracts;
 using SmartSpare.Modules.Identity.Domain;
 using SmartSpare.Modules.Identity.Infrastructure.Identity;
 using SmartSpare.Modules.Identity.Infrastructure.Persistence;
-using SmartSpare.Modules.Identity.Features.Ping;
 using SmartSpare.Modules.Identity.Infrastructure.Monitoring;
 
 namespace SmartSpare.Modules.Identity;
@@ -123,7 +122,6 @@ public sealed class IdentityModuleInstaller : IModuleInstaller
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup($"/api/{Name}").WithTags("Identity");
-        PingEndpoint.Map(group);
         Features.Diagnostics.SendDiagnosticsProbeEndpoint.Map(group);
 
         // The versioned business API (ADR 0012), described in the module's OpenAPI document (ADR 0019).

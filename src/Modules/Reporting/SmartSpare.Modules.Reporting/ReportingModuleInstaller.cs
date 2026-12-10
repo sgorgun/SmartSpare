@@ -10,7 +10,6 @@ using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.Modules.Reporting.Contracts;
 using SmartSpare.Modules.Reporting.Infrastructure.Jobs;
 using SmartSpare.Modules.Reporting.Infrastructure.Persistence;
-using SmartSpare.Modules.Reporting.Features.Ping;
 
 namespace SmartSpare.Modules.Reporting;
 
@@ -31,8 +30,6 @@ public sealed class ReportingModuleInstaller : IModuleInstaller
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup($"/api/{Name}").WithTags("Reporting");
-        PingEndpoint.Map(group);
         var v1 = endpoints.MapGroup($"/api/v1/{Name}").WithTags("Reporting");
         Features.Kpis.KpiEndpoints.Map(v1);
         Features.Audit.AuditEndpoints.Map(v1);

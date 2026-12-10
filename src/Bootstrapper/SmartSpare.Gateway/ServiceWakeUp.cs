@@ -46,7 +46,7 @@ public sealed partial class ServiceWakeUp(
         try
         {
             using var client = clients.CreateClient(HttpClientName);
-            var results = await Task.WhenAll(GatewayRoutes.Modules.Select(m => WarmupEndpoint.PingAsync(client, m, cancellationToken)))
+            var results = await Task.WhenAll(GatewayRoutes.Modules.Select(m => WarmupEndpoint.ProbeReadyAsync(client, m, cancellationToken)))
                 .ConfigureAwait(false);
             var ready = 0;
             long slowest = 0;
