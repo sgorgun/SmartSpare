@@ -8,70 +8,58 @@ the services topology went live in stage 8 (#85, STAGE_8_PLAN 15.32–15.33), wi
 **Rule for this plan (owner, 9 December):** only what costs nothing and changes no Azure setting, secret or GitHub setting is
 done without the owner; everything else is listed under "needs the owner".
 
-## 0. Handoff (9 December 2026, end of the night run)
+## 0. Handoff (10 December 2026, afternoon)
 
-**State.** `main` is at `402a73fb` (#529). **v0.9.0** is released on `264cc87` (release gate: CI run 48205901169 with the
-hyperparameter search) and was deployed to every service by the release deploy run 48215099376, migrations first. At 02:53 UTC
-`GET /bff/version` showed `v0.9.0`. Since then, the push deploys of #526 and #527 (only tools and docs changed) moved
-production to `c7a1f53`, with the same application code as the tag. #529 changed only docs and was not deployed. Every deploy
-and smoke test of the night was green, with no incidents. Unit coverage of business logic is 77.8 %, gated at **77 %**
-(#527, closes #63); there are 414 SQL assertions.
+The handoff of 9 December is superseded (in the history of this file); its items live on in sections 3, 6 and 7.
 
-**Open findings (section 6):**
-- **R8:** 4 of the 11 alert rules (the `smartspare-forecasting` group and two parked-event rules) and the forecasting
-  dashboard were never applied to Grafana Cloud. Closed 9 December: the owner applied them (O1), 11 of 11 rules live.
-- **R9:** the broker metrics job is not deployed, so the broker alerts have no data. Owner step O7. Closed 9 December: the
-  job runs and both alerts evaluate data (R11 and R12 found on the way).
-- **R10:** a demo-story assertion is nondeterministic (#528, related to #457). **Cause found and fixed (9 December, #531):** the
-  outbox drain between the demo pipeline's jobs could return while the host's background dispatcher still delivered a batch,
-  so training could start on incomplete demand copies; the assertion is unchanged.
+**State.** `main` is at `0c81b88` (#562), and main's post-merge CI is green (run 48552887267, coverage 77.8 %, gate 77 %,
+414 SQL assertions). This handoff is the next commit (docs only). **Production** runs the deploys of 9 and 10 December: the
+gateway at `c859776`, the migrations at `dac9916`, the other services at `3468d10`. Not yet deployed: #557 (security
+packages), #559–#562 and #561's filters (#545). The daily deploy of 10 December (20:00 Vilnius) ships them if main is green.
 
-**Open owner items (section 3):**
-- O1: Grafana Terraform apply. Done 9 December (R8 closed).
-- O2: confirm a restore point.
-- O3: the month's spend against the EUR 40 budget.
-- O4: `DEPLOY_ON_PUSH=false` on 10 December.
-- O5: #16, Entra logins and per-module roles.
-- O6: Key Vault keys and rotation.
-- O7: deploy the broker metrics job. Done 9 December (R9 closed).
-- O8: the production restore drill (prepared, not run; #310).
-- O9: rebuild the demo on production so the CP-4821 showcase exists, then a green `demo-walk.yml` (R13).
-- To confirm: this plan (status "proposed"), and the overnight decisions: R7 fixed now, the triggers ordered after the
-  archive checks, #515 rebuilt as #521, the 9e split, #58 moved to `future`, and the gate raised before 13–14 December.
+**Merged on 10 December:** #557 (.NET 10.0.16 security release, R15), #559 (R10's second source, #528; #553 documented),
+#560 (`demo-rebuild.yml` and the watchdog's check of main's CI, R16), #561 (#545: hub and part filters), #562 (the upgrade
+test after a new advisory, R17).
 
-**Open pull requests:** only Dependabot's #523 (the NuGet group, 16 updates), closed on 9 December by the owner's decision
-(section 7, point 2). No other pull request and no running job is open.
+**Open findings (section 6):** none. R8–R17 are closed. Left from R10: the week-to-week question of the demo story, tracked in
+#558.
 
-**Open issues by milestone:**
-- **v0.9.0:** closed (6 issues).
-- **v0.10.0:** none open; #63 closed by #527. #16 (O5) moved to `future` on 9 December (section 7, point 8).
-- **v0.11.0:** 24 open.
-  - #528 (R10), #520 (the remaining database twins), #457, #455.
-  - #444 (delivery pipeline), #480 (ERP sales import), #408, #406, #384, #379, #375, #349.
-  - #314, #313, #312, #311.
-  - #310: availability test and backup-restore drill. The restore half was done locally by `tools/restore-drill.sh`
-    (#526); production restore and availability remain.
-  - #309, #308, #285, #152, #148, #62, #55.
-- **No milestone:** #294 and #75. `future`: 35 issues.
+**Open issues:** #533 (stage 10, v0.10.0, the running log). v0.11.0: 24 open (#55, #62, #148, #152, #285, #308–#314, #349,
+#375, #379, #384, #406, #408, #444, #455, #457, #480, #520, #558). No milestone: 37 (35 `future`, plus #294 and #75). No open
+pull request after this one.
+
+**Owner items (section 3):** O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and rotation), O8 (the
+production restore drill, #310) are open. O4 is done (`DEPLOY_ON_PUSH=false` since 10 December, 10:16 UTC). O1, O7 and O9
+are done, and O5 (#16) is in `future`. Still to answer: whether `daily-deploy.yml` gets its own 18:00 UTC schedule (it has no
+cron, so a person or a session starts it), and the question in #558.
 
 **Deploy rules (ADR 0009 amendment 6, [DEPLOYMENT.md](../operations/DEPLOYMENT.md)):**
-- **Until 10 December:** every merge to `main` deploys the changed services (`DEPLOY_ON_PUSH=true`).
-- **From 10 December** (the owner sets `DEPLOY_ON_PUSH=false` in the morning): one batched deploy a day. Run
-  `gh workflow run daily-deploy.yml --ref main` at about **20:00 Vilnius**, after `main`'s CI is green. It deploys every
-  service changed since the last production deploy. Roll back by redeploying the last green commit or tag.
-- **The release deploy is mandatory at every stage end.** `release-deploy.yml` starts from the published release, or by hand
-  with `gh workflow run release-deploy.yml --ref main -f tag=<tag>`. It deploys the tagged commit to every service and runs
-  the smoke tests, and the run is recorded in the release notes. `GET /bff/version` must show the tag. If it fails, fix
-  forward or roll back to the previous tag; never move a tag.
-- Before every merge, the previous commit's deploys and smoke tests must be green; fix a red one first. One open pull request
-  at a time.
+- Since 10 December, one batched deploy a day: `gh workflow run daily-deploy.yml --ref main` at about 20:00 Vilnius
+  (18:00 UTC), **only when main's latest post-merge CI is green** and the schedule watchdog is green or explained. Otherwise
+  skip that day; production keeps its last green deploy. Afterwards: the smoke tests, `GET /bff/version`, and `demo-walk.yml`
+  green.
+- "All checks green" means **main's post-merge CI run**, not the pull request's run (owner, 10 December: some failures
+  appear only on `main`, or after the PR's run, as in R17).
+- The release deploy (`release-deploy.yml`) is mandatory at every stage end. Roll back by redeploying the last green commit
+  or tag; never move a tag.
+- Only security package updates in the review window; version updates are paused until 16 February 2027 (#532).
 
-**What's next:**
-1. The expert reviews of 10 December. Their fixes take priority over everything else.
-2. #528 (R10) before any feature PR.
-3. The owner items O1–O7. O1 and O7 make the alerting complete.
-4. Stage 10 on 13–14 December: per section 4 and the owner's items, then `v0.10.0` with its release deploy.
-5. The code freeze on 15 December (section 5), then stage 11 fixes only.
+**Demo rebuild:** `gh workflow run demo-rebuild.yml --ref main` runs refresh, demand publish, the demand-copies wait,
+training, the forecast run, the demo decisions and the demo walk as one run; each job starts only after the previous one
+succeeded, and the first failure fails the run (R16). It has not yet run end to end; the next rebuild proves it. The
+morning check is `demo-walk.yml` at 05:17 UTC. The schedule watchdog fails when main's CI is red or a scheduled run is late.
+
+**Forecast-run pause and the Grafana silence (section 7, decision 11):** no weekly forecast run on 14 and 21 December;
+`forecast-run-schedule.yml` (run 48391928279) set the job to run once on 28 December (`action=resume` undoes it). The Grafana
+silence 7b9e3f92-746d-4735-937e-ab8096bd7d6b mutes "Weekly forecast run missing" (`ss-forecast-run-missing`) until
+24 December 00:00 UTC. The watchdog does not check the forecast run, so the pause cannot read as late.
+
+**Decisions of 10 December (owner):** main's latest CI is part of the morning check and of every report; nothing that must
+happen depends on a session's timer (R16); #553: a repair order is not maintenance demand (MAINTENANCE_PLANNING.md);
+#528 before any feature PR (done); #545 shipped with the daily deploy; only security updates in the review window.
+
+**What's next:** the API documentation (the next session's first item), then the expert-review fixes, stage 10's items that
+need nothing from the owner (section 4), `v0.10.0` with its release deploy, and the code freeze on 15 December (section 5).
 
 ## 1. Where production stands (verified 9 December 2026)
 
