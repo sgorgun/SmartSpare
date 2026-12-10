@@ -7,7 +7,6 @@ using System.Text.Json.Nodes;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Fleet;
 using SmartSpare.ApiContracts.Forecasting;
-using SmartSpare.ApiContracts.Identity;
 using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.ApiContracts.Procurement;
 using SmartSpare.Host.IntegrationTests.Support;
@@ -16,7 +15,7 @@ namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
 /// The successful lifecycle steps no other test takes end to end, on the demo data: change, archive and restore records of
-/// every catalogue and of the organisation, a CSV dry run of each catalogue export, a supplier contact's change, pinning a
+/// every catalogue (the organisation's are in OrganisationLifecycleTests), a CSV dry run of each catalogue export, a supplier contact's change, pinning a
 /// model, "try a series" and overriding a recommendation. Each step checks its answer; each works on a record it created
 /// or puts back what it changed. Their exchanges are the recorded typical examples of these operations (docs/api/examples).
 /// </summary>
@@ -72,28 +71,6 @@ public sealed class RecordLifecycleTests(DemoDatabaseFixture database) : IAsyncL
         await ArchiveAndRestoreAsync("/api/v1/fleet/service-works", work);
     }
 
-    [Fact]
-    public async Task Positions_employees_and_roles_are_archived_and_restored()
-    {
-        var position = await ExpectAsync(HttpMethod.Post, "/api/v1/identity/positions",
-            new CreatePositionRequest($"EX_{_suffix}", $"Example position {_suffix}", null, [AppRoles.InventoryPlanner]), null, HttpStatusCode.Created);
-        var employee = await ExpectAsync(HttpMethod.Post, "/api/v1/identity/employees",
-            new CreateEmployeeRequest($"E9{RandomNumberGenerator.GetInt32(1000, 10_000)}", $"Example Employee {_suffix}", null, null, (short)Id(position), null),
-            null, HttpStatusCode.Created);
-        var archivedEmployee = await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/employees/{employee["id"]}/archive", null, Version(employee), HttpStatusCode.OK);
-        await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/employees/{employee["id"]}/restore", null, Version(archivedEmployee), HttpStatusCode.OK);
-
-        var other = await ExpectAsync(HttpMethod.Post, "/api/v1/identity/positions",
-            new CreatePositionRequest($"EY_{_suffix}", $"Example position {_suffix} 2", null, [AppRoles.InventoryPlanner]), null, HttpStatusCode.Created);
-        var archivedPosition = await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/positions/{Id(other)}/archive", null, Version(other), HttpStatusCode.OK);
-        await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/positions/{Id(other)}/restore", null, Version(archivedPosition), HttpStatusCode.OK);
-
-        var role = await ExpectAsync(HttpMethod.Post, "/api/v1/identity/roles",
-            new CreateRoleRequest($"EXAMPLE_{_suffix}", $"Example role {_suffix}", null, [Permissions.Inventory.Part.View]), null, HttpStatusCode.Created);
-        var archivedRole = await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/roles/{Id(role)}/archive", null, Version(role), HttpStatusCode.OK);
-        await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/roles/{Id(role)}/restore", null, Version(archivedRole), HttpStatusCode.OK);
-    }
-
     [Theory]
     [InlineData("/api/v1/inventory/manufacturers")]
     [InlineData("/api/v1/inventory/warehouses")]
@@ -121,24 +98,27 @@ public sealed class RecordLifecycleTests(DemoDatabaseFixture database) : IAsyncL
     [Fact]
     public async Task A_supplier_part_is_archived_and_restored_and_a_contact_is_changed()
     {
-        var supplier = (await ExpectAsync(HttpMethod.Get, "/api/v1/procurement/suppliers/lookup", null, null, HttpStatusCode.OK)).AsArray()[0]!;
-        var parts = (await ExpectAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{Id(supplier)}/parts", null, null, HttpStatusCode.OK)).AsArray();
-        var archived = false;
-        foreach (var offer in parts.Where(p => !p!["isPrimary"]!.GetValue<bool>()))
+        // A part another supplier offers and this one does not, offered here as a second (not primary) supplier.
+        var suppliers = (await ExpectAsync(HttpMethod.Get, "/api/v1/procurement/suppliers/lookup", null, null, HttpStatusCode.OK)).AsArray();
+        var supplier = suppliers[0]!;
+        var own = (await ExpectAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{Id(supplier)}/parts", null, null, HttpStatusCode.OK))
+            .AsArray().Select(p => p!["partId"]!.GetValue<long>()).ToHashSet();
+        long? partId = null;
+        foreach (var other in suppliers.Skip(1))
         {
-            using var archive = await SendAsync(HttpMethod.Post, $"/api/v1/procurement/supplier-parts/{offer!["id"]}/archive", null, Version(offer));
-            if (archive.StatusCode != HttpStatusCode.OK)
+            var offered = (await ExpectAsync(HttpMethod.Get, $"/api/v1/procurement/suppliers/{Id(other!)}/parts", null, null, HttpStatusCode.OK)).AsArray();
+            partId = offered.Select(p => p!["partId"]!.GetValue<long>()).FirstOrDefault(id => !own.Contains(id));
+            if (partId is > 0)
             {
-                continue;   // in use (open purchase-order lines): try the next one
+                break;
             }
-
-            var current = JsonNode.Parse(await archive.Content.ReadAsStringAsync(Ct))!;
-            await ExpectAsync(HttpMethod.Post, $"/api/v1/procurement/supplier-parts/{offer["id"]}/restore", null, Version(current), HttpStatusCode.OK);
-            archived = true;
-            break;
         }
 
-        archived.ShouldBeTrue("the demo supplier offers a part that is not primary and not on an open order");
+        partId.ShouldNotBeNull("another demo supplier offers a part the first one does not");
+        var offer = await ExpectAsync(HttpMethod.Post, $"/api/v1/procurement/suppliers/{Id(supplier)}/parts",
+            new SupplierPartCreate(partId.Value, $"EX-{_suffix}", 1m, 1m, 14, false), null, HttpStatusCode.Created);
+        var archivedOffer = await ExpectAsync(HttpMethod.Post, $"/api/v1/procurement/supplier-parts/{offer["id"]}/archive", null, Version(offer), HttpStatusCode.OK);
+        await ExpectAsync(HttpMethod.Post, $"/api/v1/procurement/supplier-parts/{offer["id"]}/restore", null, Version(archivedOffer), HttpStatusCode.OK);
 
         var contact = await ExpectAsync(HttpMethod.Post, $"/api/v1/procurement/suppliers/{Id(supplier)}/contacts",
             new SupplierContactWrite($"Example Contact {_suffix}", "Sales", null, null, null), null, HttpStatusCode.Created);
