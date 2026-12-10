@@ -8,13 +8,13 @@ their first three. The operations and their permissions are in the [reference](.
 
 **Typical: 204**
 
-Request: `DELETE /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1720"`
+Request: `DELETE /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1777"`
 
 Response: `204`, no body
 
 **Error: 404**
 
-Request: `DELETE /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1720"`
+Request: `DELETE /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1777"`
 
 Response: `404`
 
@@ -25,7 +25,7 @@ Response: `404`
   "status": 404,
   "detail": "The currency has no approval threshold, so every order in it needs approval.",
   "code": "Procurement.ApprovalThresholdNotFound",
-  "traceId": "c031b584c9cf0e1fb912f9109dec8892"
+  "traceId": "19dcb55a46391c8638672d82af214e58"
 }
 ```
 
@@ -40,7 +40,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "da134e7cd5ea2a7cfd29faf0a691274a",
+  "traceId": "b9355d750b310cd949561ef829258123",
   "code": "SS-AUTH-003"
 }
 ```
@@ -74,7 +74,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "fa5f7a2719ece82009f772f96364cde6",
+  "traceId": "11298f35b92f9afe322024d6c04f157a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -98,7 +98,7 @@ Response: `200`
       "warehouseId": 2,
       "warehouseCode": "KNS",
       "deliveryNote": null,
-      "receivedAt": "2026-12-10T16:07:35.592903+00:00",
+      "receivedAt": "2026-12-10T16:57:19.937425+00:00",
       "lineCount": 2
     },
     {
@@ -109,7 +109,7 @@ Response: `200`
       "warehouseId": 1,
       "warehouseCode": "VLN",
       "deliveryNote": "DN-T001-01",
-      "receivedAt": "2026-12-10T16:07:35.592903+00:00",
+      "receivedAt": "2026-12-10T16:57:19.937425+00:00",
       "lineCount": 2
     }
   ],
@@ -130,7 +130,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b475b744aefe85db2b46e8a467ad9e6f",
+  "traceId": "c83016a1ed35d2f0be1ee03ef1ed56e1",
   "code": "SS-AUTH-003"
 }
 ```
@@ -149,8 +149,8 @@ Response: `200`
     "purchaseOrderLineId": 23,
     "purchaseOrderId": 21,
     "orderNumber": "PO-2026-000020",
-    "partId": -1253795,
-    "oemPartNumber": "POE2A296-OIL",
+    "partId": -1381270,
+    "oemPartNumber": "PO3D79A8-OIL",
     "description": "Engine oil",
     "quantity": 40.0,
     "receivedQty": 0.0,
@@ -171,7 +171,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b366c7085e037945ed96741850fbdda3",
+  "traceId": "c9a2bc82f91c6f8f3f213ac1de9683f3",
   "code": "SS-AUTH-003"
 }
 ```
@@ -194,7 +194,7 @@ Response: `200`
     "warehouseId": 1,
     "warehouseCode": "VLN",
     "deliveryNote": "DN-T001-01",
-    "receivedAt": "2026-12-10T16:07:35.592903+00:00",
+    "receivedAt": "2026-12-10T16:57:19.937425+00:00",
     "lineCount": 2
   },
   "lines": [
@@ -231,7 +231,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "956a30a9a20a3a3e66f9e4e35e25d06d",
+  "traceId": "84141e16f50897a38f05369c10c4afe0",
   "code": "SS-AUTH-003"
 }
 ```
@@ -262,7 +262,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4b3fdc2d2955919ac486530313c4ad61",
+  "traceId": "89f4b227716e447010a9a282af121d33",
   "code": "SS-AUTH-003"
 }
 ```
@@ -271,7 +271,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/procurement/parts/917283010/suppliers`
+Request: `GET /api/v1/procurement/parts/914194434/suppliers`
 
 Response: `200`
 
@@ -280,11 +280,11 @@ Response: `200`
   {
     "id": 6,
     "supplierId": 10,
-    "supplierCode": "B-ILIMWG",
-    "supplierName": "Second ILIMWG",
-    "partId": 917283010,
+    "supplierCode": "B-AUYTCY",
+    "supplierName": "Second AUYTCY",
+    "partId": 914194434,
     "brandCode": "TST",
-    "oemPartNumber": "P-ILIMWG",
+    "oemPartNumber": "P-AUYTCY",
     "partDescription": "Test part",
     "supplierPartNumber": null,
     "moq": 4.0,
@@ -294,7 +294,7 @@ Response: `200`
     "isArchived": false,
     "priceToday": null,
     "priceCurrency": null,
-    "version": "2427"
+    "version": "2384"
   }
 ]
 ```
@@ -310,7 +310,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a02d3716af7aca5fe6a06df3c7c53a02",
+  "traceId": "b1cfdf296b91893c99c90990a0a95f9c",
   "code": "SS-AUTH-003"
 }
 ```
@@ -330,8 +330,8 @@ Response: `200`
       "id": 14,
       "number": "PO-2026-000014",
       "supplierId": 31,
-      "supplierCode": "E-POBD7E78",
-      "supplierName": "Euro POBD7E78",
+      "supplierCode": "E-PO70DE27",
+      "supplierName": "Euro PO70DE27",
       "warehouseId": 3,
       "warehouseCode": "",
       "status": "draft",
@@ -339,13 +339,13 @@ Response: `200`
       "currencyCode": "EUR",
       "totalAmount": 920.0,
       "expectedArrivalDate": null,
-      "createdAt": "2026-12-10T16:08:17.430149+00:00",
+      "createdAt": "2026-12-10T16:57:49.196565+00:00",
       "submittedAt": null,
       "approvalRequired": null,
       "releaseKind": null,
       "releasedAt": null,
       "releaseNote": null,
-      "version": "1892"
+      "version": "1910"
     }
   ],
   "page": 1,
@@ -365,7 +365,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e93debed1a6d7a710ff8615355a388f5",
+  "traceId": "70cfc91c710d1a37a80c741d583065ed",
   "code": "SS-AUTH-003"
 }
 ```
@@ -384,8 +384,8 @@ Response: `200`
     "id": 6,
     "number": "PO-2026-000006",
     "supplierId": 17,
-    "supplierCode": "E-PO8D6DC7",
-    "supplierName": "Euro PO8D6DC7",
+    "supplierCode": "E-POA3D10A",
+    "supplierName": "Euro POA3D10A",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "pendingApproval",
@@ -393,21 +393,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 9200.0,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:08:01.899738+00:00",
-    "submittedAt": "2026-12-10T16:08:01.933695+00:00",
+    "createdAt": "2026-12-10T16:57:36.234094+00:00",
+    "submittedAt": "2026-12-10T16:57:36.258061+00:00",
     "approvalRequired": true,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "1637"
+    "version": "1693"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 7,
-      "partId": -1046862,
+      "partId": -1318937,
       "brandCode": "JD",
-      "oemPartNumber": "PO8D6DC7-OIL",
+      "oemPartNumber": "POA3D10A-OIL",
       "description": "Engine oil",
       "quantity": 200.0,
       "unitPrice": 46.0,
@@ -436,7 +436,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "fcf42397a4b1f25e0fc7aaceeddf4bc0",
+  "traceId": "71a98f4a6aca28055168a12fc8db9035",
   "code": "SS-AUTH-003"
 }
 ```
@@ -451,7 +451,7 @@ Response: `200`
 
 ```csv
 ﻿order_number,supplier_code,supplier_part_number,oem_part_number,description,quantity,unit_price,currency,line_amount,expected_date
-PO-2026-000019,E-PO0E0324,SUP-PO0E0324,PO0E0324-OIL,Engine oil,20,46.00,EUR,920.00,2026-12-24
+PO-2026-000019,E-PO403D90,SUP-PO403D90,PO403D90-OIL,Engine oil,20,46.00,EUR,920.00,2026-12-24
 ```
 
 **Error: 409**
@@ -467,7 +467,7 @@ Response: `409`
   "status": 409,
   "detail": "A purchase order that is approved has no supplier file; export it first.",
   "code": "Procurement.NotExported",
-  "traceId": "7bf3655fe0f86b51eb1fa15d2a319552"
+  "traceId": "80dffa487ffa7e2110bfbe49c0ea4e42"
 }
 ```
 
@@ -482,7 +482,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "0ed8c1647a68edc75d9bf988c3ed79e0",
+  "traceId": "27b22ce64f478296695d833c7ad4c7fd",
   "code": "SS-AUTH-003"
 }
 ```
@@ -499,7 +499,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:54.613352+00:00",
+      "at": "2026-12-10T16:57:30.284896+00:00",
       "action": "changed",
       "actor": null,
       "changes": [
@@ -517,7 +517,7 @@ Response: `200`
       "reason": "Supplier cannot deliver"
     },
     {
-      "at": "2026-12-10T16:07:54.54679+00:00",
+      "at": "2026-12-10T16:57:30.203057+00:00",
       "action": "changed",
       "actor": null,
       "changes": [
@@ -534,13 +534,13 @@ Response: `200`
         {
           "field": "Released",
           "from": null,
-          "to": "2026-12-10T16:07:54.513831+00:00"
+          "to": "2026-12-10T16:57:30.168825+00:00"
         }
       ],
       "reason": null
     },
     {
-      "at": "2026-12-10T16:07:54.544764+00:00",
+      "at": "2026-12-10T16:57:30.201208+00:00",
       "action": "changed",
       "actor": null,
       "changes": [
@@ -557,7 +557,7 @@ Response: `200`
         {
           "field": "Submitted",
           "from": null,
-          "to": "2026-12-10T16:07:54.513831+00:00"
+          "to": "2026-12-10T16:57:30.168825+00:00"
         }
       ],
       "reason": null
@@ -582,7 +582,7 @@ Response: `404`
   "status": 404,
   "detail": "The purchase order does not exist.",
   "code": "Procurement.PurchaseOrderNotFound",
-  "traceId": "ed13d332c90d338bace36c74576ad4ca"
+  "traceId": "58acf5a1d1b0d75a9beae901d03bc22c"
 }
 ```
 
@@ -597,7 +597,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "47023d40f3f06ec45dddb102f3199d75",
+  "traceId": "3f5e3b49e12b85d94c3787c2630c5218",
   "code": "SS-AUTH-003"
 }
 ```
@@ -612,7 +612,7 @@ Response: `200`
 
 ```csv
 ﻿supplier_code,brand_code,oem_part_number,moq,pack_size,lead_time_days,primary,supplier_part_number
-A-CLPTMX,TST,P-CLPTMX,10,5,28,true,SP-1
+A-HWFFBC,TST,P-HWFFBC,10,5,28,true,SP-1
 ```
 
 **Error: 401**
@@ -626,7 +626,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d8d4bca77d4a36a04bd06aeae879ad56",
+  "traceId": "7bea9864facd7f8078b9037b60108f8b",
   "code": "SS-AUTH-003"
 }
 ```
@@ -655,7 +655,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "708acf7869599a9be7027179ac961801",
+  "traceId": "8c877f898a56e19c09c6fd5ffa436801",
   "code": "SS-AUTH-003"
 }
 ```
@@ -691,7 +691,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ac6c71db9ef711840244daf54a913f34",
+  "traceId": "37eb777ec00b5a8dd8dc9cc4aa32978e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -706,7 +706,7 @@ Response: `200`
 
 ```csv
 ﻿supplier_code,brand_code,oem_part_number,valid_from,unit_price,currency_code
-A-CLPTMX,TST,P-CLPTMX,2026-12-10,7.50,EUR
+A-HWFFBC,TST,P-HWFFBC,2026-12-10,7.50,EUR
 ```
 
 **Error: 401**
@@ -720,7 +720,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "247def612085fabb160acbc2c2787062",
+  "traceId": "a285ff73c88ba597dc58fbfe83a1c5ae",
   "code": "SS-AUTH-003"
 }
 ```
@@ -749,7 +749,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "7bb0650e789d0b19d139ae17b5799cbf",
+  "traceId": "536f00d94ccfde97d514c460128d8904",
   "code": "SS-AUTH-003"
 }
 ```
@@ -758,7 +758,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/procurement/suppliers?search=A-HLPDVU`
+Request: `GET /api/v1/procurement/suppliers?search=A-CAZMMW`
 
 Response: `200`
 
@@ -766,15 +766,15 @@ Response: `200`
 {
   "items": [
     {
-      "id": 3,
-      "code": "A-HLPDVU",
-      "name": "First HLPDVU",
+      "id": 7,
+      "code": "A-CAZMMW",
+      "name": "First CAZMMW",
       "countryCode": "DE",
       "orderEmail": null,
       "defaultLeadTimeDays": 20,
       "currencyCode": "EUR",
       "isArchived": false,
-      "version": "1713"
+      "version": "1790"
     }
   ],
   "page": 1,
@@ -794,7 +794,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d557de04775c39c6de25f3298780480e",
+  "traceId": "e6f70344409e1985dc688ca0682dfb8d",
   "code": "SS-AUTH-003"
 }
 ```
@@ -829,7 +829,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6252a24349937a6b7081be88049da6e7",
+  "traceId": "42d89ce05547e1461cca469e1c36e917",
   "code": "SS-AUTH-003"
 }
 ```
@@ -858,7 +858,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ff1938900cb658868c7d5d5db937f40a",
+  "traceId": "de75abd8752e538aa3d2072d432d9798",
   "code": "SS-AUTH-003"
 }
 ```
@@ -905,7 +905,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "2639710ca0387c09e81f8d15a21a50d9",
+  "traceId": "bb550eb7bab68b3d14b2c894e0021e0a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -916,19 +916,19 @@ Response: `401`
 
 Request: `GET /api/v1/procurement/suppliers/5`
 
-Response: `200` with `ETag: "1481"`
+Response: `200` with `ETag: "1531"`
 
 ```json
 {
   "id": 5,
-  "code": "T-SJTLYF",
-  "name": "Supplier T-SJTLYF",
+  "code": "T-TBMMBD",
+  "name": "Supplier T-TBMMBD",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 21,
   "currencyCode": "PLN",
   "isArchived": false,
-  "version": "1481"
+  "version": "1531"
 }
 ```
 
@@ -943,7 +943,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d2ccfad376a6567bdaf47f2ede9f8741",
+  "traceId": "3999a43e5b107cc1804b34ddccbfc5e5",
   "code": "SS-AUTH-003"
 }
 ```
@@ -967,7 +967,7 @@ Response: `200`
     "phone": null,
     "note": null,
     "anonymisedAt": null,
-    "version": "1462",
+    "version": "1508",
     "masked": true
   }
 ]
@@ -984,7 +984,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a13644568cc0903646ead4b6654e4a20",
+  "traceId": "e001335b4c4431872702fca7c6b75058",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1001,7 +1001,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:35.629332+00:00",
+      "at": "2026-12-10T16:57:20.01129+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -1041,7 +1041,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "742e7cd34389cc4cff91b9b7781f8b9a",
+  "traceId": "ee6f8efeedcd0abec8284125317dabdd",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1057,9 +1057,9 @@ Response: `200`
 ```json
 [
   {
-    "partId": -1494360,
+    "partId": -1277390,
     "brandCode": "JD",
-    "oemPartNumber": "PO5882CB-OIL",
+    "oemPartNumber": "PO9CF2AB-OIL",
     "description": "Engine oil",
     "supplierPartNumber": null,
     "moq": 20.0,
@@ -1085,7 +1085,7 @@ Response: `404`
   "status": 404,
   "detail": "The supplier does not exist.",
   "code": "Procurement.SupplierNotFound",
-  "traceId": "42bae649a8dc1d4c5a4b93433b004596"
+  "traceId": "91a86575fc5ceb628a44661bd59aa8db"
 }
 ```
 
@@ -1100,7 +1100,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "b4d2c128b72a82ee75877fb1b61bfc70",
+  "traceId": "dd098b50c7acc4d99f1bb3c98f3fecc4",
   "code": "SS-AUTH-004"
 }
 ```
@@ -1186,7 +1186,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ec8b9b2f296a6c715eead43593ca5c62",
+  "traceId": "f2e43ad17c2aca6391e1ae9cdda0f089",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1214,7 +1214,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f473d3b5769e2116ec703acd7648ccc7",
+  "traceId": "7af878cc3b3b352e6de4e60fe803fa44",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1227,41 +1227,41 @@ Request: `POST /api/v1/procurement/goods-receipts`
 
 ```json
 {
-  "supplierId": 55,
+  "supplierId": 21,
   "warehouseId": 3,
   "deliveryNote": null,
   "lines": [
     {
-      "purchaseOrderLineId": 28,
-      "quantity": 5
+      "purchaseOrderLineId": 9,
+      "quantity": 25
     }
   ]
 }
 ```
 
-Response: `201` with `Location: /api/v1/procurement/goods-receipts/5`
+Response: `201` with `Location: /api/v1/procurement/goods-receipts/2`
 
 ```json
 {
   "receipt": {
-    "id": 5,
-    "number": "GR-2026-000005",
-    "supplierId": 55,
-    "supplierCode": "E-PO6A7880",
+    "id": 2,
+    "number": "GR-2026-000002",
+    "supplierId": 21,
+    "supplierCode": "E-PO9959D2",
     "warehouseId": 3,
     "warehouseCode": "",
     "deliveryNote": null,
-    "receivedAt": "2026-12-10T16:08:39.73875+00:00",
+    "receivedAt": "2026-12-10T16:57:39.953726+00:00",
     "lineCount": 1
   },
   "lines": [
     {
-      "id": 5,
-      "purchaseOrderLineId": 28,
-      "orderNumber": "PO-2026-000024",
-      "partId": -1849475,
-      "oemPartNumber": "PO6A7880-OIL",
-      "quantity": 5.0,
+      "id": 2,
+      "purchaseOrderLineId": 9,
+      "orderNumber": "PO-2026-000008",
+      "partId": -1007369,
+      "oemPartNumber": "PO9959D2-OIL",
+      "quantity": 25.0,
       "unitCost": 46.0
     }
   ]
@@ -1293,9 +1293,9 @@ Response: `422`
   "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
   "title": "Business rule violated",
   "status": 422,
-  "detail": "Part PO43469D-OIL: 21 exceeds the open quantity 20 of purchase order PO-2026-000023; an over-receipt is refused.",
+  "detail": "Part POF91E43-OIL: 21 exceeds the open quantity 20 of purchase order PO-2026-000023; an over-receipt is refused.",
   "code": "SS403",
-  "traceId": "ba6c33ec55b9137bce9ff5d824bb5261"
+  "traceId": "6da87cf2eb61b04e75d5b6331ccf96b4"
 }
 ```
 
@@ -1326,7 +1326,7 @@ Response: `409`
   "status": 409,
   "detail": "Purchase order PO-2026-000013 is draft and cannot be received.",
   "code": "SS300",
-  "traceId": "a536406cdd058578e2d10269fd1277a0"
+  "traceId": "96c487dd237211ce3f9f7f7ce8877703"
 }
 ```
 
@@ -1344,7 +1344,7 @@ Request: `POST /api/v1/procurement/purchase-orders`
   "urgentReason": null,
   "lines": [
     {
-      "partId": -2281422,
+      "partId": -2962118,
       "quantity": 1
     }
   ]
@@ -1359,8 +1359,8 @@ Response: `201` with `Location: /api/v1/procurement/purchase-orders/26`
     "id": 26,
     "number": "PO-2026-000025",
     "supplierId": 58,
-    "supplierCode": "Z-POC6D2D9",
-    "supplierName": "Zloty POC6D2D9",
+    "supplierCode": "Z-POB67054",
+    "supplierName": "Zloty POB67054",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "draft",
@@ -1368,21 +1368,21 @@ Response: `201` with `Location: /api/v1/procurement/purchase-orders/26`
     "currencyCode": "PLN",
     "totalAmount": 3.1,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:08:41.200904+00:00",
+    "createdAt": "2026-12-10T16:58:09.437677+00:00",
     "submittedAt": null,
     "approvalRequired": null,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "2257"
+    "version": "2254"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 29,
-      "partId": -2281422,
+      "partId": -2962118,
       "brandCode": "JD",
-      "oemPartNumber": "POC6D2D9-FLT",
+      "oemPartNumber": "POB67054-FLT",
       "description": "Oil filter",
       "quantity": 1.0,
       "unitPrice": 3.1,
@@ -1421,9 +1421,9 @@ Response: `422`
   "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
   "title": "Business rule violated",
   "status": 422,
-  "detail": "The supplier Z-PO3706CB is archived and cannot be chosen.",
+  "detail": "The supplier Z-PO68FE49 is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "b9d94a9f5543a643c45f0551232535f9"
+  "traceId": "a557a72082ae3eddca972a4143ea9850"
 }
 ```
 
@@ -1448,7 +1448,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "cfad114dc9c022710d079dbf98cd7a77",
+  "traceId": "398d2fe9e789462acba2668161424203",
   "code": "SS-AUTH-004"
 }
 ```
@@ -1457,7 +1457,7 @@ Response: `403`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/purchase-orders/6/approve` with `If-Match: "1637"`
+Request: `POST /api/v1/procurement/purchase-orders/6/approve` with `If-Match: "1693"`
 
 Response: `200`
 
@@ -1467,8 +1467,8 @@ Response: `200`
     "id": 6,
     "number": "PO-2026-000006",
     "supplierId": 17,
-    "supplierCode": "E-PO8D6DC7",
-    "supplierName": "Euro PO8D6DC7",
+    "supplierCode": "E-POA3D10A",
+    "supplierName": "Euro POA3D10A",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "approved",
@@ -1476,21 +1476,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 9200.0,
     "expectedArrivalDate": "2026-12-24",
-    "createdAt": "2026-12-10T16:08:01.899738+00:00",
-    "submittedAt": "2026-12-10T16:08:01.933695+00:00",
+    "createdAt": "2026-12-10T16:57:36.234094+00:00",
+    "submittedAt": "2026-12-10T16:57:36.258061+00:00",
     "approvalRequired": true,
     "releaseKind": "APPROVED",
-    "releasedAt": "2026-12-10T16:08:01.984012+00:00",
+    "releasedAt": "2026-12-10T16:57:36.293477+00:00",
     "releaseNote": "Released by approval",
-    "version": "1639"
+    "version": "1694"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 7,
-      "partId": -1046862,
+      "partId": -1318937,
       "brandCode": "JD",
-      "oemPartNumber": "PO8D6DC7-OIL",
+      "oemPartNumber": "POA3D10A-OIL",
       "description": "Engine oil",
       "quantity": 200.0,
       "unitPrice": 46.0,
@@ -1509,7 +1509,7 @@ Response: `200`
 
 **Error: 409**
 
-Request: `POST /api/v1/procurement/purchase-orders/6/approve` with `If-Match: "1637"`
+Request: `POST /api/v1/procurement/purchase-orders/6/approve` with `If-Match: "1693"`
 
 Response: `409`
 
@@ -1520,7 +1520,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "d31f5fa81771bf165345a2b13c5b3622"
+  "traceId": "d6074888e3b4215a3ee3f02936bfe3b9"
 }
 ```
 
@@ -1537,7 +1537,7 @@ Response: `400`
   "status": 400,
   "detail": "Send the version of the purchase order you read as If-Match, so a concurrent change is not overwritten.",
   "code": "Procurement.VersionRequired",
-  "traceId": "415d2fb07b4faf114f255765a9d5f25e"
+  "traceId": "ed96227954dc0b1a32c279c7a2463465"
 }
 ```
 
@@ -1545,7 +1545,7 @@ Response: `400`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/purchase-orders/12/cancel` with `If-Match: "1843"`
+Request: `POST /api/v1/procurement/purchase-orders/12/cancel` with `If-Match: "1882"`
 
 ```json
 {
@@ -1561,8 +1561,8 @@ Response: `200`
     "id": 12,
     "number": "PO-2026-000012",
     "supplierId": 29,
-    "supplierCode": "E-PO449601",
-    "supplierName": "Euro PO449601",
+    "supplierCode": "E-POA91DCD",
+    "supplierName": "Euro POA91DCD",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "cancelled",
@@ -1570,21 +1570,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 920.0,
     "expectedArrivalDate": "2026-12-24",
-    "createdAt": "2026-12-10T16:08:15.686644+00:00",
-    "submittedAt": "2026-12-10T16:08:15.716432+00:00",
+    "createdAt": "2026-12-10T16:57:48.111987+00:00",
+    "submittedAt": "2026-12-10T16:57:48.147675+00:00",
     "approvalRequired": false,
     "releaseKind": "AUTO_BELOW_THRESHOLD",
-    "releasedAt": "2026-12-10T16:08:15.716432+00:00",
+    "releasedAt": "2026-12-10T16:57:48.147675+00:00",
     "releaseNote": "Released automatically: below the EUR threshold",
-    "version": "1845"
+    "version": "1884"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 13,
-      "partId": -1189780,
+      "partId": -1602034,
       "brandCode": "JD",
-      "oemPartNumber": "PO449601-OIL",
+      "oemPartNumber": "POA91DCD-OIL",
       "description": "Engine oil",
       "quantity": 20.0,
       "unitPrice": 46.0,
@@ -1600,7 +1600,7 @@ Response: `200`
 
 **Error: 400**
 
-Request: `POST /api/v1/procurement/purchase-orders/10/cancel` with `If-Match: "1788"`
+Request: `POST /api/v1/procurement/purchase-orders/10/cancel` with `If-Match: "1822"`
 
 ```json
 {
@@ -1617,13 +1617,13 @@ Response: `400`
   "status": 400,
   "detail": "Give a reason of at most 300 characters.",
   "code": "Procurement.ReasonRequired",
-  "traceId": "c76fdd0a8336907c72a8492220e544c4"
+  "traceId": "7b190072aade5017e8272b0d34ca2ab0"
 }
 ```
 
 **Error: 403**
 
-Request: `POST /api/v1/procurement/purchase-orders/16/cancel` with `If-Match: "1940"`
+Request: `POST /api/v1/procurement/purchase-orders/16/cancel` with `If-Match: "1968"`
 
 ```json
 {
@@ -1640,7 +1640,7 @@ Response: `403`
   "status": 403,
   "detail": "Every part of the purchase order must belong to one of your brands.",
   "code": "Procurement.OutOfBrandScope",
-  "traceId": "a1df79edde063c480637b77453265113"
+  "traceId": "931489916a3a7a74468cf2a6bea3a740"
 }
 ```
 
@@ -1648,7 +1648,7 @@ Response: `403`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/purchase-orders/10/export` with `If-Match: "1786"`
+Request: `POST /api/v1/procurement/purchase-orders/10/export` with `If-Match: "1819"`
 
 Response: `200`
 
@@ -1658,8 +1658,8 @@ Response: `200`
     "id": 10,
     "number": "PO-2026-000010",
     "supplierId": 25,
-    "supplierCode": "E-POFC0A00",
-    "supplierName": "Euro POFC0A00",
+    "supplierCode": "E-PO7B8B29",
+    "supplierName": "Euro PO7B8B29",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "exported",
@@ -1667,21 +1667,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 920.0,
     "expectedArrivalDate": "2026-12-24",
-    "createdAt": "2026-12-10T16:08:11.59136+00:00",
-    "submittedAt": "2026-12-10T16:08:11.628753+00:00",
+    "createdAt": "2026-12-10T16:57:44.718663+00:00",
+    "submittedAt": "2026-12-10T16:57:44.752588+00:00",
     "approvalRequired": false,
     "releaseKind": "AUTO_BELOW_THRESHOLD",
-    "releasedAt": "2026-12-10T16:08:11.628753+00:00",
+    "releasedAt": "2026-12-10T16:57:44.752588+00:00",
     "releaseNote": "Released automatically: below the EUR threshold",
-    "version": "1788"
+    "version": "1822"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 11,
-      "partId": -1444069,
+      "partId": -1460605,
       "brandCode": "JD",
-      "oemPartNumber": "POFC0A00-OIL",
+      "oemPartNumber": "PO7B8B29-OIL",
       "description": "Engine oil",
       "quantity": 20.0,
       "unitPrice": 46.0,
@@ -1710,7 +1710,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d0dca2ba02c17a95d243da3fb67a824b",
+  "traceId": "388b467b89add8a9e53519e6fb6a9df1",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1719,7 +1719,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/purchase-orders/2/refresh-prices` with `If-Match: "1559"`
+Request: `POST /api/v1/procurement/purchase-orders/2/refresh-prices` with `If-Match: "1605"`
 
 Response: `200`
 
@@ -1729,8 +1729,8 @@ Response: `200`
     "id": 2,
     "number": "PO-2026-000002",
     "supplierId": 9,
-    "supplierCode": "E-PO0B7728",
-    "supplierName": "Euro PO0B7728",
+    "supplierCode": "E-POC5CA9E",
+    "supplierName": "Euro POC5CA9E",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "draft",
@@ -1738,21 +1738,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 1000.0,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:07:53.975115+00:00",
+    "createdAt": "2026-12-10T16:57:29.779986+00:00",
     "submittedAt": null,
     "approvalRequired": null,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "1562"
+    "version": "1612"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 1,
-      "partId": -1268402,
+      "partId": -1471975,
       "brandCode": "JD",
-      "oemPartNumber": "PO0B7728-OIL",
+      "oemPartNumber": "POC5CA9E-OIL",
       "description": "Engine oil",
       "quantity": 20.0,
       "unitPrice": 50.0,
@@ -1785,7 +1785,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "26fafae14933b2ae7f580cd2022bddbe",
+  "traceId": "b5b6ae2ea15df71b458ce2d7b03179bb",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1794,7 +1794,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/purchase-orders/13/return-to-draft` with `If-Match: "1849"`
+Request: `POST /api/v1/procurement/purchase-orders/13/return-to-draft` with `If-Match: "1888"`
 
 ```json
 {
@@ -1810,8 +1810,8 @@ Response: `200`
     "id": 13,
     "number": "PO-2026-000013",
     "supplierId": 29,
-    "supplierCode": "E-PO449601",
-    "supplierName": "Euro PO449601",
+    "supplierCode": "E-POA91DCD",
+    "supplierName": "Euro POA91DCD",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "draft",
@@ -1819,21 +1819,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 920.0,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:08:15.744279+00:00",
+    "createdAt": "2026-12-10T16:57:48.178024+00:00",
     "submittedAt": null,
     "approvalRequired": null,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "1851"
+    "version": "1890"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 14,
-      "partId": -1189780,
+      "partId": -1602034,
       "brandCode": "JD",
-      "oemPartNumber": "PO449601-OIL",
+      "oemPartNumber": "POA91DCD-OIL",
       "description": "Engine oil",
       "quantity": 20.0,
       "unitPrice": 46.0,
@@ -1851,7 +1851,7 @@ Response: `200`
 
 **Error: 409**
 
-Request: `POST /api/v1/procurement/purchase-orders/18/return-to-draft` with `If-Match: "2023"`
+Request: `POST /api/v1/procurement/purchase-orders/18/return-to-draft` with `If-Match: "2053"`
 
 ```json
 {
@@ -1868,7 +1868,7 @@ Response: `409`
   "status": 409,
   "detail": "A purchase order with received goods cannot be returned to draft.",
   "code": "SS300",
-  "traceId": "acc9dc203910f267c09d2ab48b726991"
+  "traceId": "2db6abd4cf968cbdc92908cdad15de2c"
 }
 ```
 
@@ -1887,7 +1887,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4048bdf4793bccb642a94048f7bf07ad",
+  "traceId": "5ff2329840a974b4511c19e87014b3cf",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1906,8 +1906,8 @@ Response: `200`
     "id": 26,
     "number": "PO-2026-000025",
     "supplierId": 58,
-    "supplierCode": "Z-POC6D2D9",
-    "supplierName": "Zloty POC6D2D9",
+    "supplierCode": "Z-POB67054",
+    "supplierName": "Zloty POB67054",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "pendingApproval",
@@ -1915,21 +1915,21 @@ Response: `200`
     "currencyCode": "PLN",
     "totalAmount": 3.1,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:08:41.200904+00:00",
-    "submittedAt": "2026-12-10T16:08:41.245372+00:00",
+    "createdAt": "2026-12-10T16:58:09.437677+00:00",
+    "submittedAt": "2026-12-10T16:58:09.463431+00:00",
     "approvalRequired": true,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "2258"
+    "version": "2255"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 29,
-      "partId": -2281422,
+      "partId": -2962118,
       "brandCode": "JD",
-      "oemPartNumber": "POC6D2D9-FLT",
+      "oemPartNumber": "POB67054-FLT",
       "description": "Oil filter",
       "quantity": 1.0,
       "unitPrice": 3.1,
@@ -1956,7 +1956,7 @@ Response: `409`
   "status": 409,
   "detail": "A purchase order that is approved cannot be changed; only a draft can.",
   "code": "SS300",
-  "traceId": "0d9d32cc3fbd18e7605f0346addca16a"
+  "traceId": "a7cdd6897636153fef40e29fd2f5220a"
 }
 ```
 
@@ -1975,7 +1975,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "1868f2b7c91a2aeef7c7016f3ae6ba8b",
+  "traceId": "e0e9bd1ca6b113f5d9c501731be7f433",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1987,14 +1987,14 @@ Response: `401`
 Request: `POST /api/v1/procurement/supplier-parts/csv?dryRun=false`
 
 ```text
---d9860dd9-49d5-499f-b2e2-9d4329a2bd41
+--b23789a0-b0c3-4393-a0d4-833bc078764e
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=import.csv; filename*=utf-8''import.csv
 
 supplier_code,brand_code,oem_part_number,moq,pack_size,lead_time_days,primary
-B-ILIMWG,TST,P-ILIMWG,4,2,14,true
+B-AUYTCY,TST,P-AUYTCY,4,2,14,true
 
---d9860dd9-49d5-499f-b2e2-9d4329a2bd41--
+--b23789a0-b0c3-4393-a0d4-833bc078764e--
 ```
 
 Response: `200`
@@ -2016,12 +2016,12 @@ Response: `200`
 Request: `POST /api/v1/procurement/supplier-parts/csv`
 
 ```text
---b3884110-d480-4abd-99a2-64349231188c
+--6da944d8-d849-442e-a401-85ef327c253f
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---b3884110-d480-4abd-99a2-64349231188c--
+--6da944d8-d849-442e-a401-85ef327c253f--
 ```
 
 Response: `401`
@@ -2031,7 +2031,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b1a35288c6fa78f6da4ecaeb76e76b9a",
+  "traceId": "33b64b3bf8c2810a64e7eb08ec9fa8d5",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2040,7 +2040,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/supplier-parts/1/archive` with `If-Match: "2586"`
+Request: `POST /api/v1/procurement/supplier-parts/1/archive` with `If-Match: "2631"`
 
 Response: `200`
 
@@ -2048,11 +2048,11 @@ Response: `200`
 {
   "id": 1,
   "supplierId": 3,
-  "supplierCode": "L-JMJFDF",
-  "supplierName": "Lead JMJFDF",
-  "partId": 927011408,
+  "supplierCode": "L-JKLANH",
+  "supplierName": "Lead JKLANH",
+  "partId": 922883473,
   "brandCode": "TST",
-  "oemPartNumber": "L-JMJFDF",
+  "oemPartNumber": "L-JKLANH",
   "partDescription": "Test part",
   "supplierPartNumber": null,
   "moq": 1.0,
@@ -2062,13 +2062,13 @@ Response: `200`
   "isArchived": true,
   "priceToday": null,
   "priceCurrency": null,
-  "version": "2590"
+  "version": "2635"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/procurement/supplier-parts/4/archive` with `If-Match: "1746"`
+Request: `POST /api/v1/procurement/supplier-parts/4/archive` with `If-Match: "1783"`
 
 Response: `409`
 
@@ -2082,7 +2082,7 @@ Response: `409`
   "reasons": [
     "ordered on 1 open purchase order(s)"
   ],
-  "traceId": "a595791a907fd03601b4daf9a8c5d9b3"
+  "traceId": "cdf87b6190f9c9982d659adb7f69dda5"
 }
 ```
 
@@ -2101,7 +2101,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "1b7722a3abf81fa43458382b730b39eb",
+  "traceId": "b88e36e571f1097f7bca1205909fa390",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2153,7 +2153,7 @@ Response: `422`
   "status": 422,
   "detail": "A price starts today or later; the price of a past day never changes.",
   "code": "SS503",
-  "traceId": "00f2bb75434887134c4de6764cf99b4c"
+  "traceId": "892892f94696fc45e650559f2c15e801"
 }
 ```
 
@@ -2178,7 +2178,7 @@ Response: `409`
   "status": 409,
   "detail": "A price already starts on this day; withdraw it (if it has not started) or choose another day.",
   "code": "Procurement.PriceExists",
-  "traceId": "3a97fde7be26709ea3b02a5f4bbaea14"
+  "traceId": "2913244181024669db452fb377608562"
 }
 ```
 
@@ -2203,7 +2203,7 @@ Response: `422`
   "status": 422,
   "detail": "Only a price that has not started yet can be withdrawn; enter a new price instead.",
   "code": "SS503",
-  "traceId": "476b5ec40f1bd84515b4e813e55b0190"
+  "traceId": "401bed5d98081e8b7b7a180d58efbdc1"
 }
 ```
 
@@ -2222,7 +2222,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "0fbf1474f7f45f6a32d09f1de07a2ebc",
+  "traceId": "7653ef4e65652b507bd72605d8e50930",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2231,7 +2231,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/supplier-parts/3/primary` with `If-Match: "1726"`
+Request: `POST /api/v1/procurement/supplier-parts/3/primary` with `If-Match: "1768"`
 
 Response: `200`
 
@@ -2239,11 +2239,11 @@ Response: `200`
 {
   "id": 3,
   "supplierId": 4,
-  "supplierCode": "B-HLPDVU",
-  "supplierName": "Second HLPDVU",
-  "partId": 902466212,
+  "supplierCode": "B-QWDFGL",
+  "supplierName": "Second QWDFGL",
+  "partId": 904768550,
   "brandCode": "TST",
-  "oemPartNumber": "P-HLPDVU",
+  "oemPartNumber": "P-QWDFGL",
   "partDescription": "Test part",
   "supplierPartNumber": "SP-B",
   "moq": 10.0,
@@ -2253,13 +2253,13 @@ Response: `200`
   "isArchived": false,
   "priceToday": null,
   "priceCurrency": null,
-  "version": "1728"
+  "version": "1770"
 }
 ```
 
 **Error: 422**
 
-Request: `POST /api/v1/procurement/supplier-parts/4/primary` with `If-Match: "1750"`
+Request: `POST /api/v1/procurement/supplier-parts/4/primary` with `If-Match: "1787"`
 
 Response: `422`
 
@@ -2270,13 +2270,13 @@ Response: `422`
   "status": 422,
   "detail": "An archived part supplier cannot be the primary supplier; restore it first.",
   "code": "SS500",
-  "traceId": "8637a4625ae5af48cce0b98aa7d29912"
+  "traceId": "362f5c1c5abfc096bf159a6e090847f3"
 }
 ```
 
 **Error: 403**
 
-Request: `POST /api/v1/procurement/supplier-parts/5/primary` with `If-Match: "1782"`
+Request: `POST /api/v1/procurement/supplier-parts/5/primary` with `If-Match: "1803"`
 
 Response: `403`
 
@@ -2285,12 +2285,40 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "29133a0151ae836cfb0ea15a5b2d40c8",
+  "traceId": "46149c15ce2204fb59f6562c7d2c6914",
   "code": "SS-AUTH-004"
 }
 ```
 
 ## `POST /api/v1/procurement/supplier-parts/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/procurement/supplier-parts/304/restore` with `If-Match: "2687"`
+
+Response: `200`
+
+```json
+{
+  "id": 304,
+  "supplierId": 3,
+  "supplierCode": "AGCO-PD",
+  "supplierName": "AGCO Parts Division (demo)",
+  "partId": 30,
+  "brandCode": "CASE",
+  "oemPartNumber": "84000030",
+  "partDescription": "Fuel filters - premium",
+  "supplierPartNumber": "EX-ZZTASH",
+  "moq": 1.0,
+  "packSize": 1.0,
+  "leadTimeDays": 14,
+  "isPrimary": false,
+  "isArchived": false,
+  "priceToday": null,
+  "priceCurrency": null,
+  "version": "2689"
+}
+```
 
 **Error: 401**
 
@@ -2307,7 +2335,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "74fe46ccc34e73072b1a7d09b658fa4e",
+  "traceId": "c122dd4e6c01e503b6eea699a3fcb986",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2319,14 +2347,14 @@ Response: `401`
 Request: `POST /api/v1/procurement/supplier-prices/csv?dryRun=false`
 
 ```text
---6ea3acd2-a860-4a74-a8cc-441851687999
+--5fc48d42-cf4a-47c1-8356-1e3194fd9489
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=import.csv; filename*=utf-8''import.csv
 
 supplier_code,brand_code,oem_part_number,valid_from,unit_price
-B-ILIMWG,TST,P-ILIMWG,2026-12-10,18.40
+B-AUYTCY,TST,P-AUYTCY,2026-12-10,18.40
 
---6ea3acd2-a860-4a74-a8cc-441851687999--
+--5fc48d42-cf4a-47c1-8356-1e3194fd9489--
 ```
 
 Response: `200`
@@ -2348,12 +2376,12 @@ Response: `200`
 Request: `POST /api/v1/procurement/supplier-prices/csv`
 
 ```text
---f4a5e01e-37fe-4a5a-a1f1-0e43cdb1ddee
+--a91f7707-4ef3-49d2-aa2f-40412d185d84
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---f4a5e01e-37fe-4a5a-a1f1-0e43cdb1ddee--
+--a91f7707-4ef3-49d2-aa2f-40412d185d84--
 ```
 
 Response: `401`
@@ -2363,7 +2391,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6958aacb8afd4bc19c103e5a4c7a2fa7",
+  "traceId": "a1496c67dcb709e62f3f55fe9ae8fcfc",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2376,8 +2404,8 @@ Request: `POST /api/v1/procurement/suppliers`
 
 ```json
 {
-  "code": "T-JIFHHB",
-  "name": "Supplier T-JIFHHB",
+  "code": "T-NTGFCV",
+  "name": "Supplier T-NTGFCV",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 21,
@@ -2385,19 +2413,19 @@ Request: `POST /api/v1/procurement/suppliers`
 }
 ```
 
-Response: `201` with `Location: /api/v1/procurement/suppliers/1`, `ETag: "1441"`
+Response: `201` with `Location: /api/v1/procurement/suppliers/1`, `ETag: "1448"`
 
 ```json
 {
   "id": 1,
-  "code": "T-JIFHHB",
-  "name": "Supplier T-JIFHHB",
+  "code": "T-NTGFCV",
+  "name": "Supplier T-NTGFCV",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 21,
   "currencyCode": "PLN",
   "isArchived": false,
-  "version": "1441"
+  "version": "1448"
 }
 ```
 
@@ -2407,8 +2435,8 @@ Request: `POST /api/v1/procurement/suppliers`
 
 ```json
 {
-  "code": "T-OKTSLD",
-  "name": "Supplier T-OKTSLD",
+  "code": "T-FVIPXI",
+  "name": "Supplier T-FVIPXI",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 21,
@@ -2425,7 +2453,7 @@ Response: `422`
   "status": 422,
   "detail": "A referenced record does not exist or is still in use (fk_supplier_currency).",
   "code": "Database.ForeignKeyViolation",
-  "traceId": "d3298ca63821644ba1e3f8f42e1e7305"
+  "traceId": "779db13cd2f74671c752554e44195d22"
 }
 ```
 
@@ -2435,8 +2463,8 @@ Request: `POST /api/v1/procurement/suppliers`
 
 ```json
 {
-  "code": "T-SJTLYFX",
-  "name": "Supplier T-SJTLYF",
+  "code": "T-TBMMBDX",
+  "name": "Supplier T-TBMMBD",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 21,
@@ -2451,24 +2479,54 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "60ca83f3c55726c31a6f567a86b86911",
+  "traceId": "d8a8592053e66a5858e282420d2d38f6",
   "code": "SS-AUTH-004"
 }
 ```
 
 ## `POST /api/v1/procurement/suppliers/csv`
 
+**Typical: 200**
+
+Request: `POST /api/v1/procurement/suppliers/csv?dryRun=true`
+
+```text
+--4850ba9f-103c-489d-a7e9-ac0049b3de4b
+Content-Disposition: form-data; name=file; filename=export.csv; filename*=utf-8''export.csv
+
+﻿code,name,country_code,order_email,default_lead_time_days,currency_code
+AGCO-PD,AGCO Parts Division (demo),DE,orders@agco-parts.example,30,EUR
+BALTIC-AP,Baltic Agro Parts UAB (demo),LT,orders@baltic-agro.example,7,EUR
+CLAAS-PL,CLAAS Parts Logistics (demo),DE,orders@claas-parts.example,28,EUR
+CNH-PD,CNH Industrial Parts (demo),IT,orders@cnh-parts.example,42,EUR
+…
+```
+
+Response: `200`
+
+```json
+{
+  "dryRun": true,
+  "applied": false,
+  "rows": 7,
+  "created": 0,
+  "updated": 0,
+  "unchanged": 7,
+  "errors": []
+}
+```
+
 **Error: 401**
 
 Request: `POST /api/v1/procurement/suppliers/csv`
 
 ```text
---31ffafc4-c64d-4af4-b7cd-d06066898863
+--0374bbb3-5318-4944-b0cc-363581275f77
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---31ffafc4-c64d-4af4-b7cd-d06066898863--
+--0374bbb3-5318-4944-b0cc-363581275f77--
 ```
 
 Response: `401`
@@ -2478,7 +2536,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "86968a75ed022666252c3aa01b55953b",
+  "traceId": "73eb059fb09437bc445cfd83c4eba926",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2487,27 +2545,27 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/suppliers/6/archive` with `If-Match: "1496"`
+Request: `POST /api/v1/procurement/suppliers/6/archive` with `If-Match: "1546"`
 
 Response: `200`
 
 ```json
 {
   "id": 6,
-  "code": "T-MAAWZV",
-  "name": "Renamed T-MAAWZV",
+  "code": "T-LZOJNO",
+  "name": "Renamed T-LZOJNO",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 14,
   "currencyCode": "PLN",
   "isArchived": true,
-  "version": "1498"
+  "version": "1549"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/procurement/suppliers/3/archive` with `If-Match: "1451"`
+Request: `POST /api/v1/procurement/suppliers/3/archive` with `If-Match: "1465"`
 
 Response: `409`
 
@@ -2522,7 +2580,7 @@ Response: `409`
     "1 open purchase order(s)",
     "the primary supplier of 1 active part(s); choose another primary supplier first"
   ],
-  "traceId": "f65885c18963abca5fb9a85fbd98ea39"
+  "traceId": "6ab6636be69be3091edb0b4bc215f827"
 }
 ```
 
@@ -2541,7 +2599,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6a33782725bd901ae2cc50da15483f0c",
+  "traceId": "b2afe8c2c78058e3b93dc0bf1b53c90f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2550,31 +2608,31 @@ Response: `401`
 
 **Typical: 201**
 
-Request: `POST /api/v1/procurement/suppliers/1/contacts`
+Request: `POST /api/v1/procurement/suppliers/3/contacts`
 
 ```json
 {
-  "fullName": "Jana Testerova",
-  "jobTitle": "Buyer",
-  "email": "jana.testerova@supplier.example",
-  "phone": "+420 600 000 000",
-  "note": "Prefers e-mail"
+  "fullName": "Example Contact ZZTASH",
+  "jobTitle": "Sales",
+  "email": null,
+  "phone": null,
+  "note": null
 }
 ```
 
-Response: `201` with `Location: /api/v1/procurement/suppliers/1/contacts/1`
+Response: `201` with `Location: /api/v1/procurement/suppliers/3/contacts/4`
 
 ```json
 {
-  "id": 1,
-  "supplierId": 1,
-  "fullName": "Jana Testerova",
-  "jobTitle": "Buyer",
-  "email": "jana.testerova@supplier.example",
-  "phone": "+420 600 000 000",
-  "note": "Prefers e-mail",
+  "id": 4,
+  "supplierId": 3,
+  "fullName": "Example Contact ZZTASH",
+  "jobTitle": "Sales",
+  "email": null,
+  "phone": null,
+  "note": null,
   "anonymisedAt": null,
-  "version": "1443",
+  "version": "2691",
   "masked": false
 }
 ```
@@ -2594,7 +2652,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a43bb55b431ce41f3a1bb958e4e83877",
+  "traceId": "13ade583898b874c3b883b94866f6351",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2616,8 +2674,8 @@ Response: `200`
   "email": null,
   "phone": null,
   "note": null,
-  "anonymisedAt": "2026-12-10T16:07:37.740695+00:00",
-  "version": "1444",
+  "anonymisedAt": "2026-12-10T16:57:17.171093+00:00",
+  "version": "1452",
   "masked": false
 }
 ```
@@ -2637,7 +2695,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "83846de3162d8804ce4084fbdd984637",
+  "traceId": "782c6771767fd7c720fee30b92fc89af",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2650,7 +2708,7 @@ Request: `POST /api/v1/procurement/suppliers/3/parts`
 
 ```json
 {
-  "partId": 927011408,
+  "partId": 922883473,
   "supplierPartNumber": null,
   "moq": 1,
   "packSize": 1,
@@ -2665,11 +2723,11 @@ Response: `201` with `Location: /api/v1/procurement/supplier-parts/1`
 {
   "id": 1,
   "supplierId": 3,
-  "supplierCode": "L-JMJFDF",
-  "supplierName": "Lead JMJFDF",
-  "partId": 927011408,
+  "supplierCode": "L-JKLANH",
+  "supplierName": "Lead JKLANH",
+  "partId": 922883473,
   "brandCode": "TST",
-  "oemPartNumber": "L-JMJFDF",
+  "oemPartNumber": "L-JKLANH",
   "partDescription": "Test part",
   "supplierPartNumber": null,
   "moq": 1.0,
@@ -2679,7 +2737,7 @@ Response: `201` with `Location: /api/v1/procurement/supplier-parts/1`
   "isArchived": false,
   "priceToday": null,
   "priceCurrency": null,
-  "version": "2582"
+  "version": "2627"
 }
 ```
 
@@ -2689,7 +2747,7 @@ Request: `POST /api/v1/procurement/suppliers/7/parts`
 
 ```json
 {
-  "partId": 901496548,
+  "partId": 901661975,
   "supplierPartNumber": null,
   "moq": 1,
   "packSize": 1,
@@ -2707,7 +2765,7 @@ Response: `422`
   "status": 422,
   "detail": "The part is not in the catalogue (or has not reached Procurement yet).",
   "code": "Procurement.UnknownPart",
-  "traceId": "2ac2fbd0d5ad7994ee25ad0c6da3bdf5"
+  "traceId": "76f5bef03398aa657df224f09fdcbb07"
 }
 ```
 
@@ -2717,7 +2775,7 @@ Request: `POST /api/v1/procurement/suppliers/7/parts`
 
 ```json
 {
-  "partId": 901496549,
+  "partId": 901661976,
   "supplierPartNumber": null,
   "moq": 1,
   "packSize": 1,
@@ -2735,7 +2793,7 @@ Response: `409`
   "status": 409,
   "detail": "The supplier already offers this part; restore or change it instead.",
   "code": "Procurement.PartSupplierExists",
-  "traceId": "e555b9e8e2ee8fd1904ab9cb3e1ae219"
+  "traceId": "194fc2aefdfbdfa46f4aedbf5cc135f6"
 }
 ```
 
@@ -2743,21 +2801,21 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `POST /api/v1/procurement/suppliers/6/restore` with `If-Match: "1498"`
+Request: `POST /api/v1/procurement/suppliers/6/restore` with `If-Match: "1549"`
 
 Response: `200`
 
 ```json
 {
   "id": 6,
-  "code": "T-MAAWZV",
-  "name": "Renamed T-MAAWZV",
+  "code": "T-LZOJNO",
+  "name": "Renamed T-LZOJNO",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 14,
   "currencyCode": "PLN",
   "isArchived": false,
-  "version": "1500"
+  "version": "1551"
 }
 ```
 
@@ -2776,7 +2834,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "96e8bc42090c27ea1b541fbfaf1b616a",
+  "traceId": "0a7fbe0cba688e945877d736ad7b0ac1",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2785,7 +2843,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1718"`
+Request: `PUT /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1775"`
 
 ```json
 {
@@ -2799,7 +2857,7 @@ Response: `200`
 {
   "currencyCode": "CHF",
   "amount": 4500.0,
-  "version": "1720"
+  "version": "1777"
 }
 ```
 
@@ -2822,13 +2880,13 @@ Response: `422`
   "status": 422,
   "detail": "The currency is not an ISO 4217 code of the reference data.",
   "code": "Procurement.UnknownCurrency",
-  "traceId": "0e3aeeb58a046d7051a3f717825b37c3"
+  "traceId": "2840713117ed55bdd976510b5ca4a8f8"
 }
 ```
 
 **Error: 409**
 
-Request: `PUT /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1718"`
+Request: `PUT /api/v1/procurement/approval-thresholds/CHF` with `If-Match: "1775"`
 
 ```json
 {
@@ -2845,7 +2903,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "98c5236f774fb07ef21ccbac997d143f"
+  "traceId": "0dd889eef9475fe7b142230e6eadd0ec"
 }
 ```
 
@@ -2853,7 +2911,7 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/procurement/lead-time-policy` with `If-Match: "2593"`
+Request: `PUT /api/v1/procurement/lead-time-policy` with `If-Match: "2638"`
 
 ```json
 {
@@ -2866,13 +2924,13 @@ Response: `200`
 ```json
 {
   "defaultLeadTimeDays": 45,
-  "version": "2596"
+  "version": "2641"
 }
 ```
 
 **Error: 400**
 
-Request: `PUT /api/v1/procurement/lead-time-policy` with `If-Match: "2593"`
+Request: `PUT /api/v1/procurement/lead-time-policy` with `If-Match: "2638"`
 
 ```json
 {
@@ -2894,7 +2952,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "0dd5a0405180c49c48320989973c945a"
+  "traceId": "d91ea1660a6cce5ce65423f13e07a255"
 }
 ```
 
@@ -2913,7 +2971,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "cc8e542e3356f6f3d9fb79c4233d5a4c",
+  "traceId": "1ef48818e60a8ab91a668943eb2e2887",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2928,7 +2986,7 @@ Request: `PUT /api/v1/procurement/purchase-orders/4/lines`
 {
   "lines": [
     {
-      "partId": -1282253,
+      "partId": -1277683,
       "quantity": 40
     }
   ]
@@ -2943,8 +3001,8 @@ Response: `200`
     "id": 4,
     "number": "PO-2026-000004",
     "supplierId": 13,
-    "supplierCode": "E-PO5724AD",
-    "supplierName": "Euro PO5724AD",
+    "supplierCode": "E-POCC143D",
+    "supplierName": "Euro POCC143D",
     "warehouseId": 3,
     "warehouseCode": "",
     "status": "draft",
@@ -2952,21 +3010,21 @@ Response: `200`
     "currencyCode": "EUR",
     "totalAmount": 1840.0,
     "expectedArrivalDate": null,
-    "createdAt": "2026-12-10T16:07:58.251152+00:00",
+    "createdAt": "2026-12-10T16:57:33.224336+00:00",
     "submittedAt": null,
     "approvalRequired": null,
     "releaseKind": null,
     "releasedAt": null,
     "releaseNote": null,
-    "version": "1600"
+    "version": "1650"
   },
   "urgentReason": null,
   "lines": [
     {
       "id": 4,
-      "partId": -1282253,
+      "partId": -1277683,
       "brandCode": "JD",
-      "oemPartNumber": "PO5724AD-OIL",
+      "oemPartNumber": "POCC143D-OIL",
       "description": "Engine oil",
       "quantity": 40.0,
       "unitPrice": 46.0,
@@ -2992,7 +3050,7 @@ Request: `PUT /api/v1/procurement/purchase-orders/3/lines`
 {
   "lines": [
     {
-      "partId": -1807097,
+      "partId": -1168872,
       "quantity": 60
     }
   ]
@@ -3008,7 +3066,7 @@ Response: `409`
   "status": 409,
   "detail": "A purchase order that is approved cannot be changed; only a draft can.",
   "code": "SS300",
-  "traceId": "fc735c765542521f4ce18d4c96c9bfe7"
+  "traceId": "68279375dc01fd916c6888f229d3cb3b"
 }
 ```
 
@@ -3027,7 +3085,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a63f47ca97589c1220ecc4ffb1962ce7",
+  "traceId": "89d00b034f74e0229525ba1353fd9442",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3036,7 +3094,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/procurement/supplier-parts/1` with `If-Match: "2582"`
+Request: `PUT /api/v1/procurement/supplier-parts/1` with `If-Match: "2627"`
 
 ```json
 {
@@ -3053,11 +3111,11 @@ Response: `200`
 {
   "id": 1,
   "supplierId": 3,
-  "supplierCode": "L-JMJFDF",
-  "supplierName": "Lead JMJFDF",
-  "partId": 927011408,
+  "supplierCode": "L-JKLANH",
+  "supplierName": "Lead JKLANH",
+  "partId": 922883473,
   "brandCode": "TST",
-  "oemPartNumber": "L-JMJFDF",
+  "oemPartNumber": "L-JKLANH",
   "partDescription": "Test part",
   "supplierPartNumber": null,
   "moq": 1.0,
@@ -3067,7 +3125,7 @@ Response: `200`
   "isArchived": false,
   "priceToday": null,
   "priceCurrency": null,
-  "version": "2586"
+  "version": "2631"
 }
 ```
 
@@ -3086,7 +3144,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d76166322f2394199e3eaaa139d3b839",
+  "traceId": "d8e6693f145d8c6c790606b13fbb90b1",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3095,12 +3153,12 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/procurement/suppliers/6` with `If-Match: "1494"`
+Request: `PUT /api/v1/procurement/suppliers/6` with `If-Match: "1544"`
 
 ```json
 {
-  "code": "T-MAAWZV",
-  "name": "Renamed T-MAAWZV",
+  "code": "T-LZOJNO",
+  "name": "Renamed T-LZOJNO",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 14,
@@ -3113,14 +3171,14 @@ Response: `200`
 ```json
 {
   "id": 6,
-  "code": "T-MAAWZV",
-  "name": "Renamed T-MAAWZV",
+  "code": "T-LZOJNO",
+  "name": "Renamed T-LZOJNO",
   "countryCode": "PL",
   "orderEmail": "orders@test-supplier.example",
   "defaultLeadTimeDays": 14,
   "currencyCode": "PLN",
   "isArchived": false,
-  "version": "1496"
+  "version": "1546"
 }
 ```
 
@@ -3139,16 +3197,47 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "99b4753d2a5f0d2c6dad61dfa690c035",
+  "traceId": "725e6894ade02dc64cffbc80d46828b7",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `PUT /api/v1/procurement/suppliers/{id}/contacts/{contactId}`
 
+**Typical: 200**
+
+Request: `PUT /api/v1/procurement/suppliers/3/contacts/4` with `If-Match: "2691"`
+
+```json
+{
+  "fullName": "Example Contact ZZTASH",
+  "jobTitle": "Key account manager",
+  "email": null,
+  "phone": null,
+  "note": null
+}
+```
+
+Response: `200`
+
+```json
+{
+  "id": 4,
+  "supplierId": 3,
+  "fullName": "Example Contact ZZTASH",
+  "jobTitle": "Key account manager",
+  "email": null,
+  "phone": null,
+  "note": null,
+  "anonymisedAt": null,
+  "version": "2693",
+  "masked": false
+}
+```
+
 **Error: 422**
 
-Request: `PUT /api/v1/procurement/suppliers/1/contacts/1` with `If-Match: "1444"`
+Request: `PUT /api/v1/procurement/suppliers/1/contacts/1` with `If-Match: "1452"`
 
 ```json
 {
@@ -3169,7 +3258,7 @@ Response: `422`
   "status": 422,
   "detail": "The contact was anonymised and cannot be changed.",
   "code": "Procurement.ContactAnonymised",
-  "traceId": "400cb933ec1960385b832774a449d550"
+  "traceId": "8ac38e11049754364f628245944f945d"
 }
 ```
 
@@ -3188,7 +3277,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4eaa0a800931c9ec0a62735906095b91",
+  "traceId": "13262e4b39e03f17e98e253dcc64bf15",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3203,7 +3292,7 @@ Request: `PUT /api/v1/procurement/suppliers/1/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "5608109e-8bef-4885-b99a-3096c2309a30",
+      "employeeId": "60aea74f-84e0-48b5-9f44-7831c63937e6",
       "role": "buyer"
     }
   ]
@@ -3215,8 +3304,8 @@ Response: `200`
 ```json
 [
   {
-    "employeeId": "5608109e-8bef-4885-b99a-3096c2309a30",
-    "employeeCode": "E9NQP",
+    "employeeId": "60aea74f-84e0-48b5-9f44-7831c63937e6",
+    "employeeCode": "E9IOB",
     "employeeName": "Test Buyer",
     "employeeActive": true,
     "role": "BUYER",
@@ -3234,7 +3323,7 @@ Request: `PUT /api/v1/procurement/suppliers/2/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "ffd536a5-2c9f-4ab0-b653-ea9b5aff4452",
+      "employeeId": "6d221dc7-cd80-444d-bfde-d689bde61e47",
       "role": "BUYER"
     }
   ]
@@ -3250,7 +3339,7 @@ Response: `422`
   "status": 422,
   "detail": "Every responsible must be an active employee.",
   "code": "Procurement.UnknownEmployee",
-  "traceId": "2695d68d3ae7df4a28728762b0963a42"
+  "traceId": "4c0230b3a69088aacf672e7b067b908f"
 }
 ```
 
@@ -3262,7 +3351,7 @@ Request: `PUT /api/v1/procurement/suppliers/2/responsibles`
 {
   "responsibles": [
     {
-      "employeeId": "890b12c9-19ef-4f20-a999-d1a2bdd9014c",
+      "employeeId": "5de1e6ab-34e0-4a66-acf6-1b895a805cbb",
       "role": "KEEPER"
     }
   ]
@@ -3278,6 +3367,6 @@ Response: `400`
   "status": 400,
   "detail": "The role is not a role of suppliers.",
   "code": "Procurement.UnknownRole",
-  "traceId": "a4c62be941e92b6e05d5543d2815e61d"
+  "traceId": "2392d4381916d006be63ee5d4d023f62"
 }
 ```

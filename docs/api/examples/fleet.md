@@ -8,7 +8,7 @@ their first three. The operations and their permissions are in the [reference](.
 
 **Typical: 200**
 
-Request: `GET /api/v1/fleet/customers?search=Testas%20%C5%AAkininkas%20340E12`
+Request: `GET /api/v1/fleet/customers?search=Testas%20%C5%AAkininkas%206B91C9`
 
 Response: `200`
 
@@ -17,15 +17,15 @@ Response: `200`
   "items": [
     {
       "id": 257,
-      "code": "CUST-950570",
-      "name": "Testas Ūkininkas 340E12",
+      "code": "CUST-926008",
+      "name": "Testas Ūkininkas 6B91C9",
       "nameMasked": false,
       "kind": "company",
       "regionWarehouseId": 1,
       "farmSizeHa": 420.5,
       "anonymisedAt": null,
       "isArchived": false,
-      "version": "2571"
+      "version": "2572"
     }
   ],
   "page": 1,
@@ -45,7 +45,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e88cd33c9e4f75fb494e7c2c259f2ea1",
+  "traceId": "524c5aee396d0a19d70a832aeee590da",
   "code": "SS-AUTH-003"
 }
 ```
@@ -81,7 +81,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "cc018ee9ac1355ef9bfe2992e39f5baf",
+  "traceId": "7e54c045570b3041142b3bddd8ed2d78",
   "code": "SS-AUTH-003"
 }
 ```
@@ -110,7 +110,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "5df74f53657a93027eae6384279d872b",
+  "traceId": "62074926cb51e583e11ec1687e0acc86",
   "code": "SS-AUTH-003"
 }
 ```
@@ -119,7 +119,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/fleet/customers/lookup?search=CUST-947265`
+Request: `GET /api/v1/fleet/customers/lookup?search=CUST-979533`
 
 Response: `200`
 
@@ -127,8 +127,8 @@ Response: `200`
 [
   {
     "id": 251,
-    "code": "CUST-947265",
-    "name": "CUST-947265 · T. Ū. 7.",
+    "code": "CUST-979533",
+    "name": "CUST-979533 · T. Ū. F.",
     "detail": "individual"
   }
 ]
@@ -145,7 +145,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c8e681489d5cd609c98e690ab009ff66",
+  "traceId": "a721c9e0ae0c2826f85ab835f2e7f932",
   "code": "SS-AUTH-003"
 }
 ```
@@ -184,7 +184,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f57798baad0c80eff5c5e01622ece638",
+  "traceId": "6380763170adb398a68f2947e487a47e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -201,7 +201,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:40.318528+00:00",
+      "at": "2026-12-10T16:57:25.82424+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -241,7 +241,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c00ab623830854bd481f100dc80b14cc",
+  "traceId": "a6eea8f12cdcaccb211a588b2057fe0f",
   "code": "SS-AUTH-003"
 }
 ```
@@ -287,7 +287,7 @@ Response: `200`
   ],
   "page": 1,
   "pageSize": 25,
-  "totalCount": 15
+  "totalCount": 16
 }
 ```
 
@@ -302,7 +302,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "23debad91243db6f01f0c49eb3aed449",
+  "traceId": "fe126805c5a40755ae34bc3c791363b8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -338,7 +338,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "239147c0264267281440a4df8f49ace8",
+  "traceId": "e24a7cb2163dfec93121c4d732b14924",
   "code": "SS-AUTH-003"
 }
 ```
@@ -367,7 +367,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d5f4c90c201dce3333e7d6ce0ce6d53c",
+  "traceId": "b88543434f34ddbd501c7fab9862d055",
   "code": "SS-AUTH-003"
 }
 ```
@@ -414,7 +414,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "29854e4d4a453849cab88cc064e6c9db",
+  "traceId": "3b201fd2b9fc9e3a1fc30b0460d47e82",
   "code": "SS-AUTH-003"
 }
 ```
@@ -450,7 +450,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f83b0432ba3a7b4caf554dd264f3078f",
+  "traceId": "c65a241f29959aea8c7c277ae42bc6f0",
   "code": "SS-AUTH-003"
 }
 ```
@@ -467,7 +467,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:40.339902+00:00",
+      "at": "2026-12-10T16:57:25.853646+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -507,7 +507,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b0fb71d9962f5061e69d75b45811ab24",
+  "traceId": "009eedfee9976dd4a2c543d6196f3aae",
   "code": "SS-AUTH-003"
 }
 ```
@@ -551,7 +551,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "403abfa79cfe4c0c8d4568f327735e4b",
+  "traceId": "718091b1fd7d63c48ce411ef0923f993",
   "code": "SS-AUTH-004"
 }
 ```
@@ -567,7 +567,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "5d6a3663e4ee154e85e7de163a969a2e",
+  "traceId": "bb7bd10086d2749caa50704b4cb33a73",
   "code": "SS-AUTH-003"
 }
 ```
@@ -576,7 +576,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/fleet/machines?search=Combine%20%23726`
+Request: `GET /api/v1/fleet/machines?search=Combine%20%23801`
 
 Response: `200`
 
@@ -585,7 +585,7 @@ Response: `200`
   "items": [
     {
       "id": 518,
-      "vin": "TMCE48A3FAE5",
+      "vin": "TMD48829E24E",
       "modelName": "Axion 870",
       "brandCode": "CLAAS",
       "machineType": "TRACTOR",
@@ -610,8 +610,8 @@ Response: `200`
         "status": "ok",
         "openOrderThreshold": null
       },
-      "displayName": "Combine #726",
-      "fleetLabel": "Combine #726"
+      "displayName": "Combine #801",
+      "fleetLabel": "Combine #801"
     }
   ],
   "page": 1,
@@ -638,7 +638,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "89ebb054052b36578483d40d2d2c3af6"
+  "traceId": "a8946b5379df7b06fa29d0d23e19334c"
 }
 ```
 
@@ -653,7 +653,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "b87bb66f0b305de32c08c89335238e35",
+  "traceId": "49b248ca0a1fe3ad24e16efe95ac8235",
   "code": "SS-AUTH-004"
 }
 ```
@@ -689,7 +689,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "53b847b24f84b1f040c42eb2fbe5f62c",
+  "traceId": "6879e3e69ad4ecf5261fefc1462bb95a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -718,7 +718,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "c5c2d7c381a9b8b1ef7244c1ae42e45e",
+  "traceId": "6383d979b72034623d8d543157a66ebf",
   "code": "SS-AUTH-003"
 }
 ```
@@ -765,7 +765,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "216b6af00db65a99ac06d2999c275c68",
+  "traceId": "2fdff1bb645538c0265d9c325d0d85f7",
   "code": "SS-AUTH-003"
 }
 ```
@@ -857,7 +857,7 @@ Response: `404`
   "status": 404,
   "detail": "The machine does not exist.",
   "code": "Fleet.MachineNotFound",
-  "traceId": "2acdc14aff0a8558b15b456a6d6f6563"
+  "traceId": "a77751ba32510d0fd3b88934d3c8fb4a"
 }
 ```
 
@@ -872,7 +872,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "7bb978497d2a4a2cb330dc56508545ef",
+  "traceId": "3c0e9df6d6c9c6e3c318476515e536ab",
   "code": "SS-AUTH-003"
 }
 ```
@@ -889,7 +889,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:40.41079+00:00",
+      "at": "2026-12-10T16:57:25.94568+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -929,7 +929,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9c6a464e52b1556577d65b61f6e085c2",
+  "traceId": "9a60be1ec80f7b2403d7dced763193ca",
   "code": "SS-AUTH-003"
 }
 ```
@@ -947,14 +947,14 @@ Response: `200`
   "items": [
     {
       "id": 9,
-      "readAt": "2026-12-09T16:07:15.404539+00:00",
+      "readAt": "2026-12-09T16:56:35.775916+00:00",
       "hours": 470.0,
       "source": "import",
       "recordedBy": null
     },
     {
       "id": 8,
-      "readAt": "2026-10-21T16:07:15.403755+00:00",
+      "readAt": "2026-10-21T16:56:35.774929+00:00",
       "hours": 370.0,
       "source": "import",
       "recordedBy": null
@@ -979,7 +979,7 @@ Response: `404`
   "status": 404,
   "detail": "The machine does not exist.",
   "code": "Fleet.MachineNotFound",
-  "traceId": "9101026f0f642a868df3b82e4b3a1060"
+  "traceId": "451520800bb6ac842b53cc6b3f1faa4a"
 }
 ```
 
@@ -994,7 +994,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f55968459aac87316a6d6031e132acd8",
+  "traceId": "d2bc2e7520f844a9a09b1e781a4c6885",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1009,6 +1009,12 @@ Response: `200`
 
 ```json
 [
+  {
+    "id": 29,
+    "code": "EX-QYUSFM",
+    "name": "Example inspection QYUSFM",
+    "detail": null
+  },
   {
     "id": 27,
     "code": "INSP-PRESEASON",
@@ -1029,7 +1035,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "5060c1804cb99c55e2f2171f5ddf224c",
+  "traceId": "2465a78a74465d0ec1884511d5a98d33",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1047,15 +1053,15 @@ Response: `200`
   {
     "id": 5,
     "modelId": 3,
-    "modelName": "Model FLEFBEAA",
+    "modelName": "Model FL3FFC50",
     "brandCode": "JD",
-    "name": "Engine FLEFBEAA",
+    "name": "Engine FL3FFC50",
     "intervalHours": 500,
     "intervalMonths": 12,
     "kit": [
       {
-        "partId": 9151914,
-        "oemPartNumber": "FLEFBEAA-OIL",
+        "partId": 9153360,
+        "oemPartNumber": "FL3FFC50-OIL",
         "description": "Kit oil filter",
         "unitOfMeasure": "PCS",
         "quantity": 1.0
@@ -1065,7 +1071,7 @@ Response: `200`
       {
         "serviceWorkId": 3,
         "code": "PLAN-5",
-        "name": "Engine FLEFBEAA",
+        "name": "Engine FL3FFC50",
         "normHours": 1.0
       }
     ],
@@ -1074,9 +1080,9 @@ Response: `200`
   {
     "id": 6,
     "modelId": 3,
-    "modelName": "Model FLEFBEAA",
+    "modelName": "Model FL3FFC50",
     "brandCode": "JD",
-    "name": "Transmission FLEFBEAA",
+    "name": "Transmission FL3FFC50",
     "intervalHours": 1500,
     "intervalMonths": 24,
     "kit": [],
@@ -1097,7 +1103,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "3e8451f491229a78b4c957999b59c402",
+  "traceId": "01ab20c1cca1c7476200bf8570943fdf",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1115,12 +1121,12 @@ Response: `200`
   "items": [
     {
       "machineId": 11,
-      "vin": "WH33F932A0000",
-      "modelName": "Kit model WH33F932A",
+      "vin": "WHD5B28FA0000",
+      "modelName": "Kit model WHD5B28FA",
       "brandCode": "JD",
-      "customerCode": "CUST-453329",
+      "customerCode": "CUST-577988",
       "warehouseId": 29,
-      "warehouseCode": "WUTJILK",
+      "warehouseCode": "WSMZBCS",
       "engineHours": 512.0,
       "due": {
         "maintenancePlanId": 17,
@@ -1139,7 +1145,7 @@ Response: `200`
       },
       "hubArchived": true,
       "machineInactive": false,
-      "displayName": "Kit model WH33F932A (2022)"
+      "displayName": "Kit model WHD5B28FA (2022)"
     }
   ],
   "page": 1,
@@ -1166,7 +1172,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "dcd6a9c1e5467a18eb1fb0532e3b7211"
+  "traceId": "ac30800b1ea99df69a35c4a16e116f4b"
 }
 ```
 
@@ -1181,7 +1187,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "38f4422d811b957e40e76716090bb4c3",
+  "traceId": "76f66e4783375912d5e8cc57d7afcaf6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1228,7 +1234,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "54b5258c0afc4a53034e06e86a8353e7",
+  "traceId": "1d67fb37c2ec700ca1fae4fb6ee8948c",
   "code": "SS-AUTH-004"
 }
 ```
@@ -1244,7 +1250,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9e98520aa7df571a9c45a75d4ddc4a7f",
+  "traceId": "444b3717c71c5c9743378eac58caaea0",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1264,17 +1270,17 @@ Response: `200`
       "id": 26,
       "number": "SO-2026-000026",
       "machineId": 28,
-      "vin": "SO8A1D1BE0000",
-      "modelName": "Kit model SO8A1D1BE",
+      "vin": "SO9D9B04E0000",
+      "modelName": "Kit model SO9D9B04E",
       "planName": "Engine service",
       "warehouseId": 3,
       "warehouseCode": "KLP",
       "status": "draft",
       "kitStatus": "reserving",
       "dueEngineHours": 500.0,
-      "createdAt": "2026-12-10T16:09:35.40871+00:00",
+      "createdAt": "2026-12-10T16:59:06.021274+00:00",
       "completedAt": null,
-      "machineDisplayName": "Kit model SO8A1D1BE (2022)",
+      "machineDisplayName": "Kit model SO9D9B04E (2022)",
       "totalNormHours": 2.5
     }
   ],
@@ -1302,7 +1308,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "1ecf53a4f1a815eb4b16e30fd7a27b83"
+  "traceId": "ff67b61287b5ac68f0374ced8d1abb5e"
 }
 ```
 
@@ -1317,7 +1323,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6a85f95153329b6fbd2f874b8a74a039",
+  "traceId": "6a0e97114952f27e0fc1d89fffa93bff",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1336,23 +1342,23 @@ Response: `200`
     "id": 10,
     "number": "SO-2026-000010",
     "machineId": 11,
-    "vin": "CP14A6BBD0000",
-    "modelName": "Kit model CP14A6BBD",
+    "vin": "CP43471ED0000",
+    "modelName": "Kit model CP43471ED",
     "planName": null,
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "status": "draft",
     "kitStatus": "reserving",
     "dueEngineHours": null,
-    "createdAt": "2026-12-10T16:08:37.486096+00:00",
+    "createdAt": "2026-12-10T16:58:11.557243+00:00",
     "completedAt": null,
-    "machineDisplayName": "Kit model CP14A6BBD (2022)",
+    "machineDisplayName": "Kit model CP43471ED (2022)",
     "totalNormHours": 0
   },
   "triggerEngineHours": 515.0,
   "completedEngineHours": null,
   "cancelReason": null,
-  "createdBy": "35fa57d9-3894-4f37-8620-a016213cddc5",
+  "createdBy": "96f92331-0401-4e56-bd88-de4b235e6d8b",
   "kitReservedAt": null,
   "lines": [
     {
@@ -1389,7 +1395,7 @@ Response: `404`
   "status": 404,
   "detail": "The service order does not exist.",
   "code": "Fleet.ServiceOrderNotFound",
-  "traceId": "2e64b8bdce905ae0c560b77e6ac12205"
+  "traceId": "2093c601a9c511423cfc93ac82e14754"
 }
 ```
 
@@ -1404,7 +1410,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "7b3f5134fb346d829afa3e02f405a79b",
+  "traceId": "d104a60cb8ee45782c93fec181091cea",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1442,6 +1448,18 @@ Response: `200`
       "normHoursReview": false
     },
     {
+      "id": 29,
+      "code": "EX-QYUSFM",
+      "name": "Example inspection QYUSFM",
+      "normHours": 1.5,
+      "modelId": null,
+      "brandId": null,
+      "kit": [],
+      "isArchived": false,
+      "version": "2606",
+      "normHoursReview": false
+    },
+    {
       "id": 27,
       "code": "INSP-PRESEASON",
       "name": "Pre-season inspection",
@@ -1452,36 +1470,11 @@ Response: `200`
       "isArchived": false,
       "version": "988",
       "normHoursReview": false
-    },
-    {
-      "id": 1,
-      "code": "PLAN-1",
-      "name": "Engine service",
-      "normHours": 2.5,
-      "modelId": 1,
-      "brandId": null,
-      "kit": [
-        {
-          "partId": 202,
-          "quantity": 1.0
-        },
-        {
-          "partId": 203,
-          "quantity": 1.0
-        },
-        {
-          "partId": 206,
-          "quantity": 18.0
-        }
-      ],
-      "isArchived": false,
-      "version": "988",
-      "normHoursReview": false
     }
   ],
   "page": 1,
   "pageSize": 25,
-  "totalCount": 28
+  "totalCount": 29
 }
 ```
 
@@ -1496,7 +1489,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9741607e9aa190d3404a7a045dcdf468",
+  "traceId": "ecfb46a629a63236a781317df6adcdac",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1512,12 +1505,12 @@ Response: `200`
 ```csv
 ﻿code,name,norm_hours,model_code,brand_code,kit
 CL-ENG-OIL,Engine oil and filter change (CLAAS),1.75,,CLAAS,"CLAAS/0011534571*1; CLAAS/0001970050*18"
+EX-QYUSFM,Example inspection QYUSFM,1.50,,,
 INSP-PRESEASON,Pre-season inspection,1.50,,,
 PLAN-1,Engine service,2.50,CL-AXI-870,,"CLAAS/0011534571*1; CLAAS/0011534580*1; CLAAS/0001970050*18"
 PLAN-10,Transmission & hydraulic service,4.00,JD-8R-410,,"JD/RE900003*2; JD/RE900005*60"
 PLAN-11,Engine service,2.50,JD-S780,,"JD/RE900001*1; JD/RE900002*1; JD/RE900004*30"
 PLAN-12,Transmission & hydraulic service,4.00,JD-S780,,"JD/RE900003*2; JD/RE900005*40"
-PLAN-13,Engine service,2.50,FE-724-VARIO,,"FENDT/F900001.010*1; FENDT/F900002.010*1; FENDT/F900004.010*18"
 …
 ```
 
@@ -1532,7 +1525,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6925bcace1253fca58970a75b2820485",
+  "traceId": "a5ce71c561aa7d3503d65a321dc6bc47",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1561,7 +1554,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "6f39d4ff961c133c062a51a2d8ae31ef",
+  "traceId": "2cd60853565111fc550d04eac7b7e7cf",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1583,15 +1576,15 @@ Response: `200`
     "detail": null
   },
   {
-    "id": 27,
-    "code": "INSP-PRESEASON",
-    "name": "Pre-season inspection",
+    "id": 29,
+    "code": "EX-QYUSFM",
+    "name": "Example inspection QYUSFM",
     "detail": null
   },
   {
-    "id": 1,
-    "code": "PLAN-1",
-    "name": "Engine service",
+    "id": 27,
+    "code": "INSP-PRESEASON",
+    "name": "Pre-season inspection",
     "detail": null
   }
 ]
@@ -1608,7 +1601,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "b8da14cbf3e26b288e43ea84815dabf5",
+  "traceId": "a3195be5ab6334afea621880656135e6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1617,15 +1610,15 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/fleet/service-works/31`
+Request: `GET /api/v1/fleet/service-works/32`
 
-Response: `200` with `ETag: "2813"`
+Response: `200` with `ETag: "2898"`
 
 ```json
 {
-  "id": 31,
+  "id": 32,
   "code": "PLAN-27",
-  "name": "Inspection T-93F61D05",
+  "name": "Inspection T-8F433097",
   "normHours": 1.0,
   "modelId": 3,
   "brandId": null,
@@ -1636,7 +1629,7 @@ Response: `200` with `ETag: "2813"`
     }
   ],
   "isArchived": false,
-  "version": "2813",
+  "version": "2898",
   "normHoursReview": true
 }
 ```
@@ -1652,7 +1645,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a6d2986a3e31d5b675b6bf525206a77f",
+  "traceId": "920f3d7c7c53faf0e920eada73d890a9",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1669,7 +1662,7 @@ Response: `200`
 {
   "items": [
     {
-      "at": "2026-12-10T16:07:40.348828+00:00",
+      "at": "2026-12-10T16:57:25.865497+00:00",
       "action": "created",
       "actor": null,
       "changes": [
@@ -1709,7 +1702,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "dbd9af2f949552e4458707016d61445c",
+  "traceId": "39a20550106291366a97ad695599eb1d",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1722,28 +1715,28 @@ Request: `POST /api/v1/fleet/customers`
 
 ```json
 {
-  "code": "CUST-950570",
-  "name": "Testas Ūkininkas 340E12",
+  "code": "CUST-939646",
+  "name": "Example Farm QYUSFM UAB",
   "kind": "company",
-  "regionWarehouseId": 1,
-  "farmSizeHa": 420.5
+  "regionWarehouseId": 5,
+  "farmSizeHa": 120
 }
 ```
 
-Response: `201` with `Location: /api/v1/fleet/customers/257`, `ETag: "2571"`
+Response: `201` with `Location: /api/v1/fleet/customers/261`, `ETag: "2590"`
 
 ```json
 {
-  "id": 257,
-  "code": "CUST-950570",
-  "name": "Testas Ūkininkas 340E12",
+  "id": 261,
+  "code": "CUST-939646",
+  "name": "Example Farm QYUSFM UAB",
   "nameMasked": false,
   "kind": "company",
-  "regionWarehouseId": 1,
-  "farmSizeHa": 420.5,
+  "regionWarehouseId": 5,
+  "farmSizeHa": 120.0,
   "anonymisedAt": null,
   "isArchived": false,
-  "version": "2571"
+  "version": "2590"
 }
 ```
 
@@ -1753,8 +1746,8 @@ Request: `POST /api/v1/fleet/customers`
 
 ```json
 {
-  "code": "CUST-970357",
-  "name": "Testas Ūkininkas ECDE77",
+  "code": "CUST-915702",
+  "name": "Testas Ūkininkas C5CD56",
   "kind": "individual",
   "regionWarehouseId": 32001,
   "farmSizeHa": 420.5
@@ -1770,7 +1763,7 @@ Response: `422`
   "status": 422,
   "detail": "The regional hub TARC is archived and cannot be chosen",
   "code": "SS500",
-  "traceId": "474dd3ef145d2f2d49f38e3716cbc83f"
+  "traceId": "e6995163a41d3f86baca2fd517e43d94"
 }
 ```
 
@@ -1780,8 +1773,8 @@ Request: `POST /api/v1/fleet/customers`
 
 ```json
 {
-  "code": "CUST-947265",
-  "name": "Testas Ūkininkas 7DC592",
+  "code": "CUST-979533",
+  "name": "Testas Ūkininkas F37EAB",
   "kind": "individual",
   "regionWarehouseId": 1,
   "farmSizeHa": 420.5
@@ -1795,7 +1788,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "f5cf2d43142bd539ed41ac46a15e38ed",
+  "traceId": "d67fbebbf9180936022d89a1fcecd3dc",
   "code": "SS-AUTH-004"
 }
 ```
@@ -1807,14 +1800,14 @@ Response: `403`
 Request: `POST /api/v1/fleet/customers/csv`
 
 ```text
---ebc9e802-5ca5-46c9-9419-a7975d3fea4d
+--caeffe85-d85f-4030-a313-c00e978cb161
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=customers.csv; filename*=utf-8''customers.csv
 
 code,name,kind,region_warehouse_code,farm_size_ha
-CUST-926572,Testas Ūkininkas F16CC3,individual,VLN,12.5
+CUST-925169,Testas Ūkininkas 991263,individual,VLN,12.5
 
---ebc9e802-5ca5-46c9-9419-a7975d3fea4d--
+--caeffe85-d85f-4030-a313-c00e978cb161--
 ```
 
 Response: `200`
@@ -1836,14 +1829,14 @@ Response: `200`
 Request: `POST /api/v1/fleet/customers/csv`
 
 ```text
---977b74d3-8200-4ebd-ada5-57ff89cd794f
+--a7c35d34-303d-4c1e-8222-841ea3b7d8a7
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=customers.csv; filename*=utf-8''customers.csv
 
 code,name,kind,region_warehouse_code,farm_size_ha
-CUST-995291,J. P.,individual,KLP,
+CUST-932455,J. P.,individual,KLP,
 
---977b74d3-8200-4ebd-ada5-57ff89cd794f--
+--a7c35d34-303d-4c1e-8222-841ea3b7d8a7--
 ```
 
 Response: `403`
@@ -1855,7 +1848,7 @@ Response: `403`
   "status": 403,
   "detail": "The record holds personal data that you see masked; writing it needs the permission to see personal data.",
   "code": "Catalog.PersonalDataRequired",
-  "traceId": "0d3781fe948f44afebe8d0c0760e693e"
+  "traceId": "dc6377a0a41bc4755ae9710d15425bfc"
 }
 ```
 
@@ -1864,12 +1857,12 @@ Response: `403`
 Request: `POST /api/v1/fleet/customers/csv`
 
 ```text
---0d253112-28b5-491f-bd56-1089ac06beab
+--2b434956-a5e5-4d2d-9683-99cb30bd527c
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---0d253112-28b5-491f-bd56-1089ac06beab--
+--2b434956-a5e5-4d2d-9683-99cb30bd527c--
 ```
 
 Response: `401`
@@ -1879,7 +1872,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ff1b2ae269e26cda591845edda91ede1",
+  "traceId": "6330de2bf04fd39f3fc8b177d0bd9487",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1895,15 +1888,15 @@ Response: `200`
 ```json
 {
   "id": 254,
-  "code": "CUST-905975",
+  "code": "CUST-932350",
   "name": "Anonymised Customer",
   "nameMasked": false,
   "kind": "individual",
   "regionWarehouseId": 1,
   "farmSizeHa": 12.5,
-  "anonymisedAt": "2026-12-10T16:10:35.906217+00:00",
+  "anonymisedAt": "2026-12-10T17:01:11.737375+00:00",
   "isArchived": false,
-  "version": "2560"
+  "version": "2561"
 }
 ```
 
@@ -1920,7 +1913,7 @@ Response: `422`
   "status": 422,
   "detail": "Only a private farmer's personal data is anonymised; a company's name is not personal data.",
   "code": "Fleet.CustomerNotIndividual",
-  "traceId": "9c6f50f1a1b2d07983b521f13084715a"
+  "traceId": "9dc082d986e10bad3b8bf8d7a58a4ff5"
 }
 ```
 
@@ -1935,7 +1928,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "7e2eaa7b07212741763ac77a89e3ae5e",
+  "traceId": "21c943a86754d4dd3295a9adebf63602",
   "code": "SS-AUTH-004"
 }
 ```
@@ -1944,28 +1937,28 @@ Response: `403`
 
 **Typical: 200**
 
-Request: `POST /api/v1/fleet/customers/253/archive` with `If-Match: "2551"`
+Request: `POST /api/v1/fleet/customers/261/archive` with `If-Match: "2590"`
 
 Response: `200`
 
 ```json
 {
-  "id": 253,
-  "code": "CUST-995291",
-  "name": "CUST-995291 · T. Ū. 3.",
-  "nameMasked": true,
-  "kind": "individual",
-  "regionWarehouseId": 1,
-  "farmSizeHa": 420.5,
+  "id": 261,
+  "code": "CUST-939646",
+  "name": "Example Farm QYUSFM UAB",
+  "nameMasked": false,
+  "kind": "company",
+  "regionWarehouseId": 5,
+  "farmSizeHa": 120.0,
   "anonymisedAt": null,
   "isArchived": true,
-  "version": "2553"
+  "version": "2592"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/fleet/customers/260/archive` with `If-Match: "2585"`
+Request: `POST /api/v1/fleet/customers/260/archive` with `If-Match: "2586"`
 
 Response: `409`
 
@@ -1979,7 +1972,7 @@ Response: `409`
   "reasons": [
     "1 machine(s) in service"
   ],
-  "traceId": "41e291445a613ace0a366192b5ac6886"
+  "traceId": "2619b10a007ba039de2420459ed19803"
 }
 ```
 
@@ -1998,12 +1991,33 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "2e4397cb1f4db84417040188721c59e4",
+  "traceId": "afe1b4d822794f63664ee8dc4f5e4597",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/fleet/customers/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/fleet/customers/261/restore` with `If-Match: "2592"`
+
+Response: `200`
+
+```json
+{
+  "id": 261,
+  "code": "CUST-939646",
+  "name": "Example Farm QYUSFM UAB",
+  "nameMasked": false,
+  "kind": "company",
+  "regionWarehouseId": 5,
+  "farmSizeHa": 120.0,
+  "anonymisedAt": null,
+  "isArchived": false,
+  "version": "2594"
+}
+```
 
 **Error: 401**
 
@@ -2020,7 +2034,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f16dcf681d7adec8583f39f6523608f0",
+  "traceId": "b1656adfcac877921b0f20bfd8ea3933",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2033,24 +2047,24 @@ Request: `POST /api/v1/fleet/machine-models`
 
 ```json
 {
-  "code": "T-0CF258F4",
-  "name": "Model T-0CF258F4",
+  "code": "T-0D120811",
+  "name": "Model T-0D120811",
   "brandId": 1,
   "machineTypeId": 1
 }
 ```
 
-Response: `201` with `Location: /api/v1/fleet/machine-models/16`, `ETag: "2797"`
+Response: `201` with `Location: /api/v1/fleet/machine-models/17`, `ETag: "2882"`
 
 ```json
 {
-  "id": 16,
-  "code": "T-0CF258F4",
-  "name": "Model T-0CF258F4",
+  "id": 17,
+  "code": "T-0D120811",
+  "name": "Model T-0D120811",
   "brandId": 1,
   "machineTypeId": 1,
   "isArchived": false,
-  "version": "2797"
+  "version": "2882"
 }
 ```
 
@@ -2060,8 +2074,8 @@ Request: `POST /api/v1/fleet/machine-models`
 
 ```json
 {
-  "code": "T-CAB3D4A7",
-  "name": "Model T-CAB3D4A7",
+  "code": "T-826FB2AB",
+  "name": "Model T-826FB2AB",
   "brandId": 32002,
   "machineTypeId": 1
 }
@@ -2076,7 +2090,7 @@ Response: `422`
   "status": 422,
   "detail": "The brand TARCB is archived and cannot be chosen",
   "code": "SS500",
-  "traceId": "27988e3cbdab2cae9fcb92e8d7c57d3a"
+  "traceId": "f38b4826f118969de5613bbba8f6d46d"
 }
 ```
 
@@ -2086,8 +2100,8 @@ Request: `POST /api/v1/fleet/machine-models`
 
 ```json
 {
-  "code": "T-981E2E60",
-  "name": "Model T-981E2E60",
+  "code": "T-0B2C0398",
+  "name": "Model T-0B2C0398",
   "brandId": 1,
   "machineTypeId": 1
 }
@@ -2100,24 +2114,54 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "360ea4e966b539f806be7de8c88156bd",
+  "traceId": "af1a0253e4e9fc1818d02f09f9fdfd1f",
   "code": "SS-AUTH-004"
 }
 ```
 
 ## `POST /api/v1/fleet/machine-models/csv`
 
+**Typical: 200**
+
+Request: `POST /api/v1/fleet/machine-models/csv?dryRun=true`
+
+```text
+--2b37ac5d-5578-46c7-bbd8-45e8f1c93c45
+Content-Disposition: form-data; name=file; filename=export.csv; filename*=utf-8''export.csv
+
+﻿code,name,brand_id,machine_type_id
+CASE-MAGNUM-340,Magnum 340,7,1
+CL-AXI-870,Axion 870,1,1
+CL-LEX-7600,Lexion 7600,1,2
+CL-LEX-8700,Lexion 8700,1,2
+…
+```
+
+Response: `200`
+
+```json
+{
+  "dryRun": true,
+  "applied": false,
+  "rows": 15,
+  "created": 0,
+  "updated": 0,
+  "unchanged": 15,
+  "errors": []
+}
+```
+
 **Error: 401**
 
 Request: `POST /api/v1/fleet/machine-models/csv`
 
 ```text
---04b5a008-1219-4945-bea2-c2a8b81e2d71
+--aa4ffd69-cdcf-48de-970f-90838c87549e
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---04b5a008-1219-4945-bea2-c2a8b81e2d71--
+--aa4ffd69-cdcf-48de-970f-90838c87549e--
 ```
 
 Response: `401`
@@ -2127,7 +2171,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "1bef3e99e8ca631fc9bb7e89ab21e6c9",
+  "traceId": "2eb263511a31139418217358e7839669",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2136,19 +2180,19 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/fleet/machine-models/17/archive` with `If-Match: "2860"`
+Request: `POST /api/v1/fleet/machine-models/18/archive` with `If-Match: "2945"`
 
 Response: `200`
 
 ```json
 {
-  "id": 17,
-  "code": "T-981E2E60",
-  "name": "Renamed T-981E2E60",
+  "id": 18,
+  "code": "T-0B2C0398",
+  "name": "Renamed T-0B2C0398",
   "brandId": 1,
   "machineTypeId": 1,
   "isArchived": true,
-  "version": "2862"
+  "version": "2947"
 }
 ```
 
@@ -2168,7 +2212,7 @@ Response: `409`
   "reasons": [
     "30 machine(s) in use"
   ],
-  "traceId": "635e9f2a87de718abb14c65f78a64de3"
+  "traceId": "e9740dfca9fda4b7311442f4df4eb145"
 }
 ```
 
@@ -2187,12 +2231,30 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "bf3b4e67c00fe1b51da5e2bcd9f9ca7a",
+  "traceId": "5dde6ab09eb371a5cecd27506105ea3e",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/fleet/machine-models/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/fleet/machine-models/16/restore` with `If-Match: "2598"`
+
+Response: `200`
+
+```json
+{
+  "id": 16,
+  "code": "EX-QYUSFM",
+  "name": "Example model QYUSFM",
+  "brandId": 1,
+  "machineTypeId": 2,
+  "isArchived": false,
+  "version": "2600"
+}
+```
 
 **Error: 401**
 
@@ -2209,7 +2271,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "80d1b8e1dc87bf77ead74351f7685218",
+  "traceId": "1ef100cec9e45eab7aea049beb375756",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2222,7 +2284,7 @@ Request: `POST /api/v1/fleet/machines`
 
 ```json
 {
-  "code": "TMCE48A3FAE5",
+  "code": "TMD48829E24E",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -2230,18 +2292,18 @@ Request: `POST /api/v1/fleet/machines`
   "manufactureYear": 2021,
   "commissionedOn": null,
   "status": "active",
-  "fleetLabel": "Combine #726"
+  "fleetLabel": "Combine #801"
 }
 ```
 
-Response: `201` with `Location: /api/v1/fleet/machines/518`, `ETag: "2467"`
+Response: `201` with `Location: /api/v1/fleet/machines/518`, `ETag: "2468"`
 
 ```json
 {
   "id": 518,
-  "code": "TMCE48A3FAE5",
+  "code": "TMD48829E24E",
   "name": "Axion 870 (2021)",
-  "fleetLabel": "Combine #726",
+  "fleetLabel": "Combine #801",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -2251,7 +2313,7 @@ Response: `201` with `Location: /api/v1/fleet/machines/518`, `ETag: "2467"`
   "status": "active",
   "currentEngineHours": 0.0,
   "isArchived": false,
-  "version": "2467"
+  "version": "2468"
 }
 ```
 
@@ -2261,7 +2323,7 @@ Request: `POST /api/v1/fleet/machines`
 
 ```json
 {
-  "code": "TMCE48A3FAEZ",
+  "code": "TMD48829E24Z",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -2269,7 +2331,7 @@ Request: `POST /api/v1/fleet/machines`
   "manufactureYear": 2021,
   "commissionedOn": null,
   "status": "active",
-  "fleetLabel": "Combine #726"
+  "fleetLabel": "Combine #801"
 }
 ```
 
@@ -2282,7 +2344,7 @@ Response: `409`
   "status": 409,
   "detail": "A record with the same value already exists (uq_machine_customer_fleet_label).",
   "code": "Database.UniqueViolation",
-  "traceId": "7cc4f8d245d71c7af8c7323820ebcb75"
+  "traceId": "05cd7d34637d6517f49fcef0344391dd"
 }
 ```
 
@@ -2301,24 +2363,54 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "effe3e2147999da5b1382f8055805f61",
+  "traceId": "744d204ed6c791902e9c5136bfb08f71",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/fleet/machines/csv`
 
+**Typical: 200**
+
+Request: `POST /api/v1/fleet/machines/csv?dryRun=true`
+
+```text
+--c9b38baf-b0f1-46ac-bc61-ae87becd2f82
+Content-Disposition: form-data; name=file; filename=export.csv; filename*=utf-8''export.csv
+
+﻿code,model_id,customer_id,operating_condition_id,home_warehouse_id,manufacture_year,commissioned_on,status,fleet_label
+010A3187C773C0391,12,34,1,1,2012,2012-04-11,active,
+018E6CD517C342A24,6,165,1,3,2020,2020-04-11,active,
+04009E55F53797166,7,105,1,3,2010,2010-04-11,active,
+04ACB1DD5CACC8E0C,9,55,2,2,2014,2014-04-11,active,
+…
+```
+
+Response: `200`
+
+```json
+{
+  "dryRun": true,
+  "applied": false,
+  "rows": 517,
+  "created": 0,
+  "updated": 0,
+  "unchanged": 517,
+  "errors": []
+}
+```
+
 **Error: 401**
 
 Request: `POST /api/v1/fleet/machines/csv`
 
 ```text
---b9f13361-a988-4d23-a8f9-716e1365d1f4
+--b66f5bc5-b6fb-4a46-aacd-2c981cf7c68a
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---b9f13361-a988-4d23-a8f9-716e1365d1f4--
+--b66f5bc5-b6fb-4a46-aacd-2c981cf7c68a--
 ```
 
 Response: `401`
@@ -2328,7 +2420,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d8ee38b8d74d6e376bf50808f2929ccc",
+  "traceId": "d8a055fde8267b531cac1656bd22c6a9",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2337,16 +2429,16 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/fleet/machines/520/archive` with `If-Match: "2475"`
+Request: `POST /api/v1/fleet/machines/520/archive` with `If-Match: "2476"`
 
 Response: `200`
 
 ```json
 {
   "id": 520,
-  "code": "TM93752C7921",
+  "code": "TM192DC6BB96",
   "name": "Axion 870 (2021)",
-  "fleetLabel": "Combine #568",
+  "fleetLabel": "Combine #178",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -2356,7 +2448,7 @@ Response: `200`
   "status": "decommissioned",
   "currentEngineHours": 0.0,
   "isArchived": true,
-  "version": "2478"
+  "version": "2479"
 }
 ```
 
@@ -2376,7 +2468,7 @@ Response: `409`
   "reasons": [
     "2 open service order(s)"
   ],
-  "traceId": "93617c3f18281e62aa8948416c2cca71"
+  "traceId": "eba8974c6ed88d95ed09874f068df59e"
 }
 ```
 
@@ -2395,7 +2487,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "e95480606ffdd4e302ff6a19853726de",
+  "traceId": "a5883917d8f11a9a9f272c0fe7196048",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2409,7 +2501,7 @@ Request: `POST /api/v1/fleet/machines/521/readings`
 ```json
 {
   "hours": 0,
-  "readAt": "2026-09-01T16:10:27.4165444+00:00",
+  "readAt": "2026-09-01T17:01:00.4360129+00:00",
   "source": null
 }
 ```
@@ -2420,10 +2512,10 @@ Response: `201` with `Location: /api/v1/fleet/machines/521/readings`
 {
   "reading": {
     "id": 2115,
-    "readAt": "2026-09-01T16:10:27.416544+00:00",
+    "readAt": "2026-09-01T17:01:00.436012+00:00",
     "hours": 0.0,
     "source": "manual",
-    "recordedBy": "5db45d4e-2d17-44b9-9035-4105f0b160a7"
+    "recordedBy": "8f635e71-ed85-4fc7-9bf8-d1aad9837d65"
   },
   "engineHours": 0.0,
   "replayed": false,
@@ -2439,7 +2531,7 @@ Request: `POST /api/v1/fleet/machines/8/readings`
 ```json
 {
   "hours": 445,
-  "readAt": "2026-12-10T16:37:14.6317106+00:00",
+  "readAt": "2026-12-10T17:26:35.071651+00:00",
   "source": null
 }
 ```
@@ -2453,7 +2545,7 @@ Response: `422`
   "status": 422,
   "detail": "The reading time cannot be in the future.",
   "code": "SS104",
-  "traceId": "b77ceea2638dd755cf2bfb61868e1cdf"
+  "traceId": "90c668faa04f6d0c8b55d0e4d8d4aeb2"
 }
 ```
 
@@ -2464,7 +2556,7 @@ Request: `POST /api/v1/fleet/machines/11/readings`
 ```json
 {
   "hours": 451,
-  "readAt": "2026-12-10T14:07:17.4285781+00:00",
+  "readAt": "2026-12-10T14:56:37.8446613+00:00",
   "source": null
 }
 ```
@@ -2478,7 +2570,7 @@ Response: `409`
   "status": 409,
   "detail": "A reading with a different value already exists for this machine at this time.",
   "code": "Fleet.ReadingConflict",
-  "traceId": "5483819e142c003b0476757c4081451b"
+  "traceId": "e9361ede70011a66910e1ccb0babcf64"
 }
 ```
 
@@ -2486,16 +2578,16 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `POST /api/v1/fleet/machines/520/restore` with `If-Match: "2478"`
+Request: `POST /api/v1/fleet/machines/520/restore` with `If-Match: "2479"`
 
 Response: `200`
 
 ```json
 {
   "id": 520,
-  "code": "TM93752C7921",
+  "code": "TM192DC6BB96",
   "name": "Axion 870 (2021)",
-  "fleetLabel": "Combine #568",
+  "fleetLabel": "Combine #178",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -2505,7 +2597,7 @@ Response: `200`
   "status": "active",
   "currentEngineHours": 0.0,
   "isArchived": false,
-  "version": "2482"
+  "version": "2483"
 }
 ```
 
@@ -2524,7 +2616,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d7e93758743afaef7b9352b09805206c",
+  "traceId": "0948fb1a7c6e72092b0eb508cbb4c36a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2541,7 +2633,7 @@ Request: `POST /api/v1/fleet/service-orders`
   "maintenancePlanId": null,
   "lines": [
     {
-      "partId": 9116417,
+      "partId": 9113258,
       "quantity": 1
     }
   ],
@@ -2557,29 +2649,29 @@ Response: `201` with `Location: /api/v1/fleet/service-orders/22`
     "id": 22,
     "number": "SO-2026-000022",
     "machineId": 24,
-    "vin": "SO10BAE1F0000",
-    "modelName": "Model SO10BAE1",
+    "vin": "SO48FC9AF0000",
+    "modelName": "Model SO48FC9A",
     "planName": null,
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "status": "draft",
     "kitStatus": "reserving",
     "dueEngineHours": null,
-    "createdAt": "2026-12-10T16:09:30.585905+00:00",
+    "createdAt": "2026-12-10T16:59:02.031615+00:00",
     "completedAt": null,
-    "machineDisplayName": "Model SO10BAE1 (2022)",
+    "machineDisplayName": "Model SO48FC9A (2022)",
     "totalNormHours": 0
   },
   "triggerEngineHours": 440.0,
   "completedEngineHours": null,
   "cancelReason": null,
-  "createdBy": "6b229d56-0a17-42b6-bdbc-456e6109341e",
+  "createdBy": "d118278e-39db-433c-abf7-d1c5b7d60ab2",
   "kitReservedAt": null,
   "lines": [
     {
       "id": 39,
-      "partId": 9116417,
-      "oemPartNumber": "SO10BAE1-OIL",
+      "partId": 9113258,
+      "oemPartNumber": "SO48FC9A-OIL",
       "description": "Kit oil filter",
       "unitOfMeasure": "PCS",
       "qtyRequired": 1.0,
@@ -2618,9 +2710,9 @@ Response: `422`
   "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
   "title": "Business rule violated",
   "status": 422,
-  "detail": "The service work SOAEB83B-X is archived and cannot be chosen.",
+  "detail": "The service work SOE9E991-X is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "4e72668dd98524c9a4407ba5915db719"
+  "traceId": "f94331bd38aa442a39b525eaefb188ef"
 }
 ```
 
@@ -2646,7 +2738,7 @@ Response: `409`
   "status": 409,
   "detail": "The plan already has an open service order for this machine.",
   "code": "Fleet.ServiceOrderExists",
-  "traceId": "94501085ee1c53b05e036ffafdbfe563"
+  "traceId": "8c8c1306f7e2a932526e30a4f992903b"
 }
 ```
 
@@ -2670,29 +2762,29 @@ Response: `200`
     "id": 17,
     "number": "SO-2026-000017",
     "machineId": 17,
-    "vin": "CN615F1ED0000",
-    "modelName": "Kit model CN615F1ED",
+    "vin": "CN6B70E2D0000",
+    "modelName": "Kit model CN6B70E2D",
     "planName": null,
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "status": "cancelled",
     "kitStatus": "released",
     "dueEngineHours": null,
-    "createdAt": "2026-12-10T16:09:09.79599+00:00",
+    "createdAt": "2026-12-10T16:58:42.53951+00:00",
     "completedAt": null,
-    "machineDisplayName": "Kit model CN615F1ED (2022)",
+    "machineDisplayName": "Kit model CN6B70E2D (2022)",
     "totalNormHours": 0
   },
   "triggerEngineHours": 440.0,
   "completedEngineHours": null,
   "cancelReason": "Duplicate",
-  "createdBy": "ba809e97-60df-4d94-b405-968a61a64f0e",
+  "createdBy": "6429c3e0-613b-46ee-afdf-f0441df4a559",
   "kitReservedAt": null,
   "lines": [
     {
       "id": 33,
       "partId": 49,
-      "oemPartNumber": "CN615F1E-REP",
+      "oemPartNumber": "CN6B70E2-REP",
       "description": "Repair part",
       "unitOfMeasure": "PCS",
       "qtyRequired": 1.0,
@@ -2725,7 +2817,7 @@ Response: `409`
   "status": 409,
   "detail": "A service order that is cancelled cannot be cancelled.",
   "code": "SS300",
-  "traceId": "13010cf23dfc13ff2201c217ae7f5b0e"
+  "traceId": "0e60f89b4094e6cf6eaf4304df2144d3"
 }
 ```
 
@@ -2753,7 +2845,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "ad9f5f4b009e0fd67e9ea2d892e86412"
+  "traceId": "c086139f9f0a10c2a9d9b3277d8020aa"
 }
 ```
 
@@ -2777,24 +2869,24 @@ Response: `200`
     "id": 10,
     "number": "SO-2026-000010",
     "machineId": 11,
-    "vin": "CP14A6BBD0000",
-    "modelName": "Kit model CP14A6BBD",
+    "vin": "CP43471ED0000",
+    "modelName": "Kit model CP43471ED",
     "planName": null,
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "status": "completed",
     "kitStatus": "issued",
     "dueEngineHours": null,
-    "createdAt": "2026-12-10T16:08:37.486096+00:00",
-    "completedAt": "2026-12-10T16:08:39.627856+00:00",
-    "machineDisplayName": "Kit model CP14A6BBD (2022)",
+    "createdAt": "2026-12-10T16:58:11.557243+00:00",
+    "completedAt": "2026-12-10T16:58:13.708271+00:00",
+    "machineDisplayName": "Kit model CP43471ED (2022)",
     "totalNormHours": 0
   },
   "triggerEngineHours": 515.0,
   "completedEngineHours": 515.0,
   "cancelReason": null,
-  "createdBy": "35fa57d9-3894-4f37-8620-a016213cddc5",
-  "kitReservedAt": "2026-12-10T16:08:39.509539+00:00",
+  "createdBy": "96f92331-0401-4e56-bd88-de4b235e6d8b",
+  "kitReservedAt": "2026-12-10T16:58:13.529741+00:00",
   "lines": [
     {
       "id": 20,
@@ -2832,7 +2924,7 @@ Response: `409`
   "status": 409,
   "detail": "A service order that is completed cannot be completed.",
   "code": "SS300",
-  "traceId": "18c8b4ae6649c446020ede77aabdc7cb"
+  "traceId": "8dddbfe8b273dc42fc702c55639e3bcd"
 }
 ```
 
@@ -2855,7 +2947,7 @@ Response: `404`
   "status": 404,
   "detail": "The service order does not exist.",
   "code": "Fleet.ServiceOrderNotFound",
-  "traceId": "72471aa83df175bdfa52534a541e0faa"
+  "traceId": "56fa00d236aec7602c9a6ca56da9d928"
 }
 ```
 
@@ -2873,24 +2965,24 @@ Response: `200`
     "id": 10,
     "number": "SO-2026-000010",
     "machineId": 11,
-    "vin": "CP14A6BBD0000",
-    "modelName": "Kit model CP14A6BBD",
+    "vin": "CP43471ED0000",
+    "modelName": "Kit model CP43471ED",
     "planName": null,
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "status": "inProgress",
     "kitStatus": "reserved",
     "dueEngineHours": null,
-    "createdAt": "2026-12-10T16:08:37.486096+00:00",
+    "createdAt": "2026-12-10T16:58:11.557243+00:00",
     "completedAt": null,
-    "machineDisplayName": "Kit model CP14A6BBD (2022)",
+    "machineDisplayName": "Kit model CP43471ED (2022)",
     "totalNormHours": 0
   },
   "triggerEngineHours": 515.0,
   "completedEngineHours": null,
   "cancelReason": null,
-  "createdBy": "35fa57d9-3894-4f37-8620-a016213cddc5",
-  "kitReservedAt": "2026-12-10T16:08:39.509539+00:00",
+  "createdBy": "96f92331-0401-4e56-bd88-de4b235e6d8b",
+  "kitReservedAt": "2026-12-10T16:58:13.529741+00:00",
   "lines": [
     {
       "id": 20,
@@ -2925,7 +3017,7 @@ Response: `409`
   "status": 409,
   "detail": "A service order that is cancelled cannot be started.",
   "code": "SS300",
-  "traceId": "d7271bf08d76294c409efe0c8e2e6297"
+  "traceId": "8524bc6c2833d7dfe805e6adb1a6deb6"
 }
 ```
 
@@ -2942,7 +3034,7 @@ Response: `404`
   "status": 404,
   "detail": "The service order does not exist.",
   "code": "Fleet.ServiceOrderNotFound",
-  "traceId": "e0fa1bc97a78aee4bdd63da4b9f16998"
+  "traceId": "dea74377bc07a727684b99a7741597c0"
 }
 ```
 
@@ -2954,46 +3046,28 @@ Request: `POST /api/v1/fleet/service-works`
 
 ```json
 {
-  "code": "T-0CF258F4",
-  "name": "Work T-0CF258F4",
-  "normHours": 1.75,
-  "modelId": 16,
+  "code": "EX-QYUSFM",
+  "name": "Example inspection QYUSFM",
+  "normHours": 1.5,
+  "modelId": null,
   "brandId": null,
-  "kit": [
-    {
-      "partId": 202,
-      "quantity": 1
-    },
-    {
-      "partId": 206,
-      "quantity": 18
-    }
-  ]
+  "kit": []
 }
 ```
 
-Response: `201` with `Location: /api/v1/fleet/service-works/29`, `ETag: "2799"`
+Response: `201` with `Location: /api/v1/fleet/service-works/29`, `ETag: "2602"`
 
 ```json
 {
   "id": 29,
-  "code": "T-0CF258F4",
-  "name": "Work T-0CF258F4",
-  "normHours": 1.75,
-  "modelId": 16,
+  "code": "EX-QYUSFM",
+  "name": "Example inspection QYUSFM",
+  "normHours": 1.5,
+  "modelId": null,
   "brandId": null,
-  "kit": [
-    {
-      "partId": 202,
-      "quantity": 1.0
-    },
-    {
-      "partId": 206,
-      "quantity": 18.0
-    }
-  ],
+  "kit": [],
   "isArchived": false,
-  "version": "2799",
+  "version": "2602",
   "normHoursReview": false
 }
 ```
@@ -3004,8 +3078,8 @@ Request: `POST /api/v1/fleet/service-works`
 
 ```json
 {
-  "code": "T-E33F183F",
-  "name": "Work T-E33F183F",
+  "code": "T-68C73C0B",
+  "name": "Work T-68C73C0B",
   "normHours": 1.75,
   "modelId": null,
   "brandId": null,
@@ -3027,7 +3101,7 @@ Response: `422`
   "status": 422,
   "detail": "The part T-INACTIVE is not active and cannot join a standard kit",
   "code": "SS500",
-  "traceId": "86f83af1400f13461674e745ad001182"
+  "traceId": "92ff9898ff06094a80a37c0c02b18d44"
 }
 ```
 
@@ -3037,8 +3111,8 @@ Request: `POST /api/v1/fleet/service-works`
 
 ```json
 {
-  "code": "T-AB73652FK",
-  "name": "Work T-AB73652F",
+  "code": "T-4545EC5EK",
+  "name": "Work T-4545EC5E",
   "normHours": 1.75,
   "modelId": null,
   "brandId": null,
@@ -3062,7 +3136,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "a49f33f784929c2cd651c1cf372c7119",
+  "traceId": "37bd7c2a8a66552c63e1ba6ec61f7800",
   "code": "SS-AUTH-004"
 }
 ```
@@ -3074,13 +3148,13 @@ Response: `403`
 Request: `POST /api/v1/fleet/service-works/csv?dryRun=true`
 
 ```text
---d3b9bd6f-c8ee-4214-b71e-2f04490b57e6
+--3d6746a4-0746-430c-87ba-996aee09f5cd
 Content-Type: text/csv
 Content-Disposition: form-data; name=file; filename=service-works.csv; filename*=utf-8''service-works.csv
 
 code,name,norm_hours,model_code,brand_code,kit
-T-DC7BE32F,Imported work,1.5,,CLAAS,CLAAS/0011534571*1; CLAAS/0001970050*18
-T-DC7BE32FX,Broken work,1.5,,NOPE,CLAAS/UNKNOWN*1
+T-C66FCE3D,Imported work,1.5,,CLAAS,CLAAS/0011534571*1; CLAAS/0001970050*18
+T-C66FCE3DX,Broken work,1.5,,NOPE,CLAAS/UNKNOWN*1
 
 …
 ```
@@ -3117,12 +3191,12 @@ Response: `200`
 Request: `POST /api/v1/fleet/service-works/csv`
 
 ```text
---80c97904-7dd7-4015-892b-20a4f0ee781a
+--b4382774-8aa5-4430-9ebf-042d1cd81d71
 Content-Type: text/plain; charset=utf-8
 Content-Disposition: form-data; name=file; filename=empty.csv; filename*=utf-8''empty.csv
 
 code
---80c97904-7dd7-4015-892b-20a4f0ee781a--
+--b4382774-8aa5-4430-9ebf-042d1cd81d71--
 ```
 
 Response: `401`
@@ -3132,7 +3206,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "78cb9045f1d91cbf13d0ee82e33f76a4",
+  "traceId": "7edba8fc8ebf9554f156eda74356a408",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3141,30 +3215,21 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/fleet/service-works/30/archive` with `If-Match: "2805"`
+Request: `POST /api/v1/fleet/service-works/29/archive` with `If-Match: "2602"`
 
 Response: `200`
 
 ```json
 {
-  "id": 30,
-  "code": "T-AB73652F",
-  "name": "Work T-AB73652F",
-  "normHours": 2.25,
+  "id": 29,
+  "code": "EX-QYUSFM",
+  "name": "Example inspection QYUSFM",
+  "normHours": 1.5,
   "modelId": null,
   "brandId": null,
-  "kit": [
-    {
-      "partId": 202,
-      "quantity": 2.0
-    },
-    {
-      "partId": 203,
-      "quantity": 1.0
-    }
-  ],
+  "kit": [],
   "isArchived": true,
-  "version": "2807",
+  "version": "2604",
   "normHoursReview": false
 }
 ```
@@ -3184,12 +3249,33 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "05e8ca7ab9deff0ae406f43a96b6f62c",
+  "traceId": "d036a3e2e64994e9290c1185ac4f834c",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/fleet/service-works/{id}/restore`
+
+**Typical: 200**
+
+Request: `POST /api/v1/fleet/service-works/29/restore` with `If-Match: "2604"`
+
+Response: `200`
+
+```json
+{
+  "id": 29,
+  "code": "EX-QYUSFM",
+  "name": "Example inspection QYUSFM",
+  "normHours": 1.5,
+  "modelId": null,
+  "brandId": null,
+  "kit": [],
+  "isArchived": false,
+  "version": "2606",
+  "normHoursReview": false
+}
+```
 
 **Error: 401**
 
@@ -3206,7 +3292,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d58e7df3ef4b527b84cde5cc195b61bb",
+  "traceId": "1c593a5b331932b908bb0b2510ec07c9",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3215,12 +3301,12 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/fleet/customers/254` with `If-Match: "2557"`
+Request: `PUT /api/v1/fleet/customers/254` with `If-Match: "2558"`
 
 ```json
 {
-  "code": "CUST-905975",
-  "name": "Testas Ūkininkas 3F7835",
+  "code": "CUST-932350",
+  "name": "Testas Ūkininkas 233C60",
   "kind": "individual",
   "regionWarehouseId": 1,
   "farmSizeHa": 12.5
@@ -3232,26 +3318,26 @@ Response: `200`
 ```json
 {
   "id": 254,
-  "code": "CUST-905975",
-  "name": "Testas Ūkininkas 3F7835",
+  "code": "CUST-932350",
+  "name": "Testas Ūkininkas 233C60",
   "nameMasked": false,
   "kind": "individual",
   "regionWarehouseId": 1,
   "farmSizeHa": 12.5,
   "anonymisedAt": null,
   "isArchived": false,
-  "version": "2559"
+  "version": "2560"
 }
 ```
 
 **Error: 422**
 
-Request: `PUT /api/v1/fleet/customers/254` with `If-Match: "2560"`
+Request: `PUT /api/v1/fleet/customers/254` with `If-Match: "2561"`
 
 ```json
 {
-  "code": "CUST-905975",
-  "name": "Testas Ūkininkas 3F7835",
+  "code": "CUST-932350",
+  "name": "Testas Ūkininkas 233C60",
   "kind": "individual",
   "regionWarehouseId": 1,
   "farmSizeHa": 420.5
@@ -3267,18 +3353,18 @@ Response: `422`
   "status": 422,
   "detail": "The customer was anonymised and cannot be changed.",
   "code": "Fleet.CustomerAnonymised",
-  "traceId": "3ff5fa11a3bcfd3d175567fa4e932360"
+  "traceId": "6c630e36ba6c0a825c5dc1905a073490"
 }
 ```
 
 **Error: 403**
 
-Request: `PUT /api/v1/fleet/customers/253` with `If-Match: "2551"`
+Request: `PUT /api/v1/fleet/customers/253` with `If-Match: "2552"`
 
 ```json
 {
-  "code": "CUST-995291",
-  "name": "Testas Ūkininkas 34F426",
+  "code": "CUST-932455",
+  "name": "Testas Ūkininkas 64EA1D",
   "kind": "individual",
   "regionWarehouseId": 1,
   "farmSizeHa": 420.5
@@ -3294,7 +3380,7 @@ Response: `403`
   "status": 403,
   "detail": "The record holds personal data that you see masked; writing it needs the permission to see personal data.",
   "code": "Catalog.PersonalDataRequired",
-  "traceId": "16129c8e1ace6d71d1952db187f2ba37"
+  "traceId": "d20744b9b1f6a18b993fbdc0dc7a97fc"
 }
 ```
 
@@ -3302,12 +3388,12 @@ Response: `403`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/fleet/machine-models/17` with `If-Match: "2858"`
+Request: `PUT /api/v1/fleet/machine-models/18` with `If-Match: "2943"`
 
 ```json
 {
-  "code": "T-981E2E60",
-  "name": "Renamed T-981E2E60",
+  "code": "T-0B2C0398",
+  "name": "Renamed T-0B2C0398",
   "brandId": 1,
   "machineTypeId": 1
 }
@@ -3317,13 +3403,13 @@ Response: `200`
 
 ```json
 {
-  "id": 17,
-  "code": "T-981E2E60",
-  "name": "Renamed T-981E2E60",
+  "id": 18,
+  "code": "T-0B2C0398",
+  "name": "Renamed T-0B2C0398",
   "brandId": 1,
   "machineTypeId": 1,
   "isArchived": false,
-  "version": "2860"
+  "version": "2945"
 }
 ```
 
@@ -3342,7 +3428,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "cb26a577ba3271221a0938ff04d42401",
+  "traceId": "732969f408184d8c1b0b752d7173133b",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3351,11 +3437,11 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/fleet/machines/521` with `If-Match: "2490"`
+Request: `PUT /api/v1/fleet/machines/521` with `If-Match: "2491"`
 
 ```json
 {
-  "code": "TM86A1707332",
+  "code": "TME4702BFFB0",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -3363,7 +3449,7 @@ Request: `PUT /api/v1/fleet/machines/521` with `If-Match: "2490"`
   "manufactureYear": 2021,
   "commissionedOn": null,
   "status": "inactive",
-  "fleetLabel": "Combine #138"
+  "fleetLabel": "Combine #900"
 }
 ```
 
@@ -3372,9 +3458,9 @@ Response: `200`
 ```json
 {
   "id": 521,
-  "code": "TM86A1707332",
+  "code": "TME4702BFFB0",
   "name": "Axion 870 (2021)",
-  "fleetLabel": "Combine #138",
+  "fleetLabel": "Combine #900",
   "modelId": 1,
   "customerId": 1,
   "operatingConditionId": 1,
@@ -3384,13 +3470,13 @@ Response: `200`
   "status": "inactive",
   "currentEngineHours": 0.0,
   "isArchived": false,
-  "version": "2493"
+  "version": "2494"
 }
 ```
 
 **Error: 422**
 
-Request: `PUT /api/v1/fleet/machines/518` with `If-Match: "2467"`
+Request: `PUT /api/v1/fleet/machines/518` with `If-Match: "2468"`
 
 ```json
 {
@@ -3402,7 +3488,7 @@ Request: `PUT /api/v1/fleet/machines/518` with `If-Match: "2467"`
   "manufactureYear": 2021,
   "commissionedOn": null,
   "status": "active",
-  "fleetLabel": "Combine #726"
+  "fleetLabel": "Combine #801"
 }
 ```
 
@@ -3415,7 +3501,7 @@ Response: `422`
   "status": 422,
   "detail": "The code never changes after creation, for administrators too, because files, the demo data and reports refer to it.",
   "code": "Catalog.CodeImmutable",
-  "traceId": "e7a553c4a11c76e35ac2f4756f2608a2"
+  "traceId": "aede8dee89a7556cc5a013dbabcee8dc"
 }
 ```
 
@@ -3434,7 +3520,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "edf318397c49f9d62b18970d6d504f70",
+  "traceId": "47d8e283447054302b1479f1ab91f17a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -3468,23 +3554,23 @@ Response: `200`
     "id": 3,
     "number": "SO-2026-000003",
     "machineId": 3,
-    "vin": "KEC5D4A6A0000",
-    "modelName": "Kit model KEC5D4A6A",
+    "vin": "KEDB1BD6A0000",
+    "modelName": "Kit model KEDB1BD6A",
     "planName": "Engine service",
     "warehouseId": 3,
     "warehouseCode": "KLP",
     "status": "draft",
     "kitStatus": "reserving",
     "dueEngineHours": 500.0,
-    "createdAt": "2026-12-10T16:07:22.845811+00:00",
+    "createdAt": "2026-12-10T16:56:43.134714+00:00",
     "completedAt": null,
-    "machineDisplayName": "Kit model KEC5D4A6A (2022)",
+    "machineDisplayName": "Kit model KEDB1BD6A (2022)",
     "totalNormHours": 2.5
   },
   "triggerEngineHours": 440.0,
   "completedEngineHours": null,
   "cancelReason": null,
-  "createdBy": "7b1db0b8-9af3-423f-b392-210bf36e039e",
+  "createdBy": "9aabeedd-b4bb-40d7-8589-9d8126c37685",
   "kitReservedAt": null,
   "lines": [
     {
@@ -3501,7 +3587,7 @@ Response: `200`
     {
       "id": 7,
       "partId": 8,
-      "oemPartNumber": "KEC5D4A6-EXTRA",
+      "oemPartNumber": "KEDB1BD6-EXTRA",
       "description": "Kit edit part",
       "unitOfMeasure": "PCS",
       "qtyRequired": 2.0,
@@ -3534,11 +3620,11 @@ Request: `PUT /api/v1/fleet/service-orders/4/lines`
 {
   "lines": [
     {
-      "partId": 9141070,
+      "partId": 9183741,
       "quantity": 1
     },
     {
-      "partId": 9213099,
+      "partId": 9207330,
       "quantity": 1
     }
   ]
@@ -3552,9 +3638,9 @@ Response: `422`
   "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
   "title": "Business rule violated",
   "status": 422,
-  "detail": "The part AR4D87EE-K-OFF is archived and cannot be chosen.",
+  "detail": "The part AR2BD98D-K-OFF is archived and cannot be chosen.",
   "code": "SS500",
-  "traceId": "888def8eee7f502899d4a87e10644d22"
+  "traceId": "e197685ddd42fb3daefea3af67b7faa5"
 }
 ```
 
@@ -3582,7 +3668,7 @@ Response: `409`
   "status": 409,
   "detail": "A service order that is in progress cannot be changed.",
   "code": "SS300",
-  "traceId": "ccceb47ac3c31bebcdc54545c57b34de"
+  "traceId": "feb4664a2094bb730b5395f47b56d576"
 }
 ```
 
@@ -3590,12 +3676,12 @@ Response: `409`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/fleet/service-works/31` with `If-Match: "2813"`
+Request: `PUT /api/v1/fleet/service-works/32` with `If-Match: "2898"`
 
 ```json
 {
   "code": "PLAN-27",
-  "name": "Inspection T-93F61D05",
+  "name": "Inspection T-8F433097",
   "normHours": 1.0,
   "modelId": 3,
   "brandId": null,
@@ -3612,9 +3698,9 @@ Response: `200`
 
 ```json
 {
-  "id": 31,
+  "id": 32,
   "code": "PLAN-27",
-  "name": "Inspection T-93F61D05",
+  "name": "Inspection T-8F433097",
   "normHours": 1.0,
   "modelId": 3,
   "brandId": null,
@@ -3625,7 +3711,7 @@ Response: `200`
     }
   ],
   "isArchived": false,
-  "version": "2815",
+  "version": "2900",
   "normHoursReview": false
 }
 ```
@@ -3645,7 +3731,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f5a4b759f7470f118b810d506319847f",
+  "traceId": "a4bb313cfd26a8aa3ad82e3e5744e6b9",
   "code": "SS-AUTH-003"
 }
 ```

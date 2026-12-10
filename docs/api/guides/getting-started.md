@@ -50,7 +50,7 @@ TOKEN=$(curl -sk -c $JAR -b $JAR $API/bff/antiforgery | jq -r .requestToken)
 HTTP 200
 
 {
-  "requestToken": "CfDJ8CPL10_VgCtBk8_ZXNwMh-av9jGrngXR_lwzk6pf37Ih0PG3zjnfCfQMUZ1CNaTfAMHhNk07ELr9aaYFOiNz8p0x_moJSZ2e6em3T3o1BgqzIMfVbwwg5lArQvCm_8ZEQ2hIq1iDKWGeuxRSbuHjXu8",
+  "requestToken": "CfDJ8ModtVWP1pZLgckPWoo5mVjzaur91V6SUC7KyjiNIx_O0gz_ca5mEYQZY_slKIK0f_y4FXq6bj8NxMyZLzW8F2OIrG69MSEdSV1QKXld-35Z8_qz3yliNtpmlM7LwmAM2ubfE4LHuylbSv_cjC5ELUE",
   "headerName": "X-XSRF-TOKEN"
 }
 ```
@@ -169,7 +169,7 @@ HTTP 401
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "5bf92c425003b61c05f1fd0f25418d04",
+  "traceId": "5310066d3019e1adcd6e10522a85d308",
   "code": "SS-AUTH-003"
 }
 ```

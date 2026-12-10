@@ -22,7 +22,7 @@ Response: `200`
     "status": "rejected",
     "validationRmsse": 0.6216,
     "validationMase": 0.7464,
-    "trainedAt": "2026-12-10T16:10:17.51019+00:00",
+    "trainedAt": "2026-12-10T17:00:48.603864+00:00",
     "promotedAt": null,
     "isPinned": false,
     "modelSha256": "54aa101228ddd6b3fd4a135933bceacecfbb0117894248dc9829c8f9a002eea3",
@@ -38,7 +38,7 @@ Response: `200`
     "status": "rejected",
     "validationRmsse": 0.6179,
     "validationMase": 0.7475,
-    "trainedAt": "2026-12-10T16:10:17.51019+00:00",
+    "trainedAt": "2026-12-10T17:00:48.603864+00:00",
     "promotedAt": null,
     "isPinned": false,
     "modelSha256": "54aa101228ddd6b3fd4a135933bceacecfbb0117894248dc9829c8f9a002eea3",
@@ -54,8 +54,8 @@ Response: `200`
     "status": "active",
     "validationRmsse": 0.5918,
     "validationMase": 0.678,
-    "trainedAt": "2026-12-10T16:10:17.51019+00:00",
-    "promotedAt": "2026-12-10T16:10:17.945926+00:00",
+    "trainedAt": "2026-12-10T17:00:48.603864+00:00",
+    "promotedAt": "2026-12-10T17:00:49.178416+00:00",
     "isPinned": false,
     "modelSha256": "54aa101228ddd6b3fd4a135933bceacecfbb0117894248dc9829c8f9a002eea3",
     "seriesCount": 10,
@@ -76,7 +76,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4e9cfedc3fc53c96a2e771bb22410b35",
+  "traceId": "e15123732fa2d5e40f2afa3ff3cefcc8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -99,7 +99,7 @@ Response: `200`
     "status": "rejected",
     "validationRmsse": 0.8399,
     "validationMase": 0.9028,
-    "trainedAt": "2026-12-10T16:10:17.51019+00:00",
+    "trainedAt": "2026-12-10T17:00:48.603864+00:00",
     "promotedAt": null,
     "isPinned": false,
     "modelSha256": "54aa101228ddd6b3fd4a135933bceacecfbb0117894248dc9829c8f9a002eea3",
@@ -164,7 +164,7 @@ Response: `200`
     }
   ],
   "reproducibility": {
-    "gitCommit": "b3121373088a69ca901c06b9ce03c2bd43216925",
+    "gitCommit": "bdad603e210a460443f0ca1577fa8e0ce09705ab",
     "dataSha256": "9475b3d1c70455f86aa9830707317a2befc1389f5a0ba51ea77b2dd0fe0550e1",
     "seed": 2026
   },
@@ -203,7 +203,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "239760000f5aa59649ca485bf3691c4b",
+  "traceId": "aa0dde203cad50180448d3be91e69091",
   "code": "SS-AUTH-003"
 }
 ```
@@ -259,7 +259,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "5abac35f25318571551fffea1bcf5262",
+  "traceId": "8ae2c4b15bf9701e5628568eb2a4da3a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -278,8 +278,8 @@ Response: `200`
   "z": 1.96,
   "reviewWeeks": 2,
   "horizonWeeks": 8,
-  "updatedAt": "2026-12-10T16:08:14.120751+00:00",
-  "version": "2061"
+  "updatedAt": "2026-12-10T16:57:35.982602+00:00",
+  "version": "2077"
 }
 ```
 
@@ -294,7 +294,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "54ffa4e9cfb8db264f68035b2593d3ce",
+  "traceId": "199878667f9b3943afdd52cb6f6deb4d",
   "code": "SS-AUTH-004"
 }
 ```
@@ -310,7 +310,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "eb70c8f339c1f34028e07a4e132abd65",
+  "traceId": "a958b41f4f8dd95418e34a1e0f13ac66",
   "code": "SS-AUTH-003"
 }
 ```
@@ -329,7 +329,7 @@ Response: `200`
     "id": 485,
     "kind": "Transfer",
     "status": "Accepted",
-    "createdAt": "2026-12-10T16:10:21.57111+00:00",
+    "createdAt": "2026-12-10T17:00:52.493996+00:00",
     "warehouseId": 5,
     "hub": "PNV",
     "partId": 201,
@@ -348,7 +348,7 @@ Response: `200`
     "estimatedCostEur": 45.0,
     "savingEur": 417.0,
     "awaitingFulfilment": false,
-    "version": "2015"
+    "version": "2016"
   }
 ]
 ```
@@ -364,7 +364,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "a0cae7818cd9bde6b65bc6fb3c85098d",
+  "traceId": "aeb44236cdbbe8d9a960f5350e196196",
   "code": "SS-AUTH-003"
 }
 ```
@@ -382,7 +382,7 @@ Response: `200`
   "id": 532,
   "kind": "Purchase",
   "status": "Open",
-  "createdAt": "2026-12-10T16:11:03.786031+00:00",
+  "createdAt": "2026-12-10T17:01:56.878134+00:00",
   "runId": 1,
   "modelVersion": "v1.1",
   "hub": "VLN",
@@ -486,7 +486,7 @@ Response: `200`
   "transferOrderId": null,
   "purchaseOrderId": null,
   "awaitingFulfilment": false,
-  "version": "2841"
+  "version": "2926"
 }
 ```
 
@@ -501,7 +501,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "0e1d030e2ccedef82ec7ff5306609379",
+  "traceId": "8ed8ab5866571079a1ee850399a4598a",
   "code": "SS-AUTH-003"
 }
 ```
@@ -520,17 +520,17 @@ Response: `200`
     "id": 1,
     "status": "Succeeded",
     "triggeredBy": "scheduler",
-    "requestedAt": "2026-12-10T16:10:18.800597+00:00",
-    "finishedAt": "2026-12-10T16:10:21.73074+00:00",
+    "requestedAt": "2026-12-10T17:00:49.482697+00:00",
+    "finishedAt": "2026-12-10T17:00:52.716592+00:00",
     "firstWeek": "2026-12-07",
     "seriesCount": 906,
-    "inputsAsOf": "2026-12-10T16:10:18.814293+00:00",
+    "inputsAsOf": "2026-12-10T17:00:49.499715+00:00",
     "recommendations": 534,
-    "readMs": 274,
-    "featuresMs": 16.7,
-    "inferenceMs": 47.2,
-    "planMs": 16.8,
-    "writeMs": 444.4,
+    "readMs": 359.6,
+    "featuresMs": 35.7,
+    "inferenceMs": 62.5,
+    "planMs": 21.5,
+    "writeMs": 580.6,
     "error": null
   }
 ]
@@ -547,7 +547,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "4ee690744930352f13a121e5610cb573",
+  "traceId": "011e442a00a6c540ed660b3eb220a842",
   "code": "SS-AUTH-003"
 }
 ```
@@ -565,8 +565,8 @@ Response: `200`
   "id": 1,
   "status": "Running",
   "triggeredBy": "scheduler",
-  "requestedAt": "2026-12-10T16:08:00.332078+00:00",
-  "startedAt": "2026-12-10T16:08:00.332078+00:00",
+  "requestedAt": "2026-12-10T16:57:34.704641+00:00",
+  "startedAt": "2026-12-10T16:57:34.704641+00:00",
   "finishedAt": null,
   "attempts": 1,
   "horizonWeeks": 12,
@@ -589,7 +589,7 @@ Response: `404`
   "status": 404,
   "detail": "The forecast run does not exist.",
   "code": "Forecasting.RunNotFound",
-  "traceId": "2e2817dd80f36bedcfdb89a6885fdfe9"
+  "traceId": "b05a056a78b853081b7796986e7cae36"
 }
 ```
 
@@ -604,7 +604,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "645f18eabd08d8e33bec06a7b4aa7d43",
+  "traceId": "cdb12a78de1b0c5b11ee9aa5fe9c88c8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -679,12 +679,24 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "57755eb64a4ff2e947b58c4e889ee68d",
+  "traceId": "ec5736ac8e0954186b3cbcc8b621d12c",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/forecasting/models/{id}/pin`
+
+**Typical: 204**
+
+Request: `POST /api/v1/forecasting/models/4/pin`
+
+```json
+{
+  "reason": "Kept for the audit of December"
+}
+```
+
+Response: `204`, no body
 
 **Error: 401**
 
@@ -701,12 +713,24 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "d4fd75566acf9452e6ec0e5ca81bee9c",
+  "traceId": "b7d861ebe3d26b4b979998c3da40eb81",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/forecasting/models/{id}/unpin`
+
+**Typical: 204**
+
+Request: `POST /api/v1/forecasting/models/4/unpin`
+
+```json
+{
+  "reason": "The audit no longer needs it"
+}
+```
+
+Response: `204`, no body
 
 **Error: 401**
 
@@ -723,12 +747,90 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "213c3f711c4d1d3053f1aea0bb2b4fc2",
+  "traceId": "e0da07141a18bb270d1b916c9cc8a101",
   "code": "SS-AUTH-003"
 }
 ```
 
 ## `POST /api/v1/forecasting/predictions`
+
+**Typical: 200**
+
+Request: `POST /api/v1/forecasting/predictions`
+
+```json
+{
+  "weeks": [
+    0,
+    2,
+    1
+  ],
+  "hub": "PNV",
+  "category": null,
+  "leadTimeWeeks": 2
+}
+```
+
+Response: `200`
+
+```json
+{
+  "demandClass": "Intermittent",
+  "method": "tsb",
+  "servedBy": "the class's best baseline: the gate has not promoted the model for this demand class",
+  "weeks": [
+    {
+      "week": 1,
+      "weekStart": "2026-12-07",
+      "forecast": 0.94,
+      "lower": 0.028,
+      "upper": 1.94
+    },
+    {
+      "week": 2,
+      "weekStart": "2026-12-14",
+      "forecast": 0.94,
+      "lower": 0.028,
+      "upper": 1.94
+    },
+    {
+      "week": 3,
+      "weekStart": "2026-12-21",
+      "forecast": 0.94,
+      "lower": 0.028,
+      "upper": 1.94
+    }
+  ],
+  "plan": {
+    "leadTimeWeeks": 2,
+    "serviceLevel": 0.95,
+    "reviewWeeks": 1,
+    "meanWeeklyDemand": 0.94,
+    "safetyStock": 1.12,
+    "reorderPoint": 3.001
+  },
+  "comparison": {
+    "label": "not promoted by the gate — for comparison",
+    "promoted": false,
+    "modelVersionId": 1,
+    "model": [
+      0.534,
+      0.51,
+      0.519
+    ],
+    "tsbModelMean": [
+      0.737,
+      0.725,
+      0.73
+    ]
+  },
+  "limitations": [
+    "The model sees no peer demand for a typed-in series: the demand of other parts of the same hub and category is unknown to it.",
+    "The brand is unknown, so the model treats the series as a part without a brand.",
+    "No category was given, so the model treats the category as unknown."
+  ]
+}
+```
 
 **Error: 409**
 
@@ -756,7 +858,7 @@ Response: `409`
   "status": 409,
   "detail": "No training has stored its results yet, so there is no model or class baseline to forecast with. Run the training (forecasting.train) first.",
   "code": "Forecasting.NoTraining",
-  "traceId": "d819d863c501663d1c6e24c88d113d49"
+  "traceId": "d4a2b1c30f3621d9d62b369dade47e2e"
 }
 ```
 
@@ -790,7 +892,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "72234ea5299684cbd71557574e05acf2"
+  "traceId": "f00ed4ed97a9106f51a6ce30557677c1"
 }
 ```
 
@@ -798,7 +900,7 @@ Response: `400`
 
 **Typical: 200**
 
-Request: `POST /api/v1/forecasting/recommendations/532/accept` with `If-Match: "2841"`
+Request: `POST /api/v1/forecasting/recommendations/532/accept` with `If-Match: "2926"`
 
 Response: `200`
 
@@ -807,7 +909,7 @@ Response: `200`
   "id": 532,
   "kind": "Purchase",
   "status": "Accepted",
-  "createdAt": "2026-12-10T16:11:03.786031+00:00",
+  "createdAt": "2026-12-10T17:01:56.878134+00:00",
   "runId": 1,
   "modelVersion": "v1.1",
   "hub": "VLN",
@@ -907,17 +1009,17 @@ Response: `200`
   },
   "finalQuantity": 1.0,
   "decisionReason": null,
-  "decidedAt": "2026-12-10T16:11:04.573599+00:00",
+  "decidedAt": "2026-12-10T17:01:57.887841+00:00",
   "transferOrderId": null,
   "purchaseOrderId": null,
   "awaitingFulfilment": true,
-  "version": "2842"
+  "version": "2927"
 }
 ```
 
 **Error: 409**
 
-Request: `POST /api/v1/forecasting/recommendations/533/accept` with `If-Match: "2851"`
+Request: `POST /api/v1/forecasting/recommendations/533/accept` with `If-Match: "2936"`
 
 Response: `409`
 
@@ -928,7 +1030,7 @@ Response: `409`
   "status": 409,
   "detail": "The recommendation is already rejected; only an open one can be decided.",
   "code": "SS300",
-  "traceId": "e3f55fdb3fb4cc82c9a24a89fd12ee26"
+  "traceId": "8e870287de4b3d8b37879c07c9ca9874"
 }
 ```
 
@@ -945,11 +1047,164 @@ Response: `400`
   "status": 400,
   "detail": "Send the version you read as If-Match, so a concurrent change is not overwritten.",
   "code": "Catalog.VersionRequired",
-  "traceId": "e967d66b144dc932991d9539382bac87"
+  "traceId": "1dc9d2c4005d57d9eb60305603448422"
 }
 ```
 
 ## `POST /api/v1/forecasting/recommendations/{id}/override`
+
+**Typical: 200**
+
+Request: `POST /api/v1/forecasting/recommendations/527/override` with `If-Match: "2013"`
+
+```json
+{
+  "quantity": 4.0,
+  "reason": "One more for the open service order"
+}
+```
+
+Response: `200`
+
+```json
+{
+  "id": 527,
+  "kind": "Transfer",
+  "status": "Overridden",
+  "createdAt": "2026-12-10T17:00:52.493996+00:00",
+  "runId": 1,
+  "modelVersion": "v1.1",
+  "hub": "UTN",
+  "partId": 228,
+  "oemPartNumber": "91000001",
+  "description": "Engine oil filter CR/T7",
+  "brand": "NH",
+  "drivers": [
+    {
+      "code": "a",
+      "name": "Base demand over the review period",
+      "quantity": 1.637,
+      "sharePercent": 8.0
+    },
+    {
+      "code": "b",
+      "name": "Maintenance reserve over review period and lead time",
+      "quantity": 2.369,
+      "sharePercent": 11.5
+    },
+    {
+      "code": "c",
+      "name": "Lead-time buffer: base demand during the lead time",
+      "quantity": 10.522,
+      "sharePercent": 51.2
+    }
+  ],
+  "totalRequirement": 20.539,
+  "available": 18.0,
+  "inTransit": 0.0,
+  "netPosition": -2.539,
+  "shortage": 3.0,
+  "recommendedQuantity": 3.0,
+  "method": {
+    "method": "croston",
+    "demandClass": "LUMPY",
+    "gatePassed": false,
+    "seriesValidationRmsse": 0.9594,
+    "classRmsse": 0.6664,
+    "runnerUp": "fasttree",
+    "runnerUpRmsse": 0.6216,
+    "bestBenchmark": "ses",
+    "bestBenchmarkRmsse": 0.6447
+  },
+  "policy": {
+    "leadTimeWeeks": 6.429,
+    "leadTimeSource": "supplier",
+    "z": 1.645,
+    "reviewWeeks": 1,
+    "sigma": 1.341,
+    "safetyStockSource": "computed"
+  },
+  "forecast": [
+    {
+      "weekStart": "2026-12-07",
+      "base": 1.637,
+      "maintenance": 1.579,
+      "total": 3.216,
+      "lower": 1.692,
+      "upper": 5.519
+    },
+    {
+      "weekStart": "2026-12-14",
+      "base": 1.637,
+      "maintenance": 0.0,
+      "total": 1.637,
+      "lower": 0.113,
+      "upper": 3.94
+    },
+    {
+      "weekStart": "2026-12-21",
+      "base": 1.637,
+      "maintenance": 0.0,
+      "total": 1.637,
+      "lower": 0.113,
+      "upper": 3.94
+    }
+  ],
+  "history": [
+    {
+      "weekStart": "2026-06-08",
+      "quantity": 3.0
+    },
+    {
+      "weekStart": "2026-06-15",
+      "quantity": 4.0
+    },
+    {
+      "weekStart": "2026-06-22",
+      "quantity": 0.0
+    }
+  ],
+  "maintenance": [
+    {
+      "weekStart": "2026-12-07",
+      "source": "projected",
+      "quantity": 1.579,
+      "machineCount": 2
+    },
+    {
+      "weekStart": "2027-01-18",
+      "source": "projected",
+      "quantity": 0.79,
+      "machineCount": 1
+    },
+    {
+      "weekStart": "2027-02-08",
+      "source": "projected",
+      "quantity": 0.79,
+      "machineCount": 1
+    }
+  ],
+  "source": {
+    "donorHub": "VLN",
+    "transitHours": 14.7,
+    "supplierId": null,
+    "noSupplier": false,
+    "moq": null,
+    "packSize": null,
+    "unitPriceEur": null,
+    "estimatedCostEur": 28.71,
+    "alternativeCostEur": 160.8,
+    "savingEur": 132.09
+  },
+  "finalQuantity": 4.0,
+  "decisionReason": "One more for the open service order",
+  "decidedAt": "2026-12-10T17:01:25.496733+00:00",
+  "transferOrderId": null,
+  "purchaseOrderId": null,
+  "awaitingFulfilment": true,
+  "version": "2607"
+}
+```
 
 **Error: 401**
 
@@ -966,7 +1221,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "71ae68949ba0b6869f86c85d5ee3a742",
+  "traceId": "11fecda4d325add1dba09304a3295db6",
   "code": "SS-AUTH-003"
 }
 ```
@@ -975,7 +1230,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `POST /api/v1/forecasting/recommendations/533/reject` with `If-Match: "2850"`
+Request: `POST /api/v1/forecasting/recommendations/533/reject` with `If-Match: "2935"`
 
 ```json
 {
@@ -990,7 +1245,7 @@ Response: `200`
   "id": 533,
   "kind": "Transfer",
   "status": "Rejected",
-  "createdAt": "2026-12-10T16:11:06.095518+00:00",
+  "createdAt": "2026-12-10T17:01:59.410612+00:00",
   "runId": 1,
   "modelVersion": "v1.1",
   "hub": "KNS",
@@ -1109,17 +1364,17 @@ Response: `200`
   },
   "finalQuantity": null,
   "decisionReason": "Covered by a customer return.",
-  "decidedAt": "2026-12-10T16:11:06.938901+00:00",
+  "decidedAt": "2026-12-10T17:02:00.493021+00:00",
   "transferOrderId": null,
   "purchaseOrderId": null,
   "awaitingFulfilment": false,
-  "version": "2851"
+  "version": "2936"
 }
 ```
 
 **Error: 400**
 
-Request: `POST /api/v1/forecasting/recommendations/533/reject` with `If-Match: "2850"`
+Request: `POST /api/v1/forecasting/recommendations/533/reject` with `If-Match: "2935"`
 
 ```json
 {
@@ -1141,7 +1396,7 @@ Response: `400`
     ]
   },
   "code": "Validation",
-  "traceId": "6e1b41d9ab91101d4214e26cae771a19"
+  "traceId": "3c5df64d0002b1a4367ba8a5c9cf01c8"
 }
 ```
 
@@ -1160,7 +1415,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "9e77e3aafc3ee10ecc56256cab8eaa13",
+  "traceId": "9a45fa356ae2c9c0177eb2a2214b4156",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1178,8 +1433,8 @@ Response: `202` with `Location: /api/v1/forecasting/runs/1`
   "id": 1,
   "status": "Running",
   "triggeredBy": "scheduler",
-  "requestedAt": "2026-12-10T16:08:00.332078+00:00",
-  "startedAt": "2026-12-10T16:08:00.332078+00:00",
+  "requestedAt": "2026-12-10T16:57:34.704641+00:00",
+  "startedAt": "2026-12-10T16:57:34.704641+00:00",
   "finishedAt": null,
   "attempts": 1,
   "horizonWeeks": 12,
@@ -1200,7 +1455,7 @@ Response: `403`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
   "title": "Forbidden",
   "status": 403,
-  "traceId": "4f8fc3f0b493b8233bb6fdcc0f01aa4e",
+  "traceId": "4655f7e724945be139e1f8a0c1f13282",
   "code": "SS-AUTH-004"
 }
 ```
@@ -1220,7 +1475,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ef1e17df788e4fa8b57a003cfc00da1e",
+  "traceId": "a78ab204523d21b1c15befad76dd0d00",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1229,7 +1484,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `PUT /api/v1/forecasting/policy` with `If-Match: "2049"`
+Request: `PUT /api/v1/forecasting/policy` with `If-Match: "2065"`
 
 ```json
 {
@@ -1247,14 +1502,14 @@ Response: `200`
   "z": 1.96,
   "reviewWeeks": 2,
   "horizonWeeks": 8,
-  "updatedAt": "2026-12-10T16:08:14.120751+00:00",
-  "version": "2061"
+  "updatedAt": "2026-12-10T16:57:35.982602+00:00",
+  "version": "2077"
 }
 ```
 
 **Error: 409**
 
-Request: `PUT /api/v1/forecasting/policy` with `If-Match: "2049"`
+Request: `PUT /api/v1/forecasting/policy` with `If-Match: "2065"`
 
 ```json
 {
@@ -1273,7 +1528,7 @@ Response: `409`
   "status": 409,
   "detail": "The record was changed by someone else. Reload it and try again.",
   "code": "Database.ConcurrencyConflict",
-  "traceId": "b47daf79b0c31fd602dcc15130026693"
+  "traceId": "417afbc133c7d49a296b7fa240dbbe60"
 }
 ```
 
@@ -1298,6 +1553,6 @@ Response: `400`
   "status": 400,
   "detail": "Send the version you read as If-Match, so a concurrent change is not overwritten.",
   "code": "Catalog.VersionRequired",
-  "traceId": "33ecf5049b4d0a1d47458812a825d4af"
+  "traceId": "082c2e18cc894adc443fe2d280afa81d"
 }
 ```

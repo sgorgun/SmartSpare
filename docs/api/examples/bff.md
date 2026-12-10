@@ -14,7 +14,7 @@ Response: `200`
 
 ```json
 {
-  "requestToken": "CfDJ8L8busbfDX9Hs9hBAVxHOtJpRgvthU2uCj-7G5oVHwpbOzuCDjbuK9uJWlNqd3q9uRSOoOr59ZwtYpMciYnviz5VCgBK-BN8Wc6-a7np2Y38D-taCBP9foQ_WQuIXRPiLK-BytRrNFbQW-AuT5SNd6k",
+  "requestToken": "CfDJ8BGmjn7gwDxLvHn-tm10Z9OAsHUuDnfHc4SJ0_8vx0kAD55S_2aHau43M_XFWx6xdmg7rl3Qv4OO0A_DMO9B74JqEGp9PVs17m6-kwUAVr7HBasV-UdR4Srs6ydMHHSJZ6ybWHF84AzU5DiOxsjA53g",
   "headerName": "X-XSRF-TOKEN"
 }
 ```
@@ -91,7 +91,7 @@ Response: `400`
   "status": 400,
   "detail": "The user name or password is incorrect.",
   "code": "SS-AUTH-001",
-  "traceId": "60ccbaf0b759650db7704ad51f608052"
+  "traceId": "baff06125a00c015dcb3447a9382db8e"
 }
 ```
 
@@ -113,7 +113,7 @@ Response: `429` with `Retry-After: 60`
 {
   "title": "Too Many Requests",
   "status": 429,
-  "traceId": "9e2d8cb0bd10c96ba99cc7bf7a9ac447",
+  "traceId": "3ff0c07492c01b1347b8a383c84b4867",
   "code": "SS-AUTH-005"
 }
 ```
@@ -139,7 +139,7 @@ Response: `400`
   "status": 400,
   "detail": "The request is missing a valid antiforgery token. Reload the page and try again.",
   "code": "SS-AUTH-002",
-  "traceId": "407aab02bb12b608f670b33802bcadef"
+  "traceId": "5ec4e42e9cd8e8e9e24f6e676e9c3f39"
 }
 ```
 
@@ -154,7 +154,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "8b6f03fbf208e721eb4dbb44a3166f50",
+  "traceId": "bb5a19e5e59c5ab175045a9de4763d4b",
   "code": "SS-AUTH-003"
 }
 ```
