@@ -8,58 +8,60 @@ the services topology went live in stage 8 (#85, STAGE_8_PLAN 15.32–15.33), wi
 **Rule for this plan (owner, 9 December):** only what costs nothing and changes no Azure setting, secret or GitHub setting is
 done without the owner; everything else is listed under "needs the owner".
 
-## 0. Handoff (10 December 2026, afternoon)
+## 0. Handoff (11 December 2026)
 
-The handoff of 9 December is superseded (in the history of this file); its items live on in sections 3, 6 and 7.
+The handoff of 10 December (afternoon) is superseded (in the history of this file); its items live on in sections 3, 6 and 7.
 
-**State.** `main` is at `0c81b88` (#562), and main's post-merge CI is green (run 48552887267, coverage 77.8 %, gate 77 %,
-414 SQL assertions). This handoff is the next commit (docs only). **Production** runs the deploys of 9 and 10 December: the
-gateway at `c859776`, the migrations at `dac9916`, the other services at `3468d10`. Not yet deployed: #557 (security
-packages), #559–#562 and #561's filters (#545). The daily deploy of 10 December (20:00 Vilnius) ships them if main is green.
+**State.** `main` is at `6e8dd03` (#574), and main's post-merge CI is green (run 48650302991; coverage of business logic
+77.9 %, gate 77 %; 414 SQL assertions). This handoff is the next commit (docs only). **Production** runs the daily deploy of
+10 December (`daily-deploy.yml` at `2c60b08`, #565 included). No pull request is open after this one, and no session job is
+running.
 
-**Merged on 10 December:** #557 (.NET 10.0.16 security release, R15), #559 (R10's second source, #528; #553 documented),
-#560 (`demo-rebuild.yml` and the watchdog's check of main's CI, R16), #561 (#545: hub and part filters), #562 (the upgrade
-test after a new advisory, R17).
+**The API documentation review (decisions 14–16), done:** #564 (`docs/api/` structure, the committed OpenAPI documents with
+their drift check, the Redocly lint), #565 (recorded examples for every operation, getting started, the integration
+tutorial), #571 (the concepts), #572 (#570), #573 (the Prism mock server checked in CI against 20 recorded examples, the
+contract tests, the production demo as the sandbox), #574 (#567, #569, and the rubric table). The rubric table below
+decision 16 records the final state of every minimum and maximum item; the known gaps are no Pact tests, #566 and #568.
 
-**Open findings (section 6):** none. R8–R17 are closed. Left from R10: the week-to-week question of the demo story, tracked in
-#558.
+**Tonight's deploy (11 December, 20:00 Vilnius) must carry** #572 (archiving an employee without a body answers 400, not
+500) and #574 (an id ends three paged orders; `Retry-After` on every 429; per-user rate limits counted per user in the
+single host as in the services), with #571 and #573 (docs and CI only). Afterwards check `GET /bff/version` for `6e8dd03`
+or later, the smoke tests and `demo-walk.yml`.
 
-**Open issues:** #533 (stage 10, v0.10.0, the running log). v0.11.0: 24 open (#55, #62, #148, #152, #285, #308–#314, #349,
-#375, #379, #384, #406, #408, #444, #455, #457, #480, #520, #558). No milestone: 37 (35 `future`, plus #294 and #75). No open
-pull request after this one.
+**Open issues:** #533 (stage 10, v0.10.0, the running log). From the API review: #566 (`Idempotency-Key`, `future`) and
+#568 (SS503 status, v0.11.0) are open and documented as known limitations with client guidance in `docs/api/concepts`;
+#567, #569 and #570 are closed. #528 is closed (#559). v0.11.0: 25 open (#55, #62, #148, #152, #285, #308–#314, #349,
+#375, #379, #384, #406, #408, #444, #455, #457, #480, #520, #558, #568). No milestone: 38 (36 `future` with #566, plus #294
+and #75).
 
-**Owner items (section 3):** O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and rotation), O8 (the
-production restore drill, #310) are open. O4 is done (`DEPLOY_ON_PUSH=false` since 10 December, 10:16 UTC). O1, O7 and O9
-are done, and O5 (#16) is in `future`. Still to answer: whether `daily-deploy.yml` gets its own 18:00 UTC schedule (it has no
-cron, so a person or a session starts it), and the question in #558.
+**Owner items (section 3), unchanged on 11 December:** O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and
+rotation), O8 (the production restore drill, #310) are open. O4 is done (`DEPLOY_ON_PUSH=false` since 10 December). O1, O7
+and O9 are done, and O5 (#16) is in `future`. Still to answer: whether `daily-deploy.yml` gets its own 18:00 UTC schedule
+(it has no cron, so a person or a session starts it), and the question in #558.
 
 **Deploy rules (ADR 0009 amendment 6, [DEPLOYMENT.md](../operations/DEPLOYMENT.md)):**
-- Since 10 December, one batched deploy a day: `gh workflow run daily-deploy.yml --ref main` at about 20:00 Vilnius
-  (18:00 UTC), **only when main's latest post-merge CI is green** and the schedule watchdog is green or explained. Otherwise
-  skip that day; production keeps its last green deploy. Afterwards: the smoke tests, `GET /bff/version`, and `demo-walk.yml`
-  green.
-- "All checks green" means **main's post-merge CI run**, not the pull request's run (owner, 10 December: some failures
-  appear only on `main`, or after the PR's run, as in R17).
+- `DEPLOY_ON_PUSH=false`: a merge to `main` deploys nothing. Production changes only through `daily-deploy.yml` and the
+  release deploy.
+- One batched deploy a day: `gh workflow run daily-deploy.yml --ref main` at about 20:00 Vilnius (18:00 UTC), **only when
+  main's latest post-merge CI is green** and the schedule watchdog is green or explained; otherwise skip that day.
+  Afterwards: the smoke tests, `GET /bff/version`, and `demo-walk.yml` green. While a session runs it, nobody merges between
+  19:30 and 21:00 Vilnius until it says the deploy is done (decision 15).
+- "All checks green" means main's post-merge CI run, not the pull request's run.
 - The release deploy (`release-deploy.yml`) is mandatory at every stage end. Roll back by redeploying the last green commit
   or tag; never move a tag.
-- Only security package updates in the review window; version updates are paused until 16 February 2027 (#532).
-
-**Demo rebuild:** `gh workflow run demo-rebuild.yml --ref main` runs refresh, demand publish, the demand-copies wait,
-training, the forecast run, the demo decisions and the demo walk as one run; each job starts only after the previous one
-succeeded, and the first failure fails the run (R16). It has not yet run end to end; the next rebuild proves it. The
-morning check is `demo-walk.yml` at 05:17 UTC. The schedule watchdog fails when main's CI is red or a scheduled run is late.
+- Only security package updates in the review window (#532).
 
 **Forecast-run pause and the Grafana silence (section 7, decision 11):** no weekly forecast run on 14 and 21 December;
 `forecast-run-schedule.yml` (run 48391928279) set the job to run once on 28 December (`action=resume` undoes it). The Grafana
 silence 7b9e3f92-746d-4735-937e-ab8096bd7d6b mutes "Weekly forecast run missing" (`ss-forecast-run-missing`) until
 24 December 00:00 UTC. The watchdog does not check the forecast run, so the pause cannot read as late.
 
-**Decisions of 10 December (owner):** main's latest CI is part of the morning check and of every report; nothing that must
-happen depends on a session's timer (R16); #553: a repair order is not maintenance demand (MAINTENANCE_PLANNING.md);
-#528 before any feature PR (done); #545 shipped with the daily deploy; only security updates in the review window.
+**Demo rebuild:** `gh workflow run demo-rebuild.yml --ref main` (refresh, demand publish, training, the forecast run, the
+demo decisions and the demo walk, each after the previous one succeeded). The production demo is the API sandbox
+([docs/api/guides/sandbox.md](../api/guides/sandbox.md)); only the owner resets it.
 
-**What's next:** the API documentation (the next session's first item), then the expert-review fixes, stage 10's items that
-need nothing from the owner (section 4), `v0.10.0` with its release deploy, and the code freeze on 15 December (section 5).
+**What's next:** tonight's deploy, the expert-review fixes, stage 10's items that need nothing from the owner (section 4),
+`v0.10.0` with its release deploy, and the code freeze on 15 December (section 5).
 
 ## 1. Where production stands (verified 9 December 2026)
 
