@@ -10,9 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The UC01 showcase (CP-4821 from Klaipėda to Panevėžys) no longer depends on the dataset size: in T001 the chopper blade
-  sells hardly anywhere but Panevėžys, and the demo-dates job requires the transfer at 2,000 parts, the size the demo
-  refresh loads (STAGE_10_PLAN R14). Only CP-4821's six other series change; every other series draws as before.
+- The UC01 showcase (CP-4821 from Klaipėda to Panevėžys) no longer depends on the dataset size: in T001 the other five
+  hubs keep CP-4821 at a planner's maximum of 3, so the engine sends them none, and the demo-dates job requires the
+  transfer at 2,000 parts, the size the demo refresh loads (STAGE_10_PLAN R14). Stock side only: no series changes.
 
 ### Added
 
