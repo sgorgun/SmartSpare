@@ -33,6 +33,25 @@ curl -sk -b $JAR $API/bff/me
 <!-- recorded: me -->
 ```http
 HTTP 200
+
+{
+  "isAuthenticated": true,
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "userName": "tomas.radzevicius",
+  "roles": [
+    "BRAND_MANAGER"
+  ],
+  "brandIds": [
+    1,
+    5
+  ],
+  "homeWarehouseIds": [],
+  "permissions": [
+    "Fleet.Customer.View",
+    "Fleet.Machine.View",
+    "Fleet.MachineModel.View"
+  ]
+}
 ```
 
 `permissions` lists what the session may do; the web client uses it to show menus, and every endpoint checks its own
@@ -59,6 +78,33 @@ PART_ID=$(curl -sk -b $JAR "$API/api/v1/inventory/parts?search=CP-4821&pageSize=
 <!-- recorded: find-part -->
 ```http
 HTTP 200
+
+{
+  "items": [
+    {
+      "id": 201,
+      "brandCode": "CLAAS",
+      "oemPartNumber": "CP-4821",
+      "description": "Heavy-duty straw chopper blade",
+      "categoryName": "Straw chopper blades",
+      "unitOfMeasure": "PCS",
+      "unitCost": 38.5,
+      "brandId": 1,
+      "categoryId": 21,
+      "categoryCode": "CHOPPER_BLADES",
+      "uomId": 1,
+      "weightKg": 0.85,
+      "isConditionBased": false,
+      "manufacturerId": null,
+      "manufacturerCode": null,
+      "isArchived": false,
+      "version": "988"
+    }
+  ],
+  "page": 1,
+  "pageSize": 5,
+  "totalCount": 1
+}
 ```
 
 ## Step 4: check its stock
@@ -73,6 +119,44 @@ HUB_ID=$(curl -sk -b $JAR $API/api/v1/inventory/parts/$PART_ID | jq '.stock[] | 
 <!-- recorded: part-stock -->
 ```http
 HTTP 200
+
+{
+  "id": 201,
+  "brandCode": "CLAAS",
+  "brandName": "Claas",
+  "oemPartNumber": "CP-4821",
+  "description": "Heavy-duty straw chopper blade",
+  "categoryCode": "CHOPPER_BLADES",
+  "categoryName": "Straw chopper blades",
+  "unitOfMeasure": "PCS",
+  "weightKg": 0.85,
+  "unitCost": 38.5,
+  "isConditionBased": false,
+  "isActive": true,
+  "stock": [
+    {
+      "warehouseId": 3,
+      "warehouseCode": "KLP",
+      "onHand": 26.0,
+      "reserved": 0.0,
+      "available": 26.0
+    },
+    {
+      "warehouseId": 2,
+      "warehouseCode": "KNS",
+      "onHand": 3.0,
+      "reserved": 0.0,
+      "available": 3.0
+    },
+    {
+      "warehouseId": 6,
+      "warehouseCode": "MRJ",
+      "onHand": 3.0,
+      "reserved": 0.0,
+      "available": 3.0
+    }
+  ]
+}
 ```
 
 ## Step 5: read the recommendation and why
@@ -88,6 +172,34 @@ REC_ID=$(curl -sk -b $JAR "$API/api/v1/forecasting/recommendations?search=CP-482
 <!-- recorded: recommendations -->
 ```http
 HTTP 200
+
+[
+  {
+    "id": 485,
+    "kind": "Transfer",
+    "status": "Accepted",
+    "createdAt": "2026-12-10T16:10:21.57111+00:00",
+    "warehouseId": 5,
+    "hub": "PNV",
+    "partId": 201,
+    "oemPartNumber": "CP-4821",
+    "description": "Heavy-duty straw chopper blade",
+    "brand": "CLAAS",
+    "baseDemand": 2.318,
+    "maintenance": 0.0,
+    "leadTimeBuffer": 11.258,
+    "safetyStock": 4.0,
+    "netPosition": -11.576,
+    "recommendedQuantity": 12.0,
+    "donorHub": "KLP",
+    "supplierId": null,
+    "noSupplier": false,
+    "estimatedCostEur": 45.0,
+    "savingEur": 417.0,
+    "awaitingFulfilment": false,
+    "version": "2015"
+  }
+]
 ```
 
 The explanation shows the four demand drivers, the method and its error, and the cost against the alternative:
@@ -99,6 +211,125 @@ curl -sk -b $JAR $API/api/v1/forecasting/recommendations/$REC_ID/explanation
 <!-- recorded: explanation -->
 ```http
 HTTP 200
+
+{
+  "id": 485,
+  "kind": "Transfer",
+  "status": "Accepted",
+  "createdAt": "2026-12-10T16:10:21.57111+00:00",
+  "runId": 1,
+  "modelVersion": "v1.1",
+  "hub": "PNV",
+  "partId": 201,
+  "oemPartNumber": "CP-4821",
+  "description": "Heavy-duty straw chopper blade",
+  "brand": "CLAAS",
+  "drivers": [
+    {
+      "code": "a",
+      "name": "Base demand over the review period",
+      "quantity": 2.318,
+      "sharePercent": 13.2
+    },
+    {
+      "code": "b",
+      "name": "Maintenance reserve over review period and lead time",
+      "quantity": 0.0,
+      "sharePercent": 0.0
+    },
+    {
+      "code": "c",
+      "name": "Lead-time buffer: base demand during the lead time",
+      "quantity": 11.258,
+      "sharePercent": 64.1
+    }
+  ],
+  "totalRequirement": 17.576,
+  "available": 6.0,
+  "inTransit": 0.0,
+  "netPosition": -11.576,
+  "shortage": 12.0,
+  "recommendedQuantity": 12.0,
+  "method": {
+    "method": "croston",
+    "demandClass": "LUMPY",
+    "gatePassed": false,
+    "seriesValidationRmsse": 1.1899,
+    "classRmsse": 0.6664,
+    "runnerUp": "fasttree",
+    "runnerUpRmsse": 0.6216,
+    "bestBenchmark": "ses",
+    "bestBenchmarkRmsse": 0.6447
+  },
+  "policy": {
+    "leadTimeWeeks": 4.857,
+    "leadTimeSource": "supplier",
+    "z": 1.645,
+    "reviewWeeks": 1,
+    "sigma": 6.614,
+    "safetyStockSource": "planner"
+  },
+  "forecast": [
+    {
+      "weekStart": "2026-12-07",
+      "base": 2.318,
+      "maintenance": 0.0,
+      "total": 2.318,
+      "lower": 0.794,
+      "upper": 4.621
+    },
+    {
+      "weekStart": "2026-12-14",
+      "base": 2.318,
+      "maintenance": 0.0,
+      "total": 2.318,
+      "lower": 0.794,
+      "upper": 4.621
+    },
+    {
+      "weekStart": "2026-12-21",
+      "base": 2.318,
+      "maintenance": 0.0,
+      "total": 2.318,
+      "lower": 0.794,
+      "upper": 4.621
+    }
+  ],
+  "history": [
+    {
+      "weekStart": "2026-06-22",
+      "quantity": 8.0
+    },
+    {
+      "weekStart": "2026-06-29",
+      "quantity": 8.0
+    },
+    {
+      "weekStart": "2026-07-20",
+      "quantity": 16.0
+    }
+  ],
+  "maintenance": [],
+  "source": {
+    "donorHub": "KLP",
+    "transitHours": 18.0,
+    "supplierId": null,
+    "noSupplier": false,
+    "moq": null,
+    "packSize": null,
+    "unitPriceEur": null,
+    "estimatedCostEur": 45.0,
+    "alternativeCostEur": 462.0,
+    "savingEur": 417.0
+  },
+  "finalQuantity": 12.0,
+  "decisionReason": null,
+  "decidedAt": "2026-12-10T16:10:21.775158+00:00",
+  "transferOrderId": 1,
+  "purchaseOrderId": null,
+  "awaitingFulfilment": false,
+  "version": "2015"
+}
 ```
 
 A planner decides an open recommendation with `POST .../accept`, `.../override` or `.../reject` and the explanation's
@@ -121,11 +352,94 @@ curl -sk -b $JAR $API/api/v1/procurement/suppliers/$SUPPLIER_ID/orderable-parts 
 <!-- recorded: part-suppliers -->
 ```http
 HTTP 200
+
+[
+  {
+    "id": 34,
+    "supplierId": 1,
+    "supplierCode": "CLAAS-PL",
+    "supplierName": "CLAAS Parts Logistics (demo)",
+    "partId": 201,
+    "brandCode": "CLAAS",
+    "oemPartNumber": "CP-4821",
+    "partDescription": "Heavy-duty straw chopper blade",
+    "supplierPartNumber": "CP-4821",
+    "moq": 2.0,
+    "packSize": 2.0,
+    "leadTimeDays": 34,
+    "isPrimary": true,
+    "isArchived": false,
+    "priceToday": 38.5,
+    "priceCurrency": "EUR",
+    "version": "988"
+  },
+  {
+    "id": 293,
+    "supplierId": 7,
+    "supplierCode": "BALTIC-AP",
+    "supplierName": "Baltic Agro Parts UAB (demo)",
+    "partId": 201,
+    "brandCode": "CLAAS",
+    "oemPartNumber": "CP-4821",
+    "partDescription": "Heavy-duty straw chopper blade",
+    "supplierPartNumber": "BAP-201",
+    "moq": 5.0,
+    "packSize": 5.0,
+    "leadTimeDays": 12,
+    "isPrimary": false,
+    "isArchived": false,
+    "priceToday": 34.65,
+    "priceCurrency": "EUR",
+    "version": "988"
+  }
+]
 ```
 
 <!-- recorded: orderable-parts -->
 ```http
 HTTP 200
+
+[
+  {
+    "partId": 206,
+    "brandCode": "CLAAS",
+    "oemPartNumber": "0001970050",
+    "description": "Engine oil 15W-40 CLAAS AGRIMOT",
+    "supplierPartNumber": "0001970050",
+    "moq": 20.0,
+    "packSize": 20.0,
+    "unitPrice": 6.2,
+    "currencyCode": "EUR",
+    "leadTimeDays": 39,
+    "isPrimary": true
+  },
+  {
+    "partId": 207,
+    "brandCode": "CLAAS",
+    "oemPartNumber": "0001970120",
+    "description": "Transmission oil CLAAS AGRIGEAR",
+    "supplierPartNumber": "0001970120",
+    "moq": 20.0,
+    "packSize": 20.0,
+    "unitPrice": 7.4,
+    "currencyCode": "EUR",
+    "leadTimeDays": 40,
+    "isPrimary": true
+  },
+  {
+    "partId": 205,
+    "brandCode": "CLAAS",
+    "oemPartNumber": "0006673220",
+    "description": "Drive belt threshing drum LEXION",
+    "supplierPartNumber": "0006673220",
+    "moq": 1.0,
+    "packSize": 1.0,
+    "unitPrice": 186.0,
+    "currencyCode": "EUR",
+    "leadTimeDays": 38,
+    "isPrimary": true
+  }
+]
 ```
 
 A line's quantity must be at least the minimum (`moq`) and a whole number of packs (`packSize`); the test orders the
@@ -145,6 +459,52 @@ curl -sk -c $JAR -b $JAR -X POST $API/api/v1/procurement/purchase-orders \
 <!-- recorded: create-order -->
 ```http
 HTTP 201
+Location: /api/v1/procurement/purchase-orders/46
+
+{
+  "order": {
+    "id": 46,
+    "number": "PO-2026-000046",
+    "supplierId": 1,
+    "supplierCode": "CLAAS-PL",
+    "supplierName": "CLAAS Parts Logistics (demo)",
+    "warehouseId": 5,
+    "warehouseCode": "PNV",
+    "status": "draft",
+    "isUrgent": false,
+    "currencyCode": "EUR",
+    "totalAmount": 77.0,
+    "expectedArrivalDate": null,
+    "createdAt": "2026-12-10T16:10:32.208746+00:00",
+    "submittedAt": null,
+    "approvalRequired": null,
+    "releaseKind": null,
+    "releasedAt": null,
+    "releaseNote": null,
+    "version": "2535"
+  },
+  "urgentReason": null,
+  "lines": [
+    {
+      "id": 251,
+      "partId": 201,
+      "brandCode": "CLAAS",
+      "oemPartNumber": "CP-4821",
+      "description": "Heavy-duty straw chopper blade",
+      "quantity": 2.0,
+      "unitPrice": 38.5,
+      "lineAmount": 77.0,
+      "receivedQty": 0.0
+    }
+  ],
+  "allowedActions": [
+    "editLines",
+    "refreshPrices",
+    "submit"
+  ],
+  "priceChanges": [],
+  "approveBlockedBy": null
+}
 ```
 
 The answer is `201` with the order and its `Location`. Submit it:
@@ -156,6 +516,51 @@ curl -sk -c $JAR -b $JAR -X POST $API/api/v1/procurement/purchase-orders/<order 
 <!-- recorded: submit-order -->
 ```http
 HTTP 200
+
+{
+  "order": {
+    "id": 46,
+    "number": "PO-2026-000046",
+    "supplierId": 1,
+    "supplierCode": "CLAAS-PL",
+    "supplierName": "CLAAS Parts Logistics (demo)",
+    "warehouseId": 5,
+    "warehouseCode": "PNV",
+    "status": "approved",
+    "isUrgent": false,
+    "currencyCode": "EUR",
+    "totalAmount": 77.0,
+    "expectedArrivalDate": "2027-01-13",
+    "createdAt": "2026-12-10T16:10:32.208746+00:00",
+    "submittedAt": "2026-12-10T16:10:32.449992+00:00",
+    "approvalRequired": false,
+    "releaseKind": "AUTO_BELOW_THRESHOLD",
+    "releasedAt": "2026-12-10T16:10:32.449992+00:00",
+    "releaseNote": "Released automatically: below the EUR threshold",
+    "version": "2536"
+  },
+  "urgentReason": null,
+  "lines": [
+    {
+      "id": 251,
+      "partId": 201,
+      "brandCode": "CLAAS",
+      "oemPartNumber": "CP-4821",
+      "description": "Heavy-duty straw chopper blade",
+      "quantity": 2.0,
+      "unitPrice": 38.5,
+      "lineAmount": 77.0,
+      "receivedQty": 0.0
+    }
+  ],
+  "allowedActions": [
+    "returnToDraft",
+    "export",
+    "cancel"
+  ],
+  "priceChanges": [],
+  "approveBlockedBy": null
+}
 ```
 
 Submit decides whether the order needs approval. At or below its currency's approval threshold it is released at once
@@ -173,6 +578,15 @@ curl -sk -c $JAR -b $JAR -X POST $API/api/v1/procurement/purchase-orders/<order 
 <!-- recorded: submit-again -->
 ```http
 HTTP 409
+
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "A purchase order that is approved cannot be changed; only a draft can.",
+  "code": "SS300",
+  "traceId": "0d9d32cc3fbd18e7605f0346addca16a"
+}
 ```
 
 The `code` `SS300` is the database's refusal of a step the order's status does not allow

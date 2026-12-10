@@ -22,94 +22,155 @@
                 "schema": {
                   "$ref": "#/components/schemas/KpiDashboard"
                 },
-                "example": {
-                  "kpis": [
-                    {
-                      "code": "KPI-01",
-                      "title": "Unit fill rate",
-                      "status": "NotMeasured",
-                      "value": null,
-                      "unit": "%",
-                      "target": 92.0,
-                      "comparison": "AtLeast",
-                      "basis": "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
-                      "asOf": null,
-                      "sampleSize": null,
-                      "breakdown": [],
-                      "classesPassing": null,
-                      "classesDecided": null,
-                      "sourceId": null
-                    },
-                    {
-                      "code": "KPI-02",
-                      "title": "Forecast accuracy",
-                      "status": "PerClass",
-                      "value": null,
-                      "unit": "% lower RMSSE",
-                      "target": 10.0,
-                      "comparison": "AtLeast",
-                      "basis": "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins. Judged per demand class only: each class passes the 10 % gate or not, with no overall verdict.",
-                      "asOf": "2026-12-06T03:02:00+00:00",
-                      "sampleSize": 7117,
-                      "breakdown": [
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "kpis": [
                         {
-                          "label": "INTERMITTENT",
-                          "value": -0.4,
-                          "passed": false,
-                          "count": null
+                          "code": "KPI-01",
+                          "title": "Unit fill rate",
+                          "status": "NotMeasured",
+                          "value": null,
+                          "unit": "%",
+                          "target": 92.0,
+                          "comparison": "AtLeast",
+                          "basis": "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
+                          "asOf": null,
+                          "sampleSize": null,
+                          "breakdown": [],
+                          "classesPassing": null,
+                          "classesDecided": null,
+                          "sourceId": null
                         },
                         {
-                          "label": "LUMPY",
-                          "value": 1.5,
-                          "passed": false,
-                          "count": null
-                        }
-                      ],
-                      "classesPassing": 0,
-                      "classesDecided": 2,
-                      "sourceId": null
-                    },
-                    {
-                      "code": "KPI-03",
-                      "title": "Planning lead time",
-                      "status": "Met",
-                      "value": 0.04,
-                      "unit": "minutes",
-                      "target": 15.0,
-                      "comparison": "AtMost",
-                      "basis": "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
-                      "asOf": "2026-12-07T05:00:03+00:00",
-                      "sampleSize": 7219,
-                      "breakdown": [],
-                      "classesPassing": null,
-                      "classesDecided": null,
-                      "sourceId": 318
-                    },
-                    {
-                      "code": "KPI-04",
-                      "title": "Recommendation acceptance",
-                      "status": "Met",
-                      "value": 83.3,
-                      "unit": "%",
-                      "target": 80.0,
-                      "comparison": "AtLeast",
-                      "basis": "Share of decided recommendations accepted without change, all time; the last six months below.",
-                      "asOf": "2026-12-08T09:15:00+00:00",
-                      "sampleSize": 24,
-                      "breakdown": [
+                          "code": "KPI-02",
+                          "title": "Forecast accuracy",
+                          "status": "PerClass",
+                          "value": null,
+                          "unit": "% lower RMSSE",
+                          "target": 10.0,
+                          "comparison": "AtLeast",
+                          "basis": "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins. Judged per demand class only: each class passes the 10 % gate or not, with no overall verdict.",
+                          "asOf": "2026-12-06T03:02:00+00:00",
+                          "sampleSize": 7117,
+                          "breakdown": [
+                            {
+                              "label": "INTERMITTENT",
+                              "value": -0.4,
+                              "passed": false,
+                              "count": null
+                            },
+                            {
+                              "label": "LUMPY",
+                              "value": 1.5,
+                              "passed": false,
+                              "count": null
+                            }
+                          ],
+                          "classesPassing": 0,
+                          "classesDecided": 2,
+                          "sourceId": null
+                        },
                         {
-                          "label": "2026-12",
+                          "code": "KPI-03",
+                          "title": "Planning lead time",
+                          "status": "Met",
+                          "value": 0.04,
+                          "unit": "minutes",
+                          "target": 15.0,
+                          "comparison": "AtMost",
+                          "basis": "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
+                          "asOf": "2026-12-07T05:00:03+00:00",
+                          "sampleSize": 7219,
+                          "breakdown": [],
+                          "classesPassing": null,
+                          "classesDecided": null,
+                          "sourceId": 318
+                        },
+                        {
+                          "code": "KPI-04",
+                          "title": "Recommendation acceptance",
+                          "status": "Met",
                           "value": 83.3,
-                          "passed": null,
-                          "count": 24
+                          "unit": "%",
+                          "target": 80.0,
+                          "comparison": "AtLeast",
+                          "basis": "Share of decided recommendations accepted without change, all time; the last six months below.",
+                          "asOf": "2026-12-08T09:15:00+00:00",
+                          "sampleSize": 24,
+                          "breakdown": [
+                            {
+                              "label": "2026-12",
+                              "value": 83.3,
+                              "passed": null,
+                              "count": 24
+                            }
+                          ],
+                          "classesPassing": null,
+                          "classesDecided": null,
+                          "sourceId": null
                         }
                       ],
-                      "classesPassing": null,
-                      "classesDecided": null,
-                      "sourceId": null
+                      "generatedAt": "2026-12-08T10:00:00+00:00"
                     }
-                  ],
-                  "generatedAt": "2026-12-08T10:00:00+00:00"
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "kpis": [
+                        {
+                          "code": "KPI-01",
+                          "title": "Unit fill rate",
+                          "status": "NotMeasured",
+                          "value": null,
+                          "unit": "%",
+                          "target": 92.0,
+                          "comparison": "AtLeast",
+                          "basis": "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
+                          "asOf": null,
+                          "sampleSize": null,
+                          "breakdown": [],
+                          "classesPassing": null,
+                          "classesDecided": null,
+                          "sourceId": null
+                        },
+                        {
+                          "code": "KPI-02",
+                          "title": "Forecast accuracy",
+                          "status": "NoData",
+                          "value": null,
+                          "unit": "% lower RMSSE",
+                          "target": 10.0,
+                          "comparison": "AtLeast",
+                          "basis": "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins. Judged per demand class only: each class passes the 10 % gate or not, with no overall verdict.",
+                          "asOf": null,
+                          "sampleSize": null,
+                          "breakdown": [],
+                          "classesPassing": null,
+                          "classesDecided": null,
+                          "sourceId": null
+                        },
+                        {
+                          "code": "KPI-03",
+                          "title": "Planning lead time",
+                          "status": "Met",
+                          "value": 3.0,
+                          "unit": "minutes",
+                          "target": 15.0,
+                          "comparison": "AtMost",
+                          "basis": "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
+                          "asOf": "2026-12-10T16:07:06.214005+00:00",
+                          "sampleSize": 140,
+                          "breakdown": [],
+                          "classesPassing": null,
+                          "classesDecided": null,
+                          "sourceId": 1
+                        }
+                      ],
+                      "generatedAt": "2026-12-10T16:07:06.1942258+00:00"
+                    }
+                  }
                 }
               }
             }
@@ -120,6 +181,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-401": {
+                    "summary": "Recorded in the tests: error case, 401",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "a3f6d31e79647976713694921e067b2b",
+                      "code": "SS-AUTH-003"
+                    }
+                  }
                 }
               }
             }
@@ -130,6 +203,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "e5b80f37bb731b93b3c892b004224ae4",
+                      "code": "SS-AUTH-004"
+                    }
+                  }
                 }
               }
             }
@@ -227,26 +312,53 @@
                 "schema": {
                   "$ref": "#/components/schemas/AuditLedgerPage"
                 },
-                "example": {
-                  "entries": [
-                    {
-                      "id": 91234,
-                      "occurredAt": "2026-12-08T09:14:02+00:00",
-                      "action": "UPDATE",
-                      "table": "inventory.warehouse",
-                      "recordId": "4",
-                      "changedColumns": [
-                        "name"
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "entries": [
+                        {
+                          "id": 91234,
+                          "occurredAt": "2026-12-08T09:14:02+00:00",
+                          "action": "UPDATE",
+                          "table": "inventory.warehouse",
+                          "recordId": "4",
+                          "changedColumns": [
+                            "name"
+                          ],
+                          "oldValues": "{\"id\": 4, \"code\": \"PNV\", \"name\": \"Panevezys hub\"}",
+                          "newValues": "{\"id\": 4, \"code\": \"PNV\", \"name\": \"Panevėžys hub\"}",
+                          "reason": "Spelling of the hub's name",
+                          "actor": "R. K.",
+                          "userName": "rasa.kazlauskiene",
+                          "dbRole": "smartspare_api"
+                        }
                       ],
-                      "oldValues": "{\"id\": 4, \"code\": \"PNV\", \"name\": \"Panevezys hub\"}",
-                      "newValues": "{\"id\": 4, \"code\": \"PNV\", \"name\": \"Panevėžys hub\"}",
-                      "reason": "Spelling of the hub's name",
-                      "actor": "R. K.",
-                      "userName": "rasa.kazlauskiene",
-                      "dbRole": "smartspare_api"
+                      "nextCursor": "639323180420000000.91234"
                     }
-                  ],
-                  "nextCursor": "639323180420000000.91234"
+                  },
+                  "recorded-200": {
+                    "summary": "Recorded in the tests: typical case, 200",
+                    "value": {
+                      "entries": [
+                        {
+                          "id": 322,
+                          "occurredAt": "2026-12-10T16:04:44.401018+00:00",
+                          "action": "INSERT",
+                          "table": "test.audit_ledger_9d",
+                          "recordId": "97afe9bda23c",
+                          "changedColumns": [],
+                          "oldValues": null,
+                          "newValues": "{\"id\": 7, \"name\": \"A\"}",
+                          "reason": "created",
+                          "actor": null,
+                          "userName": null,
+                          "dbRole": "smartspare_migrator"
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  }
                 }
               }
             }
@@ -258,17 +370,38 @@
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 },
-                "example": {
-                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                  "title": "Validation failed",
-                  "status": 400,
-                  "detail": "One or more validation errors occurred.",
-                  "code": "Validation",
-                  "traceId": "0af7651916cd43dd8448eb211c80319c",
-                  "errors": {
-                    "Action": [
-                      "The operation is INSERT, UPDATE or DELETE."
-                    ]
+                "examples": {
+                  "declared": {
+                    "summary": "Declared with the endpoint in the code",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "One or more validation errors occurred.",
+                      "code": "Validation",
+                      "traceId": "0af7651916cd43dd8448eb211c80319c",
+                      "errors": {
+                        "Action": [
+                          "The operation is INSERT, UPDATE or DELETE."
+                        ]
+                      }
+                    }
+                  },
+                  "recorded-400": {
+                    "summary": "Recorded in the tests: error case, 400",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Validation failed",
+                      "status": 400,
+                      "detail": "One or more validation errors occurred.",
+                      "errors": {
+                        "Limit": [
+                          "Entries per page are between 1 and 200."
+                        ]
+                      },
+                      "code": "Validation",
+                      "traceId": "8e27a902c6951164e5360db99d42d6da"
+                    }
                   }
                 }
               }
@@ -290,6 +423,18 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "recorded-403": {
+                    "summary": "Recorded in the tests: error case, 403",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "683c4f0f40ac891f38a94e86af81288a",
+                      "code": "SS-AUTH-004"
+                    }
+                  }
                 }
               }
             }
@@ -467,6 +612,13 @@
           "traceId": {
             "type": "string",
             "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only with SS501: why the record cannot be archived, one reason per use."
           }
         }
       },
@@ -675,6 +827,13 @@
           "traceId": {
             "type": "string",
             "description": "W3C trace id of the request, shown to users as \"Reference\"."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only with SS501: why the record cannot be archived, one reason per use."
           }
         }
       }

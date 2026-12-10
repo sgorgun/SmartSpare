@@ -1,0 +1,170 @@
+{
+  "document": "bff",
+  "operations": {
+    "GET /bff/antiforgery": [
+      {
+        "case": "typical",
+        "request": {
+          "path": "/bff/antiforgery"
+        },
+        "response": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": {
+            "requestToken": "CfDJ8L8busbfDX9Hs9hBAVxHOtJpRgvthU2uCj-7G5oVHwpbOzuCDjbuK9uJWlNqd3q9uRSOoOr59ZwtYpMciYnviz5VCgBK-BN8Wc6-a7np2Y38D-taCBP9foQ_WQuIXRPiLK-BytRrNFbQW-AuT5SNd6k",
+            "headerName": "X-XSRF-TOKEN"
+          }
+        }
+      }
+    ],
+    "GET /bff/me": [
+      {
+        "case": "typical",
+        "request": {
+          "path": "/bff/me"
+        },
+        "response": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": {
+            "isAuthenticated": false,
+            "userId": null,
+            "userName": null,
+            "roles": [],
+            "brandIds": [],
+            "homeWarehouseIds": [],
+            "permissions": []
+          }
+        }
+      }
+    ],
+    "GET /bff/version": [
+      {
+        "case": "typical",
+        "request": {
+          "path": "/bff/version"
+        },
+        "response": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": {
+            "version": "development",
+            "commit": null
+          }
+        }
+      }
+    ],
+    "POST /bff/login": [
+      {
+        "case": "typical",
+        "request": {
+          "path": "/bff/login",
+          "contentType": "application/json",
+          "body": {
+            "userName": "it.both",
+            "password": "<password>",
+            "rememberMe": false
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      },
+      {
+        "case": "error",
+        "request": {
+          "path": "/bff/login",
+          "contentType": "application/json",
+          "body": {
+            "userName": "",
+            "password": "<password>",
+            "rememberMe": false
+          }
+        },
+        "response": {
+          "status": 400,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            "title": "Sign-in failed",
+            "status": 400,
+            "detail": "The user name or password is incorrect.",
+            "code": "SS-AUTH-001",
+            "traceId": "60ccbaf0b759650db7704ad51f608052"
+          }
+        }
+      },
+      {
+        "case": "error",
+        "request": {
+          "path": "/bff/login",
+          "contentType": "application/json",
+          "body": {
+            "userName": "someone",
+            "password": "<password>",
+            "rememberMe": false
+          }
+        },
+        "response": {
+          "status": 429,
+          "headers": {
+            "Retry-After": "60"
+          },
+          "contentType": "application/problem+json",
+          "body": {
+            "title": "Too Many Requests",
+            "status": 429,
+            "traceId": "9e2d8cb0bd10c96ba99cc7bf7a9ac447",
+            "code": "SS-AUTH-005"
+          }
+        }
+      }
+    ],
+    "POST /bff/logout": [
+      {
+        "case": "typical",
+        "request": {
+          "path": "/bff/logout"
+        },
+        "response": {
+          "status": 204
+        }
+      },
+      {
+        "case": "error",
+        "request": {
+          "path": "/bff/logout"
+        },
+        "response": {
+          "status": 400,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            "title": "Antiforgery validation failed",
+            "status": 400,
+            "detail": "The request is missing a valid antiforgery token. Reload the page and try again.",
+            "code": "SS-AUTH-002",
+            "traceId": "407aab02bb12b608f670b33802bcadef"
+          }
+        }
+      },
+      {
+        "case": "error",
+        "request": {
+          "path": "/bff/logout"
+        },
+        "response": {
+          "status": 401,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+            "title": "Unauthorized",
+            "status": 401,
+            "traceId": "8b6f03fbf208e721eb4dbb44a3166f50",
+            "code": "SS-AUTH-003"
+          }
+        }
+      }
+    ]
+  }
+}
