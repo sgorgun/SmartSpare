@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Security:** every .NET 10 package moves from 10.0.15 to 10.0.16 and Microsoft.Bcl.Cryptography from 10.0.2 to
+  10.0.16 (pinned directly, since Microsoft.IdentityModel.Tokens still asks for 10.0.2): the 10.0.16 security release
+  published high advisories GHSA-jhxf-6qff-p2jg and GHSA-rqwp-67g9-2w53, and the vulnerability gate stopped main
+  (STAGE_10_PLAN R15).
 - The UC01 showcase (CP-4821 from Klaipėda to Panevėžys) no longer depends on the dataset size: in T001 the other five
   hubs keep CP-4821 at a planner's maximum of 3, so the engine sends them none, and the demo-dates job requires the
   transfer at 2,000 parts, the size the demo refresh loads (STAGE_10_PLAN R14). Stock side only: no series changes.
