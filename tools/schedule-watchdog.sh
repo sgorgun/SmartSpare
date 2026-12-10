@@ -5,7 +5,7 @@
 # succeeded recently enough:
 #
 #   - GitHub workflows (any event counts, so a manual fallback run satisfies it): the nightly CI, Always on, Warm-up,
-#     Vulnerable packages, Registry cleanup, and Database schedule once DB_SCHEDULE_ENABLED is 'true';
+#     Vulnerable packages, Registry cleanup, the daily deploy, and Database schedule once DB_SCHEDULE_ENABLED is 'true';
 #   - with an Azure login (RESOURCE_GROUP set), the production Container Apps cron jobs: reservation expiry, the demand
 #     publish and the outbox retention of every service with an outbox.
 #
@@ -68,6 +68,9 @@ workflow vulnerabilities.yml "Vulnerable packages" 200
 if [[ -n "${GATEWAY_URL:-}" ]]; then
   workflow always-on.yml "Always on" 12
   workflow demo-walk.yml "Demo walk (the morning check)" 30
+  # The daily deploy's own schedule (17:43 UTC, owner 11 December 2026): a gated skip is a success, so this asks only
+  # whether the run started and decided.
+  workflow daily-deploy.yml "Daily deploy (deployed or skipped by its gate)" 50
   workflow warm-up.yml "Warm-up" 30
   workflow registry-cleanup.yml "Registry cleanup" 340
 fi

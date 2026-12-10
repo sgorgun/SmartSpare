@@ -65,7 +65,7 @@ step_stale_terms() { "$PYTHON" tools/check_stale_terms.py; }
 step_ci_paths() { "$PYTHON" tools/ci_changes.py --check; }
 
 # The docs job of CI: links, YAML, the always-on windows (tools/check_docs.py).
-step_docs() { "$PYTHON" tools/check_docs.py && "$PYTHON" tools/ml_figures.py --check && "$PYTHON" tools/api_examples.py check && "$PYTHON" tools/api_reference_check.py; }
+step_docs() { "$PYTHON" tools/check_docs.py && "$PYTHON" tools/ml_figures.py --check && "$PYTHON" tools/api_examples.py check && "$PYTHON" tools/api_reference_check.py && "$PYTHON" -I tools/deploy_changed.py --self-test; }
 
 # The fast local mode (owner, 6 December 2026): the slips that cost the most CI rounds, in about a minute, no Docker.
 step_quick() {

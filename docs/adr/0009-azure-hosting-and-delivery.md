@@ -280,3 +280,9 @@ gateway and Identity themselves when everything was at zero; in the always-on wi
 **Why.** The reviewers should see an application that changes at a known time, once a day, after the day's merges and a
 green CI, not with every merge. The per-service pipelines, the path filters and the smoke test stay as they are; only the
 trigger changes.
+
+**Addendum (product owner, 11 December 2026, #576): the daily deploy's own schedule.** `daily-deploy.yml` runs at 17:43 UTC
+every day (off the hour) as well as by hand. Its first step is a gate: it deploys only when main's post-merge CI on the
+commit is green (waiting for a run in progress) and the schedule watchdog's latest run is green, or red with an explanation
+given on a manual dispatch; otherwise it skips, green, with the reasons in its summary. The watchdog checks that the daily
+deploy ran. A person no longer has to start it, and a red `main` can never reach production through it.
