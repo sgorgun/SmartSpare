@@ -287,14 +287,12 @@ public static class CatalogEndpoints
         where TWrite : ICatalogWrite =>
         definition.IdOf(dto);
 
-    /// <summary>Sets the <c>ETag</c> header of a successful read or create.</summary>
+    /// <summary>
+    /// Sets the <c>ETag</c> header of a successful read or create, and answers a read whose <c>If-None-Match</c> names the
+    /// current version with 304 (<see cref="ConditionalGet"/>, ADR 0036).
+    /// </summary>
     private sealed class ETagResult(IResult inner, string version) : IResult
     {
-        public Task ExecuteAsync(HttpContext httpContext)
-        {
-            ArgumentNullException.ThrowIfNull(httpContext);
-            httpContext.Response.Headers.ETag = $"\"{version}\"";
-            return inner.ExecuteAsync(httpContext);
-        }
+        public Task ExecuteAsync(HttpContext httpContext) => ConditionalGet.ExecuteAsync(httpContext, inner, $"\"{version}\"");
     }
 }

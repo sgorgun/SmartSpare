@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSpare.Infrastructure.Caching;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 using SmartSpare.Modules.Inventory.Contracts;
 
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Messaging;
@@ -13,7 +15,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Messaging;
 /// the routes copied); an event without routes leaves them as they are.
 /// </summary>
 [IntegrationEventConsumer(Name)]
-internal sealed class WarehouseCopyConsumer(ForecastingDbContext db) : IIntegrationEventConsumer<WarehouseCatalogChanged>
+internal sealed class WarehouseCopyConsumer(ForecastingDbContext db, ReadCache cache) : IIntegrationEventConsumer<WarehouseCatalogChanged>
 {
     public const string Name = "forecasting.warehouse-copy";
 
@@ -53,5 +55,8 @@ internal sealed class WarehouseCopyConsumer(ForecastingDbContext db) : IIntegrat
                 ],
                 cancellationToken).ConfigureAwait(false);
         }
+
+        // The model screen's series lists show hub codes from this copy (ADR 0036: invalidation through the event).
+        await cache.InvalidateAsync(ModelSeriesQueryHandler.CacheTag, cancellationToken).ConfigureAwait(false);
     }
 }

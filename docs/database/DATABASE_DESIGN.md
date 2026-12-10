@@ -59,7 +59,7 @@ The rubric allows several DBMS *"if the topic justifies it"*. The alternatives w
 | Candidate | Would serve | Why rejected |
 |---|---|---|
 | ClickHouse (OLAP) | demand history aggregation, KPIs | Data volume is small for OLAP: 20,000 SKUs × 7 hubs × 104 weeks ≈ 2 M weekly cells; measured aggregation of the full mart at the BA scale takes seconds in PostgreSQL (§7.3). A second engine would require CDC/ETL, a second backup strategy and a second managed service (Azure has no managed ClickHouse; ≥ €100/month), violating NFR07 (≤ €35/month) for no measurable gain. |
-| Redis (cache) | hot stock look-ups | NFR01 (p95 ≤ 2 s) is met by indexed primary-key look-ups (< 1 ms); a cache would introduce stale stock — the exact failure the system must prevent (NFR03). |
+| Redis (cache) | hot stock look-ups | NFR01 (p95 ≤ 2 s) is met by indexed primary-key look-ups (< 1 ms); a cache would introduce stale stock — the exact failure the system must prevent (NFR03). Stock stays uncached; an application cache for reads whose staleness is harmless or bounded (lookups, reference data, KPI figures) came with [ADR 0036](../adr/0036-caching-strategy.md) (HybridCache, Redis only as a local L2). |
 | MongoDB (documents) | ML hyper-parameters, audit payloads | Only two semi-structured attributes exist; they are stored as typed `jsonb` inside the relational model (§4.4). |
 
 Instead, the **analytical workload is isolated in a data-mart layer inside PostgreSQL** (§3). If the dealer network grew by an order of magnitude, the `mart` schema is the seam where an external analytical store could be attached without touching the OLTP core.

@@ -35,7 +35,8 @@ internal static class ServicesTopology
         EndpointReference database,
         IReadOnlyDictionary<string, (string Login, IResourceBuilder<ParameterResource> Password)> logins,
         IResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource> migrations,
-        EndpointReference mlflow)
+        EndpointReference mlflow,
+        IResourceBuilder<Aspire.Hosting.ApplicationModel.RedisResource> redis)
     {
         AddObservability(builder);
 
@@ -70,8 +71,10 @@ internal static class ServicesTopology
                 .WithEnvironment("ConnectionStrings__smartspare", ReferenceExpression.Create(
                     $"Host={database.Property(EndpointProperty.Host)};Port={database.Property(EndpointProperty.Port)};Database=smartspare;Username={login};Password={password}"))
                 .WithReference(messaging)
+                .WithReference(redis)
                 .WithEnvironment("InternalTokens__Jwks", jwks)
                 .WaitForCompletion(migrations)
+                .WaitFor(redis)
                 .WaitFor(messaging)
                 .WithHttpHealthCheck("/health/ready");
             if (module == "forecasting")

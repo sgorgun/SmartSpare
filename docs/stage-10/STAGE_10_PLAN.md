@@ -218,6 +218,16 @@ The owner's answers to the night report and the handoff of section 0.
     reviewers privately; the deployed version) and "CI/CD at a glance" (build, tests, gates, image, deploy with Key Vault
     secrets, smoke tests, the latest green deploy runs, the screenshots). Every production link checked on 11 December,
     00:15 UTC: 200.
+20. **Backend review, remark 3: caching** (#58, ADR 0036; owner: in memory in production, Redis only locally).
+    HybridCache in every host (`ReadCache`): L1 in memory, Redis as L2 when `ConnectionStrings:redis` is set (the AppHost's
+    Redis container in both local topologies). Cached: catalogue lookups (tag removed by every write through the
+    mechanism, 2 min bound otherwise), reference lists (1 h), the KPI figures (30 s: no event reaches Reporting), model
+    series choices (tag removed by the part and warehouse copy consumers: invalidation through the integration events,
+    10 min bound); the BFF's role map stays as it was (30 s, ADR 0026) and now reports hits and misses. 304 on
+    `If-None-Match` for every versioned record read; the static assets' `Cache-Control` checked on production. Metrics
+    `smartspare.cache.requests` / `smartspare.cache.invalidations` and a "Read cache" row on the overview dashboard
+    (**owner applies the Grafana Terraform**). Measurement: `CacheLatencyMeasurementTests` in the PR's CI run (artifact
+    `integration-test-results-*`, `cache-latency.md`); the figures are in #58.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

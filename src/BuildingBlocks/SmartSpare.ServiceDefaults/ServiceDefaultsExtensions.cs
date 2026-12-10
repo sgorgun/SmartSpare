@@ -43,6 +43,9 @@ public static class ServiceDefaultsExtensions
     /// <summary>The forecast run's duration per phase (NFR02, stage 8: ForecastingMetrics in the Forecasting module).</summary>
     public const string ForecastingMeter = "SmartSpare.Forecasting";
 
+    /// <summary>The read cache's hits, misses and invalidations (ReadCache.MeterName, ADR 0036).</summary>
+    public const string CachingMeter = "SmartSpare.Caching";
+
     private const string LiveTag = "live";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
@@ -84,7 +87,9 @@ public static class ServiceDefaultsExtensions
                 // Stage 7 business metrics: rights, purchase orders and catalogue imports (7v).
                 .AddMeter(IdentityMeter, ProcurementMeter, MasterDataMeter)
                 // Stage 8: the forecast run's phases (smartspare.forecast.run.duration).
-                .AddMeter(ForecastingMeter))
+                .AddMeter(ForecastingMeter)
+                // The read cache: smartspare.cache.requests by cache and result, smartspare.cache.invalidations (ADR 0036).
+                .AddMeter(CachingMeter))
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
                 // Npgsql emits a span per database command under this source (ADR 0018): the SQL text with its

@@ -68,10 +68,14 @@ var endpoint = postgres.Resource.PrimaryEndpoint;
 // MLflow for the forecasting trainings (STAGE_8_PLAN 15.2), in both topologies.
 var mlflow = ExperimentTracking.Add(builder);
 
+// The read cache's L2 (ADR 0036), in both topologies: every host and service gets ConnectionStrings:redis. Production
+// runs L1 only (owner, 11 December 2026); turning L2 on there is a configuration change, priced in the ADR.
+var redis = builder.AddRedis("redis").WithImageTag("7.4");
+
 if (ServicesTopology.IsRequested(builder.Configuration))
 {
     // `dotnet run --project src/SmartSpare.AppHost -- --topology services`: gateway, six services, broker, observability.
-    var (messaging, management) = ServicesTopology.Add(builder, endpoint, serviceLogins, migrations, mlflow);
+    var (messaging, management) = ServicesTopology.Add(builder, endpoint, serviceLogins, migrations, mlflow, redis);
 
     // "Refresh demo data" (ADR 0032): also purges the broker's queues, local RabbitMQ or CloudAMQP.
     DemoDataCommand.AddRefresh(postgres, migratorPassword, demoUserPassword, superadminPassword, migrationRunner, pipeline, messaging.Resource, management);
@@ -93,6 +97,8 @@ else
         .WithReference(database)
         .WithReference(jobsDatabase)
         .WithEnvironment(ExperimentTracking.EnvironmentVariable, mlflow)
+        .WithReference(redis)
+        .WaitFor(redis)
         .WaitForCompletion(migrations)
         .WithHttpHealthCheck("/health/ready");
 }

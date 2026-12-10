@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartSpare.Infrastructure.Caching;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
+using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 using SmartSpare.Modules.Inventory.Contracts;
 
 namespace SmartSpare.Modules.Forecasting.Infrastructure.Messaging;
@@ -39,17 +41,20 @@ internal sealed class PartDemandKeysConsumer(ForecastingDbContext db) : IIntegra
 /// newer event per part; an older message without a brand id or category keeps the one already copied.
 /// </summary>
 [IntegrationEventConsumer(Name)]
-internal sealed class PartCatalogCopyConsumer(ForecastingDbContext db) : IIntegrationEventConsumer<PartCatalogChanged>
+internal sealed class PartCatalogCopyConsumer(ForecastingDbContext db, ReadCache cache) : IIntegrationEventConsumer<PartCatalogChanged>
 {
     public const string Name = "forecasting.part-snapshot";
 
-    public Task Handle(PartCatalogChanged integrationEvent, CancellationToken cancellationToken)
+    public async Task Handle(PartCatalogChanged integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
         var parts = integrationEvent.Parts;
-        return parts.Count == 0
-            ? Task.CompletedTask
-            : db.Database.ExecuteSqlRawAsync(
+        if (parts.Count == 0)
+        {
+            return;
+        }
+
+        await db.Database.ExecuteSqlRawAsync(
                 "SELECT forecast.apply_parts(@occurred_at, @ids, @brand_ids, @brands, @oems, @descriptions, @units, @active, @categories)",
                 [
                     new NpgsqlParameter<DateTimeOffset>("occurred_at", integrationEvent.OccurredAt),
@@ -62,6 +67,9 @@ internal sealed class PartCatalogCopyConsumer(ForecastingDbContext db) : IIntegr
                     new NpgsqlParameter<bool[]>("active", [.. parts.Select(p => p.IsActive)]),
                     new NpgsqlParameter<string?[]>("categories", [.. parts.Select(p => p.CategoryCode)]),
                 ],
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
+
+        // The model screen's series lists show part numbers from this copy (ADR 0036: invalidation through the event).
+        await cache.InvalidateAsync(ModelSeriesQueryHandler.CacheTag, cancellationToken).ConfigureAwait(false);
     }
 }

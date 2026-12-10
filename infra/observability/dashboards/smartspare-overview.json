@@ -255,6 +255,93 @@
           "legendFormat": "{{catalog}}: {{outcome}}"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Read cache (ADR 0036)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache hit ratio by cache",
+      "description": "Share of reads served from the read cache (HybridCache, ADR 0036) per cache: catalogue lookups, reference data, the KPI figures, the model series choices and the BFF's role permissions; 5-minute rate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cache) (rate(smartspare_cache_requests_total{result=\"hit\"}[5m])) / sum by (cache) (rate(smartspare_cache_requests_total[5m]))",
+          "legendFormat": "{{cache}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache reads and invalidations",
+      "description": "Reads through the read cache by cache and result (hit or miss), and the tags removed because their data changed (a write in the owning service or an integration event), per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cache, result) (rate(smartspare_cache_requests_total[5m]))",
+          "legendFormat": "{{cache}}: {{result}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (tag) (rate(smartspare_cache_invalidations_total[5m]))",
+          "legendFormat": "invalidated: {{tag}}"
+        }
+      ]
     }
   ],
   "templating": {

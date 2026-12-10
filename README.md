@@ -110,6 +110,7 @@ The database criteria are in [DATABASE_DESIGN.md §0](docs/database/DATABASE_DES
 | Static analysis | SonarQube C# rules (`SonarAnalyzer.CSharp`) fail the build like the .NET analyzers; `tools/check.sh duplication` (jscpd) fails above 3 % duplicated lines. Results: the build log and the "Check duplication" step of the CI job "Build and test" (JSON report in `TestResults/duplication`) | done |
 | CI/CD | `.github/workflows/ci.yml` (gates, integration, E2E, topology, images), `deploy-<service>.yml`, Bicep in [`infra/`](infra) | CI done; first deployment in stage 10 (#85) |
 | No secrets in the repository | user-secrets, Key Vault references; gitleaks scan of the whole history ([`.gitleaksignore`](.gitleaksignore)) | done |
+| Caching | HybridCache in every service: catalogue lookups, reference data, KPI figures and model series choices, invalidated by tag on writes and through integration events; Redis as L2 locally, L1 only in production; 304 revalidation of versioned records ([ADR 0036](docs/adr/0036-caching-strategy.md), [caching and freshness](docs/api/concepts/caching.md)) | done |
 
 ### Front-end
 
