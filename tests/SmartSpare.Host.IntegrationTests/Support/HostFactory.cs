@@ -77,6 +77,12 @@ public class HostFactory : WebApplicationFactory<Program>
                 services.AddSingleton<TimeProvider>(Time);
             }
 
+            // Records the exchanges for docs/api/examples when CI asks for it (ExchangeRecorder); registered first, so outermost.
+            if (ExchangeRecorder.Folder is { } folder)
+            {
+                services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(new ExchangeRecorder(folder));
+            }
+
             services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, TestClientIp>();
             if (Verifier is not null)
             {

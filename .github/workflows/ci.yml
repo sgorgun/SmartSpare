@@ -105,6 +105,10 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The single host's exchanges in the tests without a database (the session endpoints among them), the source of
+    # docs/api/examples (tools/api_examples.py); they go up with the test results.
+    env:
+      SMARTSPARE_CAPTURE_EXAMPLES: ${{ github.workspace }}/TestResults/api-exchanges
 
     steps:
       - uses: actions/checkout@v7
@@ -197,9 +201,12 @@ jobs:
         run: tar -xf build-output.tar && rm build-output.tar
 
       # Testcontainers starts postgres:17 through the runner's Docker daemon.
+      # SMARTSPARE_CAPTURE_EXAMPLES: the single host's exchanges, the source of docs/api/examples (tools/api_examples.py);
+      # they go up with the test results.
       - name: Integration tests
         env:
           INTEGRATION_SHARD: ${{ matrix.shard }}
+          SMARTSPARE_CAPTURE_EXAMPLES: ${{ github.workspace }}/TestResults/api-exchanges
         run: tools/check.sh integration
 
       - name: Upload test results
