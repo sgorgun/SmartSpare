@@ -15,7 +15,8 @@ namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
 /// The successful lifecycle steps no other test takes end to end, on the demo data: change, archive and restore records of
-/// every catalogue (the organisation's are in OrganisationLifecycleTests), a CSV dry run of each catalogue export, a supplier contact's change, pinning a
+/// every catalogue (brands and the organisation's records, which the golden access matrix lists, are in
+/// OwnDatabaseLifecycleTests), a CSV dry run of each catalogue export, a supplier contact's change, pinning a
 /// model, "try a series" and overriding a recommendation. Each step checks its answer; each works on a record it created
 /// or puts back what it changed. Their exchanges are the recorded typical examples of these operations (docs/api/examples).
 /// </summary>
@@ -36,11 +37,8 @@ public sealed class RecordLifecycleTests(DemoDatabaseFixture database) : IAsyncL
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
     [Fact]
-    public async Task Brands_manufacturers_and_parts_are_changed_archived_and_restored()
+    public async Task Manufacturers_and_parts_are_changed_archived_and_restored()
     {
-        var brand = await CreateAsync("/api/v1/inventory/brands", new BrandWrite($"X{_suffix}", $"Example brand {_suffix}", "DE"));
-        await ArchiveAndRestoreAsync("/api/v1/inventory/brands", brand);
-
         var manufacturer = await CreateAsync("/api/v1/inventory/manufacturers", new ManufacturerWrite($"M_{_suffix}", $"Example maker {_suffix}", "DE", null));
         var changed = await ExpectAsync(HttpMethod.Put, $"/api/v1/inventory/manufacturers/{Id(manufacturer)}",
             new ManufacturerWrite($"M_{_suffix}", $"Example maker {_suffix} GmbH", "DE", null), Version(manufacturer), HttpStatusCode.OK);
@@ -48,6 +46,7 @@ public sealed class RecordLifecycleTests(DemoDatabaseFixture database) : IAsyncL
 
         var category = (await ExpectAsync(HttpMethod.Get, "/api/v1/inventory/part-categories", null, null, HttpStatusCode.OK)).AsArray()[0]!;
         var unit = (await ExpectAsync(HttpMethod.Get, "/api/v1/inventory/units-of-measure", null, null, HttpStatusCode.OK)).AsArray()[0]!;
+        var brand = (await ExpectAsync(HttpMethod.Get, "/api/v1/inventory/brands/lookup?search=CLAAS", null, null, HttpStatusCode.OK)).AsArray()[0]!;
         var part = await CreateAsync("/api/v1/inventory/parts", new PartWrite(
             $"EX-{_suffix}", $"Example part {_suffix}", (short)Id(brand), category["id"]!.GetValue<int>(), unit["id"]!.GetValue<short>(), null, 12.5m, false, null));
         await ArchiveAndRestoreAsync("/api/v1/inventory/parts", part);

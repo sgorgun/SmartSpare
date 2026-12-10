@@ -5,19 +5,20 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Identity;
+using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.Host.IntegrationTests.Support;
 
 namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
-/// The organisation's archive and restore steps end to end, as an administrator: a position, an employee who leaves and
-/// comes back, and a role. On an Identity database of its own collection, not the demo data, whose golden access matrix
-/// (AccessMatrixTests) lists every role. Their exchanges are the recorded typical examples of these operations
-/// (docs/api/examples).
+/// The archive and restore steps of the records the demo data's golden access matrix (AccessMatrixTests) lists, every role
+/// and every brand, so they run on a database of their own collection, as an administrator: a position, an employee who
+/// leaves and comes back, a role and a brand. Their exchanges are the recorded typical examples of these operations
+/// (docs/api/examples); the other catalogues' steps are in RecordLifecycleTests.
 /// </summary>
 [Trait("Category", "Integration")]
 [Collection(IdentityDatabaseGroup2.Name)]
-public sealed class OrganisationLifecycleTests(IdentityDatabaseFixture database) : IAsyncLifetime
+public sealed class OwnDatabaseLifecycleTests(IdentityDatabaseFixture database) : IAsyncLifetime
 {
     /// <summary>Letters only: role codes allow capital letters and underscores.</summary>
     private readonly string _tag = "L" + new string([.. RandomNumberGenerator.GetBytes(5).Select(b => (char)('A' + (b % 26)))]);
@@ -61,6 +62,16 @@ public sealed class OrganisationLifecycleTests(IdentityDatabaseFixture database)
         archivedRole["isArchived"]!.GetValue<bool>().ShouldBeTrue();
         var restoredRole = await ExpectAsync(HttpMethod.Post, $"/api/v1/identity/roles/{role["id"]}/restore", null, Version(archivedRole), HttpStatusCode.OK);
         restoredRole["isArchived"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_brand_is_archived_and_restored()
+    {
+        var brand = await ExpectAsync(HttpMethod.Post, "/api/v1/inventory/brands", new BrandWrite(_tag, $"Example brand {_tag}", "DE"), null, HttpStatusCode.Created);
+        var archived = await ExpectAsync(HttpMethod.Post, $"/api/v1/inventory/brands/{brand["id"]}/archive", null, Version(brand), HttpStatusCode.OK);
+        archived["isArchived"]!.GetValue<bool>().ShouldBeTrue();
+        var restored = await ExpectAsync(HttpMethod.Post, $"/api/v1/inventory/brands/{brand["id"]}/restore", null, Version(archived), HttpStatusCode.OK);
+        restored["isArchived"]!.GetValue<bool>().ShouldBeFalse();
     }
 
     private static string Version(JsonNode record) => record["version"]!.ToString();
