@@ -199,7 +199,7 @@ The owner's answers to the night report and the handoff of section 0.
     the services and one partition key in both topologies if that is configuration only (#567). #566 and #568 stay known
     limitations with their issues. The rubric table below records the final state.
 
-**The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), as built in #564, #565 and the concepts pull request that follows them:
+**The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
 | Rubric item | Where it is met |
 |---|---|
@@ -212,6 +212,6 @@ The owner's answers to the night report and the handoff of section 0.
 | Min 7: documentation strategy and known gaps | `concepts/documentation-strategy.md`, linked from the thesis evidence index |
 | Min 8: consistent formatting and folder structure | `/reference`, `/guides`, `/examples`, `/schemas`, `/concepts`; the conventions in the strategy page |
 | Max 1: a comprehensive system | concepts, best practices, tutorials, onboarding (getting started), release notes (CHANGELOG, releases), versioning |
-| Max 2: advanced topics | `concepts/`: request flows, pagination, rate limits, authentication and authorization, errors, idempotency, versioning |
-| Max 3: diagrams and cross-service contracts | sequence diagrams (sign-in, gateway, forecast run, transfer, purchase order, request life), the component diagram and dependency map linked, `concepts/asynchronous-operations.md` |
-| Max 4: quality tooling | Redocly lint, schema validation of every example, recorded (generated) examples, drift checks; no mock server or Pact contracts (known gap) |
+| Max 2: advanced topics | `concepts/`: request flows, pagination (an id ends every paged order, #569), rate limits (`Retry-After` on every 429, per-user partitions in both topologies, #567), authentication and authorization, errors, idempotency, versioning |
+| Max 3: diagrams and cross-service contracts | sequence diagrams (sign-in, gateway, forecast run, transfer, purchase order, request life), the component diagram and dependency map linked, `concepts/asynchronous-operations.md`, `concepts/contract-tests.md` |
+| Max 4: quality tooling | Redocly lint, schema validation of every example, recorded (generated) examples, drift checks; a Prism mock server from the committed files (`tools/api-mock.sh`, `guides/mock-server.md`) checked in CI against 20 recorded examples; the existing contract tests documented (`concepts/contract-tests.md`); the production demo as the sandbox (`guides/sandbox.md`). Known gaps: no Pact consumer-driven tests; no `Idempotency-Key` (#566); SS503 answers 422 or 409 by origin (#568) |
