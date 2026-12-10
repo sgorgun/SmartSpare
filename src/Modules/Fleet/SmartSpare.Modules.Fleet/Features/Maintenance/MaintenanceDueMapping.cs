@@ -49,6 +49,13 @@ internal static class MaintenanceDueMapping
             .ThenBy(i => due(i).RemainingHours)
             .ThenBy(i => Urgency(due(i).Status));
 
+    /// <summary>
+    /// The order of <c>GET /api/v1/fleet/maintenance/due</c>: <see cref="ByDueDate{T}"/>, then the VIN, then the plan, so two
+    /// plans of one machine that tie on date, hours and status keep their places between pages (#569).
+    /// </summary>
+    public static IOrderedEnumerable<DueMaintenanceRow> DueListOrder(IEnumerable<DueMaintenanceRow> rows) =>
+        ByDueDate(rows, r => r.Due).ThenBy(r => r.Vin, StringComparer.Ordinal).ThenBy(r => r.Due.MaintenancePlanId);
+
     /// <summary>The statuses a due list shows: the requested one, or overdue and due soon by default.</summary>
     public static IReadOnlySet<string> ListedStatuses(string? status) =>
         status is null

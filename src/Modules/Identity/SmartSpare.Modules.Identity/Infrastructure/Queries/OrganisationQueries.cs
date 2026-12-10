@@ -50,7 +50,7 @@ internal sealed class PositionQueries(IdentityDbContext db)
                 "SELECT count(*)::int AS \"Value\" FROM iam.position p " + Filter, SearchPattern.For(query.Search), Archived(query.Archived))
             .SingleAsync(cancellationToken).ConfigureAwait(false);
         var rows = await db.Database.SqlQueryRaw<PositionRow>(
-                Select + " " + Filter + " ORDER BY p.name LIMIT @limit OFFSET @offset",
+                Select + " " + Filter + " ORDER BY p.name, p.id LIMIT @limit OFFSET @offset",
                 SearchPattern.For(query.Search), Archived(query.Archived),
                 new NpgsqlParameter<int>("limit", query.PageSize), new NpgsqlParameter<int>("offset", (query.Page - 1) * query.PageSize))
             .ToListAsync(cancellationToken).ConfigureAwait(false);

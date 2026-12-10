@@ -64,6 +64,22 @@ public sealed class OwnDatabaseLifecycleTests(IdentityDatabaseFixture database) 
         restoredRole["isArchived"]!.GetValue<bool>().ShouldBeFalse();
     }
 
+    /// <summary>#569: positions are listed by name, and two with the same name by id, so neither moves between pages.</summary>
+    [Fact]
+    public async Task Positions_with_the_same_name_keep_their_order_between_pages()
+    {
+        var name = $"Twin position {_tag}";
+        var first = await ExpectAsync(HttpMethod.Post, "/api/v1/identity/positions", new CreatePositionRequest($"TA_{_tag}", name, null, [AppRoles.InventoryPlanner]), null, HttpStatusCode.Created);
+        var second = await ExpectAsync(HttpMethod.Post, "/api/v1/identity/positions", new CreatePositionRequest($"TB_{_tag}", name, null, [AppRoles.InventoryPlanner]), null, HttpStatusCode.Created);
+
+        var page1 = await ExpectAsync(HttpMethod.Get, $"/api/v1/identity/positions?search={Uri.EscapeDataString(name)}&pageSize=1&page=1", null, null, HttpStatusCode.OK);
+        var page2 = await ExpectAsync(HttpMethod.Get, $"/api/v1/identity/positions?search={Uri.EscapeDataString(name)}&pageSize=1&page=2", null, null, HttpStatusCode.OK);
+
+        page1["totalCount"]!.GetValue<int>().ShouldBe(2);
+        var ids = new[] { first["id"]!.GetValue<int>(), second["id"]!.GetValue<int>() };
+        new[] { page1["items"]![0]!["id"]!.GetValue<int>(), page2["items"]![0]!["id"]!.GetValue<int>() }.ShouldBe([ids.Min(), ids.Max()]);
+    }
+
     [Fact]
     public async Task A_brand_is_archived_and_restored()
     {
