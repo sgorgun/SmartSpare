@@ -51,7 +51,7 @@ RULES: list[tuple[str, set[str]]] = [
     # The committed OpenAPI documents and the recorded examples they carry: ApiSpecificationFileTests (their drift against the
     # code) runs in the build job's tests.
     (r"^docs/api/(schemas|examples)/", {"build"}),
-    (r"^tools/api_(examples|reference_check)\.py$", {"docs"}),   # tools/check.sh docs: api_examples.py check
+    (r"^tools/api_(examples|reference_check|mock_check)\.py$|^tools/api-mock\.sh$", {"docs"}),   # tools/check.sh docs: api_examples.py check
     (r"^Directory\.Packages\.props$", {"build"}),
 
     # Code: every source and test file builds and runs the unit and integration tests.

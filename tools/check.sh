@@ -130,6 +130,9 @@ step_api_html() {
   done
 }
 
+# The mock server (tools/api-mock.sh, Prism from the committed documents) answers the recorded examples (Node.js 24).
+step_api_mock() { "$PYTHON" tools/api_mock_check.py; }
+
 step_check_model() {
   dotnet run --project src/Bootstrapper/SmartSpare.MigrationRunner --no-build --configuration "$CONFIGURATION" -- check-model
 }
@@ -319,7 +322,7 @@ report_containers() {
 
 FAST=(stale-terms deploy-paths restore vulnerabilities build format duplication check-model test architecture-debug coverage coverage-all)
 ALL=("${FAST[@]}" integration database schema-diff upgrade demo-dates coverage-combined)
-OPTIONAL=(e2e topology shellcheck ci-paths docs quick api-lint api-html)
+OPTIONAL=(e2e topology shellcheck ci-paths docs quick api-lint api-html api-mock)
 
 if [ $# -eq 0 ]; then
   STEPS=("${ALL[@]}")

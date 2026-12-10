@@ -122,7 +122,10 @@ A reading's warning `Fleet.HubArchived` is not an error: it comes in the 201 bod
 
 ## Known limitations
 
-- `SS503` answers 422 when the API refuses the change and 409 when the database does, for the same rule.
+- `SS503` answers 422 when the API refuses the change and 409 when the database does, for the same rule. **What to
+  do:** branch on the `code`, not the status; treat `SS503` with either status as the same refusal (enter a new price
+  from today instead). The status will be made consistent after the review window, with a CHANGELOG entry, because
+  changing it now would change the API's behaviour during the review (#568).
 - A proxy failure at the gateway (502, 504) carries no `code`; only a failed call to Identity is `SS-SYS-001`.
 
 Both are tracked in #568.
