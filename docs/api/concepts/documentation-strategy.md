@@ -9,7 +9,7 @@ it true. The entry page is [docs/api/README.md](../README.md).
 |---|---|
 | What is the source of truth? | The code: each endpoint declares its summary, description, parameters, responses, error codes and examples next to its mapping, and the request and response records describe every field. |
 | Which standard? | OpenAPI 3.1 for the contract, RFC 9457 ProblemDetails for errors, RFC 9110 status codes, Markdown and Mermaid for the prose and diagrams. |
-| Which tools? | `Microsoft.AspNetCore.OpenApi` (generation, no Swashbuckle), Scalar (interactive reference, served), Redocly CLI (lint and static pages, pinned in `tools/check.sh`), `tools/export-openapi.sh`, `tools/api_examples.py`, `tools/api_reference_check.py`. |
+| Which tools? | `Microsoft.AspNetCore.OpenApi` (generation, no Swashbuckle), Scalar (interactive reference, served), Redocly CLI (lint and static pages, pinned in `tools/check.sh`), `tools/export-openapi.sh`, `tools/api_examples.py`, `tools/api_reference_check.py`, Prism (the mock server, `tools/api-mock.sh`). |
 | Where does each kind of content live? | [README](../README.md): the entry and the contents. [guides/](../guides/): tasks, step by step. [reference/](../reference/): every operation. [examples/](../examples/README.md): recorded exchanges. [concepts/](./): how the API behaves as a whole. [schemas/](../schemas/): the machine-readable contract. |
 | How is it kept true? | Every page that states a fact about the code is checked against it in CI ([checks](#tests)): the operations, the statuses and codes, the specification files, the examples and the tutorial. |
 | When is it updated? | In the pull request that changes the endpoint (standing rule): the code annotations, the exported files, the reference row and, for a breaking change, the CHANGELOG. |
@@ -140,6 +140,7 @@ had a description (20 tags).
 | `tools/api_examples.py check` (docs job) | Every operation has a recorded typical and error example, or a written reason; no example of an undeclared operation or status |
 | `IntegrationTutorialTests` (host integration, demo data) | Every step of the integration tutorial, with its user, paths, bodies and the fields the guide reads |
 | `UnauthenticatedOperationTests` | Every operation whose document requires the `session` scheme answers 401 `SS-AUTH-003` without one |
+| `tools/check.sh api-mock` (docs job) | The mock server started from the committed files answers recorded examples exactly |
 | `RecordLifecycleTests`, `OwnDatabaseLifecycleTests` (host integration) | The archive, restore, CSV dry-run, pin, prediction and override steps succeed as documented; their exchanges are recorded examples |
 
 ## Known gaps
@@ -156,11 +157,10 @@ where work is planned:
 - **The served documents carry the declared examples only**; the recorded examples are in the committed files and the
   example pages (ADR 0019 amendment 2).
 - **No SDKs or client libraries** are generated; any OpenAPI 3.1 generator can use the files in [schemas/](../schemas/).
-- **No mock server and no contract tests of the Pact kind.** The committed files can be loaded into an OpenAPI mock
-  tool, but none is provided or tested here. The contracts are kept by other means: the drift checks above, the topology
-  test through the real gateway and two services, and the events' C# records shared by publisher and consumer.
-- **The sandbox is local:** the single host with the demo data (`dotnet run --project src/SmartSpare.AppHost`, then
-  **Load demo data**; [getting started](../guides/getting-started.md)). The production demo is shared, and its data is
-  rebuilt by the owner, not by clients.
+- **No Pact-style consumer-driven contract tests.** The contracts are pinned from the provider's side
+  ([contract tests](contract-tests.md), which also says what Pact would add); with one client released together with the
+  API that covers the risk.
+- **The mock server returns examples, not behaviour** ([mock server](../guides/mock-server.md)); the
+  [sandbox](../guides/sandbox.md) is shared and reset only by the owner.
 - **No machine-to-machine credential**: integrations sign in as a user ([authentication](authentication.md#known-limitations)).
 - **No localisation** of the documentation: English only (ADR 0010).

@@ -8,7 +8,7 @@ fail the build when they drift apart.
 
 | Folder | What it holds | Read it when |
 |---|---|---|
-| [`guides/`](guides/) | [Getting started](guides/getting-started.md) (run it, get a session, first call), the [integration tutorial](guides/integration-tutorial.md) (one workflow end to end with `curl`) and the [best practices](guides/best-practices.md) for clients | you are new to the API |
+| [`guides/`](guides/) | [Getting started](guides/getting-started.md) (run it, get a session, first call), the [integration tutorial](guides/integration-tutorial.md) (one workflow end to end with `curl`) the [best practices](guides/best-practices.md) for clients, the [mock server](guides/mock-server.md) and the [sandbox](guides/sandbox.md) | you are new to the API |
 | [`reference/`](reference/) | One page per OpenAPI document: every operation with its permission, responses and error codes | you need the exact contract of an endpoint |
 | [`examples/`](examples/README.md) | A recorded request and response for every operation, typical and error cases | you want to see a real exchange before you write one |
 | [`schemas/`](schemas/) | The OpenAPI 3.1 specification files, exported from the code and version-controlled | you generate a client, diff two versions or load the API into a tool |
@@ -27,7 +27,8 @@ fail the build when they drift apart.
 | Reporting | `/api/v1/reporting` | [reference/reporting.md](reference/reporting.md) | [examples/reporting.md](examples/reporting.md) | [schemas/reporting.json](schemas/reporting.json) |
 
 **New to the API?** Read [getting started](guides/getting-started.md), then the
-[integration tutorial](guides/integration-tutorial.md).
+[integration tutorial](guides/integration-tutorial.md). Try calls in the [sandbox](guides/sandbox.md), or against the
+[mock server](guides/mock-server.md) without running anything.
 
 **Concepts:**
 
@@ -44,6 +45,8 @@ fail the build when they drift apart.
   delivery guarantees between modules.
 - [Asynchronous operations, workflows and events](concepts/asynchronous-operations.md): the forecast run as
   request-reply, transfers and purchase orders step by step, what clients see of the events.
+- [Contract tests](concepts/contract-tests.md): the tests that pin the public API and the contracts between services,
+  and what Pact-style tests would add.
 - [Documentation strategy](concepts/documentation-strategy.md): tools, standards, naming and writing conventions, the
   checks that keep the pages true, and the known gaps.
 
@@ -93,7 +96,7 @@ documentation. To try a request from Scalar, sign in to the web app in the same 
 `curl -k https://localhost:7080/openapi/identity.json`.
 
 **Without running anything:** the files in [`schemas/`](schemas/) are the same documents. Any OpenAPI 3.1 tool reads
-them. To render them as static pages, run `tools/check.sh api-html` (Node.js 22): it writes one Redoc page per document
+them. To render them as static pages, run `tools/check.sh api-html` (Node.js 22 or later): it writes one Redoc page per document
 to `artifacts/api-reference/`. Every CI run on a pull request that touches the API or the docs uploads the same pages as
 the `api-reference` artifact.
 

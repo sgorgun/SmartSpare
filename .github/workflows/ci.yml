@@ -632,12 +632,16 @@ jobs:
 
       # The committed OpenAPI documents (docs/api/schemas): Redocly CLI lints them with docs/api/redocly.yaml (zero problems)
       # and renders each as a static Redoc page. Their drift against the code is checked in "Build and test".
+      # Node.js 24: Prism, the mock server, needs 24.18 or later.
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Lint the OpenAPI documents and render the static reference
         run: tools/check.sh api-lint api-html
+
+      - name: The mock server answers the recorded examples
+        run: tools/check.sh api-mock
 
       - name: Upload the static API reference
         uses: actions/upload-artifact@v7
