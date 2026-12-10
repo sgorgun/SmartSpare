@@ -511,7 +511,10 @@ FROM catalog.part p JOIN ref.unit_of_measure u ON u.id = p.uom_id
 JOIN inventory.warehouse_part wp ON wp.part_id = p.id
 WHERE p.oem_part_number ~ '^(00115345|0006673220|000197|RE9000|F9000|V9000000|9000000|9100000)' ORDER BY 1, 2, 3, 5, 6, 8;
 
--- Live counter sales after go-live (never more than the opening stock of a series).
+-- Live counter sales after go-live (never more than the opening stock of a series). Every series draws the same 21 days
+-- (go-live is the Monday two weeks before this week's, so today is at most 20 days after it) and keeps those before
+-- today: the draws, and so the complete weeks the model trains on, are the same on every day of a week (finding R10,
+-- #528). Drawing only the days up to today shifted every later series' draws by one day each day.
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, external_doc_ref, created_by)
 SELECT x.occurred_at, x.warehouse_id, x.part_id, 'ISSUE_SALE', x.qty, x.unit_cost, x.doc, '00000000-0000-4000-8000-000000000008'
 FROM (
@@ -522,14 +525,14 @@ FROM (
                ((:'go_live'::date + d) + time '10:00' + (random() * interval '7 hours')) AT TIME ZONE 'Europe/Vilnius' AS occurred_at,
                CASE WHEN s.uom = 'L' THEN 20 ELSE 1 + floor(-ln(1 - random()) * s.size_scale) END AS qty,
                'POS-' || lpad((row_number() OVER (ORDER BY s.warehouse_id, s.part_id, d))::text, 7, '0') AS doc,
-               random() AS occ, s.lambda, s.dead
+               random() AS occ, s.lambda, s.dead, d
         FROM tmp_series s
         JOIN catalog.part p ON p.id = s.part_id
-        CROSS JOIN generate_series(0, (current_date - :'go_live'::date) - 1) AS d
+        CROSS JOIN generate_series(0, 20) AS d
         ORDER BY s.warehouse_id, s.part_id, d
     ) c
     JOIN inventory.stock_balance b ON b.warehouse_id = c.warehouse_id AND b.part_id = c.part_id
-    WHERE c.occ < 1 - exp(-c.lambda / 7.0) AND NOT c.dead
+    WHERE c.d < current_date - :'go_live'::date AND c.occ < 1 - exp(-c.lambda / 7.0) AND NOT c.dead
       AND c.part_id <> (SELECT id FROM catalog.part WHERE oem_part_number = 'CP-4821')
 ) x
 WHERE x.cum <= x.available_qty - 0
