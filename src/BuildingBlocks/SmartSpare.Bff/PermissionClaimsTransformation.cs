@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using SmartSpare.ApiContracts.Authorization;
+using SmartSpare.Infrastructure.Caching;
 using SmartSpare.Infrastructure.Security;
 using SmartSpare.Modules.Identity.Contracts;
 
@@ -51,6 +52,9 @@ internal sealed class PermissionClaimsTransformation(IRolePermissions roles, Rol
 internal sealed class RolePermissionCache(TimeProvider clock, IOptions<SessionCheckOptions> options) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    /// <summary>The label of its hits and misses in the read cache's metrics (ADR 0036).</summary>
+    private const string CacheName = "bff.role-permissions";
+
     private IReadOnlyDictionary<string, IReadOnlyList<string>>? _map;
     private DateTimeOffset _loadedAt;
 
@@ -59,6 +63,7 @@ internal sealed class RolePermissionCache(TimeProvider clock, IOptions<SessionCh
         ArgumentNullException.ThrowIfNull(load);
         if (Fresh() is { } map)
         {
+            ReadCache.Record(CacheName, hit: true);
             return map;
         }
 
@@ -67,9 +72,11 @@ internal sealed class RolePermissionCache(TimeProvider clock, IOptions<SessionCh
         {
             if (Fresh() is { } loaded)
             {
+                ReadCache.Record(CacheName, hit: true);
                 return loaded;
             }
 
+            ReadCache.Record(CacheName, hit: false);
             _map = await load().ConfigureAwait(false);
             _loadedAt = clock.GetUtcNow();
             return _map;

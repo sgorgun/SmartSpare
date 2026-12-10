@@ -83,6 +83,19 @@ internal sealed class Browser(HttpClient client) : IDisposable
         return await Client.SendAsync(request, Ct);
     }
 
+    /// <summary>A conditional GET (ADR 0036): <c>If-None-Match</c> with the version the client holds.</summary>
+    public async Task<HttpResponseMessage> GetIfNoneMatchAsync(string path, string ifNoneMatch, string? bearer = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+        request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
+        if (bearer is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+        }
+
+        return await Client.SendAsync(request, Ct);
+    }
+
     public async Task<CurrentUserResponse> MeAsync(string? bearer = null)
     {
         using var response = await GetAsync("/bff/me", bearer);

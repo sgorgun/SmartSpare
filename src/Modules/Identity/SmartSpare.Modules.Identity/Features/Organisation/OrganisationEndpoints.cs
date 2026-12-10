@@ -35,19 +35,17 @@ internal static class OrganisationApi
             .ProducesProblem(StatusCodes.Status403Forbidden);
 }
 
-/// <summary>Sets the <c>ETag</c> header of a successful read (optimistic concurrency, If-Match on writes).</summary>
+/// <summary>
+/// Sets the <c>ETag</c> header of a successful read (optimistic concurrency, If-Match on writes) and answers a read whose
+/// <c>If-None-Match</c> names the current version with 304 (<see cref="ConditionalGet"/>, ADR 0036).
+/// </summary>
 internal static class ETagResults
 {
     public static IResult WithETag(this IResult result, string version) => new ETagResult(result, $"\"{version}\"");
 
     private sealed class ETagResult(IResult inner, string etag) : IResult
     {
-        public Task ExecuteAsync(HttpContext httpContext)
-        {
-            ArgumentNullException.ThrowIfNull(httpContext);
-            httpContext.Response.Headers.ETag = etag;
-            return inner.ExecuteAsync(httpContext);
-        }
+        public Task ExecuteAsync(HttpContext httpContext) => ConditionalGet.ExecuteAsync(httpContext, inner, etag);
     }
 }
 

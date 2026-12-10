@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSpare.Infrastructure.Caching;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Infrastructure.Persistence;
@@ -39,6 +40,8 @@ public static class ModuleComposition
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(modules);
 
+        // The read cache every module may use (ADR 0036): L1 in memory, Redis as L2 when configured.
+        services.AddReadCache(configuration);
         foreach (var module in modules)
         {
             module.AddServices(services, configuration);

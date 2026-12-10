@@ -41,6 +41,8 @@ fail the build when they drift apart.
   keyset-paged audit ledger, `take` and `limit`.
 - [Versioning strategy](concepts/versioning.md): `/api/v1`, what is breaking, deprecation, how changes are recorded.
 - [Rate limits](concepts/rate-limits.md): every limiter, its limit and window, the 429 answer, and what has none.
+- [Caching and freshness](concepts/caching.md): `ETag`, `If-None-Match` and 304, the static files' `Cache-Control`, the
+  server-side cache and how stale each cached read can be.
 - [Idempotency, concurrency and safe retries](concepts/idempotency.md): `ETag`/`If-Match`, what is safe to repeat, the
   delivery guarantees between modules.
 - [Asynchronous operations, workflows and events](concepts/asynchronous-operations.md): the forecast run as

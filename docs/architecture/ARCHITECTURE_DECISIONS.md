@@ -34,6 +34,7 @@ Business code is identical in both. Only the composition roots differ.
 | 18 | Browser sign-in | WASM sign-in page posts to `/bff` endpoints; ASP.NET Core Identity with custom stores over `iam`; antiforgery on every unsafe request. **Implemented** in stage 3, v0.3.0 (server side PR 3b, WASM client and sign-in page PR 3d, browser smoke test PR 3e) | [0014](../adr/0014-browser-sign-in-through-bff-endpoints.md) |
 | 19 | Authentication behind the gateway | The BFF issues the cookie after the Identity module checks credentials; services receive a 2-minute ES256 internal token; one principal in both topologies. Single-host part **implemented** in stage 3, v0.3.0 (PRs 3b–3c: internal tokens, policy scheme, session context, shared key ring in `iam.data_protection_keys`); gateway and services **implemented** in stage 4, v0.4.0 (PRs 4d–4e, topology test 4g) | [0016](../adr/0016-authentication-behind-the-gateway.md) |
 | 20 | API documentation | OpenAPI per service + Scalar UI, published without sign-in; endpoints still require authorization | [0019](../adr/0019-public-api-documentation.md) |
+| 21 | Caching | HybridCache in every service (L1 in memory; Redis as L2 only when configured, locally); invalidation by tag on writes and through integration events; 304 revalidation of versioned records; stock never cached | [0036](../adr/0036-caching-strategy.md) |
 
 ## 1. Architectural style
 

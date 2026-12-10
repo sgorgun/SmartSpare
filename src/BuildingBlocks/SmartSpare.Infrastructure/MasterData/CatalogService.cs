@@ -1,8 +1,10 @@
 using System.Numerics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.MasterData;
+using SmartSpare.Infrastructure.Caching;
 using SmartSpare.Infrastructure.Csv;
 using SmartSpare.Infrastructure.Persistence;
 using SmartSpare.SharedKernel;
@@ -51,12 +53,48 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
         return dto is null ? CatalogErrors.NotFound : Present(dto);
     }
 
+    /// <summary>
+    /// How long a lookup stays cached (ADR 0036). Every write through this service removes the catalogue's tag at once; the
+    /// expiration bounds what a write outside it can leave stale (a demo refresh, a SQL function), and the L1 copy of
+    /// another replica of the same service in production, which runs without L2.
+    /// </summary>
+    private static TimeSpan LookupExpiration => TimeSpan.FromMinutes(2);
+
+    /// <summary>The cache tag of this catalogue's lookups: removed on every create, update, archive, restore and import.</summary>
+    private static string CacheTag => $"catalog:{typeof(TRecord).FullName}";
+
     public async Task<IReadOnlyList<CatalogLookupItem>> LookupAsync(string? search, int limit, CancellationToken cancellationToken)
     {
+        var take = Math.Clamp(limit, 1, CatalogLimits.MaxLookupLimit);
+        var text = search?.Trim() ?? string.Empty;
+        var masked = Masked;
+        if (services.GetService<ReadCache>() is not { } cache)
+        {
+            return await LoadLookupAsync(text, take, masked, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Per catalogue, masking (the caller's personal-data permission), limit and search text: nothing else of the
+        // caller changes a lookup, since reads are never scoped (README, demo users).
+        var key = $"{CacheTag}:lookup:{(masked ? "masked" : "full")}:{take}:{text}";
+        return await cache.GetOrCreateAsync("catalog.lookup", key, ct => new ValueTask<List<CatalogLookupItem>>(LoadLookupAsync(text, take, masked, ct)),
+            LookupExpiration, [CacheTag], cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<List<CatalogLookupItem>> LoadLookupAsync(string search, int take, bool masked, CancellationToken cancellationToken)
+    {
         var items = await Search(db.Set<TRecord>().AsNoTracking().Where(r => !r.IsArchived), search)
-            .OrderBy(r => r.Code).Take(Math.Clamp(limit, 1, CatalogLimits.MaxLookupLimit)).Select(definition.Lookup)
+            .OrderBy(r => r.Code).Take(take).Select(definition.Lookup)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return Masked && definition.MaskLookup is { } mask ? [.. items.Select(mask)] : items;
+        return masked && definition.MaskLookup is { } mask ? [.. items.Select(mask)] : items;
+    }
+
+    /// <summary>Removes this catalogue's cached lookups after a write (ADR 0036).</summary>
+    private async Task InvalidateAsync(CancellationToken cancellationToken)
+    {
+        if (services.GetService<ReadCache>() is { } cache)
+        {
+            await cache.InvalidateAsync(CacheTag, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<Result<TDto>> CreateAsync(TWrite write, CancellationToken cancellationToken)
@@ -316,6 +354,11 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
             }
         }
 
+        if (withinGate && !dryRun && written.Count > 0)
+        {
+            await InvalidateAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return new CatalogImportResult(dryRun, withinGate && !dryRun, rows, created, updated, unchanged, errors);
     }
 
@@ -397,7 +440,13 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
             return error;
         }
 
-        return outcome.IsFailure ? outcome.Error : await GetAsync(outcome.Value.Id, cancellationToken).ConfigureAwait(false);
+        if (outcome.IsFailure)
+        {
+            return outcome.Error;
+        }
+
+        await InvalidateAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(outcome.Value.Id, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Runs the write and, if the catalogue publishes, saves it inside the transaction and queues its events.</summary>

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartSpare.ApiContracts.Reporting;
+using SmartSpare.Infrastructure.Caching;
 using SmartSpare.Infrastructure.Messaging;
 using SmartSpare.Modules.Reporting.Domain.Kpis;
 using SmartSpare.Modules.Reporting.Infrastructure.Persistence;
@@ -16,12 +17,34 @@ internal sealed record GetKpiDashboardQuery : IQuery<KpiDashboard>;
 /// and leaves every verdict to <see cref="KpiAssessment"/>. The read runs in a short transaction that is rolled back: the
 /// session context (user and permissions) reaches PostgreSQL only at the start of a transaction (SessionContextInterceptor),
 /// and without it the function refuses the call (STAGE_9_PLAN 8, finding R1).
+/// <para>
+/// The figures are cached for <see cref="Expiration"/> (ADR 0036): they are computed over other modules' data (forecast
+/// runs and decisions, orders, receipts, stock), and Reporting receives no event when those change, so a short expiration
+/// is the only invalidation. The rows are cached, not the dashboard: the verdicts and the time of the dashboard are
+/// computed on every request. A cache hit skips the database's own permission check (SS301); the endpoint's policy
+/// (<c>Reporting.Kpi.View</c>) still runs on every request, and the figures are the same for every holder.
+/// </para>
 /// </summary>
-internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvider time) : IQueryHandler<GetKpiDashboardQuery, KpiDashboard>
+internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvider time, ReadCache cache) : IQueryHandler<GetKpiDashboardQuery, KpiDashboard>
 {
+    /// <summary>The tag of the cached figures.</summary>
+    public const string CacheTag = "reporting:kpis";
+
+    /// <summary>30 seconds: no event reaches Reporting when the underlying data changes (ADR 0036).</summary>
+    public static readonly TimeSpan Expiration = TimeSpan.FromSeconds(30);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<Result<KpiDashboard>> Handle(GetKpiDashboardQuery query, CancellationToken cancellationToken)
+    {
+        var rows = await cache.GetOrCreateAsync("reporting.kpis", "reporting:kpis:rows", ReadAsync, Expiration, [CacheTag], cancellationToken)
+            .ConfigureAwait(false);
+        var figures = rows.Select(r => new KpiFigure(r.KpiCode, r.Value, r.AsOf, r.SampleSize, Parts(r.Breakdown), r.SourceId)).ToList();
+        var cards = KpiAssessment.Assess(figures).Select(Card).ToList();
+        return new KpiDashboard(cards, time.GetUtcNow());
+    }
+
+    private async ValueTask<List<KpiRow>> ReadAsync(CancellationToken cancellationToken)
     {
         var strategy = db.Database.CreateExecutionStrategy();
         var rows = await strategy.ExecuteAsync(async ct =>
@@ -33,9 +56,7 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
             await transaction.RollbackAsync(ct).ConfigureAwait(false);   // a read: nothing to keep
             return read;
         }, cancellationToken).ConfigureAwait(false);
-        var figures = rows.Select(r => new KpiFigure(r.KpiCode, r.Value, r.AsOf, r.SampleSize, Parts(r.Breakdown), r.SourceId)).ToList();
-        var cards = KpiAssessment.Assess(figures).Select(Card).ToList();
-        return new KpiDashboard(cards, time.GetUtcNow());
+        return rows;
     }
 
     private static KpiCard Card(KpiResult result) => new(
