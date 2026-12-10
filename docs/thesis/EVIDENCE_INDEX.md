@@ -28,6 +28,8 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | Rights derive from employees and positions; every API guard has a database twin | [ADR 0026](../adr/0026-employee-derived-authorization.md), [ADR 0028](../adr/0028-permissions-model.md); `AccessMatrixTests`, `PolicySqlPermissionParityTests`; SQL suite T03 | evidence |
 | Every decision is recorded and none was contradicted silently | The [ADR index](../adr/README.md) (0001–0035, amendments dated inside each ADR) | evidence |
 | The API is documented and versioned | [docs/api](../api/README.md) (reference per module, version-controlled OpenAPI files checked in CI), [ADR 0019](../adr/0019-public-api-documentation.md); `/scalar` on the live gateway; `ApiDocumentationTests` | evidence |
+| The API documentation follows a stated strategy, and its gaps are known | [documentation-strategy.md](../api/concepts/documentation-strategy.md) (tools, standards, naming and writing conventions, the checks, the known gaps), the [versioning strategy](../api/concepts/versioning.md); the API rubric mapping in STAGE_10_PLAN section 7, decision 14 | evidence |
+| Every endpoint has a real example, and the tutorial runs | [docs/api/examples](../api/examples/README.md) (recorded in CI by `ExchangeRecorder`, checked by `tools/api_examples.py check`); `IntegrationTutorialTests` runs the [integration tutorial](../api/guides/integration-tutorial.md) | evidence |
 | The backend and database rubrics are met item by item | [BACKEND_REQUIREMENTS.md](../architecture/BACKEND_REQUIREMENTS.md); [DATABASE_DESIGN 0](../database/DATABASE_DESIGN.md#0-requirements-compliance-matrix) | evidence |
 
 ## 3. Data and machine learning

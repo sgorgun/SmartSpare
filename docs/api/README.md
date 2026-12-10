@@ -31,13 +31,19 @@ fail the build when they drift apart.
 
 **Concepts:**
 
-- [Authentication and permissions](concepts/authentication.md): the BFF session cookie, the antiforgery token, the
-  internal token behind the gateway, permissions.
-- [Errors](concepts/errors.md): the ProblemDetails body, every code family and its HTTP status.
-- [Pagination and lists](concepts/pagination.md): `page` and `pageSize`, `PagedResponse<T>`, search.
-- [Versioning](concepts/versioning.md): `/api/v1`, operational and internal endpoints.
-- [Documentation strategy](concepts/documentation-strategy.md): how the documents are generated, exported, linted and
-  published, and the checks that keep them true.
+- [Authentication and authorization](concepts/authentication.md): the BFF session cookie, the antiforgery token, the
+  internal token behind the gateway, permissions and scopes, security notes for clients.
+- [Errors](concepts/errors.md): the ProblemDetails body, every code and its HTTP status, and what to do about it.
+- [Pagination, sorting and lists](concepts/pagination.md): `page` and `pageSize`, `PagedResponse<T>`, sorting, the
+  keyset-paged audit ledger, `take` and `limit`.
+- [Versioning strategy](concepts/versioning.md): `/api/v1`, what is breaking, deprecation, how changes are recorded.
+- [Rate limits](concepts/rate-limits.md): every limiter, its limit and window, the 429 answer, and what has none.
+- [Idempotency, concurrency and safe retries](concepts/idempotency.md): `ETag`/`If-Match`, what is safe to repeat, the
+  delivery guarantees between modules.
+- [Asynchronous operations, workflows and events](concepts/asynchronous-operations.md): the forecast run as
+  request-reply, transfers and purchase orders step by step, what clients see of the events.
+- [Documentation strategy](concepts/documentation-strategy.md): tools, standards, naming and writing conventions, the
+  checks that keep the pages true, and the known gaps.
 
 ## How to read the reference
 
@@ -109,8 +115,12 @@ two-space indents:
   header `X-XSRF-TOKEN` on every unsafe request. No API keys, no bearer tokens for clients
   ([authentication](concepts/authentication.md)).
 - **Errors:** RFC 9457 ProblemDetails with a stable `code` and the `traceId` ([errors](concepts/errors.md)).
-- **Lists:** `page` from 1, `pageSize` 25 by default and at most 100, answered as `PagedResponse<T>`
+- **Lists:** `page` from 1, `pageSize` 25 by default and at most 100 for most lists, answered as `PagedResponse<T>`
   ([pagination](concepts/pagination.md)).
+- **Rate limits:** sign-in, the file imports, "try a series" and the documentation only; no API-wide limit
+  ([rate limits](concepts/rate-limits.md)).
+- **Retries:** reads are safe, updates use `If-Match`, actions refuse a repeat, creates have no idempotency key yet
+  ([idempotency](concepts/idempotency.md)).
 - **JSON:** the ASP.NET Core web defaults (camelCase properties, ISO 8601 dates); request and response types are the
   records of `SmartSpare.ApiContracts`, shared with the web client.
 - **Optimistic concurrency:** catalogue reads return an `ETag`; writes send it back in `If-Match` and get 409 when the
