@@ -16,7 +16,7 @@ Every error is an RFC 9457 ProblemDetails body (`application/problem+json`):
 | `title` | yes | The kind of error, for example "Conflict" |
 | `status` | yes | The HTTP status, repeated |
 | `detail` | for business errors | What went wrong, in plain language, written for the user; show it as it is |
-| `code` | for every 400, 401, 403, 404, 409, 422 and 429 | The stable code: what a client branches on |
+| `code` | on every error the API decides; the exceptions are [below](#errors-that-are-not-problemdetails-with-a-code) | The stable code: what a client branches on |
 | `traceId` | yes | The W3C trace id of the request, shown to users as "Reference"; support finds the request by it ([TRACING.md](../../operations/TRACING.md)) |
 | `errors` | validation only | Field name → messages, for a 400 with the code `Validation` |
 | `reasons` | `SS501` only | Why a record cannot be archived (stock per hub, open orders, ...) |
@@ -114,6 +114,9 @@ A reading's warning `Fleet.HubArchived` is not an error: it comes in the 201 bod
 ## Errors that are not ProblemDetails with a code
 
 - **500:** an unexpected failure. The body is a ProblemDetails with `traceId` and no `code`; report the `traceId`.
+- **A path that does not exist (404), a method a path does not have (405), or a body that cannot be read as JSON
+  (400):** the framework answers before any endpoint runs, so there is no `code`. The catalogue writes check their body
+  themselves and answer `Catalog.BodyRequired` instead.
 - **502 or 504 from the gateway:** a module service did not answer the proxy in time (it may be starting from zero). The
   body has a `traceId` but no `code`. Repeat after a few seconds.
 
