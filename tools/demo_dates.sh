@@ -25,6 +25,9 @@
 #   DECISIONS=1                           on the date +0d, also run the forecasting pipeline (SmartSpare.Host --demo-pipeline)
 #                                         and the demo decisions (MigrationRunner demo-decisions, T002), as a refresh does in
 #                                         Azure: the full-size path of the demo story (STAGE_8_PLAN 12.1 F30)
+# Two dates in one ISO week (2 and 3 January 2027 are both in 2026-W53) must give identical complete weeks of the demand
+# the model trains on (sale + repair per hub, part and week, inventory.demand_week_lines): finding R10, #528, where the
+# weekday changed those weeks and the model with them.
 # Exit 0 = T001 and its checks pass on every date.
 # =============================================================================
 set -euo pipefail
@@ -121,6 +124,7 @@ psql_as postgres postgres -c "ALTER DATABASE smartspare WITH ALLOW_CONNECTIONS f
 
 failures=0
 n=0
+declare -A week_print week_date
 for when in $DATES; do
   n=$((n + 1))
   db="smartspare_d$n"
@@ -167,8 +171,24 @@ for when in $DATES; do
       fi
     fi
     if [[ "$failed" == 0 ]]; then
+      # The complete weeks before this one, as the training reads them; the same on every day of a week.
+      read -r week print < <(psql_as postgres "$db" -tA -F ' ' -c "
+        SELECT to_char(current_date, 'IYYY-IW'),
+               md5(coalesce(string_agg(concat_ws(':', w.id, g.wk, l.part_id, l.sale_qty + l.repair_qty), ';'
+                                       ORDER BY w.id, g.wk, l.part_id), ''))
+        FROM inventory.warehouse w
+        CROSS JOIN LATERAL (SELECT (date_trunc('week', current_date)::date - 7 * k) AS wk FROM generate_series(1, 106) k) g
+        CROSS JOIN LATERAL inventory.demand_week_lines(w.id, g.wk) l
+        WHERE l.sale_qty + l.repair_qty <> 0")
+      if [[ -n "${week_print[$week]:-}" && "${week_print[$week]}" != "$print" ]]; then
+        failures=$((failures + 1)); failed=weekday
+        echo "   FAIL  $when (database date $today): the complete weeks the model trains on differ from ${week_date[$week]}, a day of the same week $week (R10, #528)"
+      fi
+      week_print[$week]="$print"; week_date[$week]="$today"
+    fi
+    if [[ "$failed" == 0 ]]; then
       echo "   PASS  $when (database date $today)"
-    elif [[ "$failed" == pipeline || "$failed" == decisions ]]; then
+    elif [[ "$failed" == pipeline || "$failed" == decisions || "$failed" == weekday ]]; then
       :
     else
       failures=$((failures + 1))
