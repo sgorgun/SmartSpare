@@ -70,7 +70,8 @@ the API can be read, diffed and loaded into a tool without running anything:
 
 ## Lint rules and their exceptions
 
-The ruleset is Redocly's `recommended`, with every remaining warning raised to an error, so the lint allows zero problems.
+The ruleset is Redocly's `recommended`; five rules are raised to errors, and `tools/check.sh api-lint` fails on any
+warning as well, so the lint allows zero problems.
 Changes to it, each with its reason:
 
 | Rule | Setting | Reason |
