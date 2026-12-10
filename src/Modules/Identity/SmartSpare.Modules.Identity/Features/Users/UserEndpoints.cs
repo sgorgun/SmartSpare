@@ -62,11 +62,16 @@ internal static class UserEndpoints
             "Ends a lockout after failed sign-ins and resets the failure counter. Permission Organisation.Account.Edit.");
         MapAction<DeactivateUserCommand>(users, "deactivate", id => new DeactivateUserCommand(id), "DeactivateUser", "Deactivates a user.",
             "No new sign-ins; existing sessions end at their next check. An administrator cannot deactivate the own account (422 "
-            + "Identity.OwnAdministration). Permission Organisation.Account.Edit.");
+            + "Identity.OwnAdministration), nor the last active superadministrator (409 Identity.LastSuperadministrator). Permission "
+            + "Organisation.Account.Edit.")
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithResponseExample(StatusCodes.Status409Conflict, Problem(Domain.RoleErrors.LastSuperadministrator, 409));
         MapAction<AnonymiseUserCommand>(users, "anonymise", id => new AnonymiseUserCommand(id), "AnonymiseUser", "Anonymises a user's employee (GDPR).",
             "Erases the personal data of the account's employee and of the account with iam.anonymise_employee; the rows stay for "
             + "audit references and the account can never sign in again. An administrator cannot anonymise the own account (403, "
-            + "SS301). Permission Organisation.Account.Edit.");
+            + "SS301), nor the last active superadministrator (409 Identity.LastSuperadministrator). Permission Organisation.Account.Edit.")
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithResponseExample(StatusCodes.Status409Conflict, Problem(Domain.RoleErrors.LastSuperadministrator, 409));
 
         v1.MapPost("/me/password", async (ChangePasswordRequest request, ICommandHandler<ChangeOwnPasswordCommand> handler, CancellationToken cancellationToken) =>
                 (await handler.Handle(new ChangeOwnPasswordCommand(request), cancellationToken).ConfigureAwait(false)).ToHttpResult())
@@ -84,7 +89,7 @@ internal static class UserEndpoints
             .WithResponseExample(StatusCodes.Status400BadRequest, Problem(UserErrors.WrongPassword, 400));
     }
 
-    private static void MapAction<TCommand>(
+    private static RouteHandlerBuilder MapAction<TCommand>(
         RouteGroupBuilder users, string action, Func<Guid, TCommand> create, string name, string summary, string description)
         where TCommand : ICommand<UserSummary> =>
         users.MapPost($"/{{id:guid}}/{action}", async (

@@ -91,14 +91,17 @@ internal static class PositionEndpoints
             })
             .RequireAuthorization(Permissions.Organisation.Position.Create)
             .Documented("CreatePosition", "Creates a position with its role template.",
-                "The code is stored in capitals and never changes. A used code gives 409 Identity.CodeTaken. Permission Organisation.Position.Create; written as app_admin.")
+                "The code is stored in capitals and never changes. A used code gives 409 Identity.CodeTaken; an archived role in the "
+                + "template 422 SS500. Permission Organisation.Position.Create; written as app_admin.")
             .Accepts<CreatePositionRequest>("application/json")
             .Produces<PositionSummary>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithRequestExample(new CreatePositionRequest("PARTS_ADVISOR", "Parts advisor", "Sells parts at the counter.", [AppRoles.InventoryPlanner]))
             .WithResponseExample(StatusCodes.Status201Created, Example)
-            .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.CodeTaken, 409));
+            .WithResponseExample(StatusCodes.Status409Conflict, OrganisationApi.Problem(OrganisationErrors.CodeTaken, 409))
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithResponseExample(StatusCodes.Status422UnprocessableEntity, OrganisationApi.Problem(Domain.RoleErrors.Archived, 422));
 
         positions.MapPut("/{id:int}", async (
                 [Description("Position id.")] short id, UpdatePositionRequest request, [Description("The version read, as its ETag, e.g. \"8841\".")][FromHeader(Name = "If-Match")] string? ifMatch,

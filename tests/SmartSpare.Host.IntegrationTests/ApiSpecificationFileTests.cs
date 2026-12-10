@@ -101,8 +101,11 @@ public sealed class ApiSpecificationFileTests : IAsyncLifetime
                     AddExample(responseMedia, name, summary, responseBody);
                 }
 
+                // Only the JSON request of a typical case: an error case's request is often invalid on purpose, and a multipart
+                // upload is recorded as raw text, not as the form's fields (the example pages show both).
                 var request = example["request"]!;
-                if (request["body"] is { } requestBody && request["contentType"] is { } contentType
+                if (example["case"]!.GetValue<string>() == "typical" && request["body"] is { } requestBody
+                    && request["contentType"] is { } contentType && contentType.GetValue<string>().Contains("json", StringComparison.Ordinal)
                     && target["requestBody"]?["content"]?[contentType.GetValue<string>()] is JsonObject requestMedia)
                 {
                     AddExample(requestMedia, name, $"{summary} (the request that produced it)", requestBody);
