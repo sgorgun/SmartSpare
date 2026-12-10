@@ -51,7 +51,11 @@ internal static partial class ServiceHost
         builder.Services.AddServiceAuthentication();
 
         // Endpoint rate limits of a module (the CSV import, STAGE_5_PLAN section 5), per user once authenticated.
-        builder.Services.AddRateLimiter(options => options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = RateLimitRejection.AddRetryAfter;   // as in the BFF hosts (#567)
+        });
         configure?.Invoke(builder.Services);
 
         var app = builder.Build();

@@ -18,7 +18,7 @@ public static class ProblemCodes
     /// <summary>403: signed in, but the policy or the brand scope does not allow the action.</summary>
     public const string Forbidden = "SS-AUTH-004";
 
-    /// <summary>429: too many sign-in attempts from this client; see <c>Retry-After</c>.</summary>
+    /// <summary>429: a rate limit refused the request (sign-in, imports, "try a series", the documentation); see <c>Retry-After</c>.</summary>
     public const string TooManyRequests = "SS-AUTH-005";
 
     /// <summary>503: a service this request needs did not answer (gateway topology); retry later and quote the reference.</summary>

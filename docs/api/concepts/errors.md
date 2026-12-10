@@ -52,7 +52,7 @@ exception is always a 500.
 | `SS-AUTH-002` | 400 | The antiforgery token is missing or invalid on a POST, PUT, PATCH or DELETE | Fetch a new token (`GET /bff/antiforgery`) and repeat |
 | `SS-AUTH-003` | 401 | No valid session: not signed in, expired, signed out, or ended by an account change | Sign in again |
 | `SS-AUTH-004` | 403 | The session lacks the endpoint's permission | Do not retry; the user needs the permission ([authentication](authentication.md)) |
-| `SS-AUTH-005` | 429 | A rate limit refused the request (any policy, not only sign-in) | Wait for `Retry-After` seconds (or the rest of the minute), then repeat once |
+| `SS-AUTH-005` | 429 | A rate limit refused the request (any policy, not only sign-in) | Wait for `Retry-After` seconds, then repeat once |
 | `SS-SYS-001` | 503 | The gateway could not reach the Identity service to check a sign-in or a session | Repeat after a few seconds; a service may be starting (scale to zero) |
 | `Validation` | 400 | One or more fields are invalid; `errors` names each field and its messages | Correct the named fields |
 

@@ -55,7 +55,7 @@ public sealed class UnauthenticatedOperationTests : IAsyncLifetime
                         : JsonContent.Create(new { });
                 }
 
-                // A client IP of its own per call: in the single host the shared CSV-import limit runs before authentication (#567).
+                // A client IP of its own per call, so the calls cannot affect each other.
                 using var caller = _host.NewBrowser();
                 using var answer = await caller.Client.SendAsync(request, Ct);
                 answer.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, $"{operation.Name.ToUpperInvariant()} {path.Name} without a session");

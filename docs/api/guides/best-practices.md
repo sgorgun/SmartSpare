@@ -21,7 +21,7 @@ Each links the concept page that explains why.
 7. **Page until the end, with the default order.** Stop on an empty page or at `totalCount`; keep the page size at or
    below the maximum; for the audit ledger follow `nextCursor`. For a full export use the catalogue's CSV
    ([pagination](../concepts/pagination.md)).
-8. **Respect 429.** Wait for `Retry-After` (or the rest of the minute) and repeat once. Imports are limited to 5 a minute:
+8. **Respect 429.** Wait for `Retry-After` seconds and repeat once. Imports are limited to 5 a minute:
    batch rows into one file instead of many small files ([rate limits](../concepts/rate-limits.md)).
 9. **Poll long work, do not wait on it.** Start a forecast run, keep the `Location`, and poll it every few seconds until
    `Succeeded` or `Failed`. After a decision that another module fulfils, expect "awaiting fulfilment" for a moment

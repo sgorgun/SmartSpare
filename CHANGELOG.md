@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Every 429 carries `Retry-After`, the services' too, and a module's rate limit ("try a series", the imports) counts per
+  user in the single host as in the services: the limiter runs after authentication everywhere (#567).
+- The paged lists of due maintenance, stock and positions end their order on a unique key (plan, part, position id),
+  so a record never moves between pages when its sort values tie (#569).
+
 - Archiving an employee without the body that carries the leaving date answers 400 (a validation problem naming
   `LeftOn`); it answered 500 (#570, STAGE_10_PLAN R19).
 
