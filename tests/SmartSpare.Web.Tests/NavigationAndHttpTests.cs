@@ -65,6 +65,14 @@ public sealed class NavigationAndHttpTests : ClientTestContext
     }
 
     [Fact]
+    public void The_bottom_navigation_is_not_rendered_when_the_device_profile_does_not_ask_for_it()
+    {
+        var bar = Render<BottomNav>(p => p.AddCascadingValue(State(User("someone", AppRoles.Sponsor))).Add(b => b.Visible, false));
+
+        bar.FindAll("nav").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void The_bottom_navigation_is_not_rendered_for_an_anonymous_user()
     {
         var bar = Render<BottomNav>(p => p.AddCascadingValue(State(Anonymous)));

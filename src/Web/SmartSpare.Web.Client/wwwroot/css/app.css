@@ -73,71 +73,72 @@ h1, h2, h3, h4 {
     white-space: nowrap;
 }
 
-/* Adaptive UI (#604): the phone's bottom navigation (BottomNav.razor), only below the sm breakpoint (a phone in
-   portrait; in landscape the screen is short and the drawer serves). The content, the one-hand action and the snackbars
-   move up by its height, so it never covers them; 3.5rem leaves each target above 44 px at any text size. */
+/* Adaptive UI (#604): the phone's bottom navigation (BottomNav.razor), rendered when DeviceService's profile is a phone in
+   portrait, which also sets html[data-bottom-nav="true"] (in landscape the screen is short and the drawer serves). The
+   content, the one-hand action and the snackbars move up by its height, so it never covers them; 3.5rem leaves each target
+   above 44 px at any text size. */
 .bottom-nav {
-    display: none;
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    min-height: 3.5rem;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--mud-palette-surface);
+    border-top: 1px solid var(--mud-palette-lines-default);
+    box-shadow: var(--mud-elevation-4);
 }
 
-@media (max-width: 599.98px) {
-    .bottom-nav {
-        display: flex;
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 1000;
-        min-height: 3.5rem;
-        padding-bottom: env(safe-area-inset-bottom);
-        background: var(--mud-palette-surface);
-        border-top: 1px solid var(--mud-palette-lines-default);
-        box-shadow: var(--mud-elevation-4);
-    }
+.bottom-nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 3.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.75rem;
+    text-decoration: none;
+}
 
-    .bottom-nav-item {
-        flex: 1 1 0;
-        min-width: 0;
-        min-height: 3.5rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.125rem;
-        color: var(--mud-palette-text-secondary);
-        font-size: 0.75rem;
-        text-decoration: none;
-    }
+.bottom-nav-item.active {
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+}
 
-    .bottom-nav-item.active {
-        color: var(--mud-palette-primary);
-        font-weight: 600;
-    }
+.bottom-nav-item:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
 
-    .bottom-nav-item:focus-visible {
-        outline: 2px solid var(--mud-palette-primary);
-        outline-offset: -2px;
-    }
+.bottom-nav-label {
+    max-width: 100%;
+    padding: 0 0.125rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
-    .bottom-nav-label {
-        max-width: 100%;
-        padding: 0 0.125rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
+html[data-bottom-nav="true"] .mud-main-content {
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
 
-    .mud-main-content {
-        padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
-    }
+html[data-bottom-nav="true"] .bottom-action {
+    bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
 
-    .bottom-action {
-        bottom: calc(3.5rem + env(safe-area-inset-bottom));
-    }
+html[data-bottom-nav="true"] .mud-snackbar-location-bottom-center {
+    bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
 
-    .mud-snackbar-location-bottom-center {
-        bottom: calc(3.5rem + env(safe-area-inset-bottom));
-    }
+/* Device detection (#604): on a high-density screen (DeviceProfile.Density) the bottom navigation's top border is one
+   device pixel, as thin as the screen can draw. */
+html[data-density="high"] .bottom-nav {
+    border-top-width: 0.5px;
 }
 
 /* Adaptive UI (#604): on a touch screen (the primary pointer is coarse: phones, tablets) every control is at least

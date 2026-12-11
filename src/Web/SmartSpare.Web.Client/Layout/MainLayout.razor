@@ -1,7 +1,9 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject IStringLocalizer<SharedResource> Text
 @inject ThemePreference Preference
 @inject TextScalePreference TextScalePreference
+@inject DeviceService Device
 
 @* #587: light and dark, the system's preference until the user chooses; the choice is kept in the browser. *@
 <MudThemeProvider @ref="_theme" Theme="SmartSpareTheme.Theme" @bind-IsDarkMode="_dark" />
@@ -41,7 +43,8 @@
             <VersionFooter />
         </MudContainer>
     </MudMainContent>
-    <BottomNav />
+    @* #604: shown by the device profile (a phone in portrait), not by a breakpoint alone. *@
+    <BottomNav Visible="@(Device.Current?.BottomNavigation == true)" />
 </MudLayout>
 
 @code {
@@ -57,10 +60,16 @@
         {
             _dark = await Preference.LoadAsync() ?? (_theme is not null && await _theme.GetSystemDarkModeAsync());
             _textScale = await TextScalePreference.LoadAsync();
+            Device.Changed += OnDeviceChanged;
+            await Device.StartAsync();
             _interactive = true;
             StateHasChanged();
         }
     }
+
+    private void OnDeviceChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Device.Changed -= OnDeviceChanged;
 
     private async Task SetTextScaleAsync(TextScale scale)
     {
