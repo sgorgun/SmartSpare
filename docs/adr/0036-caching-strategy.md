@@ -64,7 +64,9 @@ URL). Two ways, with their cost against the ADR 0009 estimate of about EUR 22–
   scale to zero without losing its data, so it runs all month; roughly EUR 5–10 a month beyond the free grant, unmanaged and
   without persistence.
 
-Either is worth it only when a service runs more than one replica (then L2 also carries tag removals between replicas).
+Either is worth it only when a service runs more than one replica. Even then a tag removed on one replica reaches only the
+reads that go to L2: another replica's L1 copy lives until its local expiration, because HybridCache has no backplane
+(`ReadCacheRedisTests`). With several replicas the local expiration of an entry would have to be its staleness bound.
 Until then L1 alone gives every hit L2 would, without the hop.
 
 ## Consequences
@@ -74,6 +76,7 @@ Until then L1 alone gives every hit L2 would, without the hop.
 - Tests: `ReadCacheTests` (hit, miss, tag removal, the wildcard tag, expiration, one load for concurrent misses, L2 only
   with a connection string), `ConditionalGetTests`, `ReadCacheApiTests` (a create, update and archive show in the cached
   lookup at once; 304 for the current version, 200 after a change), `ReadCacheRedisTests` (a second host reads the first
-  host's entry from Redis and honours its tag removal).
+  host's entry from Redis; after a tag removal L2 serves the reloaded value to a host without an L1 copy, while another
+  host's L1 copy lives until its local expiration).
 - A new cached read must name its invalidation or its bound in the table above, and never cache what a command decides on.
 - The documentation for API clients: [docs/api/concepts/caching.md](../api/concepts/caching.md).
