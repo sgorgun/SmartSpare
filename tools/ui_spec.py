@@ -345,7 +345,7 @@ percentages and the grid's fractions, so blocks scale with the width. The page n
 {icons_section(tokens)}
 
 <h2>4. Component library and states</h2>
-<p>Each interactive component in its states, captured on the live component in the app's component gallery (<code>/design/components</code>,
+<p>Each interactive component in its states, captured on the live component in the app's component gallery (<code>/admin/components</code>,
 administrators only): default, hover, focus by keyboard (the focus ring is the primary colour, 3 px), active while pressed, and the disabled,
 error, filled, open and loading states. A state that does not apply to a component is left out.</p>
 {components_section()}

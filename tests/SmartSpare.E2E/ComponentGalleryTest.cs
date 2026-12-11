@@ -71,7 +71,7 @@ public sealed class ComponentGalleryTest(E2EEnvironment app)
             });
             var page = await context.NewPageAsync();
             await SignInAsync(page);
-            await page.GotoAsync("/design/components");
+            await page.GotoAsync("/admin/components");
             await Assertions.Expect(page.Locator("[data-interactive=true]")).ToBeVisibleAsync(new() { Timeout = 60_000 });
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Component library", Level = 1 })).ToBeVisibleAsync();
             await page.WaitForTimeoutAsync(600);
