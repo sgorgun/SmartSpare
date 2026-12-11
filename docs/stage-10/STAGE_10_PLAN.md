@@ -8,30 +8,26 @@ the services topology went live in stage 8 (#85, STAGE_8_PLAN 15.32–15.33), wi
 **Rule for this plan (owner, 9 December):** only what costs nothing and changes no Azure setting, secret or GitHub setting is
 done without the owner; everything else is listed under "needs the owner".
 
-## 0. Handoff (11 December 2026)
+## 0. Handoff (11 December 2026, morning, after the night run)
 
-The handoff of 10 December (afternoon) is superseded (in the history of this file); its items live on in sections 3, 6 and 7.
+The handoff of the previous evening is in the history of this file; its rules (deploy, forecast-run pause, demo rebuild)
+are kept below.
 
-**State.** `main` is at `6e8dd03` (#574), and main's post-merge CI is green (run 48650302991; coverage of business logic
-77.9 %, gate 77 %; 414 SQL assertions). This handoff is the next commit (docs only). **Production** runs the daily deploy of
-10 December (`daily-deploy.yml` at `2c60b08`, #565 included). No pull request is open after this one, and no session job is
-running.
+**State.** The expert reviews of the Backend (9/10) and Frontend (8/10) criteria were worked through overnight (decisions
+17–22 in section 7; R21–R26 in section 6): #577 (the daily deploy's gated 17:43 UTC schedule), #578 (`/ping` removed),
+#580 (README "Live system"), #581 (caching, ADR 0036), #590–#594 (code splitting, bundle size, rendering, the .NET Web
+Worker, the dark theme; ADR 0037), #595 (Lighthouse tooling, REVIEW_TABLES, CODE_DESIGN), #596 (the red-main fix of R25).
+Coverage of business logic 77.8 % (gate 77 %).
 
-**The API documentation review (decisions 14–16), done:** #564 (`docs/api/` structure, the committed OpenAPI documents with
-their drift check, the Redocly lint), #565 (recorded examples for every operation, getting started, the integration
-tutorial), #571 (the concepts), #572 (#570), #573 (the Prism mock server checked in CI against 20 recorded examples, the
-contract tests, the production demo as the sandbox), #574 (#567, #569, and the rubric table). The rubric table below
-decision 16 records the final state of every minimum and maximum item; the known gaps are no Pact tests, #566 and #568.
+**Tonight's deploy (11 December, 17:43 UTC, the first scheduled one) carries** everything above that changes the apps:
+caching (every service), the web client's code split, compressed MudBlazor, the rendering work, the worker and the theme,
+and the gateway's new smoke step (`tools/static-assets-check.sh`). Afterwards: `GET /bff/version`, the smoke tests,
+`demo-walk.yml`, then `gh workflow run lighthouse.yml --ref main` for the after-figures of #582 (FRONTEND.md 9.7).
 
-**Tonight's deploy (11 December, 20:00 Vilnius) must carry** #572 (archiving an employee without a body answers 400, not
-500) and #574 (an id ends three paged orders; `Retry-After` on every 429; per-user rate limits counted per user in the
-single host as in the services), with #571 and #573 (docs and CI only). Afterwards check `GET /bff/version` for `6e8dd03`
-or later, the smoke tests and `demo-walk.yml`.
-
-**Open issues:** #533 (stage 10, v0.10.0, the running log). From the API review: #566 (`Idempotency-Key`, `future`) and
+**Open issues:** #533 (stage 10, v0.10.0, the running log) and #582 (Lighthouse after tonight's deploy). From the API review: #566 (`Idempotency-Key`, `future`) and
 #568 (SS503 status, v0.11.0) are open and documented as known limitations with client guidance in `docs/api/concepts`;
-#567, #569 and #570 are closed. #528 is closed (#559). v0.11.0: 25 open (#55, #62, #148, #152, #285, #308–#314, #349,
-#375, #379, #384, #406, #408, #444, #455, #457, #480, #520, #558, #568). No milestone: 38 (36 `future` with #566, plus #294
+#567, #569 and #570 are closed. #528 is closed (#559). v0.11.0: 24 open (#148, #152, #285, #308–#314, #349,
+#375, #379, #384, #406, #408, #444, #455, #457, #480, #520, #558, #568, #589). No milestone: 38 (36 `future` with #566, plus #294
 and #75).
 
 **Owner items (section 3), unchanged on 11 December:** O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and
@@ -139,6 +135,12 @@ headroom against noise). It never goes down.
 | R18 | 10 Dec, the API documentation review (decision 14) | **The documentation did not match the code everywhere.** Cross-checking the reference rows against the generated documents found 17 rows with other statuses (the CSV imports' 429, the import dry run's 200, missing 400s) and one code under the wrong status (`Fleet.CompletionHoursTooLow` is 400, the page said 422). The recorded exchanges found answers the documents did not declare: catalogue creates 422, creating a position 422, changing or archiving a built-in position 422 `Identity.PositionLocked`, deactivating or anonymising the last superadministrator 409, and `SS501`'s `reasons` missing from the ProblemDetails schema. The first Redocly lint found 279 errors (no security requirement on any operation, no tag description). | Fixed in #564 and #565, annotations and pages only; `tools/api_reference_check.py`, `tools/api_examples.py check`, `ApiSpecificationFileTests` and the lint keep them in step. |
 | R19 | 10 Dec, the lifecycle test of #565 | **Archiving an employee without a body answers 500** (CI run 48593422712), where a missing required body should be a 400. | **Fixed** (#570): the endpoint takes the body as optional and answers 400 `Validation` naming `LeftOn` without it; `EmployeeArchiveBodyTests` sends no body (500 before, 400 now). Owner, 10 December: small safe fixes ship before the freeze with the daily deploy. |
 | R20 | 10 Dec, writing the concepts (decision 14) | **Inconsistencies documented as known limitations:** the single host counts the module rate limits per IP before authentication and the services per user, and a service's 429 has no `Retry-After` (#567, shown by `UnauthenticatedOperationTests`); `SS503` answers 422 or 409, and gateway proxy failures carry no code (#568); three paged orders can tie (#569); no `Idempotency-Key` (#566, `future`). | #567 and #569 **fixed** before the freeze (decision 16): one `Retry-After` handler for every host (`RateLimitRejection`), the limiter after authentication in the BFF hosts (`RateLimitPartitionTests`, `ServiceStartTests`), and an id as the last sort key (`MaintenanceFeatureTests`, `StockApiTests`, `OwnDatabaseLifecycleTests`). #566 and #568 stay known limitations with client guidance. |
+| R21 | 11 Dec, the Lighthouse baseline (4a) | **MudBlazor's stylesheet and script were served uncompressed** on production (638 KiB and 75 KiB, render-blocking): the static-assets manifest gives a package's fingerprinted routes no Brotli or gzip variant, while its plain routes have them. | Fixed in #591: both hosts reference MudBlazor by its plain route (43 KiB Brotli, revalidated by ETag); `tools/static-assets-check.sh` in the gateway's smoke test fails on any uncompressed stylesheet or script. |
+| R22 | 11 Dec, #581's CI (48680420460) | **HybridCache may run the factory without the caller's `ExecutionContext`**, so the KPI read lost the request's user and `mart.kpi_dashboard()` refused it (500). | Fixed in #581: `ReadCache` runs the load in the caller's context; `ReadCacheTests.The_load_runs_in_the_callers_execution_context` fails without it. |
+| R23 | 11 Dec, #581's measurement (48686493509: 0 hits) | **HybridCache takes its clock from DI**: under the test host's frozen `FakeTimeProvider`, an entry created after a tag or wildcard removal counts as removed, so nothing ever hit. Production runs on the system clock. | The measurement runs on the system clock and requires every second-loop request to be a hit (48689310663: 15 of 15); a unit test documents the frozen-clock behaviour. |
+| R24 | 11 Dec, #590's E2E (48691731005) | **A non-published build fetches every assembly's `.pdb` at start**, lazy areas included, which looked like the areas loading eagerly; their `.wasm` files were not fetched (reproduced locally). Production publishes no `.pdb`. | `CodeSplittingTest` counts the `.wasm` files (#590). |
+| R25 | 11 Dec, main's CI on f5407a8 (48696000386) | **Main turned red on `ReadCacheRedisTests`**: HybridCache writes L2 after it answers, so another host could read before the entry reached Redis (passed in the PR runs). | Fixed in #596: the test waits for the entry in Redis before each read from another host; assertions unchanged. |
+| R26 | 11 Dec, 01:05 UTC, the Grafana check | **"Active series" has been firing since 00:27 UTC**: the instance's active series peaked at 8,939 in 30 hours (threshold 8,000 of the free tier's 10,000). The 11 rules are otherwise normal and healthy. The read cache adds a few dozen series once deployed. | **Needs the owner** (Grafana Cloud): find the series' source (cardinality by metric) or accept and raise the threshold; tonight's deploy adds `smartspare_cache_*`. |
 
 ## 7. Owner's decisions (9 December 2026)
 
