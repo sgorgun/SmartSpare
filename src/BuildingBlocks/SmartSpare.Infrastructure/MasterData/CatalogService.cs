@@ -68,7 +68,7 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
         var take = Math.Clamp(limit, 1, CatalogLimits.MaxLookupLimit);
         var text = search?.Trim() ?? string.Empty;
         var masked = Masked;
-        if (services.GetService<ReadCache>() is not { } cache)
+        if (services?.GetService<ReadCache>() is not { } cache)
         {
             return await LoadLookupAsync(text, take, masked, cancellationToken).ConfigureAwait(false);
         }
@@ -91,7 +91,7 @@ public sealed class CatalogService<TContext, TRecord, TId, TDto, TWrite>(
     /// <summary>Removes this catalogue's cached lookups after a write (ADR 0036).</summary>
     private async Task InvalidateAsync(CancellationToken cancellationToken)
     {
-        if (services.GetService<ReadCache>() is { } cache)
+        if (services?.GetService<ReadCache>() is { } cache)
         {
             await cache.InvalidateAsync(CacheTag, cancellationToken).ConfigureAwait(false);
         }

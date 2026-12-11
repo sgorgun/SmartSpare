@@ -6,9 +6,10 @@ using Testcontainers.Redis;
 namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
-/// The read cache with Redis as L2 (ADR 0036), as the AppHost runs it locally: two hosts (two service providers, as two
-/// replicas of one service) share a Redis container. What one host loaded, the other reads from L2 without loading; a tag
-/// removed on one host is gone for the other's next read.
+/// The read cache with Redis as L2 (ADR 0036), as the AppHost runs it locally: hosts (service providers, as replicas of
+/// one service) share a Redis container. What one host loaded, another reads from L2 without loading; a tag removed on one
+/// host is honoured by every read that reaches L2, while another host's own L1 copy lives until its local expiration
+/// (HybridCache has no backplane), the bound ADR 0036 states.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class ReadCacheRedisTests : IAsyncLifetime
@@ -22,7 +23,7 @@ public sealed class ReadCacheRedisTests : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _redis.DisposeAsync();
 
     [Fact]
-    public async Task A_second_host_reads_the_first_hosts_entry_from_L2_and_sees_its_invalidation()
+    public async Task A_second_host_reads_the_first_hosts_entry_from_L2_and_L2_honours_its_invalidation()
     {
         await using var first = Host();
         await using var second = Host();
@@ -35,7 +36,10 @@ public sealed class ReadCacheRedisTests : IAsyncLifetime
 
         await first.GetRequiredService<ReadCache>().InvalidateAsync("redis-test", Ct);
 
-        (await ReadAsync(second, key, () => { loads++; return 3; })).ShouldBe(3, "the tag removed on the first host is honoured by the second");
+        (await ReadAsync(first, key, () => { loads++; return 3; })).ShouldBe(3, "the host that removed the tag loads again");
+        (await ReadAsync(second, key, () => { loads++; return 4; })).ShouldBe(1, "the second host's L1 copy lives until its local expiration");
+        await using var third = Host();
+        (await ReadAsync(third, key, () => { loads++; return 5; })).ShouldBe(3, "a host without an L1 copy reads the reloaded entry from Redis");
         loads.ShouldBe(2);
     }
 
