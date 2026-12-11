@@ -570,3 +570,20 @@ the shared library holds no page, the route map by whole segments); `CodeSplitti
 area's assembly was requested; opening Inventory from the menu requests Inventory's and no other; a deep link to
 `/fleet/machines` requests Fleet's and renders the page).
 
+### 9.4 Bundle size and how the files are served (#584)
+
+| Check | Finding | Change | Saved |
+|---|---|---|---|
+| Compression actually served by the gateway | `MapStaticAssets` serves the app's and the framework's files as Brotli, but **MudBlazor's fingerprinted stylesheet and script went out uncompressed**: the static-assets manifest gives a package's fingerprinted routes no Brotli or gzip variant (its plain routes have them). Measured on production with `tools/static-assets-check.sh` | `App.razor` references MudBlazor by its plain path, which is served compressed and revalidated by its ETag; `tools/static-assets-check.sh` runs after every gateway deploy (`tools/smoke-test.sh`) and fails on any uncompressed stylesheet or script | stylesheet 638 → 43 KiB, script 75 → about 20 KiB on every first load; the stylesheet is render-blocking |
+| Cache-Control | fingerprinted files `max-age=31536000, immutable`; plain ones `no-cache` with an ETag (304 when unchanged) | none needed; the check above requires `immutable` on every fingerprinted file | — |
+| Trimming | the default for Blazor WebAssembly publish (`TrimMode=partial`: the framework is trimmed, packages that are not marked trimmable are kept whole). Full trimming of MudBlazor and FluentValidation was not tried: both use reflection, and a missing member would fail only in production | the lazy areas are trimmer roots (9.3) | — |
+| `InvariantGlobalization` | **not possible**: the client formats dates with `"d"` and `"g"` in en-US (`12/1/2026 3:05 PM`; invariant would give `12/01/2026 15:05`), and `CultureInfo.GetCultureInfo("en-US")` would throw | none | — |
+| ICU data | all cultures are loaded (`BlazorWebAssemblyLoadAllGlobalizationData`, STAGE_3_PLAN 8.6): 322 KiB. One shard would be 144–249 KiB, but the shard follows the browser's language unless the client starts with `applicationCulture`, which needs a start script under the CSP | #589 | (100–180 KiB, not taken) |
+| Unused packages | the client references MudBlazor, `Components.WebAssembly`, `.Authentication` (the authentication state from the server) and `Localization`, all used; the area libraries add none | none | — |
+| The sign-in page's HTML | 21 KiB uncompressed | kept: it carries the antiforgery token, and compressing secrets with attacker-influenced text in one response is the BREACH risk | — |
+
+**At start, per file (Brotli, KiB):** before the work 4,013 in `_framework` plus 638 + 75 for MudBlazor; after 4b and 4c
+3,843 plus 43 + about 20. The rest is the .NET runtime (`dotnet.native.wasm` 954), the base class library
+(`System.Private.CoreLib` 555), MudBlazor's assembly 538 and ICU 322, which the app cannot shrink without the changes
+rejected above.
+

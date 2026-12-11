@@ -37,6 +37,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- MudBlazor's stylesheet (638 KiB) and script were served **uncompressed**, render-blocking: the static-assets manifest
+  gives a package's fingerprinted routes no compressed variant. The pages reference them by their plain, compressed path
+  (43 KiB), and `tools/static-assets-check.sh` checks every stylesheet and script after each gateway deploy (#584,
+  STAGE_10_PLAN R21).
+
 - Every 429 carries `Retry-After`, the services' too, and a module's rate limit ("try a series", the imports) counts per
   user in the single host as in the services: the limiter runs after authentication everywhere (#567).
 - The paged lists of due maintenance, stock and positions end their order on a unique key (plan, part, position id),

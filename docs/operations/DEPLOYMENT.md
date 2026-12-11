@@ -50,7 +50,8 @@ The plan, one line per service, is in the run's summary. Each dispatched deploy 
 2. builds the images;
 3. runs the module's migrations;
 4. deploys the new revision;
-5. smoke-tests it through the gateway (`tools/smoke-test.sh`);
+5. smoke-tests it through the gateway (`tools/smoke-test.sh`; for the gateway also `tools/static-assets-check.sh`: every
+   stylesheet and script of the sign-in page compressed, fingerprinted ones immutable);
 6. moves the service's jobs to the new image.
 
 **Checking it:** `gh run list --workflow daily-deploy.yml --limit 1` for the plan, then each `Deploy <service>` run. A red
