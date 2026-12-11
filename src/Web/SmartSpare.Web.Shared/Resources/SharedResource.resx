@@ -3255,6 +3255,9 @@
   <data name="Recommendations.ShowMore" xml:space="preserve">
     <value>Show {0} more ({1} not shown)</value>
   </data>
+  <data name="Recommendations.Intro" xml:space="preserve">
+    <value>Each card proposes a transfer between hubs or a purchase from a supplier, with the four drivers behind it in numbers and words: base demand, maintenance, the lead-time buffer and safety stock. Open "Explain calculation" for the arithmetic, then accept, override with a reason or reject; Inventory or Procurement fulfils what you accept.</value>
+  </data>
   <data name="Recommendations.Loading" xml:space="preserve">
     <value>Loading recommendations...</value>
   </data>
