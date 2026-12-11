@@ -62,7 +62,7 @@ night's work is STAGE_10_PLAN section 7, decisions 17–22, and the issues #55, 
 | (Virtualization, rendering) | `<Virtualize>` on a model's series choices | 106 of 200 rows rendered |
 | Web Workers | the CSV import's structure check in C# with `[JSExport]`, in a module worker on the app's own runtime, with a fallback (#586) | 50,002 rows in 416 ms with the UI thread free; `CsvCheckTests`, `MasterDataScenarioTest` |
 | Bundle size reduction, performance analysis | MudBlazor served compressed (638 → 43 KiB, render-blocking), checked after every deploy; size per assembly before and after; InvariantGlobalization ruled out with the reason; the ICU shard as #589 (#584) | [FRONTEND.md 9.2–9.4](../architecture/FRONTEND.md#9-performance) |
-| Lighthouse ≥ 90 desktop and mobile | baseline on production 11 December: desktop 72, mobile 40 (sign-in page); the same method after the daily deploy: `tools/lighthouse.sh`, `lighthouse.yml` (#582) | after: recorded in FRONTEND.md 9.7 once deployed; mobile is limited by starting the .NET runtime (5.1 s of main-thread work on the emulated phone) |
+| Lighthouse ≥ 90 desktop and mobile | baseline on production 11 December: desktop 72, mobile 40 (sign-in page); the same method after the daily deploy: `tools/lighthouse.sh`, `lighthouse.yml` (#582) | after (11 December, run 48738776059): sign-in page desktop 71, **mobile 67** (first paint 4.9 s → 1.6 s); signed-in pages 39–49; **not met**, open in #582. The rest is the .NET runtime's start (FRONTEND.md 9.7) |
 
 ### Direction 4, the theme
 
