@@ -161,7 +161,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
                 await using var context = await ContextAsync(device, dark: false, user: null);
                 var page = await context.NewPageAsync();
                 await OpenAsync(page, "/login");
-                var problem = await KeyboardProblemAsync(page, device, page.Locator(field));
+                var problem = await KeyboardProblemAsync(page, device, page.Locator(field), $"sign-in-{(field.Contains("password", StringComparison.Ordinal) ? "password" : "user")}-{device.Width}");
                 if (problem is not null)
                 {
                     failures.Add($"sign-in {field} on the {device.Name}: {problem}");
@@ -178,7 +178,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
             await page.Locator("[data-testid=log-hours]").ClickAsync();
             var hours = page.GetByLabel("Engine hours", new() { Exact = true });
             await Assertions.Expect(hours).ToBeVisibleAsync(new() { Timeout = 15_000 });
-            var problem = await KeyboardProblemAsync(page, device, hours);
+            var problem = await KeyboardProblemAsync(page, device, hours, $"engine-hours-{device.Width}");
             if (problem is not null)
             {
                 failures.Add($"the engine-hours field on the {device.Name}: {problem}");
@@ -289,13 +289,19 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         }
 
         var links = page.Locator(".mud-drawer .mud-nav-link");
-        if (!await InViewportAsync(links.First))
+        if (await InViewportAsync(links.First))
         {
-            await menu.ClickAsync();
-            await page.WaitForTimeoutAsync(600);
+            return await links.CountAsync() > 1 ? null : "the menu does not show its links";
         }
 
-        return await InViewportAsync(links.First) && await links.CountAsync() > 1 ? null : "the menu does not show its links";
+        await menu.ClickAsync();
+        await page.WaitForTimeoutAsync(600);
+        var shown = await InViewportAsync(links.First) && await links.CountAsync() > 1;
+
+        // Closed again, as a user does, so the drawer over the content does not stay for the next check.
+        await menu.ClickAsync(new() { Force = true });
+        await page.WaitForTimeoutAsync(600);
+        return shown ? null : "the menu does not show its links";
     }
 
     private static async Task<bool> InViewportAsync(ILocator locator) =>
@@ -306,14 +312,14 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
     /// Focuses the field, shortens the viewport by the keyboard's height and scrolls the field into view as the browser
     /// does when the keyboard opens; null when the whole field is then on the screen and nothing covers it.
     /// </summary>
-    private static async Task<string?> KeyboardProblemAsync(IPage page, Device device, ILocator field)
+    private async Task<string?> KeyboardProblemAsync(IPage page, Device device, ILocator field, string name)
     {
         await field.FocusAsync();
         var keyboard = device.Width < device.Height ? 0.40 : 0.55;
         var visible = (int)Math.Round(device.Height * (1 - keyboard));
         await page.SetViewportSizeAsync(device.Width, visible);
         await page.WaitForTimeoutAsync(400);
-        return await field.EvaluateAsync<string?>(
+        var problem = await field.EvaluateAsync<string?>(
             """
             e => {
                 if (document.activeElement !== e) return 'the field lost focus';
@@ -326,6 +332,8 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
                 return covering ? `covered by <${covering.tagName.toLowerCase()} class="${covering.className}">` : null;
             }
             """);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(app.ArtifactsDirectory, $"keyboard-{name}.png") });
+        return problem;
     }
 
     private static async Task<string> IdAsync(E2EEnvironment app, string sql)

@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    @* interactive-widget: the on-screen keyboard shortens the layout viewport, so fixed and sticky elements and dialogs stay
+       above it and the focused field scrolls into view (Adaptive UI, #604). *@
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <base href="/" />
     <ResourcePreloader />
     @* MudBlazor by its plain path (FRONTEND.md 9.4, #584): the static-assets manifest gives a package's fingerprinted

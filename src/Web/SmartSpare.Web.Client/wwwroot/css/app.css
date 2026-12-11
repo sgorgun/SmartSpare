@@ -35,3 +35,28 @@ html, body {
         background: var(--mud-palette-surface);
     }
 }
+
+/* Adaptive UI (#604): on a touch screen (the primary pointer is coarse: phones, tablets) every control is at least
+   44 x 44 CSS px (2.75rem at the default text size, WCAG 2.5.5), whatever MudBlazor's dense sizes are; a desktop with a
+   mouse keeps the dense sizes. Checked on every main screen by AdaptiveUiTest. */
+@media (pointer: coarse) {
+    .mud-button-root,
+    .mud-nav-link,
+    .mud-input.mud-input-outlined,
+    .mud-input.mud-input-filled,
+    .mud-input.mud-input-text {
+        min-height: 2.75rem;
+    }
+
+    .mud-button-root {
+        min-width: 2.75rem;
+    }
+}
+
+/* A short viewport (a phone in landscape, or any phone with the on-screen keyboard up): a dialog may use the whole
+   height and scrolls inside, so its focused field can come into view above the keyboard (AdaptiveUiTest). */
+@media (max-height: 30rem) {
+    .mud-dialog {
+        max-height: calc(100dvh - 1rem);
+    }
+}
