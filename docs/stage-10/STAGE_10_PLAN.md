@@ -217,7 +217,7 @@ The owner's answers to the night report and the handoff of section 0.
     sign-in page, `/bff/version`, `/scalar` and an OpenAPI document open without signing in; demo accounts are sent to
     reviewers privately; the deployed version) and "CI/CD at a glance" (build, tests, gates, image, deploy with Key Vault
     secrets, smoke tests, the latest green deploy runs, the screenshots). Every production link checked on 11 December,
-    00:20 UTC: 200.
+    00:15 UTC: 200.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
