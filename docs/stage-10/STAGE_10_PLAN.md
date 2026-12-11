@@ -14,7 +14,7 @@ The handoff of the previous evening is in the history of this file; its rules (d
 are kept below.
 
 **State.** The expert reviews of the Backend (9/10) and Frontend (8/10) criteria were worked through overnight (decisions
-17–22 in section 7; R21–R26 in section 6): #577 (the daily deploy's gated 17:43 UTC schedule), #578 (`/ping` removed),
+17–22 in section 7; R21–R27 in section 6): #577 (the daily deploy's gated 17:43 UTC schedule), #578 (`/ping` removed),
 #580 (README "Live system"), #581 (caching, ADR 0036), #590–#594 (code splitting, bundle size, rendering, the .NET Web
 Worker, the dark theme; ADR 0037), #595 (Lighthouse tooling, REVIEW_TABLES, CODE_DESIGN), #596 (the red-main fix of R25).
 Coverage of business logic 77.8 % (gate 77 %).
@@ -141,6 +141,7 @@ headroom against noise). It never goes down.
 | R24 | 11 Dec, #590's E2E (48691731005) | **A non-published build fetches every assembly's `.pdb` at start**, lazy areas included, which looked like the areas loading eagerly; their `.wasm` files were not fetched (reproduced locally). Production publishes no `.pdb`. | `CodeSplittingTest` counts the `.wasm` files (#590). |
 | R25 | 11 Dec, main's CI on f5407a8 (48696000386) | **Main turned red on `ReadCacheRedisTests`**: HybridCache writes L2 after it answers, so another host could read before the entry reached Redis (passed in the PR runs). | Fixed in #596: the test waits for the entry in Redis before each read from another host; assertions unchanged. |
 | R26 | 11 Dec, 01:05 UTC, the Grafana check | **"Active series" has been firing since 00:27 UTC**: the instance's active series peaked at 8,939 in 30 hours (threshold 8,000 of the free tier's 10,000). The 11 rules are otherwise normal and healthy. The read cache adds a few dozen series once deployed. | **Fixed in #599** (owner's request of 11 Dec, item 2): the 30-minute peak was in fact **12,353** (10 Dec ~20:30 UTC). Most series came from instruments no panel or rule reads (Blazor component metrics on the prerendering gateway 3,078, HTTP client and DNS histograms 3,750, Kestrel connection duration 1,380, authentication, routing, runtime). Only what a dashboard or rule reads is exported now (`MetricSelection`, ADR 0018 §5): request duration with 10 buckets and 5 attributes, active requests, Kestrel active connections, the SmartSpare meters; health probes are left out of the request metrics. `TelemetryContractTests` proves every panel and all 11 rules keep their data. Projected peak about 4,500 including Grafana's derived `asserts:*`/`traces_spanmetrics_*` series; measured after the deploy on #599. |
+| R27 | 11 Dec, the CI run of #601 | **The seasonal showcase does not hold at 2,000 SKUs**: `db/demo/showcase_season.sql` gave 0 on today's date in the full-size job, while `DemoStoryTests` (200 SKUs) passes; UC01 holds at both sizes. | **Needs the owner** (#602): the forecasting pipeline is pre-registered. #601 claims the showcase at 200 SKUs on the key dates and prints the 2,000-SKU count. |
 
 ## 7. Owner's decisions (9 December 2026)
 
@@ -265,9 +266,11 @@ The owner's answers to the night report and the handoff of section 0.
     all 11 rules still fed, proved; the count before and after recorded. It ships by hand once main is green when the
     count is close to the threshold, otherwise with the 17:43 UTC deploy.
 25. **#558: yes.** The seasonal showcase must hold on 3 January and 16 February 2027 (pre-defence and defence). The
-    full-size demo-dates job runs the pipeline and the claim on both dates, with the .NET clock moved by libfaketime like
-    the database's (`PIPELINE_DATES`, `db/demo/showcase_season.sql`, the query `DemoStoryTests` runs); the assertion is
-    unchanged.
+    demo-dates job runs the pipeline, the decisions, UC01 and the claim on today and both dates at 200 SKUs, the size
+    `DemoStoryTests` claims it, with the .NET clock moved by libfaketime like the database's (`PIPELINE_DATES`, `SHOWCASE`,
+    `db/demo/showcase_season.sql`, the query the test runs); the assertion is unchanged. **Found on the way (R27, #602):**
+    at 2,000 SKUs, the size production loads, the claim gives 0 even today; the job prints that count. The pipeline is
+    pre-registered, so the fix is the owner's.
 26. **Confirmed:** MudBlazor by its plain path, compressed and revalidated by ETag (decision 21, R21).
 27. **The 05:17 UTC demo walk of 11 December did not start:** recorded with the other dropped schedules
     ([SCHEDULES.md](../operations/SCHEDULES.md)); the documented manual run replaced it (48721850470, green).

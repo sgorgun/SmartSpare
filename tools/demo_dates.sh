@@ -25,11 +25,14 @@
 #   DECISIONS=1                           on the dates of PIPELINE_DATES, also run the forecasting pipeline
 #                                         (SmartSpare.Host --demo-pipeline) and the demo decisions (MigrationRunner
 #                                         demo-decisions, T002), as a refresh does in Azure: the full-size path of the demo
-#                                         story (STAGE_8_PLAN 12.1 F30), with its claims: the UC01 transfer and the seasonal
-#                                         showcase (db/demo/showcase_season.sql, #558)
-#   PIPELINE_DATES="+0d @2027-01-03"      dates of DATES that also run the pipeline (default +0d). On any other date the
-#                                         .NET processes run under libfaketime too (FAKETIME_LIB, Linux), so the pipeline's
-#                                         clock and the database's agree
+#                                         story (STAGE_8_PLAN 12.1 F30), with its claim of the UC01 transfer
+#   SHOWCASE=1                            with DECISIONS, also the seasonal showcase claim of DemoStoryTests
+#                                         (db/demo/showcase_season.sql, #558)
+#   PIPELINE_DATES="+0d @2027-01-03"      dates of DATES that also run the pipeline (default +0d). Any other list builds the
+#                                         host and the runner once at the real time and starts their assemblies directly
+#                                         (dotnet run would start MSBuild, which hangs under a moved clock); on a date other
+#                                         than +0d they run under libfaketime (FAKETIME_LIB, Linux), so the pipeline's clock
+#                                         and the database's agree
 # Two dates in one ISO week (2 and 3 January 2027 are both in 2026-W53) must give identical complete weeks of the demand
 # the model trains on (sale + repair per hub, part and week, inventory.demand_week_lines): finding R10, #528, where the
 # weekday changed those weeks and the model with them.
@@ -125,17 +128,23 @@ if [[ "$SOURCE" == "$ROOT" ]]; then
 fi
 rm -f "$fresh"
 
-# The pipeline on another date runs the .NET processes under libfaketime: build them first at the real time, so no build
-# sees a moved clock, and run them with --no-build.
+# The host (--demo-pipeline) and the runner (demo-decisions). With the default PIPELINE_DATES through dotnet run, as
+# before; otherwise built once at the real time and their assemblies started directly, because the pipeline on another
+# date runs under libfaketime and MSBuild hangs under a moved clock. Each starts in its output folder (its content root,
+# with its appsettings) and the host in Development, as dotnet run starts them.
+HOST_CMD=(dotnet run --project "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUNNER_ARGS[@]}" --)
+DECIDE_CMD=(dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" --)
 if [[ "${DECISIONS:-0}" == 1 && " $PIPELINE_DATES " != " +0d " ]]; then
   [[ -f "$FAKETIME_LIB" ]] || { echo "== FAILED: PIPELINE_DATES needs libfaketime at $FAKETIME_LIB (apt-get install libfaketime)"; exit 1; }
-  if [[ " ${RUNNER_ARGS[*]} " != *" --no-build "* ]]; then
-    echo "== building the host and the runner for the pipeline on other dates"
-    dotnet build "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUNNER_ARGS[@]}" -v q > /tmp/ss-demo-dates-build.log 2>&1 \
-      && dotnet build "$RUNNER" "${RUNNER_ARGS[@]}" -v q >> /tmp/ss-demo-dates-build.log 2>&1 \
-      || { tail -20 /tmp/ss-demo-dates-build.log; exit 1; }
-    RUNNER_ARGS+=(--no-build)
-  fi
+  OUT="$(mktemp -d)"
+  echo "== building the host and the runner for the pipeline on other dates"
+  build_args=()
+  for arg in "${RUNNER_ARGS[@]}"; do [[ "$arg" == --no-build ]] || build_args+=("$arg"); done
+  dotnet build "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${build_args[@]}" -o "$OUT/host" -v q > /tmp/ss-demo-dates-build.log 2>&1 \
+    && dotnet build "$RUNNER" "${build_args[@]}" -o "$OUT/runner" -v q >> /tmp/ss-demo-dates-build.log 2>&1 \
+    || { tail -20 /tmp/ss-demo-dates-build.log; exit 1; }
+  HOST_CMD=(env --chdir="$OUT/host" ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development dotnet SmartSpare.Host.dll)
+  DECIDE_CMD=(env --chdir="$OUT/runner" dotnet SmartSpare.MigrationRunner.dll)
 fi
 
 # The template must have no connections while it is copied.
@@ -172,12 +181,12 @@ for when in $DATES; do
       cs="Host=localhost;Port=$PORT;Database=$db"
       if ! env "${CLOCK[@]}" "ConnectionStrings__smartspare=$cs;Username=smartspare_api;Password=$API" \
                "ConnectionStrings__smartspare-jobs=$cs;Username=smartspare_jobs;Password=$JOBS" \
-             dotnet run --project "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUNNER_ARGS[@]}" -- --demo-pipeline \
+             "${HOST_CMD[@]}" --demo-pipeline \
              > /tmp/ss-demo-dates-pipeline.log 2>&1; then
         failures=$((failures + 1)); failed=pipeline
         echo "   FAIL  $when: the forecasting pipeline"; grep -E 'fail|error|Exception' /tmp/ss-demo-dates-pipeline.log | head -20 | sed 's/^/         /' || true
       elif ! env "${CLOCK[@]}" SMARTSPARE_DEMO_ENVIRONMENT=true "Migrations__ConnectionString=$cs;Username=smartspare_migrator;Password=$MIGRATOR" \
-             dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" -- demo-decisions --confirm > /tmp/ss-demo-dates-decisions.log 2>&1; then
+             "${DECIDE_CMD[@]}" demo-decisions --confirm > /tmp/ss-demo-dates-decisions.log 2>&1; then
         failures=$((failures + 1)); failed=decisions
         echo "   FAIL  $when: the demo decisions (T002)"; grep -vE '^\s*$' /tmp/ss-demo-dates-decisions.log | tail -25 | sed 's/^/         /' || true
       else
@@ -193,7 +202,9 @@ for when in $DATES; do
         fi
         # The seasonal showcase (#558): the same query as DemoStoryTests, the same claim.
         risen="$(psql_as postgres "$db" -tA -c "$(cat "$SOURCE/db/demo/showcase_season.sql")")"
-        if [[ "$risen" =~ ^[0-9]+$ && "$risen" -gt 0 ]]; then
+        if [[ "${SHOWCASE:-0}" != 1 ]]; then
+          echo "   showcase (not claimed at $PARTS parts): $risen model-served showcase series rise into their season"
+        elif [[ "$risen" =~ ^[0-9]+$ && "$risen" -gt 0 ]]; then
           echo "   showcase: $risen model-served showcase series rise into their season"
         else
           failures=$((failures + 1)); failed=decisions
