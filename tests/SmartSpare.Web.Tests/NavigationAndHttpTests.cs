@@ -80,7 +80,7 @@ public sealed class NavigationAndHttpTests : ClientTestContext
         navigation.NavigateTo("procurement");
         using var client = Client(new StubHandler(HttpStatusCode.Unauthorized));
 
-        using var response = await client.GetAsync(new Uri("api/procurement/ping", UriKind.Relative), Xunit.TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(new Uri("api/v1/procurement/suppliers", UriKind.Relative), Xunit.TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         var last = navigation.History.First();
