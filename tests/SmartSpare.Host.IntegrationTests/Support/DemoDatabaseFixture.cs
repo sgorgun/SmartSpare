@@ -1,5 +1,6 @@
 extern alias runner;
 
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -28,6 +29,12 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
 
     public const string ExternalMigratorVariable = "SMARTSPARE_DEMO_STORY_MIGRATOR";
 
+    /// <summary>In the external mode, the number of SKUs the database was loaded with (T001's <c>parts</c>).</summary>
+    public const string ExternalPartsVariable = "SMARTSPARE_DEMO_STORY_PARTS";
+
+    /// <summary>The number of SKUs production loads (<c>demo-rebuild.yml</c>, the demo refresh).</summary>
+    public const int ProductionParts = 2000;
+
     /// <summary>A small catalogue is enough: users, hubs and brands do not depend on the number of SKUs.</summary>
     private const int DemoParts = 200;
 
@@ -37,6 +44,9 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
 
     public string MigratorConnectionString { get; private set; } = null!;
 
+    /// <summary>The number of SKUs T001 loaded.</summary>
+    public int Parts { get; private set; } = DemoParts;
+
     public async ValueTask InitializeAsync()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -45,6 +55,10 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
         {
             ApiConnectionString = api;
             MigratorConnectionString = migrator;
+            Parts = int.Parse(
+                Environment.GetEnvironmentVariable(ExternalPartsVariable)
+                    ?? throw new InvalidOperationException($"{ExternalPartsVariable} names the number of SKUs the external database holds"),
+                CultureInfo.InvariantCulture);
             await DemoPasswords.SetAsync(MigratorConnectionString, Password, ct, superadministratorPassword: Password);
             return;
         }

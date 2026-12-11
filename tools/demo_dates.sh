@@ -142,9 +142,9 @@ HOST_CMD=(dotnet run --project "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUN
 # The demo story's claims (STORY=1): the integration test assembly, built once at the real time inside the repository
 # (WebApplicationFactory finds the host's content root from the solution) and started directly, as the host is.
 STORY_DIR="$SOURCE/TestResults/demo-story-bin"
-STORY_TESTS=(CP_4821_yields_the_transfer_from_Klaipeda_to_Panevezys
+STORY_TESTS=(CP_4821_yields_a_transfer_to_Panevezys_from_Klaipeda_at_the_production_size
              The_gate_verdict_is_reported_as_its_rule_decides_and_only_a_promoted_class_serves_the_model
-             Try_a_series_shows_the_model_rising_into_the_season_of_a_showcase_part_labelled_by_the_gate)
+             Try_a_series_shows_the_model_higher_in_season_for_most_showcase_series_labelled_by_the_gate)
 STORY_FILTER=()
 for t in "${STORY_TESTS[@]}"; do STORY_FILTER+=(-method "SmartSpare.Host.IntegrationTests.DemoStoryTests.$t"); done
 if [[ "${DECISIONS:-0}" == 1 && "${STORY:-0}" == 1 ]]; then
@@ -212,14 +212,16 @@ for when in $DATES; do
         echo "   FAIL  $when: the demo decisions (T002)"; grep -vE '^\s*$' /tmp/ss-demo-dates-decisions.log | tail -25 | sed 's/^/         /' || true
       else
         echo "   decisions: $(psql_as postgres "$db" -tA -F ' ' -c "SELECT string_agg(status::text || ' ' || n, ', ' ORDER BY status::text) FROM (SELECT status, count(*) n FROM forecast.recommendation WHERE forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') GROUP BY 1) s")"
-        # The UC01 showcase at this size (finding R14): DemoStoryTests proves it at 200 parts, the demo refresh loads 2,000.
-        uc01="$(psql_as postgres "$db" -tA -c "SELECT count(*) FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id AND d.code = 'KLP' JOIN inventory.warehouse h ON h.id = r.warehouse_id AND h.code = 'PNV' WHERE r.kind = 'transfer' AND r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded')")"
+        # The UC01 showcase at this size (finding R14): a CP-4821 transfer to PNV, from KLP at the size production loads
+        # (2,000) and from any donor below it (owner's decision of 12 December 2026, #558: a nearer hub may hold the shortfall).
+        if (( PARTS >= 2000 )); then uc01_donor="AND d.code = 'KLP'"; uc01_from="from KLP"; else uc01_donor=""; uc01_from="from any hub"; fi
+        uc01="$(psql_as postgres "$db" -tA -c "SELECT count(*) FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id $uc01_donor JOIN inventory.warehouse h ON h.id = r.warehouse_id AND h.code = 'PNV' WHERE r.kind = 'transfer' AND r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded')")"
         if [[ "$uc01" != 1 ]]; then
           failures=$((failures + 1)); failed=decisions
-          echo "   FAIL  $when: $uc01 CP-4821 transfer(s) from KLP to PNV at $PARTS parts, expected 1 (UC01); CP-4821's proposals:"
+          echo "   FAIL  $when: $uc01 CP-4821 transfer(s) to PNV $uc01_from at $PARTS parts, expected 1 (UC01); CP-4821's proposals:"
           psql_as postgres "$db" -tA -c "SELECT r.kind || ' to ' || h.code || coalesce(' from ' || d.code, '') || ': ' || r.recommended_qty FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse h ON h.id = r.warehouse_id LEFT JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id WHERE r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') ORDER BY r.id" | sed 's/^/         /'
         else
-          echo "   UC01: the CP-4821 transfer from KLP to PNV is proposed at $PARTS parts"
+          echo "   UC01: the CP-4821 transfer to PNV $uc01_from is proposed at $PARTS parts"
         fi
         if [[ "${DIAGNOSE:-0}" == 1 ]]; then
           # Read only (#558, the owner's investigation of 11 December): what the gate promoted, how the showcase series are
@@ -270,6 +272,7 @@ for when in $DATES; do
           # not start under libfaketime) and set their host's clock to the database's date themselves.
           if env "SMARTSPARE_DEMO_STORY_API=$cs;Username=smartspare_api;Password=$API" \
                  "SMARTSPARE_DEMO_STORY_MIGRATOR=$cs;Username=smartspare_migrator;Password=$MIGRATOR" \
+                 "SMARTSPARE_DEMO_STORY_PARTS=$PARTS" \
                  env --chdir="$STORY_DIR" dotnet SmartSpare.Host.IntegrationTests.dll "${STORY_FILTER[@]}" \
                  > /tmp/ss-demo-dates-story.log 2>&1; then
             echo "   story: $(grep -E 'Total: ' /tmp/ss-demo-dates-story.log | tail -1 | sed 's/^ *//')"
