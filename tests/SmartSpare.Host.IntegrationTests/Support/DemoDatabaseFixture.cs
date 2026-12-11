@@ -13,15 +13,25 @@ namespace SmartSpare.Host.IntegrationTests.Support;
 /// dataset, the demo users' passwords set by <c>MigrationRunner set-demo-passwords</c>, the forecasting pipeline
 /// (<see cref="DemoPipeline"/> in the real host, jobs as <c>smartspare_jobs</c>) and the demo decisions of T002. The host
 /// connects as <c>smartspare_api</c>.
+/// <para>
+/// With <see cref="ExternalApiVariable"/> and <see cref="ExternalMigratorVariable"/> set, it uses that database instead,
+/// which <c>tools/demo_dates.sh</c> loaded and ran the pipeline and the decisions on (at 2,000 SKUs, on a key date under
+/// libfaketime), and only sets the demo users' passwords: the demo story's claims are then the same tests on every date
+/// and size (owner's decision of 11 December 2026, #558).
+/// </para>
 /// </summary>
 public sealed class DemoDatabaseFixture : IAsyncLifetime
 {
     public const string Password = "a long enough demo password";
 
+    public const string ExternalApiVariable = "SMARTSPARE_DEMO_STORY_API";
+
+    public const string ExternalMigratorVariable = "SMARTSPARE_DEMO_STORY_MIGRATOR";
+
     /// <summary>A small catalogue is enough: users, hubs and brands do not depend on the number of SKUs.</summary>
     private const int DemoParts = 200;
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
+    private PostgreSqlContainer? _container;
 
     public string ApiConnectionString { get; private set; } = null!;
 
@@ -30,6 +40,16 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         var ct = TestContext.Current.CancellationToken;
+        if (Environment.GetEnvironmentVariable(ExternalApiVariable) is { Length: > 0 } api
+            && Environment.GetEnvironmentVariable(ExternalMigratorVariable) is { Length: > 0 } migrator)
+        {
+            ApiConnectionString = api;
+            MigratorConnectionString = migrator;
+            await DemoPasswords.SetAsync(MigratorConnectionString, Password, ct, superadministratorPassword: Password);
+            return;
+        }
+
+        _container = new PostgreSqlBuilder("postgres:17").Build();
         await _container.StartAsync(ct);
 
         var options = new MigrationRunnerOptions
@@ -67,8 +87,9 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
     private async Task RunScriptAsync(string file, string migratorPassword, CancellationToken ct)
     {
         var script = await File.ReadAllBytesAsync(Path.Combine(RepositoryRoot(), "db", "testdata", file), ct);
-        await _container.CopyAsync(script, $"/tmp/{file}", ct: ct);
-        var result = await _container.ExecAsync(
+        var container = _container ?? throw new InvalidOperationException("No container: the demo database is external.");
+        await container.CopyAsync(script, $"/tmp/{file}", ct: ct);
+        var result = await container.ExecAsync(
             ["bash", "-c", $"PGPASSWORD='{migratorPassword}' psql -X -q -v ON_ERROR_STOP=1 -h localhost -U smartspare_migrator -d smartspare -v parts={DemoParts} -f /tmp/{file}"],
             ct);
         if (result.ExitCode != 0)
@@ -83,6 +104,23 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
         return (T)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>The rows of a query, each read by <paramref name="read"/>.</summary>
+    public async Task<List<T>> RowsAsync<T>(string sql, Func<NpgsqlDataReader, T> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        await using var connection = new NpgsqlConnection(MigratorConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        var rows = new List<T>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            rows.Add(read(reader));
+        }
+
+        return rows;
     }
 
     /// <summary>Id → code of a small lookup table (brands, hubs).</summary>
@@ -101,7 +139,13 @@ public sealed class DemoDatabaseFixture : IAsyncLifetime
         return codes;
     }
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
+    }
 
     internal static string RepositoryRoot()
     {

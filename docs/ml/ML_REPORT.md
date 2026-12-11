@@ -103,6 +103,11 @@ frozen export E1 (2.1), whose counts are given there; the demo data change with 
 filter, an OEM ↔ aftermarket interchangeable group, a maintenance cluster inside the horizon and a service history with
 planned kits were added to T001 in 8k1 (7 December, STAGE_8_PLAN section 8), after E1 was frozen (4 December). E1 holds none
 of them and is never regenerated, so no figure of this report changes; the demo shows the pipeline on the richer data.
+On the demo data, too, the gate promotes no demand class at 2,000 SKUs, so the demo claims the pipeline and the gate's
+verdict, and shows the model's seasonal forecast only in "Try a series", labelled "not promoted by the gate — for
+comparison" (owner's decisions of 11 December 2026, STAGE_10_PLAN 28–30). **One stock-only change to T001 after E1**
+(11 December 2026, decision 31): Panevėžys' CP-4821 stock is 3 instead of 6, below its safety stock, so the UC01 transfer
+is proposed on every date; it changes no demand series, no training input and no figure of this report.
 
 ### 2.1 The evaluation dataset E1
 

@@ -22,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The demo story's claims** (#558, owner's decisions of 11 December 2026, STAGE_10_PLAN 28–31): the production demo
+  claims the pipeline and the gate's verdict; the claim that model-served series rise into their season is withdrawn and
+  the seasonal showcase is shown in "Try a series", labelled "not promoted by the gate". `DemoStoryTests` checks the gate's
+  verdict as reported and the showcase there, and the demo-dates job runs the same tests with the UC01 transfer on today,
+  3 January and 16 February 2027 at 200 and 2,000 SKUs. T001 counts Panevėžys' CP-4821 stock at 3 instead of 6 (stock
+  only; no demand series or training input changes, E1 unchanged).
 - **Rendering** (#585): a recommendation card renders only when what it shows changed (`ShouldRender`, `@key`), so
   opening one explanation among 100 cards renders 1 card in 0.33 s instead of 100 in 2.8 s (bUnit); a model's series
   choices are virtualized (106 of 200 rows rendered); the drivers and the KPI cards' text are computed once.
