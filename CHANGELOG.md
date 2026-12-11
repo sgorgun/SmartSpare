@@ -41,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Signed-in pages faster on phones** (#582): the recommendations page renders its cards 24 at a time ("Show 24
+  more") instead of up to 200 at once, which Lighthouse measured as a 22 s largest paint on an emulated phone; the
+  API's JSON is compressed (Brotli or gzip, `/api` only; the pages and `/bff` stay uncompressed because they carry the
+  antiforgery token).
 - **Active series cut** (#599, STAGE_10_PLAN R26): production peaked at 12,353 of Grafana Cloud Free's 10,000. The
   services export only the metrics a dashboard or alert rule reads, with ten request-duration buckets and the five
   attributes the queries use; Blazor component, HTTP client, DNS, authentication, routing and runtime metrics stay in the

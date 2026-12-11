@@ -29,6 +29,7 @@ builder.AddSmartSpareDataProtection();
 // The BFF (ADR 0014) and the single-host authentication (ADR 0016 section 4): the policy scheme sends
 // "Authorization: Bearer" to the internal-token scheme and everything else to the cookie.
 builder.Services.AddBff();
+builder.Services.AddApiResponseCompression();
 builder.Services.AddSingleHostAuthentication();
 
 // The Blazor Web App (ADR 0006, STAGE_3_PLAN 8.1): global InteractiveWebAssembly with prerendering. The host prerenders the
@@ -68,6 +69,7 @@ app.UseSecurityHeaders();
 app.UseRequestLocalization(options => options.SetDefaultCulture("en-US").AddSupportedCultures("en-US").AddSupportedUICultures("en-US"));
 
 // Fingerprinted static assets, including the WebAssembly runtime; public, unlike every page and API (fallback policy).
+app.UseApiResponseCompression();
 app.MapStaticAssets().AllowAnonymous();
 
 app.UseBff();

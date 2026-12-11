@@ -3237,6 +3237,9 @@
   <data name="Recommendations.Part" xml:space="preserve">
     <value>Part number or name</value>
   </data>
+  <data name="Recommendations.ShowMore" xml:space="preserve">
+    <value>Show {0} more ({1} not shown)</value>
+  </data>
   <data name="Recommendations.Loading" xml:space="preserve">
     <value>Loading recommendations...</value>
   </data>

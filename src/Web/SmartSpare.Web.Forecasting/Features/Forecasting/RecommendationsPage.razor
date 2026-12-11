@@ -56,7 +56,9 @@ else if (_items.Count == 0)
 }
 
 <MudGrid Spacing="2" data-testid="recommendations">
-    @foreach (var item in _items)
+    @* #582: the cards render in steps of CardsPerStep. Rendering all of the up to 200 cards at once took 19.5 s of the
+       largest paint on Lighthouse's emulated phone; the list itself is loaded whole, so the filters and the counts stay. *@
+    @foreach (var item in _items.Take(_shown))
     {
         @* #585: one component per card with @key and ShouldRender, so a change to one card (its explanation, its decision
            form) renders that card only, not all of the page's up to 100 cards. *@
@@ -68,11 +70,22 @@ else if (_items.Count == 0)
         </MudItem>
     }
 </MudGrid>
+@if (_items.Count > _shown)
+{
+    <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-3" data-testid="recommendations-more"
+               OnClick="() => _shown += CardsPerStep">
+        @Text["Recommendations.ShowMore", Math.Min(CardsPerStep, _items.Count - _shown), _items.Count - _shown]
+    </MudButton>
+}
 
 @code {
     private static readonly string[] Statuses = ["open", "accepted", "overridden", "rejected", "expired"];
 
+    /// <summary>Cards rendered per step (#582): two full rows of three on a desktop, and fast on a phone.</summary>
+    internal const int CardsPerStep = 24;
+
     private List<RecommendationSummary> _items = [];
+    private int _shown = CardsPerStep;
     private RecommendationExplanation? _explained;
     private string _status = "open";
     private string _kind = string.Empty;
@@ -103,6 +116,7 @@ else if (_items.Count == 0)
         var list = await Forecasting.ListRecommendationsAsync(Empty(_status), Empty(_kind), null, null, _hub, _search);
         _loading = false;
         _items = list.Value ?? [];
+        _shown = CardsPerStep;
         _error = list.Problem is { } problem ? Messages.Describe(problem) : null;
     }
 

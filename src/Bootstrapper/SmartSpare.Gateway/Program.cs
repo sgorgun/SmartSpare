@@ -16,6 +16,7 @@ builder.Services.AddGatewayDataProtection(builder.Configuration);
 // The BFF of stage 3 (ADR 0014), with the cookie as the only scheme (ADR 0016 section 4). Credentials and sessions are
 // checked by the Identity service over HTTP, as the gateway itself (section 4 of the stage 4 plan).
 builder.Services.AddBff();
+builder.Services.AddApiResponseCompression();
 builder.Services.AddGatewayAuthentication();
 builder.Services.AddTransient<ServiceTokenHandler>();
 builder.Services.AddHttpClient<ICredentialVerifier, HttpCredentialVerifier>(GatewayClients.Identity, client => client.BaseAddress = new Uri("http://identity"))
@@ -52,6 +53,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseSecurityHeaders();
 app.UseRequestLocalization(options => options.SetDefaultCulture("en-US").AddSupportedCultures("en-US").AddSupportedUICultures("en-US"));
+app.UseApiResponseCompression();
 app.MapStaticAssets().AllowAnonymous();
 
 app.UseBff();

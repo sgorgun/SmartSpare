@@ -626,6 +626,21 @@ moves only the app's own 170 KiB; the runtime, the base class library and MudBla
 reach 90 without changes outside this work (an interactive server render mode for the first page, or rendering the
 sign-in page statically), which ADR 0006 rejected for scaling reasons.
 
+### 9.8 The signed-in pages (#582, 11 December 2026)
+
+Read from the reports of `lighthouse.yml` run 48738776059 (planner signed in, emulated phone unless stated). The three
+biggest opportunities, with Lighthouse's estimates:
+
+| # | Opportunity | Estimate | Today |
+|---|---|---|---|
+| 1 | Main-thread work of starting .NET: `dotnet.native.js` and `blazor.web.js` evaluate for 8–10 s (TBT 5.5–8.9 s) | most of TBT on every page | **not changed**: the runtime's start is the architecture (ADR 0006); the levers left are the ICU shard (#589) and a smaller first assembly set |
+| 2 | Recommendations: the largest paint is a card's text, after all 200 cards render (LCP 22.0 s mobile, 4.0 s desktop) | LCP −19.5 s mobile, −2.8 s desktop | **fixed**: the cards render 24 at a time with "Show 24 more"; the list is still loaded whole, so filters and counts are unchanged |
+| 3 | Text compression: the API's JSON goes uncompressed (recommendations 98 KiB, parts 9 KiB) and so do the pages (22–52 KiB) | 0.3–0.75 s FCP/LCP | **fixed for the API**: Brotli or gzip on `/api` JSON (`ApiResponseCompression`). The pages and `/bff` stay uncompressed: they carry the antiforgery token (BREACH) |
+
+Also seen, not changed today: the render-blocking MudBlazor stylesheet (0.3–0.45 s, 41 KiB of it unused on these pages),
+and a layout shift of 0.295 on `/inventory` when the table's rows replace the empty prerendered body. The after-figures
+come from the run after tonight's deploy.
+
 ## 10. Theming
 
 Light and dark (Direction 4 of the rubric; expert review of 11 December 2026, #587).
