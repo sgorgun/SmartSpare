@@ -529,6 +529,16 @@ jobs:
           PLAYWRIGHT_INSTALL_ARGS: --with-deps
         run: tools/check.sh e2e
 
+      # The component library and design tokens of the UI design specification (ComponentGalleryTest, #604):
+      # tools/ui_spec.py builds docs/ui/UI_DESIGN_SPECIFICATION.pdf from them.
+      - name: Upload the component gallery
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-spec
+          path: TestResults/e2e/ui-spec
+          if-no-files-found: ignore
+
       - name: Upload screenshots and the Playwright trace
         if: failure()
         uses: actions/upload-artifact@v7
