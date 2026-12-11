@@ -52,6 +52,17 @@ h1, h2, h3, h4 {
     overflow-wrap: break-word;
 }
 
+/* A wide table scrolls inside its own frame, never into the column beside it (#604): at 1114 px with the drawer docked (a
+   Surface Duo spanned) the purchase order's lines in their 8-of-12 column ran under the history next to them. Grid items
+   may shrink below their content's width, and a table's container scrolls sideways. */
+.mud-grid-item {
+    min-width: 0;
+}
+
+.mud-table-container {
+    overflow-x: auto;
+}
+
 /* The app bar's title gives way to its buttons on a narrow screen or at a large text scale: it is cut with an ellipsis
    instead of running under them. */
 .app-title {
