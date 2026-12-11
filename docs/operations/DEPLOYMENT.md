@@ -103,6 +103,21 @@ needed only for a revision that started but behaves wrongly.
    or job uses plus the newest five tags per repository (`tools/registry-cleanup.sh`), so the previous image is there.
    Then fix forward on `main` as in 1.
 
+3. **Back to a known commit through the pipelines (no `az` needed):** dispatch every app's deploy workflow with that
+   commit. Each run checks that the commit is on `main` and green, rebuilds its image, deploys it, runs its smoke test and
+   moves its jobs. Migrations are not dispatched: they are forward-only (below).
+
+   **Rollback target of 11 December 2026:** `2c60b08`, which production ran before the deploy of the night's work (caching,
+   the lazy-loaded areas, the Web Worker, the theme). No migration was added after it, so it runs on the current schema.
+
+   ```bash
+   for service in gateway identity inventory fleet procurement forecasting reporting; do
+     gh workflow run "deploy-$service.yml" --ref main -f commit=2c60b08c21d4339f3b48f5dde467c75f5d39bee1
+   done
+   ```
+
+   Then check `GET /bff/version` (commit `2c60b08`) and run `demo-walk.yml`.
+
 **Migrations are forward-only.** A rollback never reverses a migration. Stage 9's migrations stay backward compatible
 (the owner's decision P5, STAGE_9_PLAN 7), so the previous image runs on the newer schema. A migration that cannot stay
 compatible needs its own plan before it is merged.
