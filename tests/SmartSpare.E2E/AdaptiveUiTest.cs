@@ -104,6 +104,94 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         failures.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// The phone's bottom navigation (#604): on a phone in portrait it holds home and the main areas at the bottom of the
+    /// screen, each at least 44 x 44 px, a tap opens the area and marks it current, and the page's last line stays above
+    /// it; in landscape, on the tablet and on the desktop it is not shown (the drawer serves).
+    /// </summary>
+    [Fact]
+    public async Task On_a_phone_in_portrait_the_bottom_navigation_holds_the_main_areas_within_thumb_reach()
+    {
+        var failures = new List<string>();
+        foreach (var device in new[] { Phone, Phone.Turned(), Tablet, Tablet.Turned(), Desktop })
+        {
+            foreach (var dark in new[] { false, true })
+            {
+                await using var context = await ContextAsync(device, dark, BrandManager);
+                var page = await context.NewPageAsync();
+                await OpenAsync(page, "/");
+                var where = $"the bottom navigation on the {device.Name}, {(dark ? "dark" : "light")}";
+                var bar = page.Locator("[data-testid=bottom-nav]");
+                var shown = await bar.IsVisibleAsync();
+                if (device != Phone)
+                {
+                    if (shown)
+                    {
+                        failures.Add($"{where}: shown, but only a phone in portrait has it");
+                    }
+
+                    continue;
+                }
+
+                if (!shown)
+                {
+                    failures.Add($"{where}: not shown");
+                    continue;
+                }
+
+                var items = bar.Locator(".bottom-nav-item");
+                var count = await items.CountAsync();
+                if (count is < 2 or > 5)
+                {
+                    failures.Add($"{where}: {count} places, expected home and up to four areas");
+                }
+
+                for (var i = 0; i < count; i++)
+                {
+                    var box = await items.Nth(i).BoundingBoxAsync();
+                    var label = await items.Nth(i).InnerTextAsync();
+                    if (box is not { } b)
+                    {
+                        failures.Add($"{where}: '{label}' has no box");
+                    }
+                    else if (b.Width < 44 || b.Height < 44)
+                    {
+                        failures.Add(string.Create(CultureInfo.InvariantCulture, $"{where}: '{label}' is {b.Width:0} x {b.Height:0} px"));
+                    }
+                    else if (b.Y + b.Height > device.Height + 0.5 || b.Y < device.Height * 0.85)
+                    {
+                        failures.Add(string.Create(CultureInfo.InvariantCulture, $"{where}: '{label}' is not at the bottom of the screen (top {b.Y:0} of {device.Height})"));
+                    }
+                }
+
+                failures.AddRange(await AuditAsync(page, device, where));
+
+                // The page's last line (the version) is above the bar once the page is scrolled to its end.
+                await page.EvaluateAsync("() => window.scrollTo(0, document.documentElement.scrollHeight)");
+                await page.WaitForTimeoutAsync(300);
+                var covered = await page.EvaluateAsync<bool>(
+                    "() => { const v = document.querySelector('[data-testid=app-version]'); const bar = document.querySelector('[data-testid=bottom-nav]'); return !!v && v.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 0.5; }");
+                if (covered)
+                {
+                    failures.Add($"{where}: the bar covers the page's last line");
+                }
+
+                await bar.Locator("[data-testid=bottom-nav-inventory]").ClickAsync();
+                try
+                {
+                    await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/inventory$"), new() { Timeout = 15_000 });
+                    await Assertions.Expect(bar.Locator("[data-testid=bottom-nav-inventory]")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bactive\b"));
+                }
+                catch (PlaywrightException)
+                {
+                    failures.Add($"{where}: tapping Inventory did not open the inventory area and mark it current");
+                }
+            }
+        }
+
+        failures.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task At_200_percent_browser_zoom_every_main_screen_holds_and_the_navigation_is_reachable()
     {
