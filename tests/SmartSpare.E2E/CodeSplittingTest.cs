@@ -66,7 +66,11 @@ public sealed class CodeSplittingTest(E2EEnvironment app)
     {
         lock (requested)
         {
-            return [.. Areas.Where(area => requested.Any(url => url.Contains("/_framework/" + area + ".", StringComparison.Ordinal)))];
+            // The assembly itself (Webcil, .wasm). A build that is not published also fetches every assembly's .pdb at start
+            // for the debugger, lazy ones included; production serves no .pdb.
+            return [.. Areas.Where(area => requested.Any(url =>
+                url.Contains("/_framework/" + area + ".", StringComparison.Ordinal)
+                && new Uri(url).AbsolutePath.EndsWith(".wasm", StringComparison.Ordinal)))];
         }
     }
 
