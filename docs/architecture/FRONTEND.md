@@ -721,7 +721,10 @@ check found buttons of 31–37 px, navigation links of 41 px and dense fields of
 - The app bar, with the menu button, the theme switch and the account menu, is always at the top.
 - Below md the menu is a drawer over the content, opened from the menu button. From md it is docked beside the content.
 - The engineer's main action stays at the bottom of the screen below md (`bottom-action`, section 7).
-- There is no bottom navigation bar.
+- On a phone in portrait (below sm), a bottom navigation bar (`BottomNav`) holds home and the first four areas the user
+  may work in, in the menu's order, within thumb reach; each place is 3.5rem high. The drawer keeps every area. The
+  content, the one-hand action and the snackbars move up by the bar's height. In landscape, on tablets and on desktops
+  the bar is not shown.
 
 **Component library.** The component gallery is at `/admin/components`. It is for administrators only
 (`Organisation.Account.Edit`), loads with the Organisation area, is not in the menu and shows no business data. It
@@ -733,6 +736,8 @@ renders the components the screens use, with the app's theme.
   - checked on phone and tablet in both orientations and on the desktop, in both themes: no sideways scroll, no
     overlapping controls or text, 44 px touch targets, 4.5:1 contrast;
   - the navigation reachable on every device and leading to an area;
+  - the phone's bottom navigation: at the bottom, 44 px places, a tap opens the area and marks it current, the page's
+    last line above it, and not shown in landscape, on the tablet or on the desktop;
   - 200 % zoom;
   - an orientation change on the same page;
   - on the phone, the keyboard (the viewport shortened by its height) never covers the focused field: the sign-in
@@ -744,5 +749,4 @@ renders the components the screens use, with the app's theme.
 **What the specification does not claim** (the rubric's maximum, partly met):
 - foldables and smartwatches are neither tested nor shown;
 - there is no in-app scale setting;
-- there is no bottom navigation bar;
 - device detection is by CSS breakpoints and media features (pointer, colour scheme), not by explicit device logic.
