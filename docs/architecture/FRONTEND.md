@@ -612,3 +612,24 @@ to the page. The panel shows a progress line while it runs, then "Checked N rows
 X ms" and the findings by line; an unreadable file is not uploaded. **Measured:** 50,002 rows in 416 ms with the UI
 thread free (a 10 ms timer on the page ticked 41 times meanwhile).
 
+## 10. Theming
+
+Light and dark (Direction 4 of the rubric; expert review of 11 December 2026, #587).
+
+- **Palettes:** `SmartSpareTheme` holds `PaletteLight` (unchanged) and `PaletteDark`: background #121212, surfaces #1E1E1E,
+  light text (#E6E6E6, secondary #B3B3B3), light tints for the colours (primary #90CAF9, secondary #80CBC4, error
+  #EF9A9A, success #A5D6A7, warning #FFCC80, info #81D4FA) with near-black text on them, the app bar #102A43.
+- **Contrast:** `ThemeContrastTests` computes the WCAG 2.1 contrast ratio of 23 pairs in both themes (text on background
+  and surface, secondary text, the app bar, primary used as text, the contrast text on every colour): all at least 4.5:1.
+  Status is never shown by colour alone (icons and words, section 7), so it holds in both themes. The keyboard focus ring
+  uses the theme's primary colour (`app.css`), 7:1 or more on either background.
+- **Charts:** the driver bar and MudBlazor's charts take their colours from the palette's CSS variables, so they switch
+  with the theme.
+- **Choosing:** the default follows the system's `prefers-color-scheme` (`MudThemeProvider.GetSystemDarkModeAsync`). The
+  sun/moon button in the app bar (`data-testid=theme-toggle`, with an `aria-label` naming the theme it switches to and
+  `aria-pressed`) toggles it, and the choice is kept in the browser's localStorage (`wwwroot/js/theme.js`, every access
+  in `try/catch`, so a refused storage only means the choice lasts for the page). The sign-in page follows the same
+  choice.
+- **Tests:** `ThemeContrastTests` (bUnit project); `ThemeToggleTest` (Playwright: a browser preferring dark starts dark,
+  the toggle switches to light, the choice survives a reload).
+

@@ -1,7 +1,9 @@
 @inherits LayoutComponentBase
 @inject IStringLocalizer<SharedResource> Text
+@inject ThemePreference Preference
 
-<MudThemeProvider Theme="SmartSpareTheme.Theme" />
+@* #587: light and dark, the system's preference until the user chooses; the choice is kept in the browser. *@
+<MudThemeProvider @ref="_theme" Theme="SmartSpareTheme.Theme" @bind-IsDarkMode="_dark" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -13,6 +15,9 @@
                        OnClick="@(() => _drawerOpen = !_drawerOpen)" aria-label="@Text["Nav.Menu"]" />
         <MudText Typo="Typo.h6" Class="ml-2">@Text["App.Title"]</MudText>
         <MudSpacer />
+        <MudIconButton Icon="@(_dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit"
+                       OnClick="ToggleThemeAsync" aria-label="@Text[_dark ? "Theme.ToLight" : "Theme.ToDark"]"
+                       aria-pressed="@(_dark ? "true" : "false")" data-testid="theme-toggle" />
         <SmartSpare.Web.Client.Features.Identity.UserMenu />
     </MudAppBar>
     <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="2">
@@ -30,13 +35,22 @@
 @code {
     private bool _drawerOpen = true;
     private bool _interactive;
+    private MudThemeProvider? _theme;
+    private bool _dark;
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && RendererInfo.IsInteractive)
         {
+            _dark = await Preference.LoadAsync() ?? (_theme is not null && await _theme.GetSystemDarkModeAsync());
             _interactive = true;
             StateHasChanged();
         }
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        _dark = !_dark;
+        await Preference.SaveAsync(_dark);
     }
 }
