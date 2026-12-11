@@ -1,0 +1,35 @@
+name: Lighthouse
+
+# Lighthouse on production (FRONTEND.md 9.1, #582): the sign-in page and, with the demo password of the production
+# environment, two signed-in pages, desktop and mobile, three runs each, the median in the summary and the reports as an
+# artifact. Manual only; it reads, so it may run at any time the services are awake:
+#   gh workflow run lighthouse.yml --ref main
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Lighthouse on production
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Measure
+        env:
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bash tools/lighthouse.sh "${{ vars.GATEWAY_URL }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse
+          path: TestResults/lighthouse
+          if-no-files-found: ignore

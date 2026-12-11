@@ -612,6 +612,20 @@ to the page. The panel shows a progress line while it runs, then "Checked N rows
 X ms" and the findings by line; an unreadable file is not uploaded. **Measured:** 50,002 rows in 416 ms with the UI
 thread free (a 10 ms timer on the page ticked 41 times meanwhile).
 
+### 9.7 Lighthouse after the work (#582)
+
+The same method as 9.2, repeatable: `tools/lighthouse.sh <url>` (three runs per page and form factor, the median; with
+`DEMO_USER_PASSWORD` also `/forecasting/recommendations` and `/inventory` as the planner, through the session cookie), or
+on production `gh workflow run lighthouse.yml --ref main` (summary and reports as an artifact). The work of 9.3–9.6 and
+the theme reach production with the daily deploy; the results are recorded here after it.
+
+**What to expect, honestly:** desktop should rise above the baseline of 72, mostly from the compressed MudBlazor
+stylesheet (9.4), which was render-blocking. Mobile was 40 with a total blocking time of 3.1–3.7 s, nearly all of it the
+browser starting the .NET runtime (`blazor.web.js`: 5.1 s of main-thread work on the emulated phone). Code splitting
+moves only the app's own 170 KiB; the runtime, the base class library and MudBlazor stay, so mobile is not expected to
+reach 90 without changes outside this work (an interactive server render mode for the first page, or rendering the
+sign-in page statically), which ADR 0006 rejected for scaling reasons.
+
 ## 10. Theming
 
 Light and dark (Direction 4 of the rubric; expert review of 11 December 2026, #587).
