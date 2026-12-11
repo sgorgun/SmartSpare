@@ -27,6 +27,18 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
     private static readonly Device Desktop = new("desktop", 1440, 900, 2, Touch: false);
     private static readonly Device DesktopAt200 = new("desktop at 200 % zoom", 720, 450, 4, Touch: false);
 
+    /// <summary>
+    /// Foldables (#604), as tools/ui_screenshots.py takes them: the Galaxy Z Fold5 folded (cover screen) and unfolded (main
+    /// screen) at x2.625, the Surface Duo on one screen and with both screens spanned at x2.5 (the hinge not modelled).
+    /// </summary>
+    private static readonly Device[] Foldables =
+    [
+        new("Galaxy Z Fold5 folded", 344, 882, 2.625f, Touch: true),
+        new("Galaxy Z Fold5 unfolded", 690, 829, 2.625f, Touch: true),
+        new("Surface Duo", 540, 720, 2.5f, Touch: true),
+        new("Surface Duo spanned", 1114, 720, 2.5f, Touch: true),
+    ];
+
     private static readonly Device[] Devices = [Phone, Phone.Turned(), Tablet, Tablet.Turned(), Desktop];
 
     /// <summary>The main screens of the screenshots, by the demo user who works there (as DEMO_SCRIPT.md).</summary>
@@ -59,6 +71,40 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
                     await OpenAsync(page, path);
                     failures.AddRange(await AuditAsync(page, device, $"{screen.Name} ({path}) on the {device.Name}, {(dark ? "dark" : "light")}"));
                 }
+            }
+        }
+
+        failures.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The foldables (#604): every main screen on each of them, in both themes, has no sideways scroll, overlap, small
+    /// target or low contrast, and the main navigation is reachable.
+    /// </summary>
+    [Fact]
+    public async Task On_foldables_every_main_screen_holds_and_the_navigation_is_reachable()
+    {
+        var failures = new List<string>();
+        foreach (var device in Foldables)
+        {
+            foreach (var dark in new[] { false, true })
+            {
+                foreach (var screen in Screens)
+                {
+                    await using var context = await ContextAsync(device, dark, screen.User);
+                    var page = await context.NewPageAsync();
+                    var path = await screen.Path(app);
+                    await OpenAsync(page, path);
+                    failures.AddRange(await AuditAsync(page, device, $"{screen.Name} ({path}) on the {device.Name}, {(dark ? "dark" : "light")}"));
+                }
+            }
+
+            await using var navigation = await ContextAsync(device, dark: false, BrandManager);
+            var home = await navigation.NewPageAsync();
+            await OpenAsync(home, "/");
+            if (await NavigationProblemAsync(home, device) is { } problem)
+            {
+                failures.Add($"the navigation on the {device.Name}: {problem}");
             }
         }
 

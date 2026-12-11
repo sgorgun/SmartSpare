@@ -256,6 +256,18 @@ def variants_section(manifest: dict) -> str:
     return "".join(rows)
 
 
+def foldables_section(manifest: dict) -> str:
+    rows = []
+    for name in ("recommendations", "navigation-open"):
+        rows.append('<div class="devices">'
+                    + figure(shot(manifest, "fold-folded", name, "portrait", "light"), "Galaxy Z Fold5 folded", "phone")
+                    + figure(shot(manifest, "fold-unfolded", name, "portrait", "light"), "Galaxy Z Fold5 unfolded", "tablet")
+                    + figure(shot(manifest, "surface-duo", name, "portrait", "light"), "Surface Duo, one screen", "phone")
+                    + figure(shot(manifest, "surface-duo-spanned", name, "spanned", "light"), "Surface Duo, spanned", "desktop")
+                    + "</div>")
+    return "".join(rows)
+
+
 def rubric_section(rubric: dict) -> str:
     parts = []
     for group in rubric["groups"]:
@@ -322,7 +334,7 @@ def build() -> str:
 <ol class="toc">
   <li>Rubric: where each requirement is shown</li><li>Devices and breakpoints</li><li>Design tokens: colour, typography, spacing, elevation, icons</li>
   <li>Component library and states</li><li>Main screens on phone, tablet and desktop</li><li>Navigation on each device</li>
-  <li>Orientation, theme, large screen and zoom</li>
+  <li>Orientation, theme, large screen and zoom</li><li>Foldables</li>
 </ol>
 
 <h2>1. Rubric: where each requirement is shown</h2>
@@ -372,6 +384,13 @@ The note under each title says how the layout changes with the width.</p>
 <h2>7. Orientation, theme, large screen and zoom</h2>
 <p>The same screens turned to landscape, in the dark theme, on a 2560 × 1440 screen and at browser zoom 200 %.</p>
 {variants_section(manifest)}
+
+<h2>8. Foldables</h2>
+<p>A foldable is a width like any other to the layout: the Galaxy Z Fold5 folded is a narrow phone (344 px, below sm: the phone layout
+with the bottom navigation), unfolded a small tablet (690 px, sm: two columns, the drawer over the content); the Surface Duo's single
+screen is a phone too (540 px, below sm) and both screens spanned are md (1114 px, the drawer beside the content). The hinge is not modelled: no content is
+placed around it. The same adaptive checks run on all four (AdaptiveUiTest).</p>
+{foldables_section(manifest)}
 </body></html>
 """
 

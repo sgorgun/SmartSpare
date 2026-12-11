@@ -44,7 +44,11 @@ class Device:
     scale: float
     mobile: bool
     orientations: tuple[str, ...]
+    # Only these screens (by name); None for every screen. The foldables show the screens whose layout changes most.
+    screens: tuple[str, ...] | None = None
 
+
+FOLDABLE_SCREENS = ("home", "recommendations", "stock", "navigation-open")
 
 DEVICES = [
     Device("phone", "Phone 390 x 844 CSS px at x3", 390, 844, 3, True, ("portrait", "landscape")),
@@ -53,6 +57,14 @@ DEVICES = [
     Device("large-screen", "Large screen 2560 x 1440 CSS px at x1", 2560, 1440, 1, False, ("landscape",)),
     Device("desktop-zoom-200", "Desktop 1440 x 900 at browser zoom 200 % (720 x 450 CSS px at x4)", 720, 450, 4, False,
            ("landscape",)),
+    # Foldables (#604): the Galaxy Z Fold5's cover screen (904 x 2316 px) and main screen (1812 x 2176 px) at its x2.625,
+    # and the Surface Duo's single screen (1350 x 1800 px) and both screens spanned (2784 x 1800 px, the hinge not
+    # modelled) at x2.5.
+    Device("fold-folded", "Galaxy Z Fold5 folded, 344 x 882 CSS px at x2.625", 344, 882, 2.625, True, ("portrait",), FOLDABLE_SCREENS),
+    Device("fold-unfolded", "Galaxy Z Fold5 unfolded, 690 x 829 CSS px at x2.625", 690, 829, 2.625, True, ("portrait",), FOLDABLE_SCREENS),
+    Device("surface-duo", "Surface Duo, one screen, 540 x 720 CSS px at x2.5", 540, 720, 2.5, True, ("portrait",), FOLDABLE_SCREENS),
+    Device("surface-duo-spanned", "Surface Duo, both screens spanned, 1114 x 720 CSS px at x2.5", 1114, 720, 2.5, True,
+           ("spanned",), FOLDABLE_SCREENS),
 ]
 THEMES = ("light", "dark")
 
@@ -268,6 +280,8 @@ def main() -> int:
                     try:
                         for screen in SCREENS:
                             if screen.phone_and_tablet_only and not device.mobile:
+                                continue
+                            if device.screens is not None and screen.name not in device.screens:
                                 continue
                             if screen.user not in contexts:
                                 contexts[screen.user] = browser.new_context(

@@ -684,6 +684,20 @@ its CSS viewport times its scale factor.
 | Desktop | 1440 × 900 | ×2 | landscape | yes | yes |
 | Desktop at 200 % zoom | 720 × 450 | ×4 | landscape | yes | yes |
 | Large screen | 2560 × 1440 | ×1 | landscape | yes | no |
+| Galaxy Z Fold5 folded | 344 × 882 | ×2.625 | portrait | yes (home, recommendations, stock, menu) | yes, with touch |
+| Galaxy Z Fold5 unfolded | 690 × 829 | ×2.625 | portrait | yes (the same) | yes, with touch |
+| Surface Duo, one screen | 540 × 720 | ×2.5 | portrait | yes (the same) | yes, with touch |
+| Surface Duo, both screens spanned | 1114 × 720 | ×2.5 | spanned | yes (the same) | yes, with touch |
+
+**Foldables** are widths like any other to the layout: the Fold5 folded and the Duo's single screen are phones (below
+sm, with the bottom navigation), the Fold5 unfolded is sm and the spanned Duo is md (the drawer beside the content). The
+hinge is not modelled: nothing is placed around the fold, and the spanned Duo shows one continuous layout across both
+screens, as the browser does without the Viewport Segments API.
+
+**Smartwatches are out of scope.** SmartSpare is a stock-planning back office: deciding a transfer, approving a purchase
+order or reading a forecast needs tables, filters and an explanation that do not fit a watch face, and none of its users
+plans stock from a watch. The smallest screen supported is a 344 px foldable cover screen; nothing is built or tested for a
+watch.
 
 **Breakpoints and grid.** MudBlazor's breakpoints: xs below 600 px, sm 600, md 960, lg 1280, xl 1920, xxl 2560.
 - Screens lay out on the 12-column `MudGrid` (`MudItem xs/sm/md/lg`) and on flex rows that wrap.
@@ -745,6 +759,7 @@ renders the components the screens use, with the app's theme.
     last line above it, and not shown in landscape, on the tablet or on the desktop;
   - 200 % zoom;
   - the text scale: chosen in the app bar, kept after a reload, and every main screen on the phone at the large scale;
+  - the foldables: every main screen on the four foldable viewports in both themes, and the navigation reachable;
   - an orientation change on the same page;
   - on the phone, the keyboard (the viewport shortened by its height) never covers the focused field: the sign-in
     fields and the engine-hours dialog.
@@ -753,5 +768,6 @@ renders the components the screens use, with the app's theme.
   SVGs from the page. CI uploads them as the `ui-spec` artifact, from which `tools/ui_spec.py` builds the PDF.
 
 **What the specification does not claim** (the rubric's maximum, partly met):
-- foldables and smartwatches are neither tested nor shown;
+- the foldable's hinge is not modelled (no Viewport Segments API layout);
+- smartwatches, by decision: a stock-planning back office is not a watch task (above);
 - device detection is by CSS breakpoints and media features (pointer, colour scheme), not by explicit device logic.
