@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -48,6 +49,7 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
     [Fact]
     public async Task Cached_reads_are_measured_as_misses_and_hits()
     {
+        _ = Listener;
         var cache = _host.Services.GetRequiredService<ReadCache>();
         var token = _host.Token(Planner.Principal());
         using var browser = _host.NewBrowser();
@@ -56,8 +58,8 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
             .AppendLine()
             .AppendLine(CultureInfo.InvariantCulture, $"Single host on the demo data, {Rounds} requests each, median and 90th percentile in milliseconds, measured {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm} UTC.")
             .AppendLine()
-            .AppendLine("| Endpoint | Miss median | Miss p90 | Hit median | Hit p90 | Median saved |")
-            .AppendLine("|---|---:|---:|---:|---:|---:|");
+            .AppendLine("| Endpoint | Miss median | Miss p90 | Hit median | Hit p90 | Median saved | Cache hits / misses counted |")
+            .AppendLine("|---|---:|---:|---:|---:|---:|---|");
 
         foreach (var (name, path) in Endpoints)
         {
@@ -66,6 +68,7 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
                 await TimeAsync(browser, path, token);   // JIT, connection pool, plan cache
             }
 
+            var counted = Counted();
             var misses = new List<double>();
             for (var i = 0; i < Rounds; i++)
             {
@@ -80,14 +83,56 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
             }
 
             var (missMedian, hitMedian) = (Percentile(misses, 0.5), Percentile(hits, 0.5));
+            var (hitCount, missCount) = Counted();
             report.AppendLine(CultureInfo.InvariantCulture,
-                $"| {name} | {missMedian:0.0} | {Percentile(misses, 0.9):0.0} | {hitMedian:0.0} | {Percentile(hits, 0.9):0.0} | {(missMedian <= 0 ? 0 : 100 * (missMedian - hitMedian) / missMedian):0} % |");
+                $"| {name} | {missMedian:0.0} | {Percentile(misses, 0.9):0.0} | {hitMedian:0.0} | {Percentile(hits, 0.9):0.0} | {(missMedian <= 0 ? 0 : 100 * (missMedian - hitMedian) / missMedian):0} % | {hitCount - counted.Hits} / {missCount - counted.Misses} |");
         }
 
         var directory = Path.Combine(DemoDatabaseFixture.RepositoryRoot(), "TestResults", "cache-latency");
         Directory.CreateDirectory(directory);
         await File.WriteAllTextAsync(Path.Combine(directory, "cache-latency.md"), report.ToString(), Ct);
         TestContext.Current.SendDiagnosticMessage(report.ToString());
+    }
+
+    private static long _hits;
+    private static long _misses;
+
+    /// <summary>The read cache's own hits and misses so far (the meter SmartSpare.Caching), to show the hits are hits.</summary>
+    private static (long Hits, long Misses) Counted() => (Interlocked.Read(ref _hits), Interlocked.Read(ref _misses));
+
+    private static readonly MeterListener Listener = StartListener();
+
+    private static MeterListener StartListener()
+    {
+        var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == ReadCache.MeterName && instrument.Name == "smartspare.cache.requests")
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "result")
+                {
+                    if (Equals(tag.Value, "hit"))
+                    {
+                        Interlocked.Add(ref _hits, value);
+                    }
+                    else
+                    {
+                        Interlocked.Add(ref _misses, value);
+                    }
+                }
+            }
+        });
+        listener.Start();
+        return listener;
     }
 
     private static async Task<double> TimeAsync(Browser browser, string path, string token)

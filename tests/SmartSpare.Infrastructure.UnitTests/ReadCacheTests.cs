@@ -73,6 +73,28 @@ public sealed class ReadCacheTests : IDisposable
     private static readonly AsyncLocal<string?> Caller = new();
 
     [Fact]
+    public async Task A_list_of_an_internal_record_is_cached()
+    {
+        // The KPI figures are a List of an internal nested record: HybridCache keeps L1 entries serialised, so the type
+        // must survive System.Text.Json, or every read would load again.
+        var loads = 0;
+        async ValueTask<List<Row>> Load(CancellationToken _)
+        {
+            loads++;
+            await Task.Yield();
+            return [new Row("KPI-03", 2.9m, DateTimeOffset.UnixEpoch, 140, null, 7)];
+        }
+
+        var first = await Cache.GetOrCreateAsync(_name, $"{_name}:rows", Load, TimeSpan.FromMinutes(1), [], Ct);
+        var second = await Cache.GetOrCreateAsync(_name, $"{_name}:rows", Load, TimeSpan.FromMinutes(1), [], Ct);
+
+        loads.ShouldBe(1);
+        second.ShouldBe(first);
+    }
+
+    internal sealed record Row(string KpiCode, decimal? Value, DateTimeOffset? AsOf, long? SampleSize, string? Breakdown, long? SourceId);
+
+    [Fact]
     public async Task The_wildcard_tag_removes_every_entry()
     {
         var value = 1;
@@ -84,6 +106,18 @@ public sealed class ReadCacheTests : IDisposable
 
         (await ReadAsync("a", () => value, tag: "catalog:a")).ShouldBe(2);
         (await ReadAsync("b", () => value, tag: "reference")).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task An_entry_created_after_a_wildcard_removal_is_a_hit()
+    {
+        var loads = 0;
+        await Cache.InvalidateAsync("*", Ct);
+
+        await ReadAsync("after", () => ++loads);
+        await ReadAsync("after", () => ++loads);
+
+        loads.ShouldBe(1, "the measurement's misses and hits rely on it (CacheLatencyMeasurementTests)");
     }
 
     [Fact]
