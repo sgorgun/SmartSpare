@@ -30,7 +30,7 @@
 #                                         size (owner's decision of 11 December 2026, #558): DemoStoryTests' UC01 transfer,
 #                                         the gate's verdict as reported, and "Try a series" showing the model rising into a
 #                                         showcase part's season, run from the built test assembly against this database
-#                                         (DemoDatabaseFixture's external mode) under the same clock
+#                                         (DemoDatabaseFixture's external mode), the host's clock at the database's date
 #   DIAGNOSE=1                            with DECISIONS, also print (read only) the gate per demand class, the methods
 #                                         served, those of the showcase series, and CP-4821's plan, proposals, stock and
 #                                         recent demand at every hub (#558)
@@ -266,8 +266,9 @@ for when in $DATES; do
             GROUP BY h.code ORDER BY h.code" | sed 's/^/         /' || true
         fi
         if [[ "${STORY:-0}" == 1 ]]; then
-          # The demo story's claims on this database, under this date's clock (#558).
-          if env "${CLOCK[@]}" "SMARTSPARE_DEMO_STORY_API=$cs;Username=smartspare_api;Password=$API" \
+          # The demo story's claims on this database (#558). The tests run at the real time (WebApplicationFactory does
+          # not start under libfaketime) and set their host's clock to the database's date themselves.
+          if env "SMARTSPARE_DEMO_STORY_API=$cs;Username=smartspare_api;Password=$API" \
                  "SMARTSPARE_DEMO_STORY_MIGRATOR=$cs;Username=smartspare_migrator;Password=$MIGRATOR" \
                  env --chdir="$STORY_DIR" dotnet SmartSpare.Host.IntegrationTests.dll "${STORY_FILTER[@]}" \
                  > /tmp/ss-demo-dates-story.log 2>&1; then
