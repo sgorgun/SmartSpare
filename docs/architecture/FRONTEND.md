@@ -684,6 +684,8 @@ its CSS viewport times its scale factor.
 | Desktop | 1440 × 900 | ×2 | landscape | yes | yes |
 | Desktop at 200 % zoom | 720 × 450 | ×4 | landscape | yes | yes |
 | Large screen | 2560 × 1440 | ×1 | landscape | yes | no |
+| Ultrawide | 3440 × 1440 | ×1 | landscape | yes (home, recommendations, stock) | no |
+| 4K | 3840 × 2160 | ×1 | landscape | yes (the same) | no |
 | Galaxy Z Fold5 folded | 344 × 882 | ×2.625 | portrait | yes (home, recommendations, stock, menu) | yes, with touch |
 | Galaxy Z Fold5 unfolded | 690 × 829 | ×2.625 | portrait | yes (the same) | yes, with touch |
 | Surface Duo, one screen | 540 × 720 | ×2.5 | portrait | yes (the same) | yes, with touch |
