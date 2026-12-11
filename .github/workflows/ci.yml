@@ -336,7 +336,9 @@ jobs:
           STORY: "1"
         run: tools/demo_dates.sh 2000
 
+      # Runs after a failure of the step above too, so one run reports both sizes.
       - name: Demo story at 200 SKUs on today, 3 January and 16 February 2027
+        if: success() || failure()
         env:
           DATES: "+0d @2027-01-03 @2027-02-16"
           DECISIONS: "1"
