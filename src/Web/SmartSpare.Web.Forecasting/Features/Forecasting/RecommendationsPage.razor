@@ -17,11 +17,12 @@
 <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Recommendations.Title"]</MudText>
 <div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
     <MudSelect T="string" Value="_status" ValueChanged="StatusChangedAsync" Label="@Text["Stock.Status"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-               Style="min-width: 180px;" data-testid="recommendation-status">
+               Style="min-width: 180px;" data-testid="recommendation-status"
+               ToStringFunc="@(s => string.IsNullOrEmpty(s) ? Text["Recommendations.AllStatuses"] : StatusLabel(s))">
         <MudSelectItem T="string" Value="@string.Empty">@Text["Recommendations.AllStatuses"]</MudSelectItem>
         @foreach (var status in Statuses)
         {
-            <MudSelectItem T="string" Value="status">@Text["RecommendationStatus." + status]</MudSelectItem>
+            <MudSelectItem T="string" Value="status">@StatusLabel(status)</MudSelectItem>
         }
     </MudSelect>
     <MudSelect T="string" Value="_kind" ValueChanged="KindChangedAsync" Label="@Text["Recommendations.Kind"]" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -80,6 +81,9 @@ else if (_items.Count == 0)
 
 @code {
     private static readonly string[] Statuses = ["open", "accepted", "overridden", "rejected", "expired"];
+
+    /// <summary>The API's status ("accepted") by its resource key ("RecommendationStatus.Accepted"), as the card shows it.</summary>
+    private string StatusLabel(string status) => Text["RecommendationStatus." + char.ToUpperInvariant(status[0]) + status[1..]];
 
     /// <summary>Cards rendered per step (#582): two full rows of three on a desktop, and fast on a phone.</summary>
     internal const int CardsPerStep = 24;
