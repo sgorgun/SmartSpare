@@ -22,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- README starts with **Live system** and **CI/CD at a glance**: the public URL, what opens without signing in, reviewer
+  access, the deployed version, and the pipeline from build to smoke test with links to the latest green runs (#579,
+  expert review of the Backend criterion).
 - The daily deploy runs on its own schedule, 17:43 UTC, behind a gate: it deploys only when main's post-merge CI on the
   commit is green and the schedule watchdog is green or explained, and otherwise skips with the reasons in its summary.
   Manual dispatch stays; the watchdog checks that the daily deploy ran (#576, owner's decision of 11 December 2026).
