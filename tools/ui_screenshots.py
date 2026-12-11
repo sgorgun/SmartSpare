@@ -162,6 +162,16 @@ def settle(page: Page) -> None:
     page.wait_for_timeout(800)
 
 
+def at_rest(page: Page) -> None:
+    """After typing into filters: no focus ring left behind, the page and every table scrolled back to their start."""
+    page.evaluate("""() => {
+        document.activeElement?.blur();
+        window.scrollTo(0, 0);
+        document.querySelectorAll('.mud-table-container').forEach(e => { e.scrollLeft = 0; });
+    }""")
+    page.wait_for_timeout(300)
+
+
 def prepare(page: Page, screen: Screen, device: Device) -> None:
     if screen.action == "cp4821":
         # As the reviewer finds it (DEMO_SCRIPT.md step 4): status Accepted, kind Transfer, hub PNV, part CP-4821.
@@ -174,10 +184,18 @@ def prepare(page: Page, screen: Screen, device: Device) -> None:
         page.keyboard.press("Tab")
         settle(page)
         page.wait_for_selector("[data-testid^=recommendation-]:has-text('CP-4821')", timeout=60_000)
+        at_rest(page)
     elif screen.action == "stock-search":
         page.locator("input[inputmode=search]").first.fill("CP-4821")
-        page.keyboard.press("Tab")
+        # The search applies after its 400 ms debounce, as a user who stops typing sees it (no Tab: leaving the field
+        # within the debounce does not apply it, #608); wait until every row is a CP-4821 row.
+        page.wait_for_function(
+            """() => {
+                const rows = [...document.querySelectorAll('.mud-table-body tr')];
+                return rows.length > 0 && rows.every(r => r.innerText.includes('CP-4821'));
+            }""", timeout=60_000, polling=250)
         settle(page)
+        at_rest(page)
     elif screen.action == "menu":
         menu = page.get_by_role("button", name="Menu")
         nav = page.locator(".mud-drawer .mud-nav-link").first
