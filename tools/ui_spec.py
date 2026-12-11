@@ -73,7 +73,8 @@ SCREEN_NOTES = {
 }
 
 NAVIGATION = [
-    ("Phone (xs, sm)", "App bar with the menu button at the top left, the title, the theme switch and the account menu. The menu is a drawer over the content (temporary), closed by default; each link is at least 44 px high."),
+    ("Phone (xs, sm)", "App bar with the menu button at the top left, the title, the text size menu, the theme switch and the account menu. The menu is a drawer over the content (temporary), closed by default; each link is at least 44 px high."),
+    ("Phone portrait", "A bottom navigation bar holds home and the first four areas the user may open, within thumb reach, each place at least 44 px; the device profile (DeviceService: matchMedia, devicePixelRatio) shows it only for a phone in portrait, and the drawer still lists every area."),
     ("Tablet portrait (sm)", "As the phone: the drawer opens over the content, so the screen keeps its full width for tables and forms."),
     ("Tablet landscape, desktop (md and up)", "The drawer is open beside the content (responsive drawer) and can be closed with the menu button; the app bar stays at the top."),
     ("200 % zoom", "The CSS viewport halves, so the layout takes the phone or tablet form: the drawer goes over the content and nothing scrolls sideways."),
@@ -263,7 +264,7 @@ def variants_section(manifest: dict) -> str:
 def foldables_section(manifest: dict) -> str:
     rows = []
     for name in ("recommendations", "navigation-open"):
-        rows.append('<div class="devices">'
+        rows.append('<div class="devices fold">'
                     + figure(shot(manifest, "fold-folded", name, "portrait", "light"), "Galaxy Z Fold5 folded", "phone")
                     + figure(shot(manifest, "fold-unfolded", name, "portrait", "light"), "Galaxy Z Fold5 unfolded", "tablet")
                     + figure(shot(manifest, "surface-duo", name, "portrait", "light"), "Surface Duo, one screen", "phone")
@@ -303,6 +304,7 @@ font-size: 8pt; } .icon svg { width: 28pt; height: 28pt; fill: #1A1A1A; }
 figcaption { font-size: 8pt; color: #4A4A4A; margin-top: 2pt; } .pair { display: flex; gap: 10pt; } .pair img { max-width: 128mm; max-height: 60mm; }
 .screen { break-before: page; } .devices { display: flex; gap: 6pt; align-items: flex-start; justify-content: center; margin-bottom: 6pt; flex-wrap: nowrap; }
 .devices img { border: 1px solid #C9D1DC; } .phone img, .tablet img, .desktop img { height: 95mm; width: auto; }
+.devices.fold figure img { height: 70mm; } .devices.fold figure { max-width: 112mm; }
 .wide img { width: 130mm; height: auto; } .missing { border: 1px dashed #B71C1C; color: #B71C1C; padding: 8pt; font-size: 8.5pt; }
 .toc li { margin: 2pt 0; } .label { display: inline-block; background: #0D47A1; color: #fff; padding: 1pt 6pt; border-radius: 3px; font-size: 8.5pt; }
 """

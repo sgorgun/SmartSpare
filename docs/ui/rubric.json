@@ -3,78 +3,151 @@
     {
       "title": "Minimum: general criteria",
       "items": [
-        {"item": "Supports phone, tablet and desktop; portrait and landscape; common aspect ratios", "status": "met",
-         "where": "Section 5 (three variants of every main screen) and 7 (landscape); screenshots at 390×844 (19.5:9), 820×1180, 1440×900 (16:10), 2560×1440 (16:9) in docs/ui/screenshots; AdaptiveUiTest runs every check on each device and orientation."},
-        {"item": "Displays correctly when the resolution and orientation change, no overlapping elements", "status": "met",
-         "where": "AdaptiveUiTest: no sideways scroll and no overlapping controls or text on every main screen, device, orientation and theme, and again after turning the same page (no reload)."},
-        {"item": "Relative units are used", "status": "met",
-         "where": "Section 3: the type scale in rem, the grid in twelfths and percentages, page gaps and touch sizes in rem (app.css). MudBlazor's own spacing utilities are 4 px steps."},
-        {"item": "Works when the browser zoom or system settings change", "status": "met",
-         "where": "Section 7 (desktop at 200 %); AdaptiveUiTest at 200 % zoom on every main screen with the navigation reachable; rem sizes follow the browser's text size; the theme follows the system's colour scheme."}
+        {
+          "item": "Supports phone, tablet and desktop; portrait and landscape; common aspect ratios",
+          "status": "met",
+          "where": "Section 5 (three variants of every main screen) and 7 (landscape); screenshots at 390×844 (19.5:9), 820×1180, 1440×900 (16:10), 2560×1440 (16:9) in docs/ui/screenshots; AdaptiveUiTest runs every check on each device and orientation."
+        },
+        {
+          "item": "Displays correctly when the resolution and orientation change, no overlapping elements",
+          "status": "met",
+          "where": "AdaptiveUiTest: no sideways scroll and no overlapping controls or text on every main screen, device, orientation and theme, and again after turning the same page (no reload)."
+        },
+        {
+          "item": "Relative units are used",
+          "status": "met",
+          "where": "Section 3: the type scale in rem, the grid in twelfths and percentages, page gaps and touch sizes in rem (app.css). MudBlazor's own spacing utilities are 4 px steps."
+        },
+        {
+          "item": "Works when the browser zoom or system settings change",
+          "status": "met",
+          "where": "Section 7 (desktop at 200 %); AdaptiveUiTest at 200 % zoom on every main screen with the navigation reachable; rem sizes follow the browser's text size; the theme follows the system's colour scheme."
+        }
       ]
     },
     {
       "title": "Minimum: visual criteria",
       "items": [
-        {"item": "Fonts, icons and images scale without distortion", "status": "met",
-         "where": "Section 3: system fonts in rem, icons as SVG; screenshots at ×1 to ×4 device pixel ratio (desktop-zoom-200 at ×4)."},
-        {"item": "Interactive elements at least 44 px on touch screens", "status": "met",
-         "where": "AdaptiveUiTest measures every interactive element of every main screen on the phone and the tablet; app.css sets 2.75 rem (44 px) minimums for touch screens (pointer: coarse)."},
-        {"item": "Contrast and readability, WCAG 2.1 AA (at least 4.5:1 for text)", "status": "met",
-         "where": "Section 3 (palette ratios); AdaptiveUiTest computes every text's contrast against its real background in both themes; ThemeContrastTests checks the theme's pairs."},
-        {"item": "One colour palette and typography on every device", "status": "met",
-         "where": "Section 3: one theme (SmartSpareTheme) and one type scale; sections 5 and 7 show them on each device."}
+        {
+          "item": "Fonts, icons and images scale without distortion",
+          "status": "met",
+          "where": "Section 3: system fonts in rem, icons as SVG; screenshots at ×1 to ×4 device pixel ratio (desktop-zoom-200 at ×4)."
+        },
+        {
+          "item": "Interactive elements at least 44 px on touch screens",
+          "status": "met",
+          "where": "AdaptiveUiTest measures every interactive element of every main screen on the phone and the tablet; app.css sets 2.75 rem (44 px) minimums for touch screens (pointer: coarse)."
+        },
+        {
+          "item": "Contrast and readability, WCAG 2.1 AA (at least 4.5:1 for text)",
+          "status": "met",
+          "where": "Section 3 (palette ratios); AdaptiveUiTest computes every text's contrast against its real background in both themes; ThemeContrastTests checks the theme's pairs."
+        },
+        {
+          "item": "One colour palette and typography on every device",
+          "status": "met",
+          "where": "Section 3: one theme (SmartSpareTheme) and one type scale; sections 5 and 7 show them on each device."
+        }
       ]
     },
     {
       "title": "Minimum: structural criteria",
       "items": [
-        {"item": "Built on a responsive grid; blocks scale with the width", "status": "met",
-         "where": "Section 2 (breakpoints and what each does); section 5 notes per screen; MudGrid xs/sm/md/lg in the screens."},
-        {"item": "The main navigation is always available", "status": "met",
-         "where": "Section 6; AdaptiveUiTest: the menu button on screen and the menu's links reachable on every device, at 200 % zoom and after turning."}
+        {
+          "item": "Built on a responsive grid; blocks scale with the width",
+          "status": "met",
+          "where": "Section 2 (breakpoints and what each does); section 5 notes per screen; MudGrid xs/sm/md/lg in the screens."
+        },
+        {
+          "item": "The main navigation is always available",
+          "status": "met",
+          "where": "Section 6; AdaptiveUiTest: the menu button on screen and the menu's links reachable on every device, at 200 % zoom and after turning."
+        }
       ]
     },
     {
       "title": "Maximum: general",
       "items": [
-        {"item": "Any screen type (4K, ultrawide, foldable, smartwatch)", "status": "partly-met",
-         "where": "2560×1440 shown (section 7) and the layout keeps a readable width on wider screens. Foldables and smartwatches are not tested or shown."},
-        {"item": "Automatic device detection (pixel density, orientation, aspect ratio)", "status": "partly-met",
-         "where": "The layout adapts by CSS breakpoints and MudBlazor's breakpoint service, the theme by the system's colour scheme, touch sizes by pointer: coarse; SVG icons serve every pixel density. No explicit per-device logic."},
-        {"item": "Uses a design system", "status": "met",
-         "where": "MudBlazor (Material Design) with the SmartSpare theme; this specification's tokens and component library (sections 3 and 4)."}
+        {
+          "item": "Any screen type (4K, ultrawide, foldable, smartwatch)",
+          "status": "partly-met",
+          "where": "Section 7: 2560×1440, ultrawide 3440×1440 and 4K 3840×2160, the content at a readable width; section 8: the Galaxy Z Fold5 folded and unfolded and the Surface Duo on one screen and spanned, each checked by AdaptiveUiTest on every main screen in both themes. Smartwatches are out of scope by decision: a stock-planning back office is not a watch task (FRONTEND.md 11). The foldable's hinge is not modelled."
+        },
+        {
+          "item": "Automatic device detection (pixel density, orientation, aspect ratio)",
+          "status": "met",
+          "where": "DeviceService reads devicePixelRatio, orientation, aspect ratio and pointer through matchMedia, again on every turn or resize; DeviceProfiles.Classify decides the form factor (DeviceProfileTests). The layout uses it explicitly: the bottom navigation only for a phone in portrait, data-density for hairlines on high-density screens (FRONTEND.md 11); AdaptiveUiTest checks the profile on every device and after a turn."
+        },
+        {
+          "item": "Uses a design system",
+          "status": "met",
+          "where": "MudBlazor (Material Design) with the SmartSpare theme; this specification's tokens and component library (sections 3 and 4)."
+        }
       ]
     },
     {
       "title": "Maximum: visual",
       "items": [
-        {"item": "Light and dark theme", "status": "met",
-         "where": "Sections 3, 4 and 7; the theme follows the system and the app bar's switch keeps the user's choice (ThemeToggleTest)."},
-        {"item": "SVG icons", "status": "met", "where": "Section 3, icons: inline SVG Material icons."},
-        {"item": "User display settings (scale, colour scheme)", "status": "partly-met",
-         "where": "Colour scheme: the app bar's light/dark switch, kept in the browser. Scale: the browser's zoom and text size, which the layout follows (section 7); no in-app scale setting."}
+        {
+          "item": "Light and dark theme",
+          "status": "met",
+          "where": "Sections 3, 4 and 7; the theme follows the system and the app bar's switch keeps the user's choice (ThemeToggleTest)."
+        },
+        {
+          "item": "SVG icons",
+          "status": "met",
+          "where": "Section 3, icons: inline SVG Material icons."
+        },
+        {
+          "item": "User display settings (scale, colour scheme)",
+          "status": "met",
+          "where": "The app bar's text size menu (small, normal, large; the root font size every rem follows) and the light/dark switch, both kept in the browser; AdaptiveUiTest audits every main screen on the phone at the large scale (FRONTEND.md 11)."
+        }
       ]
     },
     {
       "title": "Maximum: structural",
       "items": [
-        {"item": "Rebuilds the layout when the screen size changes", "status": "met",
-         "where": "AdaptiveUiTest turns the same page between portrait and landscape without reloading and checks it again; the drawer switches between over-the-content and beside-the-content at md."},
-        {"item": "Mobile version for one-hand use and platform patterns (bottom navigation / tab bar)", "status": "partly-met",
-         "where": "One-hand: the engineer's main action stays at the bottom of the screen on phones and tablets (bottom-action, machine card and service orders). There is no bottom navigation bar: the menu is a drawer from the app bar on every device."},
-        {"item": "UI elements not covered by the on-screen keyboard", "status": "met",
-         "where": "AdaptiveUiTest on the phone, portrait and landscape: the sign-in fields and the engine-hours dialog stay visible and uncovered with the keyboard up."}
+        {
+          "item": "Rebuilds the layout when the screen size changes",
+          "status": "met",
+          "where": "AdaptiveUiTest turns the same page between portrait and landscape without reloading and checks it again; the drawer switches between over-the-content and beside-the-content at md."
+        },
+        {
+          "item": "Mobile version for one-hand use and platform patterns (bottom navigation / tab bar)",
+          "status": "met",
+          "where": "On a phone in portrait a bottom navigation bar holds home and the first four areas within thumb reach, 44 px places (section 6); the engineer's main action stays at the bottom (bottom-action). AdaptiveUiTest checks the bar's place, size, both themes, a tap and that it is hidden in landscape, on the tablet and on the desktop."
+        },
+        {
+          "item": "UI elements not covered by the on-screen keyboard",
+          "status": "met",
+          "where": "AdaptiveUiTest on the phone, portrait and landscape: the sign-in fields and the engine-hours dialog stay visible and uncovered with the keyboard up."
+        }
       ]
     },
     {
       "title": "Document requirements",
       "items": [
-        {"item": "Format: Figma (preferred), Adobe XD / Sketch, or a PDF export of mockups", "status": "met",
-         "where": "This PDF (docs/ui/UI_DESIGN_SPECIFICATION.pdf), generated from the live application; no Figma file."},
-        {"item": "All pages and components clearly labelled", "status": "met", "where": "Every screen, variant, component and state in sections 4–7 carries a caption."},
-        {"item": "Three variants for different devices", "status": "met", "where": "Section 5: phone, tablet and desktop for each main screen."},
-        {"item": "A library of reusable components, with the states of interactive elements", "status": "met", "where": "Section 4."}
+        {
+          "item": "Format: Figma (preferred), Adobe XD / Sketch, or a PDF export of mockups",
+          "status": "met",
+          "where": "This PDF (docs/ui/UI_DESIGN_SPECIFICATION.pdf), generated from the live application; no Figma file."
+        },
+        {
+          "item": "All pages and components clearly labelled",
+          "status": "met",
+          "where": "Every screen, variant, component and state in sections 4–7 carries a caption."
+        },
+        {
+          "item": "Three variants for different devices",
+          "status": "met",
+          "where": "Section 5: phone, tablet and desktop for each main screen."
+        },
+        {
+          "item": "A library of reusable components, with the states of interactive elements",
+          "status": "met",
+          "where": "Section 4."
+        }
       ]
     }
   ]
