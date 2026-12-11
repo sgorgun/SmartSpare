@@ -603,3 +603,12 @@ rendered whole:
 among 100 cards rendered **100 cards and took 2.78–2.94 s** before (the change emulated by letting every card render) and
 renders **1 card in 0.33 s** after. The test asserts the counts (1 of 100 cards; fewer than 200 rows), not the times.
 
+### 9.6 Web Worker: the CSV check off the UI thread (#586)
+
+Every catalogue's CSV import first checks the file's structure in a Web Worker that runs .NET ([ADR 0037](../adr/0037-lazy-loaded-areas-and-the-web-worker.md)):
+`CsvCheck` in C# (records, quotes, the header's field count, empty or repeated codes, the row limit) exported with
+`[JSExport]`, a module worker that starts the app's own runtime from the browser's cache, and `CsvWorker` with a fallback
+to the page. The panel shows a progress line while it runs, then "Checked N rows of M columns … in a background worker in
+X ms" and the findings by line; an unreadable file is not uploaded. **Measured:** 50,002 rows in 416 ms with the UI
+thread free (a 10 ms timer on the page ticked 41 times meanwhile).
+

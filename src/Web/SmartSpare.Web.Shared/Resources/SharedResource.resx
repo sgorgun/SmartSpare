@@ -99,6 +99,33 @@
   <data name="Page.NotAuthorized" xml:space="preserve">
     <value>You don't have access to this page.</value>
   </data>
+  <data name="CsvCheck.Checking" xml:space="preserve">
+    <value>Checking the file in the background…</value>
+  </data>
+  <data name="CsvCheck.Summary" xml:space="preserve">
+    <value>Checked {0} rows of {1} columns (separator "{2}") {5} in {4} ms: {3} findings.</value>
+  </data>
+  <data name="CsvCheck.InWorker" xml:space="preserve">
+    <value>in a background worker</value>
+  </data>
+  <data name="CsvCheck.InPage" xml:space="preserve">
+    <value>in the page</value>
+  </data>
+  <data name="CsvCheck.FieldCount" xml:space="preserve">
+    <value>{1} fields where the header has {0}.</value>
+  </data>
+  <data name="CsvCheck.UnclosedQuote" xml:space="preserve">
+    <value>A quote opened here is never closed, so the rest of the file cannot be read.</value>
+  </data>
+  <data name="CsvCheck.EmptyCode" xml:space="preserve">
+    <value>The first column (the code) is empty.</value>
+  </data>
+  <data name="CsvCheck.DuplicateCode" xml:space="preserve">
+    <value>The code is already on line {1}.</value>
+  </data>
+  <data name="CsvCheck.Blocked" xml:space="preserve">
+    <value>The file was not sent: fix the finding above (or split a file of more than 50,000 rows) and choose it again.</value>
+  </data>
   <data name="Page.Loading" xml:space="preserve">
     <value>Loading this part of SmartSpare…</value>
   </data>

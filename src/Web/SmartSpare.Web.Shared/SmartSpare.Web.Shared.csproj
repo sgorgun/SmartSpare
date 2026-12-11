@@ -9,6 +9,8 @@
   <PropertyGroup>
     <!-- The namespaces stay those of the client (SmartSpare.Web.Client.Features.*): moving a page changes no using. -->
     <RootNamespace>SmartSpare.Web.Client</RootNamespace>
+    <!-- [JSExport] of the CSV check worker (ADR 0037, #586). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

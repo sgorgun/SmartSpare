@@ -79,6 +79,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `smartspare.cache.invalidations`) and a "Read cache" row on the SmartSpare overview dashboard.
 - Record reads with an `ETag` say `Cache-Control: private, no-cache` and answer `If-None-Match` with the current version
   with **304 Not Modified** (ADR 0036; `docs/api/concepts/caching.md`).
+- **A .NET Web Worker** checks every catalogue CSV import before it is sent (ADR 0037, #586): records, quotes, the
+  header's field count, empty or repeated codes and the row limit, in C# exported with `[JSExport]` and run in a module
+  worker on the app's own runtime; the page shows the progress and the findings by line and does not upload a file the
+  server could not read. 50,002 rows in 416 ms with the UI thread free.
 
 - The API documentation moved to `docs/api/` after the expert review: an entry page, one reference page per OpenAPI
   document, concept pages, and the seven OpenAPI documents committed in `docs/api/schemas/` (`tools/export-openapi.sh`).

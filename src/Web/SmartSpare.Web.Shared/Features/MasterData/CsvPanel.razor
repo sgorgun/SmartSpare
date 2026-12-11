@@ -1,5 +1,8 @@
 @using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Workers
+@implements IAsyncDisposable
 @inject IStringLocalizer<SharedResource> Text
+@inject Microsoft.JSInterop.IJSRuntime JS
 @inject CatalogClient Catalog
 @inject ProblemMessages Messages
 @inject ISnackbar Snackbar
@@ -28,6 +31,36 @@
         @if (_busy)
         {
             <MudProgressLinear Indeterminate="true" Class="mt-2" aria-label="@Text["Csv.Working"]" />
+            @if (_checking)
+            {
+                <MudText Typo="Typo.caption" role="status" data-testid="csv-checking">@Text["CsvCheck.Checking"]</MudText>
+            }
+        }
+
+        @if (_check is { } check)
+        {
+            @* #586: the file's structure, checked in a Web Worker before it is sent; the server's dry run stays the authority. *@
+            <div class="mt-2" data-testid="csv-local-check" aria-live="polite">
+                <MudText Typo="Typo.body2">@Text["CsvCheck.Summary", check.Result.Rows, check.Result.Header.Count, check.Result.Delimiter, check.Result.IssueCount,
+                                                 check.Elapsed.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.CurrentCulture),
+                                                 Text[check.InWorker ? "CsvCheck.InWorker" : "CsvCheck.InPage"]]</MudText>
+                @if (check.Result.Issues.Count > 0)
+                {
+                    <MudSimpleTable Dense="true" Class="mt-1" data-testid="csv-local-issues">
+                        <thead><tr><th scope="col">@Text["Csv.Line"]</th><th scope="col">@Text["Csv.Message"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var issue in check.Result.Issues.Take(MaxShownErrors))
+                            {
+                                <tr><td>@issue.Line</td><td>@Text["CsvCheck." + issue.Code, issue.Expected, issue.Actual]</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+                @if (check.Result.Blocking)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2" role="alert" data-testid="csv-local-blocked">@Text["CsvCheck.Blocked"]</MudAlert>
+                }
+            </div>
         }
 
         @if (_error is not null)
@@ -77,6 +110,9 @@
     private CatalogImportResult? _preview;
     private string? _error;
     private bool _busy;
+    private bool _checking;
+    private CsvCheckRun? _check;
+    private CsvWorker? _worker;
 
     /// <summary>The catalogue's API route, e.g. <c>api/v1/inventory/adjustment-reasons</c>.</summary>
     [Parameter, EditorRequired]
@@ -103,6 +139,7 @@
 
         _error = null;
         _preview = null;
+        _check = null;
         if (file.Size > CatalogLimits.MaxCsvBytes)
         {
             _error = Text["Csv.TooLarge"];
@@ -120,6 +157,18 @@
             await stream.CopyToAsync(buffer);
             _content = buffer.ToArray();
             _fileName = file.Name;
+
+            // #586: check the structure off the UI thread first; a file the server could not read is not sent.
+            _checking = true;
+            StateHasChanged();
+            _worker ??= new CsvWorker(JS);
+            _check = await _worker.CheckAsync(System.Text.Encoding.UTF8.GetString(_content), CatalogLimits.MaxCsvRows);
+            _checking = false;
+            if (_check.Result.Blocking)
+            {
+                return;
+            }
+
             await RunAsync(dryRun: true);
         }
         finally
@@ -158,5 +207,13 @@
 
         _preview = result.Value;
         return result.Value;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_worker is not null)
+        {
+            await _worker.DisposeAsync();
+        }
     }
 }
