@@ -40,7 +40,9 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
 
     public ValueTask InitializeAsync()
     {
-        _host = new HostFactory { ConnectionString = database.ApiConnectionString };
+        // The system clock, as in production: HybridCache takes its clock from DI, and with the test host's frozen clock an
+        // entry created after a removal never hits (ReadCacheTests).
+        _host = new HostFactory { ConnectionString = database.ApiConnectionString, WithSystemClock = true };
         return ValueTask.CompletedTask;
     }
 
@@ -50,6 +52,7 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
     public async Task Cached_reads_are_measured_as_misses_and_hits()
     {
         _ = Listener;
+        var hitsSeen = new List<string>();
         var cache = _host.Services.GetRequiredService<ReadCache>();
         var token = _host.Token(Planner.Principal());
         using var browser = _host.NewBrowser();
@@ -84,6 +87,11 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
 
             var (missMedian, hitMedian) = (Percentile(misses, 0.5), Percentile(hits, 0.5));
             var (hitCount, missCount) = Counted(cacheName);
+            if (hitCount - counted.Hits >= Rounds)
+            {
+                hitsSeen.Add(name);
+            }
+
             report.AppendLine(CultureInfo.InvariantCulture,
                 $"| {name} | {missMedian:0.0} | {Percentile(misses, 0.9):0.0} | {hitMedian:0.0} | {Percentile(hits, 0.9):0.0} | {(missMedian <= 0 ? 0 : 100 * (missMedian - hitMedian) / missMedian):0} % | {hitCount - counted.Hits} / {missCount - counted.Misses} |");
         }
@@ -92,6 +100,7 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
         Directory.CreateDirectory(directory);
         await File.WriteAllTextAsync(Path.Combine(directory, "cache-latency.md"), report.ToString(), Ct);
         TestContext.Current.SendDiagnosticMessage(report.ToString());
+        hitsSeen.Count.ShouldBe(Endpoints.Length, "every second loop's request is a cache hit: " + report);
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Cache, string Result), long> Counts = new();

@@ -121,6 +121,28 @@ public sealed class ReadCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task With_a_clock_that_stands_still_a_removal_also_covers_entries_created_at_that_instant()
+    {
+        // HybridCache takes its clock from DI and compares an entry's creation time with the removal's: with a frozen
+        // FakeTimeProvider (the default test host) nothing created after a removal ever hits. Production runs on the
+        // system clock; a test that measures hits uses one too (CacheLatencyMeasurementTests).
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var services = new ServiceCollection().AddSingleton<TimeProvider>(clock)
+            .AddReadCache(new ConfigurationBuilder().Build()).BuildServiceProvider();
+        var cache = services.GetRequiredService<ReadCache>();
+        var loads = 0;
+        await cache.InvalidateAsync("*", Ct);
+        await cache.GetOrCreateAsync("p", "p:k", _ => ValueTask.FromResult(++loads), TimeSpan.FromMinutes(1), ["t"], Ct);
+        await cache.GetOrCreateAsync("p", "p:k", _ => ValueTask.FromResult(++loads), TimeSpan.FromMinutes(1), ["t"], Ct);
+        loads.ShouldBe(2, "the entry has the removal's timestamp, so it counts as removed");
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await cache.GetOrCreateAsync("p", "p:k", _ => ValueTask.FromResult(++loads), TimeSpan.FromMinutes(1), ["t"], Ct);
+        await cache.GetOrCreateAsync("p", "p:k", _ => ValueTask.FromResult(++loads), TimeSpan.FromMinutes(1), ["t"], Ct);
+        loads.ShouldBe(3, "once the clock moves on, the new entry is a hit");
+    }
+
+    [Fact]
     public async Task An_entry_expires_after_its_expiration()
     {
         var value = 1;
