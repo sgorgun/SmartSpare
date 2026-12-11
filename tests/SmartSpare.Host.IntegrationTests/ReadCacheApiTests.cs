@@ -71,7 +71,7 @@ public sealed class ReadCacheApiTests(IdentityDatabaseFixture database) : IAsync
             first.StatusCode.ShouldBe(HttpStatusCode.OK);
             etag = first.Headers.ETag!.Tag;
             etag.ShouldBe($"\"{reason.Version}\"");
-            first.Headers.CacheControl!.ToString().ShouldBe("private, no-cache");
+            (first.Headers.CacheControl!.Private, first.Headers.CacheControl.NoCache).ShouldBe((true, true), "Cache-Control: private, no-cache");
         }
 
         using (var same = await browser.GetIfNoneMatchAsync(path, etag, bearer: Token()))

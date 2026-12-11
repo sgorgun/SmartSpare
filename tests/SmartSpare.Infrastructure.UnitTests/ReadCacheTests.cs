@@ -59,6 +59,20 @@ public sealed class ReadCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task The_load_runs_in_the_callers_execution_context()
+    {
+        // The request's user reaches the database through AsyncLocal state (HttpContext, the session context): a load
+        // without it fails the database's permission check (the KPI figures, SS301).
+        Caller.Value = "the request's user";
+
+        var seen = await Cache.GetOrCreateAsync(_name, $"{_name}:context", _ => ValueTask.FromResult(Caller.Value), TimeSpan.FromMinutes(1), [], Ct);
+
+        seen.ShouldBe("the request's user");
+    }
+
+    private static readonly AsyncLocal<string?> Caller = new();
+
+    [Fact]
     public async Task The_wildcard_tag_removes_every_entry()
     {
         var value = 1;

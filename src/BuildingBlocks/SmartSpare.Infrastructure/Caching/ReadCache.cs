@@ -37,13 +37,25 @@ public sealed class ReadCache(HybridCache cache)
         ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(load);
         var loaded = false;
+
+        // HybridCache may run the factory on a work item that does not flow the caller's ExecutionContext, so the
+        // request's user (HttpContext, the session context of the database transaction) would be missing there. The
+        // load runs in the caller's context instead; callers of the same key that wait for it get its result.
+        var caller = ExecutionContext.Capture();
         var value = await cache.GetOrCreateAsync(
                 key,
                 load,
                 async (factory, ct) =>
                 {
                     loaded = true;
-                    return await factory(ct).ConfigureAwait(false);
+                    if (caller is null)
+                    {
+                        return await factory(ct).ConfigureAwait(false);
+                    }
+
+                    ValueTask<T> pending = default;
+                    ExecutionContext.Run(caller, _ => pending = factory(ct), null);
+                    return await pending.ConfigureAwait(false);
                 },
                 new HybridCacheEntryOptions { Expiration = expiration, LocalCacheExpiration = expiration },
                 tags,
