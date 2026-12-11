@@ -192,6 +192,52 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         failures.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// The in-app text scale (#604): chosen in the app bar, it sets the root font size and is kept after a reload; at the
+    /// largest scale every main screen on the phone in portrait still has no sideways scroll, overlap, small target or low
+    /// contrast, in both themes.
+    /// </summary>
+    [Fact]
+    public async Task At_the_largest_text_scale_every_main_screen_holds_on_the_phone()
+    {
+        const string RootSize = "() => getComputedStyle(document.documentElement).fontSize";
+        var failures = new List<string>();
+        await using (var context = await ContextAsync(Phone, dark: false, BrandManager))
+        {
+            var page = await context.NewPageAsync();
+            await OpenAsync(page, "/");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Text size" }).ClickAsync();
+            await page.GetByText("Large text").ClickAsync();
+            await Assertions.Expect(page.Locator("html[data-text-scale=large]")).ToHaveCountAsync(1);
+            (await page.EvaluateAsync<string>(RootSize)).ShouldBe("20px", "the large scale is 125 % of the browser's 16 px");
+            await page.ReloadAsync();
+            await OpenAsync(page, "/");
+            await Assertions.Expect(page.Locator("html[data-text-scale=large]")).ToHaveCountAsync(1);
+            (await page.EvaluateAsync<string>(RootSize)).ShouldBe("20px", "the scale is kept after a reload");
+        }
+
+        foreach (var dark in new[] { false, true })
+        {
+            foreach (var screen in Screens)
+            {
+                await using var context = await ContextAsync(Phone, dark, screen.User);
+                await context.AddInitScriptAsync("localStorage.setItem('smartspare.textScale', 'large')");
+                var page = await context.NewPageAsync();
+                var path = await screen.Path(app);
+                await OpenAsync(page, path);
+                var where = $"{screen.Name} ({path}) on the phone at the large text scale, {(dark ? "dark" : "light")}";
+                if (screen.User is not null && await page.EvaluateAsync<string>(RootSize) != "20px")
+                {
+                    failures.Add($"{where}: the scale is not applied");
+                }
+
+                failures.AddRange(await AuditAsync(page, Phone, where));
+            }
+        }
+
+        failures.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task At_200_percent_browser_zoom_every_main_screen_holds_and_the_navigation_is_reachable()
     {
