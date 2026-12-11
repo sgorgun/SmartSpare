@@ -38,13 +38,23 @@
 
     private decimal Total => BaseDemand + Maintenance + LeadTimeBuffer + SafetyStock;
 
-    private IEnumerable<(string Code, decimal Value, string Color)> Segments() =>
-    [
-        ("a", BaseDemand, "var(--mud-palette-primary)"),
-        ("b", Maintenance, "var(--mud-palette-secondary)"),
-        ("c", LeadTimeBuffer, "var(--mud-palette-info)"),
-        ("d", SafetyStock, "var(--mud-palette-warning)"),
-    ];
+    // Computed once per parameter change (#585), not three times per render.
+    private (string Code, decimal Value, string Color)[] _segments = [];
+    private string _summary = string.Empty;
 
-    private string Summary() => string.Join(", ", Segments().Select(s => $"({s.Code}) {Text["Driver." + s.Code]} {s.Value.ToString("0.###", CultureInfo.CurrentCulture)}"));
+    protected override void OnParametersSet()
+    {
+        _segments =
+        [
+            ("a", BaseDemand, "var(--mud-palette-primary)"),
+            ("b", Maintenance, "var(--mud-palette-secondary)"),
+            ("c", LeadTimeBuffer, "var(--mud-palette-info)"),
+            ("d", SafetyStock, "var(--mud-palette-warning)"),
+        ];
+        _summary = string.Join(", ", _segments.Select(s => $"({s.Code}) {Text["Driver." + s.Code]} {s.Value.ToString("0.###", CultureInfo.CurrentCulture)}"));
+    }
+
+    private (string Code, decimal Value, string Color)[] Segments() => _segments;
+
+    private string Summary() => _summary;
 }

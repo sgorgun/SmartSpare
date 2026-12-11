@@ -22,8 +22,10 @@
 }
 
 <MudGrid data-testid="kpi-cards">
-    @foreach (var kpi in _kpis)
+    @* #585: each card's text is computed once when the figures load (KpiView), not on every render. *@
+    @foreach (var view in _views)
     {
+        var kpi = view.Card;
         <MudItem xs="12" sm="6" lg="4">
             <MudCard Outlined="true" Class="h-100" data-testid="@($"kpi-{kpi.Code}")">
                 <MudCardHeader>
@@ -36,23 +38,23 @@
                     </CardHeaderActions>
                 </MudCardHeader>
                 <MudCardContent>
-                    <MudText Typo="Typo.h5" data-testid="kpi-value">@Figure(kpi)</MudText>
-                    <MudText Typo="Typo.body2" data-testid="kpi-target">@Target(kpi)</MudText>
+                    <MudText Typo="Typo.h5" data-testid="kpi-value">@view.Figure</MudText>
+                    <MudText Typo="Typo.body2" data-testid="kpi-target">@view.Target</MudText>
                     <MudText Typo="Typo.caption" Class="d-block mt-2">@kpi.Basis</MudText>
-                    @if (kpi.AsOf is { } asOf)
+                    @if (view.AsOf is { } asOf)
                     {
-                        <MudText Typo="Typo.caption" Class="d-block" data-testid="kpi-as-of">@AsOf(kpi, asOf)</MudText>
+                        <MudText Typo="Typo.caption" Class="d-block" data-testid="kpi-as-of">@asOf</MudText>
                     }
                     @if (kpi.Breakdown.Count > 0)
                     {
                         <MudSimpleTable Dense="true" Elevation="0" Class="mt-2" data-testid="@($"kpi-breakdown-{kpi.Code}")">
                             <tbody>
-                                @foreach (var part in kpi.Breakdown)
+                                @foreach (var (part, number, note) in view.Parts)
                                 {
                                     <tr>
                                         <td>@part.Label</td>
-                                        <td class="text-right">@Number(part.Value)</td>
-                                        <td>@PartNote(part)</td>
+                                        <td class="text-right">@number</td>
+                                        <td>@note</td>
                                     </tr>
                                 }
                             </tbody>
@@ -65,7 +67,10 @@
 </MudGrid>
 
 @code {
-    private IReadOnlyList<KpiCard> _kpis = [];
+    private IReadOnlyList<KpiView> _views = [];
+
+    /// <summary>A card with its text computed once per load (#585).</summary>
+    private sealed record KpiView(KpiCard Card, string Figure, string Target, string? AsOf, IReadOnlyList<(KpiBreakdown Part, string Number, string Note)> Parts);
     private bool _loading = true;
     private string? _error;
 
@@ -79,7 +84,9 @@
 
         var result = await Reporting.GetKpisAsync();
         _loading = false;
-        _kpis = result.Value?.Kpis ?? [];
+        _views = [.. (result.Value?.Kpis ?? []).Select(kpi => new KpiView(
+            kpi, Figure(kpi), Target(kpi), kpi.AsOf is { } asOf ? AsOf(kpi, asOf) : null,
+            [.. kpi.Breakdown.Select(part => (part, Number(part.Value), PartNote(part)))]))];
         _error = result.Problem is { } problem ? Messages.Describe(problem) : null;
     }
 
