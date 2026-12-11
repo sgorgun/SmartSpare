@@ -626,6 +626,23 @@ moves only the app's own 170 KiB; the runtime, the base class library and MudBla
 reach 90 without changes outside this work (an interactive server render mode for the first page, or rendering the
 sign-in page statically), which ADR 0006 rejected for scaling reasons.
 
+**Measured after the deploy** of 11 December 2026 (669c6e6; `lighthouse.yml` run 48738776059, 07:50 UTC, Lighthouse 12,
+median of 3 runs; the signed-in pages as the planner):
+
+| Page | Form factor | Performance (runs) | FCP | LCP | TBT | Transferred | Baseline (9.2) |
+|---|---|---|---|---|---|---|---|
+| `/login` | desktop | **71** (67, 73, 71) | 0.58 s | 0.58 s | 0.62 s | 4,015 KiB | 72; FCP ~1.0 s, TBT ~0.63 s, 4,803 KiB |
+| `/login` | mobile | **67** (67, 67, 68) | 1.60 s | 1.60 s | 3.29 s | 4,015 KiB | 40; FCP 4.9 s, TBT 3.1–3.7 s |
+| `/forecasting/recommendations` | desktop | **41** (40, 41, 41) | 0.72 s | 4.00 s | 2.01 s | 4,145 KiB | not measured before |
+| `/forecasting/recommendations` | mobile | **39** (39, 39, 39) | 1.48 s | 22.05 s | 8.85 s | 4,145 KiB | not measured before |
+| `/inventory` | desktop | **43** (43, 43, 43) | 0.74 s | 0.74 s | 1.03 s | 4,092 KiB | not measured before |
+| `/inventory` | mobile | **49** (50, 49, 49) | 1.76 s | 1.76 s | 5.27 s | 4,092 KiB | not measured before |
+
+The sign-in page's first paint is 0.4 s faster on desktop and 3.3 s faster on mobile, where the score rose from 40 to 67
+(compressed MudBlazor, 788 KiB less transferred). The desktop score stays at 71–72: its total blocking time is the
+runtime's start, unchanged. No page reaches 90; the target stays open in #582. The recommendations page on mobile is the
+weakest (LCP 22 s, TBT 8.9 s: the cards render after the runtime and the data arrive), the next place to work on.
+
 ## 10. Theming
 
 Light and dark (Direction 4 of the rubric; expert review of 11 December 2026, #587).
