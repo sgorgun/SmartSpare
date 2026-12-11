@@ -1,9 +1,9 @@
 @inject IStringLocalizer<SharedResource> Text
 @inject IAuthorizationService Authorization
 
-@* Adaptive UI (#604): on a phone in portrait the main areas sit at the bottom, in reach of the thumb (app.css shows the
-   bar only below the sm breakpoint); the drawer keeps every area, the bar only the first ones. *@
-@if (_areas.Count > 0)
+@* Adaptive UI (#604): on a phone in portrait the main areas sit at the bottom, in reach of the thumb. The layout shows the
+   bar when DeviceService's profile says so (Visible); the drawer keeps every area, the bar only the first ones. *@
+@if (Visible && _areas.Count > 0)
 {
     <nav class="bottom-nav" aria-label="@Text["Nav.Bottom"]" data-testid="bottom-nav">
         <NavLink class="bottom-nav-item" href="" Match="NavLinkMatch.All" data-testid="bottom-nav-home">
@@ -22,6 +22,10 @@
 
 @code {
     private IReadOnlyList<NavigationArea> _areas = [];
+
+    /// <summary>Whether the device profile asks for the bar (MainLayout: a phone in portrait).</summary>
+    [Parameter]
+    public bool Visible { get; set; } = true;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }

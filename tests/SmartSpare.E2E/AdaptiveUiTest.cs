@@ -111,6 +111,68 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         failures.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// Device detection (#604): the layout's device profile (DeviceService, from matchMedia and devicePixelRatio) is on the
+    /// page as data attributes, it is right for each device, and turning the phone updates it and hides the bottom
+    /// navigation without a reload.
+    /// </summary>
+    [Fact]
+    public async Task The_device_profile_is_detected_on_every_device_and_follows_a_turn()
+    {
+        var expected = new (Device Device, string Form, string Orientation, string Density, string Bar)[]
+        {
+            (Phone, "phone", "portrait", "high", "true"),
+            (Phone.Turned(), "phone", "landscape", "high", "false"),
+            (Tablet, "tablet", "portrait", "high", "false"),
+            (Desktop, "desktop", "landscape", "high", "false"),
+            (DesktopAt200, "tablet", "landscape", "high", "false"),
+            (Foldables[0], "phone", "portrait", "high", "true"),
+            (Foldables[1], "tablet", "portrait", "high", "false"),
+            (Foldables[3], "tablet", "landscape", "high", "false"),
+        };
+        var failures = new List<string>();
+        foreach (var (device, form, orientation, density, bar) in expected)
+        {
+            await using var context = await ContextAsync(device, dark: false, BrandManager);
+            var page = await context.NewPageAsync();
+            await OpenAsync(page, "/");
+            var actual = await ProfileAsync(page);
+            var wanted = $"{form} {orientation} {density} {bar}";
+            if (actual != wanted)
+            {
+                failures.Add($"the {device.Name}: profile '{actual}', expected '{wanted}'");
+            }
+        }
+
+        // A turn on the same page: the profile follows and the bottom navigation goes, without a reload.
+        await using (var context = await ContextAsync(Phone, dark: false, BrandManager))
+        {
+            var page = await context.NewPageAsync();
+            await OpenAsync(page, "/");
+            await page.EvaluateAsync("() => { window.__notReloaded = true; }");
+            await page.SetViewportSizeAsync(Phone.Height, Phone.Width);
+            try
+            {
+                await Assertions.Expect(page.Locator("html[data-orientation=landscape][data-bottom-nav=false]")).ToHaveCountAsync(1, new() { Timeout = 5_000 });
+                await Assertions.Expect(page.Locator("[data-testid=bottom-nav]")).ToHaveCountAsync(0);
+            }
+            catch (PlaywrightException)
+            {
+                failures.Add($"turning the phone: profile '{await ProfileAsync(page)}', the bar {(await page.Locator("[data-testid=bottom-nav]").CountAsync() > 0 ? "still shown" : "gone")}");
+            }
+
+            if (!await page.EvaluateAsync<bool>("() => window.__notReloaded === true"))
+            {
+                failures.Add("turning the phone reloaded the page");
+            }
+        }
+
+        failures.ShouldBeEmpty();
+    }
+
+    private static Task<string> ProfileAsync(IPage page) => page.EvaluateAsync<string>(
+        "() => { const d = document.documentElement.dataset; return `${d.formFactor} ${d.orientation} ${d.density} ${d.bottomNav}`; }");
+
     [Fact]
     public async Task The_main_navigation_is_reachable_and_leads_to_an_area_on_every_device()
     {

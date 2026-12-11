@@ -738,6 +738,23 @@ check found buttons of 31–37 px, navigation links of 41 px and dense fields of
   zoom and text size work as before. The sign-in page keeps the browser's size: the setting belongs to the signed-in
   layout.
 
+**Device detection.** `DeviceService` (`Layout/DeviceService.cs`, `wwwroot/js/device.js`) reads what the browser
+reports once the layout is interactive: the CSS viewport, `devicePixelRatio`, `matchMedia('(orientation: portrait)')`
+and `matchMedia('(pointer: coarse)')`. It reads them again on every change: a turn, a resize, or a move to a screen of
+another density. The pure `DeviceProfiles.Classify` turns a reading into a `DeviceProfile`:
+- **form factor:** a phone below sm, or a touch screen whose short side is below sm (a phone turned); a tablet below md,
+  or a touch screen below lg; otherwise a desktop;
+- **orientation, aspect ratio and density:** "high" from 2 device pixels per CSS pixel.
+
+The layout uses the profile explicitly:
+- the bottom navigation is rendered only for a phone in portrait (`DeviceProfile.BottomNavigation`);
+- the profile is written onto `<html>` as `data-form-factor`, `data-orientation`, `data-density` and `data-bottom-nav`;
+- app.css moves the content above the bar by `data-bottom-nav`, and draws the bar's top border at one device pixel on
+  high-density screens by `data-density`.
+
+Before WebAssembly runs (prerendering) there is no profile, and nothing device-specific is shown. The breakpoints and the
+media features (pointer, colour scheme) keep the rest of the layout adaptive as before.
+
 **Navigation per device.**
 - The app bar, with the menu button, the theme switch and the account menu, is always at the top.
 - Below md the menu is a drawer over the content, opened from the menu button. From md it is docked beside the content.
@@ -762,6 +779,8 @@ renders the components the screens use, with the app's theme.
   - 200 % zoom;
   - the text scale: chosen in the app bar, kept after a reload, and every main screen on the phone at the large scale;
   - the foldables: every main screen on the four foldable viewports in both themes, and the navigation reachable;
+  - device detection: the profile on the page is right for each device, and a turn updates it and hides the bottom
+    navigation without a reload;
   - an orientation change on the same page;
   - on the phone, the keyboard (the viewport shortened by its height) never covers the focused field: the sign-in
     fields and the engine-hours dialog.
@@ -772,4 +791,3 @@ renders the components the screens use, with the app's theme.
 **What the specification does not claim** (the rubric's maximum, partly met):
 - the foldable's hinge is not modelled (no Viewport Segments API layout);
 - smartwatches, by decision: a stock-planning back office is not a watch task (above);
-- device detection is by CSS breakpoints and media features (pointer, colour scheme), not by explicit device logic.
