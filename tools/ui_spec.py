@@ -95,17 +95,20 @@ def contrast(a: str, b: str) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
-def to_hex(value: str) -> str | None:
+def to_hex(value: str, over: str = "#FFFFFF") -> str | None:
+    """A CSS colour as #RRGGBB; a translucent colour is composited over the given background, as the eye sees it."""
     value = value.strip()
     if re.fullmatch(r"#[0-9a-fA-F]{6}", value):
         return value.upper()
     if re.fullmatch(r"#[0-9a-fA-F]{8}", value):
-        return value[:7].upper()
-    m = re.fullmatch(r"rgba?\(([^)]+)\)", value)
-    if m:
+        parts = [int(value[i:i + 2], 16) for i in (1, 3, 5)] + [int(value[7:9], 16) / 255]
+    elif m := re.fullmatch(r"rgba?\(([^)]+)\)", value):
         parts = [float(p) for p in re.split(r"[\s,/]+", m.group(1)) if p]
-        return "#" + "".join(f"{round(p):02X}" for p in parts[:3])
-    return None
+    else:
+        return None
+    alpha = parts[3] if len(parts) > 3 else 1.0
+    base = [int(over[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(c * alpha + b * (1 - alpha)):02X}" for c, b in zip(parts[:3], base))
 
 
 def img(path: Path, alt: str, cls: str = "") -> str:
@@ -126,7 +129,7 @@ def palette_section(tokens: dict) -> str:
         surface = to_hex(variables.get("--mud-palette-surface", background)) or background
         cells = []
         for key, label in names:
-            value = to_hex(variables.get(f"--mud-palette-{key}", ""))
+            value = to_hex(variables.get(f"--mud-palette-{key}", ""), background)
             if not value:
                 continue
             on = to_hex(variables.get(f"--mud-palette-{key}-text", "")) or (
@@ -134,7 +137,10 @@ def palette_section(tokens: dict) -> str:
             note = ""
             if key.startswith("text"):
                 note = f"{contrast(value, background):.1f}:1 on background, {contrast(value, surface):.1f}:1 on surface"
-            elif key in ("background", "surface", "drawer-background", "lines-default"):
+            elif key == "lines-default":
+                note = f"borders and dividers (non-text, {contrast(value, background):.1f}:1 on background)"
+                on = None
+            elif key in ("background", "surface", "drawer-background"):
                 note = f"text on it {contrast(on, value):.1f}:1" if on else ""
             else:
                 text = to_hex(variables.get(f"--mud-palette-{key}-text", "")) or ("#FFFFFF" if theme == "light" else "#0A0A0A")
@@ -279,9 +285,9 @@ font-size: 8pt; } .icon svg { width: 28pt; height: 28pt; fill: #1A1A1A; }
 .component { break-inside: avoid; margin-bottom: 8pt; } .states { display: flex; flex-wrap: wrap; gap: 8pt; align-items: flex-end; }
 .states figure img { max-height: 46pt; max-width: 120pt; } figure { margin: 0; text-align: center; break-inside: avoid; }
 figcaption { font-size: 8pt; color: #4A4A4A; margin-top: 2pt; } .pair { display: flex; gap: 10pt; } .pair img { max-width: 128mm; max-height: 60mm; }
-.screen { break-before: page; } .devices { display: flex; gap: 8pt; align-items: flex-start; justify-content: center; margin-bottom: 6pt; }
-.devices img { border: 1px solid #C9D1DC; } .phone img { height: 140mm; } .tablet img { height: 140mm; } .desktop img { height: 90mm; }
-.wide img { width: 128mm; } .missing { border: 1px dashed #B71C1C; color: #B71C1C; padding: 8pt; font-size: 8.5pt; }
+.screen { break-before: page; } .devices { display: flex; gap: 6pt; align-items: flex-start; justify-content: center; margin-bottom: 6pt; flex-wrap: nowrap; }
+.devices img { border: 1px solid #C9D1DC; } .phone img, .tablet img, .desktop img { height: 95mm; width: auto; }
+.wide img { width: 130mm; height: auto; } .missing { border: 1px dashed #B71C1C; color: #B71C1C; padding: 8pt; font-size: 8.5pt; }
 .toc li { margin: 2pt 0; } .label { display: inline-block; background: #0D47A1; color: #fff; padding: 1pt 6pt; border-radius: 3px; font-size: 8.5pt; }
 """
 
