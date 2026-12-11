@@ -15,6 +15,9 @@
 <ForecastingTabs />
 
 <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Recommendations.Title"]</MudText>
+@* #582: the page's largest text is in the prerendered HTML, so the largest paint lands at the first paint, as on /inventory,
+   instead of on a card's title after the .NET runtime has downloaded and started and the list has loaded. *@
+<MudText Typo="Typo.body1" Class="mb-3 recommendations-intro" data-testid="recommendations-intro">@Text["Recommendations.Intro"]</MudText>
 <div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
     <MudSelect T="string" Value="_status" ValueChanged="StatusChangedAsync" Label="@Text["Stock.Status"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                Style="min-width: 180px;" data-testid="recommendation-status"

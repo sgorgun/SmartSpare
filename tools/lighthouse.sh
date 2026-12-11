@@ -45,8 +45,10 @@ if [ -n "${DEMO_USER_PASSWORD:-}" ]; then
 fi
 
 flags=(--headless=new --no-sandbox --disable-gpu)
-table="| Page | Form factor | Performance (runs) | FCP | LCP | TBT | Transferred |
-|---|---|---:|---:|---:|---:|---:|"
+# LCP is Lighthouse's simulated value (throttlingMethod "simulate": the page's request graph replayed at slow 4G and a 4x
+# slower CPU); "LCP observed" is what the run itself measured on the unthrottled runner (FRONTEND.md 9.9).
+table="| Page | Form factor | Performance (runs) | FCP | LCP | LCP observed | TBT | Transferred |
+|---|---|---:|---:|---:|---:|---:|---:|"
 for page in "${pages[@]}"; do
   for factor in desktop mobile; do
     scores=()
@@ -68,8 +70,10 @@ perf = [round(r["categories"]["performance"]["score"] * 100) for r in runs]
 mid = sorted(range(len(runs)), key=lambda i: perf[i])[len(runs) // 2]
 a = runs[mid]["audits"]
 ms = lambda k: f"{a[k]['numericValue'] / 1000:.2f} s"
+observed = a["metrics"]["details"]["items"][0].get("observedLargestContentfulPaint")
+seen = f"{observed / 1000:.2f} s" if observed is not None else "n/a"
 print(f"| {page} | {factor} | **{statistics.median(perf):.0f}** ({', '.join(map(str, perf))}) | {ms('first-contentful-paint')} | "
-      f"{ms('largest-contentful-paint')} | {ms('total-blocking-time')} | {a['total-byte-weight']['numericValue'] / 1024:,.0f} KiB |")
+      f"{ms('largest-contentful-paint')} | {seen} | {ms('total-blocking-time')} | {a['total-byte-weight']['numericValue'] / 1024:,.0f} KiB |")
 PY
 )"
     table="$table

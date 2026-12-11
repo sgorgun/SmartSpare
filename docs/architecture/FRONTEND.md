@@ -641,6 +641,32 @@ Also seen, not changed today: the render-blocking MudBlazor stylesheet (0.3–0.
 and a layout shift of 0.295 on `/inventory` when the table's rows replace the empty prerendered body. The after-figures
 come from the run after tonight's deploy.
 
+### 9.9 Simulated and observed LCP (#582, 12 December 2026)
+
+Lighthouse reports two different largest-paint figures, and only one of them is in its score:
+
+- **Simulated LCP** (the "LCP" column, and the one the score uses). The runs use `throttlingMethod: simulate`: Chrome
+  loads the page at full speed, and Lighthouse's model (Lantern) then replays the recorded request graph as if on slow 4G
+  (about 1.47 Mbps down, 150 ms round trip) with a 4x slower CPU, and estimates when the largest element would have
+  painted. Everything the element waits for is in the chain.
+- **Observed LCP** (the "LCP observed" column, `observedLargestContentfulPaint` in the report). What the run itself
+  measured on the unthrottled runner. It shows where the element really appears, not what a slow phone would see.
+
+On `/forecasting/recommendations` the two differed by a factor of five (run 48824912895, mobile): **21.9 s simulated,
+4.2–4.4 s observed.** The largest element was a card title, which exists only after the .NET runtime (4.04 MB in 67
+files) has downloaded and started and the list has loaded (`GET /api/v1/forecasting/recommendations`, about 180 ms and
+23.6 KB compressed, no cold start). At Lantern's download speed the runtime alone takes about 22 s, so the simulated LCP
+is mostly that download. The number of cards and the size of the JSON barely enter it, which is why rendering the cards in
+steps (9.8, row 2) and compressing the JSON (row 3) left it unchanged. `/login` and `/inventory` score better because
+their largest element is in the prerendered HTML: their LCP equals their first paint.
+
+**The fix:** the recommendations page now prerenders a short introduction under its heading, a paragraph larger than a
+card title on every form factor, so its largest paint is in the server-rendered HTML and lands at the first paint. When
+the WebAssembly app takes over, the paragraph is rendered again at the same size, which is not a new, larger candidate,
+and the cards that follow are smaller. The API call stays skipped while prerendering (no session cookie there).
+`tools/lighthouse.sh` prints both figures, so the simulated value is never read as the measured one. The after-figures
+come from the `lighthouse.yml` run after the daily deploy that carries the change.
+
 ## 10. Theming
 
 Light and dark (Direction 4 of the rubric; expert review of 11 December 2026, #587).

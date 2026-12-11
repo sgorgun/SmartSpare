@@ -66,6 +66,21 @@ public sealed class ForecastingPagesTests : ClientTestContext
         page.Find("[data-testid=recommendation-513]").TextContent.ShouldContain("No primary supplier");
     }
 
+    /// <summary>
+    /// #582: the prerendered page already holds its largest text, the introduction, so the largest paint lands at the first
+    /// paint; the list is loaded only once the page is interactive (the prerender has no session cookie).
+    /// </summary>
+    [Fact]
+    public void While_prerendering_the_page_shows_its_introduction_and_loads_no_recommendations()
+    {
+        Renderer.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Static", isInteractive: false));
+
+        var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+
+        page.Find("[data-testid=recommendations-intro]").TextContent.ShouldContain("Each card proposes a transfer between hubs or a purchase");
+        page.FindAll("[data-testid^=recommendation-5]").ShouldBeEmpty();
+    }
+
     [Fact]
     public void The_status_filter_names_each_status_in_words_not_by_its_resource_key()
     {
