@@ -54,9 +54,9 @@
             <MudSelectItem T="string" Value="@("transfer")">Transfer</MudSelectItem>
             <MudSelectItem T="string" Value="@("purchase")">Purchase</MudSelectItem>
         </MudSelect>
-        <MudCheckBox T="bool" @bind-Value="_keep" Label="Keep me signed in on this device" Color="Color.Primary" data-testid="gallery-checkbox" />
-        <MudCheckBox T="bool" Value="true" Label="Disabled" Disabled="true" data-testid="gallery-checkbox-disabled" />
-        <MudSwitch T="bool" @bind-Value="_urgent" Color="Color.Error" Label="Urgent" data-testid="gallery-switch" />
+        <div class="d-inline-flex" data-testid="gallery-checkbox"><MudCheckBox T="bool" @bind-Value="_keep" Label="Keep me signed in on this device" Color="Color.Primary" /></div>
+        <div class="d-inline-flex" data-testid="gallery-checkbox-disabled"><MudCheckBox T="bool" Value="true" Label="Disabled" Disabled="true" /></div>
+        <div class="d-inline-flex" data-testid="gallery-switch"><MudSwitch T="bool" @bind-Value="_urgent" Color="Color.Error" Label="Urgent" /></div>
     </div>
 </section>
 
