@@ -74,7 +74,7 @@ public sealed class DemoStoryTests(DemoDatabaseFixture database)
                 Benchmark: r.IsDBNull(4) ? (decimal?)null : r.GetDecimal(4)));
         gates.ShouldNotBeEmpty("the demo pipeline trains and gates every demand class");
 
-        await using var host = new HostFactory { ConnectionString = database.ApiConnectionString, WithSystemClock = true };
+        await using var host = await HostAtTheDatabaseDateAsync();
         using var browser = await SignedInAsync(host);
         foreach (var gate in gates)
         {
@@ -133,7 +133,7 @@ public sealed class DemoStoryTests(DemoDatabaseFixture database)
             r => (Hub: r.GetString(0), Category: r.GetString(1), First: r.GetInt32(2), Last: r.GetInt32(3), Weeks: r.GetFieldValue<decimal[]>(4)));
         series.ShouldNotBeEmpty("showcase parts with demand inside their season exist on every date (T001)");
 
-        await using var host = new HostFactory { ConnectionString = database.ApiConnectionString, WithSystemClock = true };
+        await using var host = await HostAtTheDatabaseDateAsync();
         using var browser = await SignedInAsync(host);
         var token = await browser.AntiforgeryTokenAsync();
         var seen = new List<string>();
@@ -163,6 +163,17 @@ public sealed class DemoStoryTests(DemoDatabaseFixture database)
         }
 
         risen.ShouldBeGreaterThan(0, "calendar and category features let the model learn the season the baselines cannot: " + string.Join("; ", seen));
+    }
+
+    /// <summary>
+    /// The host with its clock at the database's: on a key date the database runs under libfaketime (tools/demo_dates.sh),
+    /// and "Try a series" dates its forecast weeks from the host's clock, so both must agree.
+    /// </summary>
+    private async Task<HostFactory> HostAtTheDatabaseDateAsync()
+    {
+        var host = new HostFactory { ConnectionString = database.ApiConnectionString };
+        host.Time.SetUtcNow(new DateTimeOffset(DateTime.SpecifyKind(await database.ScalarAsync<DateTime>("SELECT now() AT TIME ZONE 'UTC'"), DateTimeKind.Utc)));
+        return host;
     }
 
     private static async Task<Browser> SignedInAsync(HostFactory host)
