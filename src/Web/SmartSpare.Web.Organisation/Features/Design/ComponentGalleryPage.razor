@@ -1,11 +1,11 @@
-@page "/design/components"
+@page "/admin/components"
 @attribute [Authorize(Policy = Permissions.Organisation.Account.Edit)]
 
 @* The library of reusable components with their states, for the UI design specification (Adaptive UI criterion, #604;
    docs/ui). Every component here is the one the screens use, with the app's theme: the same MudBlazor components, the
    same StatusChip, the same CSS. Static states (default, disabled, error, loading) are rendered here; hover, focus and
    active are produced on the live component by ComponentGalleryTest, which also reads the design tokens from the page.
-   Administrators only (Organisation.Account.Edit): it is not in the menu and shows no business data. *@
+   Administrators only (Organisation.Account.Edit), in the lazily loaded Organisation area: not in the menu, no business data. *@
 <PageTitle>Component library</PageTitle>
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Component library</MudText>
@@ -105,7 +105,7 @@
         <MudItem xs="12" md="4">
             <MudPaper Outlined="true">
                 <MudNavMenu aria-label="Example menu">
-                    <MudNavLink Href="design/components" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home" data-testid="gallery-nav-active">Home (active)</MudNavLink>
+                    <MudNavLink Href="admin/components" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home" data-testid="gallery-nav-active">Home (active)</MudNavLink>
                     <MudNavLink Href="inventory" Icon="@Icons.Material.Filled.Inventory2" data-testid="gallery-nav-link">Inventory</MudNavLink>
                     <MudNavLink Href="forecasting" Icon="@Icons.Material.Filled.Insights" Disabled="true">Forecasting (disabled)</MudNavLink>
                 </MudNavMenu>
