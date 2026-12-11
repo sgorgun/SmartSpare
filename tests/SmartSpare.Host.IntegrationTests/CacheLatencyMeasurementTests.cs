@@ -23,13 +23,13 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
 {
     private const int Rounds = 15;
 
-    private static readonly (string Name, string Path)[] Endpoints =
+    private static readonly (string Name, string Path, string Cache)[] Endpoints =
     [
-        ("KPI dashboard (mart.kpi_dashboard)", "/api/v1/reporting/kpis"),
-        ("Warehouse lookup (catalogue)", "/api/v1/inventory/warehouses/lookup"),
-        ("Brand lookup (catalogue)", "/api/v1/inventory/brands/lookup?search=C"),
-        ("Units of measure (reference data)", "/api/v1/inventory/units-of-measure"),
-        ("Machine types (reference data)", "/api/v1/fleet/machine-types"),
+        ("KPI dashboard (mart.kpi_dashboard)", "/api/v1/reporting/kpis", "reporting.kpis"),
+        ("Warehouse lookup (catalogue)", "/api/v1/inventory/warehouses/lookup", "catalog.lookup"),
+        ("Brand lookup (catalogue)", "/api/v1/inventory/brands/lookup?search=C", "catalog.lookup"),
+        ("Units of measure (reference data)", "/api/v1/inventory/units-of-measure", "reference"),
+        ("Machine types (reference data)", "/api/v1/fleet/machine-types", "reference"),
     ];
 
     private static readonly TestUser Planner = TestUser.Create("cache.measure", [AppRoles.InventoryPlanner, AppRoles.Administrator]);
@@ -61,14 +61,14 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
             .AppendLine("| Endpoint | Miss median | Miss p90 | Hit median | Hit p90 | Median saved | Cache hits / misses counted |")
             .AppendLine("|---|---:|---:|---:|---:|---:|---|");
 
-        foreach (var (name, path) in Endpoints)
+        foreach (var (name, path, cacheName) in Endpoints)
         {
             for (var i = 0; i < 3; i++)
             {
                 await TimeAsync(browser, path, token);   // JIT, connection pool, plan cache
             }
 
-            var counted = Counted();
+            var counted = Counted(cacheName);
             var misses = new List<double>();
             for (var i = 0; i < Rounds; i++)
             {
@@ -83,7 +83,7 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
             }
 
             var (missMedian, hitMedian) = (Percentile(misses, 0.5), Percentile(hits, 0.5));
-            var (hitCount, missCount) = Counted();
+            var (hitCount, missCount) = Counted(cacheName);
             report.AppendLine(CultureInfo.InvariantCulture,
                 $"| {name} | {missMedian:0.0} | {Percentile(misses, 0.9):0.0} | {hitMedian:0.0} | {Percentile(hits, 0.9):0.0} | {(missMedian <= 0 ? 0 : 100 * (missMedian - hitMedian) / missMedian):0} % | {hitCount - counted.Hits} / {missCount - counted.Misses} |");
         }
@@ -94,11 +94,11 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
         TestContext.Current.SendDiagnosticMessage(report.ToString());
     }
 
-    private static long _hits;
-    private static long _misses;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Cache, string Result), long> Counts = new();
 
-    /// <summary>The read cache's own hits and misses so far (the meter SmartSpare.Caching), to show the hits are hits.</summary>
-    private static (long Hits, long Misses) Counted() => (Interlocked.Read(ref _hits), Interlocked.Read(ref _misses));
+    /// <summary>The read cache's own hits and misses of one cache so far (the meter SmartSpare.Caching), to show the hits are hits.</summary>
+    private static (long Hits, long Misses) Counted(string cache) =>
+        (Counts.GetValueOrDefault((cache, "hit")), Counts.GetValueOrDefault((cache, "miss")));
 
     private static readonly MeterListener Listener = StartListener();
 
@@ -116,19 +116,22 @@ public sealed class CacheLatencyMeasurementTests(DemoDatabaseFixture database) :
         };
         listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
         {
+            string? cache = null, result = null;
             foreach (var tag in tags)
             {
-                if (tag.Key == "result")
+                if (tag.Key == "cache")
                 {
-                    if (Equals(tag.Value, "hit"))
-                    {
-                        Interlocked.Add(ref _hits, value);
-                    }
-                    else
-                    {
-                        Interlocked.Add(ref _misses, value);
-                    }
+                    cache = tag.Value as string;
                 }
+                else if (tag.Key == "result")
+                {
+                    result = tag.Value as string;
+                }
+            }
+
+            if (cache is not null && result is not null)
+            {
+                Counts.AddOrUpdate((cache, result), value, (_, total) => total + value);
             }
         });
         listener.Start();
