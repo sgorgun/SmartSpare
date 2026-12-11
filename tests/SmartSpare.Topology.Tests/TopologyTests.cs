@@ -20,11 +20,12 @@ public sealed class TopologyTests(TopologyFixture topology)
     [Fact]
     public async Task A_user_signs_in_through_the_gateway_and_reaches_both_services()
     {
-        await topology.CreateUserAsync("topo.signin", [AppRoles.InventoryPlanner]);
+        await topology.CreateUserAsync("topo.signin", [AppRoles.InventoryPlanner, AppRoles.Administrator]);
         using var browser = await SignInAsync("topo.signin");
 
-        using var identity = await browser.GetAsync(new Uri("/api/identity/ping", UriKind.Relative), Ct);
-        using var inventory = await browser.GetAsync(new Uri("/api/inventory/ping", UriKind.Relative), Ct);
+        // A real endpoint of each service (the stub /ping endpoints were removed, #55).
+        using var identity = await browser.GetAsync(new Uri("/api/v1/identity/permissions", UriKind.Relative), Ct);
+        using var inventory = await browser.GetAsync(new Uri("/api/v1/inventory/units-of-measure", UriKind.Relative), Ct);
 
         identity.StatusCode.ShouldBe(HttpStatusCode.OK);
         inventory.StatusCode.ShouldBe(HttpStatusCode.OK);
