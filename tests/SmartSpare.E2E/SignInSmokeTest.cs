@@ -62,7 +62,12 @@ public sealed partial class SignInSmokeTest(E2EEnvironment app)
             var scriptVisible = await page.EvaluateAsync<string>(
                 "() => JSON.stringify({ cookie: document.cookie, local: { ...localStorage }, session: { ...sessionStorage } })");
             scriptVisible.ShouldNotContain(session.Value);
-            CredentialName().IsMatch(scriptVisible).ShouldBeFalse(scriptVisible);
+
+            // The names a script can see (cookies, storage keys) are checked for credential names; values are not, since a
+            // random hash such as Blazor's resource hash can spell "jwt" by chance (it did on 11 December 2026).
+            var names = await page.EvaluateAsync<string[]>(
+                "() => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => n)]");
+            names.Where(n => CredentialName().IsMatch(n)).ShouldBeEmpty(scriptVisible);
 
             // 4. Sign out: back to sign-in, and the session is gone. The page was reloaded after sign-in, so wait until
             //    WebAssembly runs it again; a click on the prerendered menu would do nothing.
