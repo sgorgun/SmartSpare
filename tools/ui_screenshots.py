@@ -49,12 +49,15 @@ class Device:
 
 
 FOLDABLE_SCREENS = ("home", "recommendations", "stock", "navigation-open")
+WIDE_SCREENS = ("home", "recommendations", "stock")
 
 DEVICES = [
     Device("phone", "Phone 390 x 844 CSS px at x3", 390, 844, 3, True, ("portrait", "landscape")),
     Device("tablet", "Tablet 820 x 1180 CSS px at x2", 820, 1180, 2, True, ("portrait", "landscape")),
     Device("desktop", "Desktop 1440 x 900 CSS px at x2", 1440, 900, 2, False, ("landscape",)),
     Device("large-screen", "Large screen 2560 x 1440 CSS px at x1", 2560, 1440, 1, False, ("landscape",)),
+    Device("ultrawide", "Ultrawide 3440 x 1440 CSS px at x1", 3440, 1440, 1, False, ("landscape",), WIDE_SCREENS),
+    Device("4k", "4K 3840 x 2160 CSS px at x1", 3840, 2160, 1, False, ("landscape",), WIDE_SCREENS),
     Device("desktop-zoom-200", "Desktop 1440 x 900 at browser zoom 200 % (720 x 450 CSS px at x4)", 720, 450, 4, False,
            ("landscape",)),
     # Foldables (#604): the Galaxy Z Fold5's cover screen (904 x 2316 px) and main screen (1812 x 2176 px) at its x2.625,

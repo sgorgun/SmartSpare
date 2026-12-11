@@ -253,6 +253,10 @@ def variants_section(manifest: dict) -> str:
         rows.append('<div class="devices">'
                     + figure(shot(manifest, "large-screen", name, "landscape", "light"), "2560 × 1440 (large screen)", "wide")
                     + figure(shot(manifest, "desktop-zoom-200", name, "landscape", "light"), "Desktop at 200 % zoom", "wide") + "</div>")
+    rows.append('<p class="small">On wider screens the content keeps its readable width of at most 1280 px (MaxWidth.Large) beside the docked drawer.</p>'
+                '<div class="devices">'
+                + figure(shot(manifest, "ultrawide", "recommendations", "landscape", "light"), "Ultrawide 3440 × 1440", "wide")
+                + figure(shot(manifest, "4k", "recommendations", "landscape", "light"), "4K 3840 × 2160", "wide") + "</div>")
     return "".join(rows)
 
 
