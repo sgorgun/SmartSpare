@@ -1,0 +1,196 @@
+@page "/design/components"
+@attribute [Authorize(Policy = Permissions.Organisation.Account.Edit)]
+
+@* The library of reusable components with their states, for the UI design specification (Adaptive UI criterion, #604;
+   docs/ui). Every component here is the one the screens use, with the app's theme: the same MudBlazor components, the
+   same StatusChip, the same CSS. Static states (default, disabled, error, loading) are rendered here; hover, focus and
+   active are produced on the live component by ComponentGalleryTest, which also reads the design tokens from the page.
+   Administrators only (Organisation.Account.Edit): it is not in the menu and shows no business data. *@
+<PageTitle>Component library</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">Component library</MudText>
+<MudText Typo="Typo.body1" Class="mb-4">The reusable components of SmartSpare and their states, as the screens use them.</MudText>
+
+<section data-testid="gallery-buttons" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Buttons</MudText>
+    <div class="d-flex flex-wrap align-center" style="gap: 1rem;">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" data-testid="gallery-button-primary">Save</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" data-testid="gallery-button-secondary">Cancel</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Calculate" data-testid="gallery-button-text">Explain calculation</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" data-testid="gallery-button-danger">Reject</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="true" data-testid="gallery-button-disabled">Save</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="true" data-testid="gallery-button-loading">
+            <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />Saving
+        </MudButton>
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" aria-label="Menu" data-testid="gallery-icon-button" />
+    </div>
+</section>
+
+<section data-testid="gallery-fields" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Text fields</MudText>
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6" md="3">
+            <MudTextField T="string" Label="Part number or name" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="gallery-field-default" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudTextField T="string" Value="@("CP-4821")" Label="Part number or name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" data-testid="gallery-field-filled" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudTextField T="string" Label="User name" Variant="Variant.Outlined" Error="true" ErrorText="'User Name' must not be empty."
+                          data-testid="gallery-field-error" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudTextField T="string" Value="@("KLP")" Label="Hub" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="true" data-testid="gallery-field-disabled" />
+        </MudItem>
+    </MudGrid>
+</section>
+
+<section data-testid="gallery-selection" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Selection</MudText>
+    <div class="d-flex flex-wrap align-center" style="gap: 1rem;">
+        <MudSelect T="string" @bind-Value="_kind" Label="Kind" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width: 12rem;" data-testid="gallery-select">
+            <MudSelectItem T="string" Value="@("all")">Transfers and purchases</MudSelectItem>
+            <MudSelectItem T="string" Value="@("transfer")">Transfer</MudSelectItem>
+            <MudSelectItem T="string" Value="@("purchase")">Purchase</MudSelectItem>
+        </MudSelect>
+        <MudCheckBox T="bool" @bind-Value="_keep" Label="Keep me signed in on this device" Color="Color.Primary" data-testid="gallery-checkbox" />
+        <MudCheckBox T="bool" Value="true" Label="Disabled" Disabled="true" data-testid="gallery-checkbox-disabled" />
+        <MudSwitch T="bool" @bind-Value="_urgent" Color="Color.Error" Label="Urgent" data-testid="gallery-switch" />
+    </div>
+</section>
+
+<section data-testid="gallery-status" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Status chips</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">A status always carries an icon and text, never colour alone.</MudText>
+    <div class="d-flex flex-wrap align-center" style="gap: 0.5rem;">
+        <StatusChip Label="Open" Icon="@Icons.Material.Filled.RadioButtonUnchecked" />
+        <StatusChip Label="Accepted" Icon="@Icons.Material.Filled.CheckCircleOutline" Color="Color.Success" />
+        <StatusChip Label="Waiting for approval" Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Warning" />
+        <StatusChip Label="Rejected" Icon="@Icons.Material.Filled.Block" Color="Color.Error" />
+        <StatusChip Label="Transfer" Icon="@Icons.Material.Filled.LocalShipping" />
+    </div>
+</section>
+
+<section data-testid="gallery-feedback" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Messages</MudText>
+    <MudStack Spacing="2">
+        <MudAlert Severity="Severity.Info">Approve is not offered to you. Every part of the purchase order must belong to one of your brands.</MudAlert>
+        <MudAlert Severity="Severity.Success">The recommendation was accepted.</MudAlert>
+        <MudAlert Severity="Severity.Warning">Starting the service, this can take up to 30 seconds.</MudAlert>
+        <MudAlert Severity="Severity.Error">The stock at KLP is no longer enough for this transfer.</MudAlert>
+    </MudStack>
+</section>
+
+<section data-testid="gallery-loading" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Loading</MudText>
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="6">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudSkeleton Width="40%" />
+                <MudSkeleton Width="80%" />
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="4rem" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-4" />
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </MudItem>
+    </MudGrid>
+</section>
+
+<section data-testid="gallery-navigation" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Navigation</MudText>
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="4">
+            <MudPaper Outlined="true">
+                <MudNavMenu aria-label="Example menu">
+                    <MudNavLink Href="design/components" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home" data-testid="gallery-nav-active">Home (active)</MudNavLink>
+                    <MudNavLink Href="inventory" Icon="@Icons.Material.Filled.Inventory2" data-testid="gallery-nav-link">Inventory</MudNavLink>
+                    <MudNavLink Href="forecasting" Icon="@Icons.Material.Filled.Insights" Disabled="true">Forecasting (disabled)</MudNavLink>
+                </MudNavMenu>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="8">
+            <MudTabs Elevation="0" Outlined="true" data-testid="gallery-tabs">
+                <MudTabPanel Text="Overview" Icon="@Icons.Material.Filled.Dashboard" />
+                <MudTabPanel Text="Purchase orders" Icon="@Icons.Material.Filled.ShoppingCart" />
+                <MudTabPanel Text="Suppliers" Icon="@Icons.Material.Filled.LocalShipping" Disabled="true" />
+            </MudTabs>
+        </MudItem>
+    </MudGrid>
+</section>
+
+<section data-testid="gallery-card" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Card and table</MudText>
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="5">
+            <MudCard Outlined="true">
+                <MudCardContent>
+                    <div class="d-flex flex-wrap mb-2" style="gap: 0.5rem;">
+                        <StatusChip Label="Transfer" Icon="@Icons.Material.Filled.LocalShipping" />
+                        <StatusChip Label="Open" Icon="@Icons.Material.Filled.RadioButtonUnchecked" />
+                    </div>
+                    <MudText Typo="Typo.h6"><b>CP-4821</b> · Heavy-duty straw chopper blade</MudText>
+                    <MudText Typo="Typo.body1">Move 6 from KLP to PNV</MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary">Accept</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary">Change</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" md="7">
+            <MudSimpleTable Dense="true" Outlined="true" Hover="true">
+                <thead><tr><th>Part number</th><th>Hub</th><th>Available</th></tr></thead>
+                <tbody>
+                    <tr><td>CP-4821</td><td>KLP</td><td>38</td></tr>
+                    <tr><td>CP-4821</td><td>PNV</td><td>6</td></tr>
+                </tbody>
+            </MudSimpleTable>
+        </MudItem>
+    </MudGrid>
+</section>
+
+<section data-testid="gallery-icons" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Icons</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">Material icons as inline SVG: they scale with the text and take the theme's colour.</MudText>
+    <div class="d-flex flex-wrap" style="gap: 1.5rem;">
+        @foreach (var (name, icon) in IconSet)
+        {
+            <div class="d-flex flex-column align-center" style="width: 6rem;" data-testid="gallery-icon" data-icon="@name">
+                <MudIcon Icon="@icon" Size="Size.Large" />
+                <MudText Typo="Typo.caption">@name</MudText>
+            </div>
+        }
+    </div>
+</section>
+
+<section data-testid="gallery-typography" class="mb-6">
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Typography</MudText>
+    @foreach (var typo in TypeScale)
+    {
+        <MudText Typo="typo" data-testid="gallery-typo" data-typo="@typo.ToString()">@typo.ToString() · Spare parts and maintenance planning</MudText>
+    }
+</section>
+
+@code {
+    private string _kind = "all";
+    private bool _keep;
+    private bool _urgent;
+
+    private static readonly Typo[] TypeScale = [Typo.h4, Typo.h5, Typo.h6, Typo.subtitle1, Typo.body1, Typo.body2, Typo.button, Typo.caption];
+
+    /// <summary>The icons of the menu, the app bar and the commonest actions.</summary>
+    private static readonly (string Name, string Icon)[] IconSet =
+    [
+        ("Menu", Icons.Material.Filled.Menu), ("Home", Icons.Material.Filled.Home), ("Inventory", Icons.Material.Filled.Inventory2),
+        ("Fleet", Icons.Material.Filled.Agriculture), ("Procurement", Icons.Material.Filled.ShoppingCart),
+        ("Forecasting", Icons.Material.Filled.Insights), ("Reporting", Icons.Material.Filled.BarChart),
+        ("Audit ledger", Icons.Material.Filled.History), ("Organisation", Icons.Material.Filled.ManageAccounts),
+        ("Dark theme", Icons.Material.Filled.DarkMode), ("Light theme", Icons.Material.Filled.LightMode),
+        ("Account", Icons.Material.Filled.AccountCircle), ("Search", Icons.Material.Filled.Search), ("Save", Icons.Material.Filled.Save),
+        ("Transfer", Icons.Material.Filled.LocalShipping), ("Explain", Icons.Material.Filled.Calculate),
+        ("Engine hours", Icons.Material.Filled.Speed), ("Accepted", Icons.Material.Filled.CheckCircleOutline),
+    ];
+}
