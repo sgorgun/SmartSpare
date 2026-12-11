@@ -1,0 +1,58 @@
+name: UI screenshots
+
+# High-resolution screenshots of the main screens against production (the Adaptive UI criterion, docs/ui): phone
+# 390 x 844 at x3 and tablet 820 x 1180 at x2, portrait and landscape; desktop 1440 x 900 at x2, at browser zoom 200 %, and
+# 2560 x 1440 at x1; light and dark theme each (tools/ui_screenshots.py). It signs in as the brand manager
+# tomas.radzevicius with the demo password of the production environment (as demo-walk.yml) and changes nothing. The
+# PNGs, the manifest and the index are uploaded as an artifact and committed under docs/ui/screenshots in a pull request.
+# Manual; run it again after every deploy that changes the layout:
+#   gh workflow run ui-screenshots.yml --ref main
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-screenshots
+  cancel-in-progress: false
+
+jobs:
+  shoot:
+    name: Screenshots on production
+    if: vars.GATEWAY_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      # The same Playwright release as the end-to-end tests (Directory.Packages.props).
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright==1.65.2
+          python -m playwright install --with-deps chromium
+
+      - name: Take the screenshots
+        env:
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+        run: python tools/ui_screenshots.py "${{ vars.GATEWAY_URL }}" --out TestResults/ui-screenshots
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f TestResults/ui-screenshots/manifest.json ]; then
+            python -c "import json; m = json.load(open('TestResults/ui-screenshots/manifest.json')); print(f\"{len(m['shots'])} screenshots, {len(m['failures'])} failed, commit {m['version'].get('commit', '?')[:7]}\")" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: TestResults/ui-screenshots
+          if-no-files-found: ignore
