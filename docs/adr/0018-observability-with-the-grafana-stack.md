@@ -103,7 +103,7 @@ Dashboards and alert rules are provisioned from `infra/observability/`: file pro
 
 | | Production (Grafana Cloud Free) | Local (Aspire) |
 |---|---|---|
-| Metrics | 10k active series. Cardinality is controlled by OpenTelemetry views: keep `http.route`, `http.response.status_code` and `http.request.method`; drop unused runtime instruments; coarse histogram buckets. 7 services × a few dozen routes stays well under the limit, and the usage dashboard alerts at 80 % | Prometheus, 15 days |
+| Metrics | 10k active series. Cardinality is controlled by OpenTelemetry views: keep `http.route`, `http.response.status_code` and `http.request.method`; drop unused runtime instruments; coarse histogram buckets. 7 services × a few dozen routes stays well under the limit, and the usage dashboard alerts at 80 %. Implemented on 11 December 2026 (STAGE_10_PLAN R26, #599): `MetricSelection` exports only the metrics a dashboard or rule reads, and `TelemetryContractTests` keeps that list and Grafana in step | Prometheus, 15 days |
 | Logs | 50 GB/month. Information level and above, no request bodies | Loki, local volume |
 | Traces | 50 GB/month. Head sampling 100 % in the demo environment, lowered by configuration if needed | Tempo, local volume |
 | Retention | 14 days for all signals | As configured in `infra/observability/` |

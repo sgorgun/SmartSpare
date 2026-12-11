@@ -41,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Active series cut** (#599, STAGE_10_PLAN R26): production peaked at 12,353 of Grafana Cloud Free's 10,000. The
+  services export only the metrics a dashboard or alert rule reads, with ten request-duration buckets and the five
+  attributes the queries use; Blazor component, HTTP client, DNS, authentication, routing and runtime metrics stay in the
+  process, and health probes are left out of the request metrics. Traces and logs are unchanged.
 - MudBlazor's stylesheet (638 KiB) and script were served **uncompressed**, render-blocking: the static-assets manifest
   gives a package's fingerprinted routes no compressed variant. The pages reference them by their plain, compressed path
   (43 KiB), and `tools/static-assets-check.sh` checks every stylesheet and script after each gateway deploy (#584,
