@@ -241,7 +241,9 @@ The owner's answers to the night report and the handoff of section 0.
     (alternative: keep `@Assets` and accept 638 KiB uncompressed; or serve MudBlazor from our own fingerprinted copy).
     4d, rendering (#585): `RecommendationCard` with `ShouldRender` and `@key` (one explanation among 100 cards: 100 cards
     in 2.8 s before, 1 card in 0.33 s after, bUnit), `<Virtualize>` on a model's series choices (106 of 200 rows), the
-    drivers and the KPI cards' text memoized (FRONTEND.md 9.5).
+    drivers and the KPI cards' text memoized (FRONTEND.md 9.5). 4e, the Web Worker (#586): the CSV import's structure
+    check in C# with `[JSExport]`, run in a module worker on the app's own runtime (the .NET 10 DotNetOnWebWorkers
+    pattern), with a fallback to the page; 50,002 rows in 416 ms with the UI thread free (ADR 0037).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

@@ -41,6 +41,8 @@ public sealed partial class MasterDataScenarioTest(E2EEnvironment app)
             Buffer = Encoding.UTF8.GetBytes(csv),
         });
         await Assertions.Expect(planner.Locator("[data-testid=csv-counts]")).ToContainTextAsync("1 rows: 1 new", new() { Timeout = 15_000 });
+        // #586: the file's structure was checked in a .NET Web Worker under the host's CSP, not on the UI thread.
+        await Assertions.Expect(planner.Locator("[data-testid=csv-local-check]")).ToContainTextAsync("in a background worker");
         (await WarehouseIdAsync(code)).ShouldBeNull("the preview is a dry run: nothing is written yet");
         await planner.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact("md-1-preview-desktop.png"), FullPage = true });
         await planner.Locator("[data-testid=csv-apply]").ClickAsync();

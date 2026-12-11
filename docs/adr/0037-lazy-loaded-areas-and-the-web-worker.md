@@ -47,6 +47,28 @@ prerendering** on the BFF host, so the server must know every page too.
 - Tests: `LazyAreasTests` (bUnit project), `CodeSplittingTest` (Playwright: nothing at start, Inventory on its route,
   Fleet on a deep link), the architecture tests of the web projects.
 
-## The Web Worker
+## The Web Worker (#586)
 
-Recorded with #586 when it is built.
+**Decision.** The CSV import of every catalogue checks the file's structure in a **Web Worker running .NET** before it
+is sent, following the .NET 10 "DotNetOnWebWorkers" pattern (the `blazorwebworker` template is .NET 11 only):
+
+1. `CsvCheck` (pure C#, `SmartSpare.Web.Shared/Workers`): records and fields as RFC 4180 reads them, the server's delimiter
+   rule, the header's field count on every record, a non-empty and unique code, the 50,000-row limit.
+2. `CsvCheckWorker.Check` is a `[JSExport]` method (strings in, source-generated JSON out).
+3. `wwwroot/js/csv-worker.js` is a module worker that imports the app's own `/_framework/dotnet.js`, starts the runtime
+   with `dotnet.create()` and calls the export through `getAssemblyExports`. It downloads nothing new: the runtime and the
+   assemblies are the files the page already loaded, from the browser's cache.
+4. `csv-worker-client.js` starts one worker per page and keeps a promise per request; `CsvWorker` (C#) calls it through
+   JS interop. If the worker cannot start or fails, the same check runs in the page, so the import never depends on it.
+5. `CsvPanel` shows "Checking the file in the background…" with a progress bar, then the findings by line; a file the
+   server could not read (an unclosed quote) or would refuse (too many rows) is not sent. The server's dry run stays the
+   authority on the content.
+
+**Why .NET and not a plain JS worker:** the rules are C#, tested with the client's other tests, and the worker reuses the
+cached runtime; a JS copy of the parser would be a second implementation to keep in step with `CsvFile` on the server.
+The CSP needs no change: the worker's scripts come from the same origin (`script-src 'self' 'wasm-unsafe-eval'`).
+
+**Measured** (the published client served statically, Chrome via Playwright, 11 December 2026): a file of 50,002 rows was
+checked in **416 ms** including the runtime's start in the worker, while a 10 ms timer on the page ticked 41 times: the UI
+thread stayed free. Tests: `CsvCheckTests` (the rules, the panel holding back an unreadable file, the local check before
+the server's preview) and `MasterDataScenarioTest` (Playwright: the import's check ran "in a background worker").
