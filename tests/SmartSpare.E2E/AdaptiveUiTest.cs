@@ -83,6 +83,13 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
             }
 
             var area = page.Locator(".mud-drawer .mud-nav-link").Filter(new() { HasText = "Inventory" });
+            if (!await InViewportAsync(area))
+            {
+                // A drawer over the content: opened from the menu button, as a user does.
+                await page.GetByRole(AriaRole.Button, new() { Name = "Menu" }).ClickAsync();
+                await page.WaitForTimeoutAsync(600);
+            }
+
             await area.ClickAsync();
             try
             {
