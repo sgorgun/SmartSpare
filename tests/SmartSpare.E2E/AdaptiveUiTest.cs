@@ -223,7 +223,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         });
         var page = await context.NewPageAsync();
         await page.GotoAsync("/login");
-        await Assertions.Expect(page.Locator("[data-interactive=true], input[autocomplete=username]").First).ToBeVisibleAsync(new() { Timeout = 60_000 });
+        await Assertions.Expect(page.Locator("[data-interactive=true]")).ToBeVisibleAsync(new() { Timeout = 60_000 });
         await page.Locator("input[autocomplete=username]").FillAsync(user);
         await page.Locator("input[autocomplete=current-password]").FillAsync(app.DemoPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
@@ -243,7 +243,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
             () => {
                 const layout = document.querySelector('[data-interactive]');
                 if (layout && layout.getAttribute('data-interactive') !== 'true') return false;
-                if (!layout && !document.querySelector('input[autocomplete=username]')) return false;
+                if (!layout) return false;
                 return ![...document.querySelectorAll('.mud-skeleton, .mud-progress-linear, .mud-progress-circular')]
                     .some(e => e.offsetParent !== null);
             }
