@@ -245,7 +245,8 @@ The owner's answers to the night report and the handoff of section 0.
     check in C# with `[JSExport]`, run in a module worker on the app's own runtime (the .NET 10 DotNetOnWebWorkers
     pattern), with a fallback to the page; 50,002 rows in 416 ms with the UI thread free (ADR 0037). 4f, the theme
     (#587): a dark palette with AA contrast on 23 checked pairs, a toggle in the app bar, the system's preference as the
-    default, the choice in localStorage (FRONTEND.md 10).
+    default, the choice in localStorage (FRONTEND.md 10). 4g: `tools/lighthouse.sh` and `lighthouse.yml` (manual, read
+    only) repeat the baseline's method on production after the daily deploy (FRONTEND.md 9.7).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
