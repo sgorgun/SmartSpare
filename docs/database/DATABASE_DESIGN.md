@@ -426,7 +426,8 @@ Seed parts of the migrations (`db/sql/platform/seed_ref.sql`, `db/sql/identity/s
   Panevėžys' safety stock of 4, so the transfer is proposed whatever method its series chooses on the day of the load
   (on 3 January 2027 a 3-week moving average over weeks without demand had forecast 0). Stock only: the demand history,
   the training and E1 are unchanged. `tools/demo_dates.sh` proves it on today, 3 January and 16 February 2027 at 200 and
-  2,000 SKUs.
+  2,000 SKUs: from Klaipėda at 2,000, the size production loads; below it from whichever hub the engine finds with the
+  surplus (on 3 January at 200 SKUs, one unit from Šiauliai; decision 33).
 
 The SQL test suite's assertions on the model registry, runs and decisions use their own fixture,
 `db/tests/fixtures/F01_forecasting.sql`, loaded after T001 by `tools/verify_database.sh` (stand-in rows: FastTree v1.0

@@ -105,9 +105,14 @@ planned kits were added to T001 in 8k1 (7 December, STAGE_8_PLAN section 8), aft
 of them and is never regenerated, so no figure of this report changes; the demo shows the pipeline on the richer data.
 On the demo data, too, the gate promotes no demand class at 2,000 SKUs, so the demo claims the pipeline and the gate's
 verdict, and shows the model's seasonal forecast only in "Try a series", labelled "not promoted by the gate — for
-comparison" (owner's decisions of 11 December 2026, STAGE_10_PLAN 28–30). **One stock-only change to T001 after E1**
+comparison" (owner's decisions of 11 December 2026, STAGE_10_PLAN 28–30). What the demo claims there is descriptive,
+not a hypothesis test, and its rule was chosen after observing the data (decision 32): for at least two thirds of the
+showcase series tried, the comparison forecast averages higher in the part's season than outside it (17 of 18 series at
+2,000 SKUs on 3 January and 16 February 2027, by at most 1.42 times); the first wording, at least 1.5 times for one series,
+failed on those dates and is withdrawn. **One stock-only change to T001 after E1**
 (11 December 2026, decision 31): Panevėžys' CP-4821 stock is 3 instead of 6, below its safety stock, so the UC01 transfer
-is proposed on every date; it changes no demand series, no training input and no figure of this report.
+is proposed on every date (from Klaipėda at 2,000 SKUs; at 200 SKUs on 3 January from Šiauliai, the nearer hub with
+one unit over, decision 33); it changes no demand series, no training input and no figure of this report.
 
 ### 2.1 The evaluation dataset E1
 

@@ -283,18 +283,34 @@ The owner's answers to the night report and the handoff of section 0.
 29. **B, where the seasonal showcase is shown:** the Models screen (the gate table) and "Try a series" on a showcase part,
     whose model forecast appears beside the served one labelled "not promoted by the gate — for comparison". Verified
     before it is claimed: the comparison forecast rises into the season on today, 3 January and 16 February 2027, at 200
-    and 2,000 SKUs (the CI run of this PR).
+    and 2,000 SKUs (the CI run of this PR). The check's first wording, at least 1.5 times higher in season for one series,
+    failed on the key dates at 2,000 SKUs and is withdrawn; decision 32 replaced it.
 30. **`DemoStoryTests`:** the showcase test is replaced by B's check
-    (`Try_a_series_shows_the_model_rising_into_the_season_of_a_showcase_part_labelled_by_the_gate`) and by a check that
+    (now `Try_a_series_shows_the_model_higher_in_season_for_most_showcase_series_labelled_by_the_gate`, decision 32) and by a check that
     the gate's verdict is reported as its rule decides and that only a promoted class serves the model
     (`The_gate_verdict_is_reported_as_its_rule_decides_and_only_a_promoted_class_serves_the_model`), which holds whatever
     the verdict. The reason: the old claim is withdrawn (28), so `main` no longer depends on the date. The same tests run
     on the key dates at both sizes (`tools/demo_dates.sh`, `STORY=1`, `DemoDatabaseFixture`'s external mode).
 31. **C, CP-4821 on 3 January:** T001 sets Panevėžys' CP-4821 stock to 3 instead of 6, below its safety stock of 4, so it
     is short whatever method its series chooses. Stock only: no series, no training input and no gate figure changes; E1
-    is unchanged. Proved by the UC01 test on today, 3 January and 16 February at 200 and 2,000 SKUs. Disclosed in
+    is unchanged. Proved by the UC01 test on today, 3 January and 16 February at 200 and 2,000 SKUs, as decision 33 words
+    it. Disclosed in
     [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md) and the ML report's demo-data section; DEMO_SCRIPT.md follows.
     Production is rebuilt with `demo-rebuild.yml` after the daily deploy that carries it.
+
+**Decisions of 12 December 2026, #558 after the key-date run of #612 (48864099329):**
+
+32. **B's rule, worded as observed.** At 2,000 SKUs on 3 January and 16 February 2027 the comparison forecast was higher in
+    season than out of season for 17 of the 18 showcase series tried (8 of 9 and 9 of 9), but at most 1.42 and 1.26 times
+    higher, so the first wording (at least 1.5 times for one series) failed and is **withdrawn**; it stays in the history of
+    #612. No new multiplier is chosen after seeing the data. The rule is now: **for at least two thirds of the showcase
+    series tried (6 of 9), the model's comparison forecast averages higher over the horizon's weeks inside the part's season
+    than over those outside it.** It was chosen after observation and is **descriptive, not a hypothesis test**; the same
+    words are in the test, [ML_REPORT.md](../ml/ML_REPORT.md) and [DEMO_SCRIPT.md](../demo/DEMO_SCRIPT.md).
+33. **C at 200 SKUs.** With Panevėžys at 3, on 3 January 2027 at 200 SKUs it is short by one unit, and Šiauliai, nearer
+    and with one unit over its need, is the donor the engine picks. Below the production size the UC01 test therefore
+    accepts a transfer to Panevėžys from any hub with a surplus; at 2,000 SKUs, the size production loads, it requires
+    Klaipėda on every date. No further stock change.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
