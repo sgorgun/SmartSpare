@@ -228,6 +228,13 @@ The owner's answers to the night report and the handoff of section 0.
     `smartspare.cache.requests` / `smartspare.cache.invalidations` and a "Read cache" row on the overview dashboard
     (**owner applies the Grafana Terraform**). Measurement: `CacheLatencyMeasurementTests` in the PR's CI run (artifact
     `integration-test-results-*`, `cache-latency.md`); the figures are in #58.
+21. **Frontend review (Direction 3 and the theme), items 4a–4h** (#582–#588). 4a, the baseline on production's sign-in
+    page (Lighthouse 12, three runs each): desktop 72, mobile 40; 4,013 KiB Brotli at start (FRONTEND.md 9.2). The
+    signed-in pages were not measured: the demo passwords are the owner's. **Finding R21:** MudBlazor's fingerprinted
+    stylesheet and script are served uncompressed (638 KiB and 75 KiB; the static-assets manifest gives their
+    fingerprinted routes no Brotli or gzip variant, unlike the app's own files), render-blocking (#584). 4b, code
+    splitting: seven area libraries loaded on their first route and `SmartSpare.Web.Shared` at start (ADR 0037), 3,843
+    KiB at start.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

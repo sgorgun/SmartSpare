@@ -1,6 +1,17 @@
+@using System.Reflection
+@using Microsoft.AspNetCore.Components.WebAssembly.Services
 @inject IStringLocalizer<SharedResource> Text
+@inject IServiceProvider Services
 
-<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(SmartSpare.Web.Client.Shared.NotFound)">
+@* Code splitting (ADR 0037): an area's assembly loads with its first route (LazyAreas); <Navigating> shows meanwhile. *@
+<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="_areas" OnNavigateAsync="LoadAreaAsync"
+        NotFoundPage="typeof(SmartSpare.Web.Client.Shared.NotFound)">
+    <Navigating>
+        <div class="pa-4" role="status" aria-live="polite">
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <MudText Typo="Typo.body2" Class="mt-2">@Text["Page.Loading"]</MudText>
+        </div>
+    </Navigating>
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
             <NotAuthorized>
@@ -17,3 +28,38 @@
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    private readonly List<Assembly> _areas = [];
+    private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
+
+    protected override void OnInitialized()
+    {
+        // Prerendering on the server: every area is already in the process, so a deep link or a refresh routes at once.
+        if (!OperatingSystem.IsBrowser())
+        {
+            foreach (var name in LazyAreas.All.Select(area => area.AssemblyName))
+            {
+                _areas.Add(Assembly.Load(name));
+                _loaded.Add(name);
+            }
+        }
+    }
+
+    /// <summary>Loads the area of the route before the router matches it; cancelled when the user navigates on.</summary>
+    private async Task LoadAreaAsync(Microsoft.AspNetCore.Components.Routing.NavigationContext context)
+    {
+        if (LazyAreas.For(context.Path) is not { } area || _loaded.Contains(area.AssemblyName)
+            || Services.GetService(typeof(LazyAssemblyLoader)) is not LazyAssemblyLoader loader)
+        {
+            return;
+        }
+
+        var assemblies = await loader.LoadAssembliesAsync([area.FileName]);
+        context.CancellationToken.ThrowIfCancellationRequested();
+        if (_loaded.Add(area.AssemblyName))
+        {
+            _areas.AddRange(assemblies);
+        }
+    }
+}

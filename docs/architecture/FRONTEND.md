@@ -21,8 +21,23 @@ and InteractiveServer and Auto render modes (server state and SignalR hinder sca
 
 ## 2. Component structure
 
-[`src/Web/SmartSpare.Web.Client`](../../src/Web/SmartSpare.Web.Client) references only `SmartSpare.ApiContracts`, never a
-module (architecture test `WebClient_ReferencesOnlyApiContracts`).
+The client is split into projects by when they load (code splitting, [ADR 0037](../adr/0037-lazy-loaded-areas-and-the-web-worker.md),
+section 9). No project references a module: the shell and the shared library reference only `SmartSpare.ApiContracts`,
+an area only the shared library (architecture tests `WebClient_ReferencesOnlyApiContracts`,
+`Web_libraries_reference_only_the_contract_or_the_shared_library`). Every project keeps the client's namespaces
+(`SmartSpare.Web.Client.Features.<Area>`), so the folders below are the same in whichever project holds them.
+
+| Project | Loads | Holds |
+|---|---|---|
+| [`SmartSpare.Web.Client`](../../src/Web/SmartSpare.Web.Client) | at start | the shell: `Routes.razor` (with the lazy loading), `Program.cs`, `ClientServices.cs`, `Layout/`, `Features/Home`, sign-in, the user menu and the password page, `Shared/NotFound` and `RedirectToLogin` |
+| [`SmartSpare.Web.Shared`](../../src/Web/SmartSpare.Web.Shared) | at start | `Http/` (handlers, problem messages), `Resources/` (the texts), the typed API clients of every area (registered at start), `Features/MasterData` (the catalogue components every area uses), `Shared/StatusChip`, `FleetTabs`, `LazyAreas` (the route → area map) |
+| [`SmartSpare.Web.Inventory`](../../src/Web/SmartSpare.Web.Inventory) | on `/inventory…` | `Features/Inventory` |
+| [`SmartSpare.Web.Fleet`](../../src/Web/SmartSpare.Web.Fleet) | on `/fleet…` | `Features/Fleet` |
+| [`SmartSpare.Web.Procurement`](../../src/Web/SmartSpare.Web.Procurement) | on `/procurement…` | `Features/Procurement` |
+| [`SmartSpare.Web.Forecasting`](../../src/Web/SmartSpare.Web.Forecasting) | on `/forecasting…` | `Features/Forecasting` |
+| [`SmartSpare.Web.Reporting`](../../src/Web/SmartSpare.Web.Reporting) | on `/reporting` | the KPI dashboard |
+| [`SmartSpare.Web.Audit`](../../src/Web/SmartSpare.Web.Audit) | on `/reporting/audit` | the audit ledger |
+| [`SmartSpare.Web.Organisation`](../../src/Web/SmartSpare.Web.Organisation) | on `/admin…` | employees, positions, roles, users, responsibilities |
 
 ```
 SmartSpare.Web.Client/
@@ -497,3 +512,61 @@ refresh and its time-out, shortfall), kit editor (whole kit sent, positive quant
 | Server side of the client | [`tests/SmartSpare.Host.IntegrationTests`](../../tests/SmartSpare.Host.IntegrationTests) | Cookie flags, antiforgery, CSP and the import-map hash, the principal handed to the client, rate limiting |
 
 The bUnit tests run in the "Build and test" CI job and the Playwright tests in the "End-to-end smoke test" job (`tools/check.sh e2e`, real host on Kestrel, PostgreSQL in Testcontainers, demo data, headless Chromium).
+
+## 9. Performance
+
+Direction 3 of the front-end rubric, after the expert review of 11 December 2026 ("no lazy loading, no web workers, no
+other signs of performance work"): issues #582 (measurement), #583 (code splitting), #584 (bundle size), #585
+(rendering), #586 (Web Worker).
+
+### 9.1 How it is measured
+
+- **Lighthouse 12** (`npx lighthouse@12`, headless Chrome on the developer machine), against **production**, three runs
+  each, the median reported: `--preset=desktop` for desktop, the default (Moto G Power emulation, slow 4G, 4× CPU
+  slowdown) for mobile. The sign-in page is public; the signed-in pages need a demo account and the services warm.
+- **Download size:** `dotnet publish src/Web/SmartSpare.Web.Client -c Release`, then the sizes of `wwwroot/_framework`:
+  raw and the precompressed Brotli file the gateway serves.
+
+### 9.2 Baseline (11 December 2026, 00:10 UTC, production at `2c60b08`)
+
+| Page | Performance | FCP | LCP | TBT | Transferred |
+|---|---:|---:|---:|---:|---:|
+| Sign-in, desktop | **72** (71, 72, 72) | 1.0 s | 1.05 s | 0.63 s | 4,803 KiB |
+| Sign-in, mobile | **40** (40, 40, 40) | 4.9 s | 4.9 s | 3.6 s | 4,803 KiB |
+
+Accessibility 100 and best practices 100 on both. What limits it: starting the .NET runtime in the browser
+(`blazor.web.js` evaluates for 5.1 s of main-thread time on the mobile profile) and MudBlazor's 623 KiB stylesheet, which
+blocks rendering and was served **uncompressed** (#584). The signed-in pages were not measured that night: the demo
+accounts' passwords are the owner's.
+
+**Download size before the work:** 64 files in `_framework`, 13,745 KiB raw, **4,013 KiB Brotli**. The largest:
+`dotnet.native.wasm` 954 KiB, `System.Private.CoreLib` 555, MudBlazor 538, ICU data (`icudt.dat`) 322,
+`SmartSpare.Web.Client` 271, FluentValidation 152, `SmartSpare.ApiContracts` 148, `System.Text.Json` 130 (KiB, Brotli).
+
+### 9.3 Code splitting and lazy loading (#583)
+
+The area projects of section 2 are marked `BlazorWebAssemblyLazyLoad` in the client. `Routes.razor` looks the route up in
+`LazyAreas` and loads its assembly in `OnNavigateAsync` with `LazyAssemblyLoader`, adding it to the router's
+`AdditionalAssemblies`; while it loads, `<Navigating>` shows a progress bar and "Loading this part of SmartSpare…". The
+gateway and the single host register every area (`AddAdditionalAssemblies`) and the router adds them all on the server,
+so a deep link or a refresh is prerendered and routed at once, and the browser loads only that area to continue. The
+trimmer keeps each area whole (`TrimmerRootAssembly`), with what it uses from the shared libraries, since no code loaded
+at start references an area's types.
+
+| Assembly (Brotli) | Before | After |
+|---|---:|---:|
+| `SmartSpare.Web.Client` (at start) | 270.6 KiB | 24.6 KiB |
+| `SmartSpare.Web.Shared` (at start) | — | 72.3 KiB |
+| Fleet / Inventory / Procurement / Organisation / Forecasting / Audit / Reporting (lazy) | — | 67.5 / 60.3 / 55.2 / 38.4 / 34.0 / 9.0 / 7.0 KiB |
+| **Downloaded at start** | 4,013 KiB | **3,843 KiB** (−170 KiB) |
+
+The seven areas together are about 100 KiB larger than the code they replace (each compresses on its own), but a user
+downloads only the areas they open: a keeper who works in Inventory never fetches Fleet, Procurement or Organisation.
+The app's own code is a small part of the download; the runtime, the base class library and MudBlazor are the rest
+(#584).
+
+**Tests:** `LazyAreasTests` (every page of an area is routed to its own assembly, the shell's pages stay in the client,
+the shared library holds no page, the route map by whole segments); `CodeSplittingTest` (Playwright: after sign-in no
+area's assembly was requested; opening Inventory from the menu requests Inventory's and no other; a deep link to
+`/fleet/machines` requests Fleet's and renders the page).
+

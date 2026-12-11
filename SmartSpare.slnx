@@ -51,6 +51,14 @@
   <Folder Name="/src/Web/">
     <Project Path="src/Web/SmartSpare.ApiContracts/SmartSpare.ApiContracts.csproj" />
     <Project Path="src/Web/SmartSpare.Web.Client/SmartSpare.Web.Client.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Audit/SmartSpare.Web.Audit.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Fleet/SmartSpare.Web.Fleet.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Forecasting/SmartSpare.Web.Forecasting.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Inventory/SmartSpare.Web.Inventory.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Organisation/SmartSpare.Web.Organisation.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Procurement/SmartSpare.Web.Procurement.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Reporting/SmartSpare.Web.Reporting.csproj" />
+    <Project Path="src/Web/SmartSpare.Web.Shared/SmartSpare.Web.Shared.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SmartSpare.ArchitectureTests/SmartSpare.ArchitectureTests.csproj" />

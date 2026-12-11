@@ -99,6 +99,9 @@
   <data name="Page.NotAuthorized" xml:space="preserve">
     <value>You don't have access to this page.</value>
   </data>
+  <data name="Page.Loading" xml:space="preserve">
+    <value>Loading this part of SmartSpare…</value>
+  </data>
   <data name="Page.NotFound" xml:space="preserve">
     <value>This page doesn't exist.</value>
   </data>

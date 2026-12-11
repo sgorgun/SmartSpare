@@ -22,6 +22,36 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmartSpare.ApiContracts\SmartSpare.ApiContracts.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Shared\SmartSpare.Web.Shared.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Inventory\SmartSpare.Web.Inventory.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Fleet\SmartSpare.Web.Fleet.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Procurement\SmartSpare.Web.Procurement.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Forecasting\SmartSpare.Web.Forecasting.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Reporting\SmartSpare.Web.Reporting.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Audit\SmartSpare.Web.Audit.csproj" />
+    <ProjectReference Include="..\SmartSpare.Web.Organisation\SmartSpare.Web.Organisation.csproj" />
+  </ItemGroup>
+
+  <!--
+    Code splitting (ADR 0037): each area's assembly is published but not loaded at start; Routes loads it with
+    LazyAssemblyLoader on its first route (LazyAreas). The trimmer keeps each area whole, with everything it uses from
+    the shared libraries, since the app's own code never references an area's types.
+  -->
+  <ItemGroup>
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Inventory.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Fleet.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Procurement.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Forecasting.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Reporting.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Audit.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="SmartSpare.Web.Organisation.wasm" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Inventory" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Fleet" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Procurement" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Forecasting" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Reporting" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Audit" />
+    <TrimmerRootAssembly Include="SmartSpare.Web.Organisation" />
   </ItemGroup>
 
   <ItemGroup>
