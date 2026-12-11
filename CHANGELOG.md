@@ -79,6 +79,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `smartspare.cache.invalidations`) and a "Read cache" row on the SmartSpare overview dashboard.
 - Record reads with an `ETag` say `Cache-Control: private, no-cache` and answer `If-None-Match` with the current version
   with **304 Not Modified** (ADR 0036; `docs/api/concepts/caching.md`).
+- `docs/thesis/REVIEW_TABLES.md` (the backend and frontend criteria item by item) and `docs/architecture/CODE_DESIGN.md`
+  (layers and SOLID with one real example each, #62).
+
 - **Dark and light theme** (#587): a sun/moon toggle in the app bar, the system's `prefers-color-scheme` as the
   default, the choice kept in the browser; the dark palette meets WCAG AA contrast on every text and coloured surface
   (`ThemeContrastTests`, 23 pairs).

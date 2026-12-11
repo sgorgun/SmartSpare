@@ -49,6 +49,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 - **What to read first:**
   - [Diploma criteria](#diploma-criteria);
   - [architecture decisions](docs/architecture/ARCHITECTURE_DECISIONS.md) and the [ADRs](docs/adr/README.md);
+  - the backend and frontend criteria item by item: [REVIEW_TABLES.md](docs/thesis/REVIEW_TABLES.md);
   - the [backend rubric mapping](docs/architecture/BACKEND_REQUIREMENTS.md);
   - the [API documentation](docs/api/README.md) (and Scalar at `/scalar` when running);
   - the [CHANGELOG](CHANGELOG.md), whose "Breaking changes" under *0.7.0* and *Unreleased* list every API and SQL change since v0.6.0.

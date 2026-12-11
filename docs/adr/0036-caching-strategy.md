@@ -71,8 +71,13 @@ Until then L1 alone gives every hit L2 would, without the hop.
 
 ## Consequences
 
-- Hot reads skip the database: the measured medians of a miss and a hit, per endpoint, are in the PR's CI run
-  (`CacheLatencyMeasurementTests`, artifact `integration-test-results-*`, `TestResults/cache-latency/cache-latency.md`).
+- Hot reads skip the database. Measured through the whole single host on the demo data (`CacheLatencyMeasurementTests`,
+  CI run 48689310663, 15 misses and 15 hits each, counted by the cache's own meter), median miss → hit: KPI dashboard
+  26.1 → 0.9 ms (−97 %), warehouse lookup 1.5 → 0.7 ms, brand lookup 1.6 → 0.6 ms, units of measure 1.3 → 0.6 ms,
+  machine types 1.4 → 0.6 ms. In production each avoided query is also a network round trip to the database server.
+- Two traps found while measuring: HybridCache may run the factory without the caller's `ExecutionContext` (`ReadCache`
+  restores it, or the KPI read loses the user), and it takes its clock from DI, so under a frozen test clock an entry
+  created after a removal never hits (the measurement runs on the system clock).
 - Tests: `ReadCacheTests` (hit, miss, tag removal, the wildcard tag, expiration, one load for concurrent misses, L2 only
   with a connection string), `ConditionalGetTests`, `ReadCacheApiTests` (a create, update and archive show in the cached
   lookup at once; 304 for the current version, 200 after a change), `ReadCacheRedisTests` (a second host reads the first

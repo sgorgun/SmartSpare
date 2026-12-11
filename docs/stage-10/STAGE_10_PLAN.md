@@ -227,7 +227,8 @@ The owner's answers to the night report and the handoff of section 0.
     `If-None-Match` for every versioned record read; the static assets' `Cache-Control` checked on production. Metrics
     `smartspare.cache.requests` / `smartspare.cache.invalidations` and a "Read cache" row on the overview dashboard
     (**owner applies the Grafana Terraform**). Measurement: `CacheLatencyMeasurementTests` in the PR's CI run (artifact
-    `integration-test-results-*`, `cache-latency.md`); the figures are in #58.
+    `integration-test-results-*`, `cache-latency.md`): CI run 48689310663, KPI dashboard 26.1 → 0.9 ms median, lookups
+    and reference lists 1.3–1.6 → 0.6–0.7 ms, 15 of 15 hits counted.
 21. **Frontend review (Direction 3 and the theme), items 4a–4h** (#582–#588). 4a, the baseline on production's sign-in
     page (Lighthouse 12, three runs each): desktop 72, mobile 40; 4,013 KiB Brotli at start (FRONTEND.md 9.2). The
     signed-in pages were not measured: the demo passwords are the owner's. **Finding R21:** MudBlazor's fingerprinted
@@ -247,6 +248,9 @@ The owner's answers to the night report and the handoff of section 0.
     (#587): a dark palette with AA contrast on 23 checked pairs, a toggle in the app bar, the system's preference as the
     default, the choice in localStorage (FRONTEND.md 10). 4g: `tools/lighthouse.sh` and `lighthouse.yml` (manual, read
     only) repeat the baseline's method on production after the daily deploy (FRONTEND.md 9.7).
+22. **Item 5, the meeting tables:** [REVIEW_TABLES.md](../thesis/REVIEW_TABLES.md) (every backend rubric item, minimum,
+    maximum and deductions, with where it is met; Direction 3 and the theme with the measured numbers) and
+    [CODE_DESIGN.md](../architecture/CODE_DESIGN.md) for the SOLID row, which the matrix still marked as a gap (#62).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
