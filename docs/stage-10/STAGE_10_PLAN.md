@@ -240,7 +240,7 @@ The owner's answers to the night report and the handoff of section 0.
     KiB at start. 4c, bundle size (#584): R21 fixed (MudBlazor by its plain, compressed path; `tools/static-assets-check.sh`
     in the gateway's smoke test); `InvariantGlobalization` verified impossible (en-US `d`/`g` formats); the ICU shard
     deferred to #589 (needs a start script under the CSP); trimming stays partial (FRONTEND.md 9.4). **Decided overnight,
-    to be confirmed by the owner:** MudBlazor's two files are revalidated by ETag instead of cached as immutable
+    confirmed by the owner on 11 December (decision 26):** MudBlazor's two files are revalidated by ETag instead of cached as immutable
     (alternative: keep `@Assets` and accept 638 KiB uncompressed; or serve MudBlazor from our own fingerprinted copy).
     4d, rendering (#585): `RecommendationCard` with `ShouldRender` and `@key` (one explanation among 100 cards: 100 cards
     in 2.8 s before, 1 card in 0.33 s after, bUnit), `<Virtualize>` on a model's series choices (106 of 200 rows), the
@@ -253,6 +253,24 @@ The owner's answers to the night report and the handoff of section 0.
 22. **Item 5, the meeting tables:** [REVIEW_TABLES.md](../thesis/REVIEW_TABLES.md) (every backend rubric item, minimum,
     maximum and deductions, with where it is met; Direction 3 and the theme with the measured numbers) and
     [CODE_DESIGN.md](../architecture/CODE_DESIGN.md) for the SOLID row, which the matrix still marked as a gap (#62).
+
+**Decisions of 11 December 2026 (morning), the owner's review of the night:**
+
+23. **Deploy now, not at 17:43 UTC:** first the exact rollback command to `2c60b08` in DEPLOYMENT.md (#598), then
+    `daily-deploy.yml` by hand at main's latest green commit under its usual gate; nothing merged while it runs. Afterwards
+    the smoke tests, `/bff/version`, `demo-walk.yml`, the cache metrics in Grafana and `lighthouse.yml` (#582). A failed
+    demo walk or smoke test without a clear cause within 30 minutes means a rollback to `2c60b08`. The 17:43 UTC run then
+    finds nothing new, as expected.
+24. **R26, active series, before tonight's peak** (#599, #600): cut to about 6,000 or less with every dashboard panel and
+    all 11 rules still fed, proved; the count before and after recorded. It ships by hand once main is green when the
+    count is close to the threshold, otherwise with the 17:43 UTC deploy.
+25. **#558: yes.** The seasonal showcase must hold on 3 January and 16 February 2027 (pre-defence and defence). The
+    full-size demo-dates job runs the pipeline and the claim on both dates, with the .NET clock moved by libfaketime like
+    the database's (`PIPELINE_DATES`, `db/demo/showcase_season.sql`, the query `DemoStoryTests` runs); the assertion is
+    unchanged.
+26. **Confirmed:** MudBlazor by its plain path, compressed and revalidated by ETag (decision 21, R21).
+27. **The 05:17 UTC demo walk of 11 December did not start:** recorded with the other dropped schedules
+    ([SCHEDULES.md](../operations/SCHEDULES.md)); the documented manual run replaced it (48721850470, green).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

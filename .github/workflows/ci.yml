@@ -303,7 +303,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.demo == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # About 16 minutes with the pipeline on today only (11 Dec); each key date's pipeline adds about 9.
+    timeout-minutes: 70
 
     # "Load demo data" loads T001 at 2,000 SKUs, the size that is demonstrated; on 1 December 2026 that size failed on
     # 3 January 2027 (the pre-defence) while 300 SKUs passed, because the size changes the generated data. The integration
@@ -318,12 +319,18 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
-      # On today's date also the forecasting pipeline and the demo decisions (T002) at the demonstrated size, as the
-      # refresh runs them in Azure (STAGE_8_PLAN 12.1 F30): T002 had been tested at 200 SKUs only.
+      # libfaketime moves the .NET clock with the database's for the pipeline on the key dates (#558).
+      - name: Install libfaketime
+        run: sudo apt-get install -y --no-install-recommends libfaketime
+
+      # On today's date and on the pre-defence and defence dates also the forecasting pipeline and the demo decisions
+      # (T002) at the demonstrated size, as the refresh runs them in Azure (STAGE_8_PLAN 12.1 F30), with the demo story's
+      # claims: the UC01 transfer and the seasonal showcase (owner's decision of 11 December 2026, #558).
       - name: Demo dataset at 2,000 SKUs on today, 2 and 3 January and 16 February 2027
         env:
           DATES: "+0d @2027-01-02 @2027-01-03 @2027-02-16"
           DECISIONS: "1"
+          PIPELINE_DATES: "+0d @2027-01-03 @2027-02-16"
         run: tools/demo_dates.sh 2000
 
   ml-backtest:

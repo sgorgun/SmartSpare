@@ -22,9 +22,14 @@
 # It also checks the seed snapshot the demo refresh loads (db/demo/migration_seed.sql, ADR 0032): the data the
 # migrations seed, dumped from the freshly built database. A migration that seeds or changes reference data makes the
 # step fail until the snapshot is regenerated with UPDATE_SEED=1, so a refresh never restores stale seed data.
-#   DECISIONS=1                           on the date +0d, also run the forecasting pipeline (SmartSpare.Host --demo-pipeline)
-#                                         and the demo decisions (MigrationRunner demo-decisions, T002), as a refresh does in
-#                                         Azure: the full-size path of the demo story (STAGE_8_PLAN 12.1 F30)
+#   DECISIONS=1                           on the dates of PIPELINE_DATES, also run the forecasting pipeline
+#                                         (SmartSpare.Host --demo-pipeline) and the demo decisions (MigrationRunner
+#                                         demo-decisions, T002), as a refresh does in Azure: the full-size path of the demo
+#                                         story (STAGE_8_PLAN 12.1 F30), with its claims: the UC01 transfer and the seasonal
+#                                         showcase (db/demo/showcase_season.sql, #558)
+#   PIPELINE_DATES="+0d @2027-01-03"      dates of DATES that also run the pipeline (default +0d). On any other date the
+#                                         .NET processes run under libfaketime too (FAKETIME_LIB, Linux), so the pipeline's
+#                                         clock and the database's agree
 # Two dates in one ISO week (2 and 3 January 2027 are both in 2026-W53) must give identical complete weeks of the demand
 # the model trains on (sale + repair per hub, part and week, inventory.demand_week_lines): finding R10, #528, where the
 # weekday changed those weeks and the model with them.
@@ -40,6 +45,8 @@ NAME="ss-demo-dates-$$"
 PORT="${PORT:-55436}"
 PY="$(command -v python3 || command -v python)"
 read -r -a RUNNER_ARGS <<<"${RUNNER_ARGS:-}"
+PIPELINE_DATES="${PIPELINE_DATES:-+0d}"
+FAKETIME_LIB="${FAKETIME_LIB:-/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1}"
 
 cleanup() {
   if [[ "${KEEP:-0}" == 1 ]]; then
@@ -118,6 +125,19 @@ if [[ "$SOURCE" == "$ROOT" ]]; then
 fi
 rm -f "$fresh"
 
+# The pipeline on another date runs the .NET processes under libfaketime: build them first at the real time, so no build
+# sees a moved clock, and run them with --no-build.
+if [[ "${DECISIONS:-0}" == 1 && " $PIPELINE_DATES " != " +0d " ]]; then
+  [[ -f "$FAKETIME_LIB" ]] || { echo "== FAILED: PIPELINE_DATES needs libfaketime at $FAKETIME_LIB (apt-get install libfaketime)"; exit 1; }
+  if [[ " ${RUNNER_ARGS[*]} " != *" --no-build "* ]]; then
+    echo "== building the host and the runner for the pipeline on other dates"
+    dotnet build "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUNNER_ARGS[@]}" -v q > /tmp/ss-demo-dates-build.log 2>&1 \
+      && dotnet build "$RUNNER" "${RUNNER_ARGS[@]}" -v q >> /tmp/ss-demo-dates-build.log 2>&1 \
+      || { tail -20 /tmp/ss-demo-dates-build.log; exit 1; }
+    RUNNER_ARGS+=(--no-build)
+  fi
+fi
+
 # The template must have no connections while it is copied.
 psql_as postgres postgres -c "ALTER DATABASE smartspare WITH ALLOW_CONNECTIONS false" \
   -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'smartspare' AND pid <> pg_backend_pid()" >/dev/null
@@ -144,16 +164,19 @@ for when in $DATES; do
   psql_as postgres postgres -c "CREATE DATABASE $db TEMPLATE smartspare" >/dev/null
   if out="$(psql_as smartspare_migrator "$db" -v parts="$PARTS" -f /db/testdata/T001__demo_dataset.sql 2>&1)"; then
     failed="$(psql_as postgres "$db" -tA -c "SELECT coalesce(sum(failed_rows), 0) FROM mart.v_data_quality")"
-    if [[ "$failed" == 0 && "${DECISIONS:-0}" == 1 && "$when" == "+0d" ]]; then
-      # The pipeline and the decisions, as the refresh's jobs run them in Azure (DEMO_REFRESH.md).
+    if [[ "$failed" == 0 && "${DECISIONS:-0}" == 1 && " $PIPELINE_DATES " == *" $when "* ]]; then
+      # The pipeline and the decisions, as the refresh's jobs run them in Azure (DEMO_REFRESH.md). On another date than
+      # today the .NET clock moves with the database's (monotonic time stays real, so timers behave).
+      CLOCK=()
+      [[ "$when" == "+0d" ]] || CLOCK=("LD_PRELOAD=$FAKETIME_LIB" "FAKETIME=$spec" FAKETIME_DONT_FAKE_MONOTONIC=1)
       cs="Host=localhost;Port=$PORT;Database=$db"
-      if ! env "ConnectionStrings__smartspare=$cs;Username=smartspare_api;Password=$API" \
+      if ! env "${CLOCK[@]}" "ConnectionStrings__smartspare=$cs;Username=smartspare_api;Password=$API" \
                "ConnectionStrings__smartspare-jobs=$cs;Username=smartspare_jobs;Password=$JOBS" \
              dotnet run --project "$SOURCE/src/Bootstrapper/SmartSpare.Host" "${RUNNER_ARGS[@]}" -- --demo-pipeline \
              > /tmp/ss-demo-dates-pipeline.log 2>&1; then
         failures=$((failures + 1)); failed=pipeline
         echo "   FAIL  $when: the forecasting pipeline"; grep -E 'fail|error|Exception' /tmp/ss-demo-dates-pipeline.log | head -20 | sed 's/^/         /' || true
-      elif ! SMARTSPARE_DEMO_ENVIRONMENT=true Migrations__ConnectionString="$cs;Username=smartspare_migrator;Password=$MIGRATOR" \
+      elif ! env "${CLOCK[@]}" SMARTSPARE_DEMO_ENVIRONMENT=true "Migrations__ConnectionString=$cs;Username=smartspare_migrator;Password=$MIGRATOR" \
              dotnet run --project "$RUNNER" "${RUNNER_ARGS[@]}" -- demo-decisions --confirm > /tmp/ss-demo-dates-decisions.log 2>&1; then
         failures=$((failures + 1)); failed=decisions
         echo "   FAIL  $when: the demo decisions (T002)"; grep -vE '^\s*$' /tmp/ss-demo-dates-decisions.log | tail -25 | sed 's/^/         /' || true
@@ -167,6 +190,14 @@ for when in $DATES; do
           psql_as postgres "$db" -tA -c "SELECT r.kind || ' to ' || h.code || coalesce(' from ' || d.code, '') || ': ' || r.recommended_qty FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse h ON h.id = r.warehouse_id LEFT JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id WHERE r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') ORDER BY r.id" | sed 's/^/         /'
         else
           echo "   UC01: the CP-4821 transfer from KLP to PNV is proposed at $PARTS parts"
+        fi
+        # The seasonal showcase (#558): the same query as DemoStoryTests, the same claim.
+        risen="$(psql_as postgres "$db" -tA -c "$(cat "$SOURCE/db/demo/showcase_season.sql")")"
+        if [[ "$risen" =~ ^[0-9]+$ && "$risen" -gt 0 ]]; then
+          echo "   showcase: $risen model-served showcase series rise into their season"
+        else
+          failures=$((failures + 1)); failed=decisions
+          echo "   FAIL  $when: no model-served showcase series rises into its season (db/demo/showcase_season.sql gave '$risen')"
         fi
       fi
     fi

@@ -53,24 +53,10 @@ public sealed class DemoStoryTests(DemoDatabaseFixture database)
     public async Task Showcase_series_served_by_the_model_rise_into_their_season()
     {
         // Per model-served showcase series with weeks both in and out of its profile inside the horizon: the mean forecast
-        // in the profile against the mean outside it.
-        var risen = await database.ScalarAsync<long>(
-            $"""
-            WITH profile (category, first_week, last_week) AS (VALUES
-                ('BELTS', 1, 9), ('BEARINGS', 1, 9), ('SEALS', 1, 9), ('TINES', 10, 19), ('COULTERS', 10, 19), ('METERING', 10, 19),
-                ('CHOPPER_BLADES', 26, 35), ('KNIVES', 26, 35), ('RASP_BARS', 26, 35), ('SHARES', 36, 44), ('DISCS', 36, 44)),
-            series AS (
-                SELECT p.warehouse_id, p.part_id,
-                       avg(f.forecast_qty) FILTER (WHERE extract(week FROM f.week_start) BETWEEN pr.first_week AND pr.last_week) AS in_season,
-                       avg(f.forecast_qty) FILTER (WHERE NOT extract(week FROM f.week_start) BETWEEN pr.first_week AND pr.last_week) AS off_season
-                FROM forecast.series_plan p
-                JOIN forecast.part_snapshot s ON s.part_id = p.part_id
-                JOIN profile pr ON pr.category = s.category_code
-                JOIN forecast.demand_forecast f ON f.forecast_run_id = p.forecast_run_id AND f.warehouse_id = p.warehouse_id AND f.part_id = p.part_id
-                WHERE p.forecast_run_id = {LatestRun} AND p.method IN ('fasttree', 'tsb_fasttree') AND p.part_id % 8 = 0
-                GROUP BY p.warehouse_id, p.part_id)
-            SELECT count(*) FROM series WHERE off_season > 0 AND in_season >= 1.5 * off_season
-            """);
+        // in the profile against the mean outside it. The same query runs in tools/demo_dates.sh on the key dates (#558).
+        var query = await File.ReadAllTextAsync(
+            Path.Combine(DemoDatabaseFixture.RepositoryRoot(), "db", "demo", "showcase_season.sql"), TestContext.Current.CancellationToken);
+        var risen = await database.ScalarAsync<long>(query);
         risen.ShouldBeGreaterThan(0L, "calendar and category features let the model learn the profile peaks the baselines cannot");
     }
 
