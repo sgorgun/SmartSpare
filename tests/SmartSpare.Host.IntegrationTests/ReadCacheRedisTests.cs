@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSpare.Infrastructure.Caching;
@@ -31,16 +32,38 @@ public sealed class ReadCacheRedisTests : IAsyncLifetime
         var loads = 0;
 
         (await ReadAsync(first, key, () => { loads++; return 1; })).ShouldBe(1);
+        var written = await InRedisAsync(first, key, previous: null);   // HybridCache writes L2 in the background
         (await ReadAsync(second, key, () => { loads++; return 2; })).ShouldBe(1, "the second host found the entry in Redis");
         loads.ShouldBe(1);
 
         await first.GetRequiredService<ReadCache>().InvalidateAsync("redis-test", Ct);
 
         (await ReadAsync(first, key, () => { loads++; return 3; })).ShouldBe(3, "the host that removed the tag loads again");
+        await InRedisAsync(first, key, previous: written);
         (await ReadAsync(second, key, () => { loads++; return 4; })).ShouldBe(1, "the second host's L1 copy lives until its local expiration");
         await using var third = Host();
         (await ReadAsync(third, key, () => { loads++; return 5; })).ShouldBe(3, "a host without an L1 copy reads the reloaded entry from Redis");
         loads.ShouldBe(2);
+    }
+
+    /// <summary>
+    /// Waits until Redis holds the entry of <paramref name="key"/> and it differs from <paramref name="previous"/>:
+    /// HybridCache writes L2 after it answers the caller, so another host may read before the write lands.
+    /// </summary>
+    private static async Task<byte[]> InRedisAsync(ServiceProvider host, string key, byte[]? previous)
+    {
+        var redis = host.GetRequiredService<IDistributedCache>();
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            if (await redis.GetAsync(key, Ct) is { } bytes && (previous is null || !bytes.AsSpan().SequenceEqual(previous)))
+            {
+                return bytes;
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        throw new TimeoutException($"Redis did not receive the entry {key} within 5 seconds.");
     }
 
     private ServiceProvider Host() => new ServiceCollection()
