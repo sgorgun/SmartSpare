@@ -587,3 +587,19 @@ area's assembly was requested; opening Inventory from the menu requests Inventor
 (`System.Private.CoreLib` 555), MudBlazor's assembly 538 and ICU 322, which the app cannot shrink without the changes
 rejected above.
 
+### 9.5 Rendering: virtualization and memoization (#585)
+
+MudBlazor's paged tables (`ServerData`) already render one page at a time, so virtualization went where a list is
+rendered whole:
+
+| Where | What was wasteful | Change |
+|---|---|---|
+| Recommendations (up to 100 cards) | the cards were the page's own markup, so every change of the page (opening an explanation, the decision form, a filter) rendered all of them | `RecommendationCard`: one component per card with `@key` (the recommendation id) and a `ShouldRender` that compares a snapshot of what the card shows; the snapshot of the first render is taken in `OnInitialized`, since `ShouldRender` is not asked before it |
+| A model's series choices (up to 200 rows) | every row rendered | `<Virtualize>` in a scrolling table with a fixed header: 106 of 200 rows rendered (the rows in view and the overscan) |
+| `DriverBar` (four drivers on every card) | the segments and the accessible summary were computed three times per render | computed once in `OnParametersSet` |
+| KPI dashboard | each card's figure, target, "as of" and breakdown notes formatted on every render | computed once when the figures load (`KpiView`) |
+
+**Measurement** (`RenderingPerformanceTests`, bUnit on the developer machine, three runs each): opening one explanation
+among 100 cards rendered **100 cards and took 2.78–2.94 s** before (the change emulated by letting every card render) and
+renders **1 card in 0.33 s** after. The test asserts the counts (1 of 100 cards; fewer than 200 rows), not the times.
+

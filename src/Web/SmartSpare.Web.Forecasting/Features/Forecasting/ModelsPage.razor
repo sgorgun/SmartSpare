@@ -103,13 +103,13 @@
         <MudTextField T="string" @bind-Value="_seriesSearch" Label="@Text["Models.SeriesSearch"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="model-series-search" />
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SearchSeriesAsync" data-testid="model-series-find">@Text["Series.Show"]</MudButton>
     </div>
-    <MudSimpleTable Dense="true" Class="mb-4" data-testid="model-series">
+    @* Up to 200 series (#585): <Virtualize> renders only the rows in view of the scrolling table. *@
+    <MudSimpleTable Dense="true" FixedHeader="true" Style="max-height: 480px; overflow-y: auto;" Class="mb-4" data-testid="model-series">
         <thead><tr><th>@Text["Try.Hub"]</th><th>@Text["Series.PartId"]</th><th>@Text["Forecasting.Class"]</th><th>@Text["Models.Method"]</th><th>@Text["Models.Fallback"]</th><th>RMSSE</th></tr></thead>
         <tbody>
-            @foreach (var row in _seriesChoices)
-            {
+            <Virtualize Items="_seriesChoices" Context="row" ItemSize="33" SpacerElement="tr">
                 <tr><td>@row.Hub</td><td>@(row.OemPartNumber ?? row.GroupId.ToString(CultureInfo.CurrentCulture))</td><td>@row.DemandClass</td><td>@row.Method</td><td>@row.FallbackMethod</td><td>@row.ValidationRmsse?.ToString("0.000", CultureInfo.CurrentCulture)</td></tr>
-            }
+            </Virtualize>
         </tbody>
     </MudSimpleTable>
 }

@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Rendering** (#585): a recommendation card renders only when what it shows changed (`ShouldRender`, `@key`), so
+  opening one explanation among 100 cards renders 1 card in 0.33 s instead of 100 in 2.8 s (bUnit); a model's series
+  choices are virtualized (106 of 200 rows rendered); the drivers and the KPI cards' text are computed once.
+
 - **Code splitting of the web client** (ADR 0037, #583; expert review of the Frontend criterion): each area
   (Inventory, Fleet, Procurement, Forecasting, Reporting, the audit ledger, Organisation) is its own Razor class library,
   loaded by `LazyAssemblyLoader` on its first route with a progress bar meanwhile; the shell and the new

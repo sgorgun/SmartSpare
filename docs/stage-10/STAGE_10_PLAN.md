@@ -239,6 +239,9 @@ The owner's answers to the night report and the handoff of section 0.
     deferred to #589 (needs a start script under the CSP); trimming stays partial (FRONTEND.md 9.4). **Decided overnight,
     to be confirmed by the owner:** MudBlazor's two files are revalidated by ETag instead of cached as immutable
     (alternative: keep `@Assets` and accept 638 KiB uncompressed; or serve MudBlazor from our own fingerprinted copy).
+    4d, rendering (#585): `RecommendationCard` with `ShouldRender` and `@key` (one explanation among 100 cards: 100 cards
+    in 2.8 s before, 1 card in 0.33 s after, bUnit), `<Virtualize>` on a model's series choices (106 of 200 rows), the
+    drivers and the KPI cards' text memoized (FRONTEND.md 9.5).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

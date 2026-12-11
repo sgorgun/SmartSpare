@@ -1,0 +1,159 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
+@inject IStringLocalizer<SharedResource> Text
+
+@* One recommendation (STAGE_8_PLAN 9, #585). It renders only when what it shows changed (ShouldRender): the page re-renders
+   on every explanation, filter and decision, and up to 100 cards would otherwise render each time. *@
+<MudCard Outlined="true" data-testid="@($"recommendation-{Item.Id}")">
+    <MudCardContent>
+        <div class="d-flex align-center flex-wrap mb-1" style="gap: 8px;">
+            <StatusChip Label="@Text["RecommendationKind." + Item.Kind]" Icon="@(Item.Kind == "Transfer" ? Icons.Material.Filled.LocalShipping : Icons.Material.Filled.ShoppingCart)" />
+            <StatusChip Label="@Text["RecommendationStatus." + Item.Status]" Icon="@StatusIcon(Item.Status)" Color="@StatusColor(Item.Status)" />
+            @if (Item.AwaitingFulfilment)
+            {
+                <StatusChip Label="@Text["Recommendations.Awaiting"]" Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Info" />
+            }
+            @if (Item.NoSupplier)
+            {
+                <StatusChip Label="@Text["Recommendations.NoSupplier"]" Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" />
+            }
+        </div>
+        <MudText Typo="Typo.subtitle1"><b>@Item.OemPartNumber</b> · @Item.Description (@Item.Brand)</MudText>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            @if (Item.Kind == "Transfer")
+            {
+                @Text["Recommendations.TransferLine", Item.RecommendedQuantity.ToString("0.###", CultureInfo.CurrentCulture), Item.DonorHub ?? "?", Item.Hub ?? "?"]
+            }
+            else
+            {
+                @Text["Recommendations.PurchaseLine", Item.RecommendedQuantity.ToString("0.###", CultureInfo.CurrentCulture), Item.Hub ?? "?"]
+            }
+        </MudText>
+        <DriverBar BaseDemand="Item.BaseDemand" Maintenance="Item.Maintenance" LeadTimeBuffer="Item.LeadTimeBuffer" SafetyStock="Item.SafetyStock"
+                   TestId="@($"drivers-{Item.Id}")" />
+        <MudText Typo="Typo.caption">@Text["Recommendations.Net", Item.NetPosition.ToString("0.###", CultureInfo.CurrentCulture)]
+            @if (Item.SavingEur is { } saving)
+            {
+                <span> · @Text["Recommendations.Saving", saving.ToString("N2", CultureInfo.CurrentCulture)]</span>
+            }
+        </MudText>
+
+        @if (Explanation is not null)
+        {
+            <RecommendationExplanationPanel Explanation="Explanation" />
+        }
+
+        @if (Deciding)
+        {
+            <MudNumericField T="decimal?" Value="Quantity" ValueChanged="QuantityChanged" Label="@Text["Recommendations.OverrideQuantity"]" Variant="Variant.Outlined"
+                             Margin="Margin.Dense" Class="mt-2" data-testid="override-quantity" />
+            <MudTextField T="string" Value="Reason" ValueChanged="ReasonChanged" Label="@Text["Recommendations.Reason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          MaxLength="300" data-testid="decision-reason" />
+        }
+    </MudCardContent>
+    <MudCardActions Class="flex-wrap">
+        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Calculate" OnClick="OnExplain"
+                   aria-label="@Text["Recommendations.ExplainPart", Item.OemPartNumber ?? string.Empty].Value" data-testid="@($"explain-{Item.Id}")">@Text["Recommendations.Explain"]</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Text" Href="@SeriesHref(Item)">@Text["Forecasting.Tab.Series"]</MudButton>
+        @if (Item.Status == "Open")
+        {
+            <AuthorizeView Policy="@Permissions.Forecasting.Recommendation.Decide">
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy || Item.NoSupplier"
+                           OnClick="OnAccept" data-testid="@($"accept-{Item.Id}")">@Text["Recommendations.Accept"]</MudButton>
+                @if (Deciding)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="Busy || Item.NoSupplier"
+                               OnClick="OnOverride" data-testid="@($"override-{Item.Id}")">@Text["Recommendations.Override"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Disabled="Busy"
+                               OnClick="OnReject" data-testid="@($"reject-{Item.Id}")">@Text["Recommendations.Reject"]</MudButton>
+                }
+                else
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="OnStartDeciding"
+                               data-testid="@($"change-{Item.Id}")">@Text["Recommendations.ChangeOrReject"]</MudButton>
+                }
+            </AuthorizeView>
+        }
+    </MudCardActions>
+</MudCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public RecommendationSummary Item { get; set; } = null!;
+
+    /// <summary>The explanation when this card's is open.</summary>
+    [Parameter]
+    public RecommendationExplanation? Explanation { get; set; }
+
+    /// <summary>Whether the decision form (override quantity and reason) is open on this card.</summary>
+    [Parameter]
+    public bool Deciding { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public decimal? Quantity { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> QuantityChanged { get; set; }
+
+    [Parameter]
+    public string? Reason { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ReasonChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnExplain { get; set; }
+
+    [Parameter]
+    public EventCallback OnStartDeciding { get; set; }
+
+    [Parameter]
+    public EventCallback OnAccept { get; set; }
+
+    [Parameter]
+    public EventCallback OnOverride { get; set; }
+
+    [Parameter]
+    public EventCallback OnReject { get; set; }
+
+    private object? _rendered;
+
+    /// <summary>What the card shows; the form's values count only while the form is open on this card.</summary>
+    private object Shown => (Item, Explanation, Deciding, Busy, Deciding ? Quantity : null, Deciding ? Reason : null);
+
+    // ShouldRender is not asked before the first render, so the snapshot of that render is taken here.
+    protected override void OnInitialized() => _rendered = Shown;
+
+    protected override bool ShouldRender()
+    {
+        var shown = Shown;
+        if (Equals(shown, _rendered))
+        {
+            return false;
+        }
+
+        _rendered = shown;
+        return true;
+    }
+
+    private static string SeriesHref(RecommendationSummary item) =>
+        string.Create(CultureInfo.InvariantCulture, $"forecasting/series?warehouseId={item.WarehouseId}&partId={item.PartId}");
+
+    private static string StatusIcon(string status) => status switch
+    {
+        "Accepted" or "Overridden" => Icons.Material.Filled.CheckCircle,
+        "Rejected" => Icons.Material.Filled.Cancel,
+        "Expired" => Icons.Material.Filled.HistoryToggleOff,
+        _ => Icons.Material.Filled.PendingActions,
+    };
+
+    private static Color StatusColor(string status) => status switch
+    {
+        "Accepted" or "Overridden" => Color.Success,
+        "Rejected" => Color.Error,
+        _ => Color.Default,
+    };
+}
