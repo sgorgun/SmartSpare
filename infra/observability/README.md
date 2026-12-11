@@ -23,6 +23,8 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 - `smartspare-forecasting`: the weekly pipeline (8m): time since the last succeeded run and training, whether the newest run failed, the promoted demand classes, and the run's duration per phase (p95, NFR02). The gauges come from the Forecasting service while it is awake and from its training and forecast-run jobs before they exit.
 - `smartspare-free-tier`: active series (Grafana Cloud's `grafanacloud_instance_active_series`, locally Prometheus' head series).
 
+**What the services export** (`MetricSelection` in ServiceDefaults, STAGE_10_PLAN R26): only what a dashboard or rule here reads. ASP.NET Core's `http.server.request.duration` (buckets 0.01–10 s with 2 s for the p95 rule; attributes route, method, status code, error type, scheme), `http.server.active_requests`, Kestrel's `kestrel.active_connections`, and every `SmartSpare.*` meter. Health probes are left out of the request metrics. A new panel or rule on another metric needs that metric added there first: `TelemetryContractTests` fails otherwise.
+
 **Alert rules** (ADR 0018 §4, ADR 0023, ADR 0029 with amendments 3 and 4, STAGE_8_PLAN 8m): 11 rules in 4 groups. The monthly message quota has no rule: CloudAMQP e-mails at 70 % and 100 % of it ([ADR 0023](../../docs/adr/0023-message-quota-watched-by-cloudamqp.md)).
 
 | Group | Rule | Condition |

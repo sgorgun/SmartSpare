@@ -75,9 +75,10 @@ public static class ServiceDefaultsExtensions
 
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics
-                .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation()
-                .AddRuntimeInstrumentation()
+                // Only what a dashboard or an alert rule reads (MetricSelection, STAGE_10_PLAN R26): ASP.NET Core's
+                // request duration and active requests, Kestrel's active connections, and the SmartSpare meters below.
+                .AddMeter(MetricSelection.FrameworkMeters)
+                .AddView(MetricSelection.Select)
                 // Outbox and broker metrics of SmartSpare.Infrastructure (OutboxMonitor.MeterName, #31).
                 .AddMeter(MessagingMeter)
                 // The gateway's warm-up failures (WarmupEndpoint.MeterName, ADR 0018 §4).
@@ -130,11 +131,13 @@ public static class ServiceDefaultsExtensions
     {
         ArgumentNullException.ThrowIfNull(app);
 
+        // The probes call these every few seconds on every replica; their request metrics would only add series no
+        // dashboard reads and pull the latency figures towards the probes (STAGE_10_PLAN R26).
         app.MapHealthChecks(LivenessPath, new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(LiveTag),
-        }).AllowAnonymous();
-        app.MapHealthChecks(ReadinessPath).AllowAnonymous();
+        }).AllowAnonymous().DisableHttpMetrics();
+        app.MapHealthChecks(ReadinessPath).AllowAnonymous().DisableHttpMetrics();
 
         return app;
     }
