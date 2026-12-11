@@ -79,6 +79,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `smartspare.cache.invalidations`) and a "Read cache" row on the SmartSpare overview dashboard.
 - Record reads with an `ETag` say `Cache-Control: private, no-cache` and answer `If-None-Match` with the current version
   with **304 Not Modified** (ADR 0036; `docs/api/concepts/caching.md`).
+- **Dark and light theme** (#587): a sun/moon toggle in the app bar, the system's `prefers-color-scheme` as the
+  default, the choice kept in the browser; the dark palette meets WCAG AA contrast on every text and coloured surface
+  (`ThemeContrastTests`, 23 pairs).
+
 - **A .NET Web Worker** checks every catalogue CSV import before it is sent (ADR 0037, #586): records, quotes, the
   header's field count, empty or repeated codes and the row limit, in C# exported with `[JSExport]` and run in a module
   worker on the app's own runtime; the page shows the progress and the findings by line and does not upload a file the

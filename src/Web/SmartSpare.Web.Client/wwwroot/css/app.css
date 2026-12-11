@@ -6,7 +6,8 @@ html, body {
 /* Keyboard focus must stay visible (WCAG 2.1 AA, 2.4.7). ":root" raises the specificity above MudBlazor's own
    ".mud-button-root { outline: none }", which otherwise hid the ring on buttons and button links. */
 :root :focus-visible {
-    outline: 3px solid #0D47A1;
+    /* The theme's primary colour: #0D47A1 on the light theme, #90CAF9 on the dark one, both 7:1 or more (#587). */
+    outline: 3px solid var(--mud-palette-primary);
     outline-offset: 2px;
 }
 

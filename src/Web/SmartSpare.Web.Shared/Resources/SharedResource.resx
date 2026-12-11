@@ -126,6 +126,12 @@
   <data name="CsvCheck.Blocked" xml:space="preserve">
     <value>The file was not sent: fix the finding above (or split a file of more than 50,000 rows) and choose it again.</value>
   </data>
+  <data name="Theme.ToDark" xml:space="preserve">
+    <value>Switch to the dark theme</value>
+  </data>
+  <data name="Theme.ToLight" xml:space="preserve">
+    <value>Switch to the light theme</value>
+  </data>
   <data name="Page.Loading" xml:space="preserve">
     <value>Loading this part of SmartSpare…</value>
   </data>

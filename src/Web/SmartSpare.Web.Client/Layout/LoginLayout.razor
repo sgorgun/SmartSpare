@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
+@inject ThemePreference Preference
 
-<MudThemeProvider Theme="SmartSpareTheme.Theme" />
+@* #587: the sign-in page follows the user's choice, or the system's preference. *@
+<MudThemeProvider @ref="_theme" Theme="SmartSpareTheme.Theme" @bind-IsDarkMode="_dark" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -12,3 +14,17 @@
         </MudContainer>
     </MudMainContent>
 </MudLayout>
+
+@code {
+    private MudThemeProvider? _theme;
+    private bool _dark;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && RendererInfo.IsInteractive)
+        {
+            _dark = await Preference.LoadAsync() ?? (_theme is not null && await _theme.GetSystemDarkModeAsync());
+            StateHasChanged();
+        }
+    }
+}
