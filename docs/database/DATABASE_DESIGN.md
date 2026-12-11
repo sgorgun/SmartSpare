@@ -421,7 +421,12 @@ Seed parts of the migrations (`db/sql/platform/seed_ref.sql`, `db/sql/identity/s
   (`inventory.demand-publish`, `forecasting.train`, `forecasting.forecast-run`), and `db/testdata/T002__demo_decisions.sql`
   has the demo users decide the proposals (about 80 % accepted or overridden). UC01 comes out of the engine: Panevėžys is
   short of CP-4821 (its harvest demand against the planner's safety stock) → a transfer from Klaipėda, accepted by Tomas,
-  dispatched by Eglė, received by Lukas (`DemoStoryTests`).
+  dispatched by Eglė, received by Lukas (`DemoStoryTests`). T001 counts CP-4821 at Klaipėda 38 and 3 everywhere else,
+  Panevėžys included (3 since 11 December 2026, owner's decision 31 in STAGE_10_PLAN, #558; 6 before): below
+  Panevėžys' safety stock of 4, so the transfer is proposed whatever method its series chooses on the day of the load
+  (on 3 January 2027 a 3-week moving average over weeks without demand had forecast 0). Stock only: the demand history,
+  the training and E1 are unchanged. `tools/demo_dates.sh` proves it on today, 3 January and 16 February 2027 at 200 and
+  2,000 SKUs.
 
 The SQL test suite's assertions on the model registry, runs and decisions use their own fixture,
 `db/tests/fixtures/F01_forecasting.sql`, loaded after T001 by `tools/verify_database.sh` (stand-in rows: FastTree v1.0

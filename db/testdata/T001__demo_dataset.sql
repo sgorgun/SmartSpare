@@ -472,26 +472,30 @@ ORDER BY s.warehouse_id, s.part_id;
 -- a display stock of at most 3 (a planner's maximum), so the engine sends them none: their demand is a random draw that
 -- moves with the number of parts, and at 2,000 two of them came out shorter than Panevėžys and took Klaipėda's surplus
 -- first (finding R14). Stock side only: every series, and so the training, is as before.
+-- Panevėžys holds 3 too, below its safety stock of 4 (owner's decision of 11 December 2026, #558): with 6 on hand, on
+-- 3 January 2027 its series chose a 3-week moving average over three weeks without CP-4821 demand, forecast 0, and 6
+-- covered the safety floor, so no transfer was proposed. Below the floor it is short whatever method its series
+-- chooses. Stock only again: no series, no training input and no gate figure changes.
 UPDATE inventory.warehouse_part wp SET safety_stock_qty = CASE w.code WHEN 'KLP' THEN 8 WHEN 'PNV' THEN 4 ELSE 2 END,
        max_stock_qty = CASE WHEN w.code IN ('KLP', 'PNV') THEN wp.max_stock_qty ELSE 3 END
 FROM inventory.warehouse w, catalog.part p
 WHERE w.id = wp.warehouse_id AND p.id = wp.part_id AND p.oem_part_number = 'CP-4821';
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note, adjustment_reason_id)
 SELECT (:'go_live'::date + time '07:00') AT TIME ZONE 'Europe/Vilnius', w.id, p.id, 'ADJUSTMENT_IN',
-       CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END - coalesce(b.on_hand_qty, 0), p.unit_cost, 'UC01 scenario stock count',
+       CASE w.code WHEN 'KLP' THEN 38 ELSE 3 END - coalesce(b.on_hand_qty, 0), p.unit_cost, 'UC01 scenario stock count',
        (SELECT id FROM inventory.adjustment_reason WHERE code = 'COUNT_CORRECTION')
 FROM inventory.warehouse w CROSS JOIN catalog.part p
 LEFT JOIN inventory.stock_balance b ON b.warehouse_id = w.id AND b.part_id = p.id
 WHERE p.oem_part_number = 'CP-4821'
-  AND CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END > coalesce(b.on_hand_qty, 0) ORDER BY 1, 2, 3, 5, 6, 8;
+  AND CASE w.code WHEN 'KLP' THEN 38 ELSE 3 END > coalesce(b.on_hand_qty, 0) ORDER BY 1, 2, 3, 5, 6, 8;
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note, adjustment_reason_id)
 SELECT (:'go_live'::date + time '07:00') AT TIME ZONE 'Europe/Vilnius', w.id, p.id, 'ADJUSTMENT_OUT',
-       b.on_hand_qty - CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END, p.unit_cost, 'UC01 scenario stock count',
+       b.on_hand_qty - CASE w.code WHEN 'KLP' THEN 38 ELSE 3 END, p.unit_cost, 'UC01 scenario stock count',
        (SELECT id FROM inventory.adjustment_reason WHERE code = 'COUNT_CORRECTION')
 FROM inventory.warehouse w CROSS JOIN catalog.part p
 JOIN inventory.stock_balance b ON b.warehouse_id = w.id AND b.part_id = p.id
 WHERE p.oem_part_number = 'CP-4821'
-  AND CASE w.code WHEN 'KLP' THEN 38 WHEN 'PNV' THEN 6 ELSE 3 END < b.on_hand_qty ORDER BY 1, 2, 3, 5, 6, 8;
+  AND CASE w.code WHEN 'KLP' THEN 38 ELSE 3 END < b.on_hand_qty ORDER BY 1, 2, 3, 5, 6, 8;
 
 -- The planner's own levels (STAGE_8_PLAN 14.2): the UC01 safety stocks of CP-4821 at Klaipėda and Panevėžys and those of a
 -- few showcase series at Vilnius are marked "set by planner" (Ignas, at go-live), so the forecast keeps them and the

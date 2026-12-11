@@ -303,12 +303,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.demo == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # About 16 minutes at 2,000 SKUs with the pipeline on today only (11 Dec); the pipeline and the demo story's claims on
+    # three dates at both sizes add about as much again.
+    timeout-minutes: 90
 
     # "Load demo data" loads T001 at 2,000 SKUs, the size that is demonstrated; on 1 December 2026 that size failed on
     # 3 January 2027 (the pre-defence) while 300 SKUs passed, because the size changes the generated data. The integration
     # job checks 300 SKUs on eight dates; this job checks the demonstrated size on the key dates. It runs in parallel with
-    # the integration job and only builds the MigrationRunner, so it adds no wait to a PR (STAGE_7_PLAN 12.1 and 14.18).
+    # the integration job, so it adds no wait to a PR (STAGE_7_PLAN 12.1 and 14.18).
     steps:
       - uses: actions/checkout@v7
 
@@ -318,13 +320,29 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
 
-      # On today's date also the forecasting pipeline and the demo decisions (T002) at the demonstrated size, as the
-      # refresh runs them in Azure (STAGE_8_PLAN 12.1 F30): T002 had been tested at 200 SKUs only.
-      - name: Demo dataset at 2,000 SKUs on today, 2 and 3 January and 16 February 2027
+      # libfaketime moves the .NET clock with the database's for the pipeline on the key dates (#558).
+      - name: Install libfaketime
+        run: sudo apt-get install -y --no-install-recommends libfaketime
+
+      # The demo story's claims (owner's decision of 11 December 2026, #558) on today, the pre-defence and the defence, at
+      # the size production loads and at the size DemoStoryTests uses: the pipeline and the demo decisions (T002) as the
+      # refresh runs them in Azure (STAGE_8_PLAN 12.1 F30), then DemoStoryTests' UC01 transfer, the gate's verdict as
+      # reported, and "Try a series" showing the model rising into a showcase part's season, under the same clock.
+      - name: Demo dataset and story at 2,000 SKUs on today, 2 and 3 January and 16 February 2027
         env:
           DATES: "+0d @2027-01-02 @2027-01-03 @2027-02-16"
           DECISIONS: "1"
+          PIPELINE_DATES: "+0d @2027-01-03 @2027-02-16"
+          STORY: "1"
         run: tools/demo_dates.sh 2000
+
+      - name: Demo story at 200 SKUs on today, 3 January and 16 February 2027
+        env:
+          DATES: "+0d @2027-01-03 @2027-02-16"
+          DECISIONS: "1"
+          PIPELINE_DATES: "+0d @2027-01-03 @2027-02-16"
+          STORY: "1"
+        run: tools/demo_dates.sh 200
 
   ml-backtest:
     name: Forecast backtest at 2,000 SKUs

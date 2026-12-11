@@ -14,7 +14,7 @@ The handoff of the previous evening is in the history of this file; its rules (d
 are kept below.
 
 **State.** The expert reviews of the Backend (9/10) and Frontend (8/10) criteria were worked through overnight (decisions
-17–22 in section 7; R21–R26 in section 6): #577 (the daily deploy's gated 17:43 UTC schedule), #578 (`/ping` removed),
+17–22 in section 7; R21–R27 in section 6): #577 (the daily deploy's gated 17:43 UTC schedule), #578 (`/ping` removed),
 #580 (README "Live system"), #581 (caching, ADR 0036), #590–#594 (code splitting, bundle size, rendering, the .NET Web
 Worker, the dark theme; ADR 0037), #595 (Lighthouse tooling, REVIEW_TABLES, CODE_DESIGN), #596 (the red-main fix of R25).
 Coverage of business logic 77.8 % (gate 77 %).
@@ -141,6 +141,7 @@ headroom against noise). It never goes down.
 | R24 | 11 Dec, #590's E2E (48691731005) | **A non-published build fetches every assembly's `.pdb` at start**, lazy areas included, which looked like the areas loading eagerly; their `.wasm` files were not fetched (reproduced locally). Production publishes no `.pdb`. | `CodeSplittingTest` counts the `.wasm` files (#590). |
 | R25 | 11 Dec, main's CI on f5407a8 (48696000386) | **Main turned red on `ReadCacheRedisTests`**: HybridCache writes L2 after it answers, so another host could read before the entry reached Redis (passed in the PR runs). | Fixed in #596: the test waits for the entry in Redis before each read from another host; assertions unchanged. |
 | R26 | 11 Dec, 01:05 UTC, the Grafana check | **"Active series" has been firing since 00:27 UTC**: the instance's active series peaked at 8,939 in 30 hours (threshold 8,000 of the free tier's 10,000). The 11 rules are otherwise normal and healthy. The read cache adds a few dozen series once deployed. | **Fixed in #599** (owner's request of 11 Dec, item 2): the 30-minute peak was in fact **12,353** (10 Dec ~20:30 UTC). Most series came from instruments no panel or rule reads (Blazor component metrics on the prerendering gateway 3,078, HTTP client and DNS histograms 3,750, Kestrel connection duration 1,380, authentication, routing, runtime). Only what a dashboard or rule reads is exported now (`MetricSelection`, ADR 0018 §5): request duration with 10 buckets and 5 attributes, active requests, Kestrel active connections, the SmartSpare meters; health probes are left out of the request metrics. `TelemetryContractTests` proves every panel and all 11 rules keep their data. Projected peak about 4,500 including Grafana's derived `asserts:*`/`traces_spanmetrics_*` series; measured after the deploy on #599. |
+| R27 | 11 Dec, the CI run of #601 | **The seasonal showcase does not hold at 2,000 SKUs**: `db/demo/showcase_season.sql` gave 0 on today's date in the full-size job, while `DemoStoryTests` (200 SKUs) passes; UC01 holds at both sizes. | **Investigated (owner's option c, read only):** at 2,000 SKUs the gate promotes no demand class (every class improves less than 10 % on the best benchmark: −3.3 %, 2.8 %, 2.3 %, 0.6 %), so no series is served by the model and the claim, which counts model-served series, finds none: the same verdict as on E1, Car Parts and 20,000 SKUs. At 200 SKUs one class of about ten Erratic series passed by chance (21 % today, 7.6 % on 16 February, which failed). Separately, on 3 January no CP-4821 proposal: Panevėžys' series chose a 3-week moving average over three weeks without demand, forecast 0, and 6 on hand covered the safety floor of 4. **Resolved by the owner's decisions 28–31:** the claim is withdrawn and replaced; Panevėžys holds 3. |
 
 ## 7. Owner's decisions (9 December 2026)
 
@@ -240,7 +241,7 @@ The owner's answers to the night report and the handoff of section 0.
     KiB at start. 4c, bundle size (#584): R21 fixed (MudBlazor by its plain, compressed path; `tools/static-assets-check.sh`
     in the gateway's smoke test); `InvariantGlobalization` verified impossible (en-US `d`/`g` formats); the ICU shard
     deferred to #589 (needs a start script under the CSP); trimming stays partial (FRONTEND.md 9.4). **Decided overnight,
-    to be confirmed by the owner:** MudBlazor's two files are revalidated by ETag instead of cached as immutable
+    confirmed by the owner on 11 December (decision 26):** MudBlazor's two files are revalidated by ETag instead of cached as immutable
     (alternative: keep `@Assets` and accept 638 KiB uncompressed; or serve MudBlazor from our own fingerprinted copy).
     4d, rendering (#585): `RecommendationCard` with `ShouldRender` and `@key` (one explanation among 100 cards: 100 cards
     in 2.8 s before, 1 card in 0.33 s after, bUnit), `<Virtualize>` on a model's series choices (106 of 200 rows), the
@@ -253,6 +254,47 @@ The owner's answers to the night report and the handoff of section 0.
 22. **Item 5, the meeting tables:** [REVIEW_TABLES.md](../thesis/REVIEW_TABLES.md) (every backend rubric item, minimum,
     maximum and deductions, with where it is met; Direction 3 and the theme with the measured numbers) and
     [CODE_DESIGN.md](../architecture/CODE_DESIGN.md) for the SOLID row, which the matrix still marked as a gap (#62).
+
+**Decisions of 11 December 2026 (morning), the owner's review of the night:**
+
+23. **Deploy now, not at 17:43 UTC:** first the exact rollback command to `2c60b08` in DEPLOYMENT.md (#598), then
+    `daily-deploy.yml` by hand at main's latest green commit under its usual gate; nothing merged while it runs. Afterwards
+    the smoke tests, `/bff/version`, `demo-walk.yml`, the cache metrics in Grafana and `lighthouse.yml` (#582). A failed
+    demo walk or smoke test without a clear cause within 30 minutes means a rollback to `2c60b08`. The 17:43 UTC run then
+    finds nothing new, as expected.
+24. **R26, active series, before tonight's peak** (#599, #600): cut to about 6,000 or less with every dashboard panel and
+    all 11 rules still fed, proved; the count before and after recorded. It ships by hand once main is green when the
+    count is close to the threshold, otherwise with the 17:43 UTC deploy.
+25. **#558: yes.** The seasonal showcase must hold on 3 January and 16 February 2027 (pre-defence and defence). The
+    demo-dates job runs the pipeline, the decisions, UC01 and the claim on today and both dates at 200 SKUs, the size
+    `DemoStoryTests` claims it, with the .NET clock moved by libfaketime like the database's (`PIPELINE_DATES`).
+    **Found on the way (R27, #602):** at 2,000 SKUs, the size production loads, the claim gave 0 even today, and on
+    3 January no CP-4821 transfer was proposed; the pipeline is pre-registered, so the owner decided (28–31).
+26. **Confirmed:** MudBlazor by its plain path, compressed and revalidated by ETag (decision 21, R21).
+27. **The 05:17 UTC demo walk of 11 December did not start:** recorded with the other dropped schedules
+    ([SCHEDULES.md](../operations/SCHEDULES.md)); the documented manual run replaced it (48721850470, green).
+
+**Decisions of 11 December 2026 (evening), #558 after the read-only investigation (R27):**
+
+28. **A, the production demo's claim:** the full pipeline runs, the model is trained and scored on every run, and the
+    gate, fixed in advance, decides what is served; on this data it promotes no class, the verdict of E1, Car Parts and
+    20,000 SKUs. The claim "series served by the model rise into their season" is **withdrawn**, not loosened: it held
+    only where a class of about ten series crossed the gate by chance.
+29. **B, where the seasonal showcase is shown:** the Models screen (the gate table) and "Try a series" on a showcase part,
+    whose model forecast appears beside the served one labelled "not promoted by the gate — for comparison". Verified
+    before it is claimed: the comparison forecast rises into the season on today, 3 January and 16 February 2027, at 200
+    and 2,000 SKUs (the CI run of this PR).
+30. **`DemoStoryTests`:** the showcase test is replaced by B's check
+    (`Try_a_series_shows_the_model_rising_into_the_season_of_a_showcase_part_labelled_by_the_gate`) and by a check that
+    the gate's verdict is reported as its rule decides and that only a promoted class serves the model
+    (`The_gate_verdict_is_reported_as_its_rule_decides_and_only_a_promoted_class_serves_the_model`), which holds whatever
+    the verdict. The reason: the old claim is withdrawn (28), so `main` no longer depends on the date. The same tests run
+    on the key dates at both sizes (`tools/demo_dates.sh`, `STORY=1`, `DemoDatabaseFixture`'s external mode).
+31. **C, CP-4821 on 3 January:** T001 sets Panevėžys' CP-4821 stock to 3 instead of 6, below its safety stock of 4, so it
+    is short whatever method its series chooses. Stock only: no series, no training input and no gate figure changes; E1
+    is unchanged. Proved by the UC01 test on today, 3 January and 16 February at 200 and 2,000 SKUs. Disclosed in
+    [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md) and the ML report's demo-data section; DEMO_SCRIPT.md follows.
+    Production is rebuilt with `demo-rebuild.yml` after the daily deploy that carries it.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

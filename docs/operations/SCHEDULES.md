@@ -10,7 +10,9 @@ For operators. SmartSpare has two kinds of scheduled work:
 Actions is under load, most often at the start of an hour. Between 6 and 8 December 2026 the scheduled runs started 5 to
 12 hours late, and some never started:
 - the nightly CI of 7 December ran 9 hours late;
-- after 7 December 18:03 UTC no scheduled run started at all, so the 8 December always-on run never ran.
+- after 7 December 18:03 UTC no scheduled run started at all, so the 8 December always-on run never ran;
+- the demo walk of 11 December 05:17 UTC never started; the manual run of the morning check replaced it (48721850470,
+  green; STAGE_10_PLAN decision 27).
 
 Nothing fails when a run never starts, so the measures below make a dropped run harmless and a missed one visible.
 
