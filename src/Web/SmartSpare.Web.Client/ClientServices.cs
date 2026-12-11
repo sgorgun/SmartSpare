@@ -32,6 +32,7 @@ public static class ClientServices
         services.AddScoped<ProblemMessages>();
         services.AddScoped<ServiceWaitState>();
         services.AddScoped<Layout.ThemePreference>();
+        services.AddScoped<Layout.TextScalePreference>();
         services.TryAddSingleton(TimeProvider.System);
 
         // One typed client per module. The handler chain is composed per DI scope instead of through IHttpClientFactory:

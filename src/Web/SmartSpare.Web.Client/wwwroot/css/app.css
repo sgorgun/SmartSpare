@@ -36,6 +36,26 @@ html, body {
     }
 }
 
+/* Adaptive UI (#604): the in-app text scale (TextScale.cs, display.js) sets the root font size; every rem size of the
+   layout (type scale, gaps, touch minimums) follows it, as it follows the browser's own text size. */
+html[data-text-scale="small"] {
+    font-size: 87.5%;
+}
+
+html[data-text-scale="large"] {
+    font-size: 125%;
+}
+
+/* The app bar's title gives way to its buttons on a narrow screen or at a large text scale: it is cut with an ellipsis
+   instead of running under them. */
+.app-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* Adaptive UI (#604): the phone's bottom navigation (BottomNav.razor), only below the sm breakpoint (a phone in
    portrait; in landscape the screen is short and the drawer serves). The content, the one-hand action and the snackbars
    move up by its height, so it never covers them; 3.5rem leaves each target above 44 px at any text size. */
@@ -104,7 +124,7 @@ html, body {
 }
 
 /* Adaptive UI (#604): on a touch screen (the primary pointer is coarse: phones, tablets) every control is at least
-   44 x 44 CSS px (2.75rem at the default text size, WCAG 2.5.5), whatever MudBlazor's dense sizes are; a desktop with a
+   44 x 44 CSS px (2.75rem at the default text size, never under 44 px at the small text scale; WCAG 2.5.5), whatever MudBlazor's dense sizes are; a desktop with a
    mouse keeps the dense sizes. Checked on every main screen by AdaptiveUiTest. */
 @media (pointer: coarse) {
     .mud-button-root,
@@ -112,11 +132,11 @@ html, body {
     .mud-input.mud-input-outlined,
     .mud-input.mud-input-filled,
     .mud-input.mud-input-text {
-        min-height: 2.75rem;
+        min-height: max(2.75rem, 44px);
     }
 
     .mud-button-root {
-        min-width: 2.75rem;
+        min-width: max(2.75rem, 44px);
     }
 }
 

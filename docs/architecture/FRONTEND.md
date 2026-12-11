@@ -715,7 +715,12 @@ check found buttons of 31–37 px, navigation links of 41 px and dense fields of
 
 **Theme and display settings.**
 - Light and dark, following the system until the user chooses in the app bar (section 10).
-- Scale is the browser's zoom and text size, which the layout follows; there is no in-app scale setting.
+- Text size: small (87.5 %), normal or large (125 %), chosen in the app bar next to the theme switch and kept in the
+  browser like the theme (`TextScalePreference`, `display.js`). It sets the root font size, so every rem size of the
+  layout follows it. Touch minimums are `max(2.75rem, 44px)`, so they never fall under 44 px at the small scale, and the
+  app bar's title is cut with an ellipsis rather than running under its buttons at the large scale. The browser's own
+  zoom and text size work as before. The sign-in page keeps the browser's size: the setting belongs to the signed-in
+  layout.
 
 **Navigation per device.**
 - The app bar, with the menu button, the theme switch and the account menu, is always at the top.
@@ -739,6 +744,7 @@ renders the components the screens use, with the app's theme.
   - the phone's bottom navigation: at the bottom, 44 px places, a tap opens the area and marks it current, the page's
     last line above it, and not shown in landscape, on the tablet or on the desktop;
   - 200 % zoom;
+  - the text scale: chosen in the app bar, kept after a reload, and every main screen on the phone at the large scale;
   - an orientation change on the same page;
   - on the phone, the keyboard (the viewport shortened by its height) never covers the focused field: the sign-in
     fields and the engine-hours dialog.
@@ -748,5 +754,4 @@ renders the components the screens use, with the app's theme.
 
 **What the specification does not claim** (the rubric's maximum, partly met):
 - foldables and smartwatches are neither tested nor shown;
-- there is no in-app scale setting;
 - device detection is by CSS breakpoints and media features (pointer, colour scheme), not by explicit device logic.

@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject IStringLocalizer<SharedResource> Text
 @inject ThemePreference Preference
+@inject TextScalePreference TextScalePreference
 
 @* #587: light and dark, the system's preference until the user chooses; the choice is kept in the browser. *@
 <MudThemeProvider @ref="_theme" Theme="SmartSpareTheme.Theme" @bind-IsDarkMode="_dark" />
@@ -13,8 +14,18 @@
     <MudAppBar Elevation="1">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
                        OnClick="@(() => _drawerOpen = !_drawerOpen)" aria-label="@Text["Nav.Menu"]" />
-        <MudText Typo="Typo.h6" Class="ml-2">@Text["App.Title"]</MudText>
+        <MudText Typo="Typo.h6" Class="ml-2 app-title">@Text["App.Title"]</MudText>
         <MudSpacer />
+        @* #604: the text scale (small, normal, large), kept in the browser like the theme. *@
+        <MudMenu Icon="@Icons.Material.Filled.FormatSize" Color="Color.Inherit" AriaLabel="@Text["TextScale.Menu"]"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" data-testid="text-scale">
+            @foreach (var scale in TextScales.All)
+            {
+                <MudMenuItem OnClick="@(() => SetTextScaleAsync(scale))" Icon="@(scale == _textScale ? Icons.Material.Filled.Check : null)"
+                             aria-checked="@(scale == _textScale ? "true" : "false")" role="menuitemradio"
+                             data-testid="@($"text-scale-{TextScales.Name(scale)}")">@Text[$"TextScale.{scale}"]</MudMenuItem>
+            }
+        </MudMenu>
         <MudIconButton Icon="@(_dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" Color="Color.Inherit"
                        OnClick="ToggleThemeAsync" aria-label="@Text[_dark ? "Theme.ToLight" : "Theme.ToDark"]"
                        aria-pressed="@(_dark ? "true" : "false")" data-testid="theme-toggle" />
@@ -38,15 +49,23 @@
     private bool _interactive;
     private MudThemeProvider? _theme;
     private bool _dark;
+    private TextScale _textScale = TextScale.Normal;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && RendererInfo.IsInteractive)
         {
             _dark = await Preference.LoadAsync() ?? (_theme is not null && await _theme.GetSystemDarkModeAsync());
+            _textScale = await TextScalePreference.LoadAsync();
             _interactive = true;
             StateHasChanged();
         }
+    }
+
+    private async Task SetTextScaleAsync(TextScale scale)
+    {
+        _textScale = scale;
+        await TextScalePreference.SaveAsync(scale);
     }
 
     private async Task ToggleThemeAsync()
