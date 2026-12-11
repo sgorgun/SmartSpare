@@ -227,7 +227,7 @@ public sealed class ComponentGalleryTest(E2EEnvironment app)
     private async Task SignInAsync(IPage page)
     {
         await page.GotoAsync("/login");
-        await Assertions.Expect(page.Locator("input[autocomplete=username]")).ToBeVisibleAsync(new() { Timeout = 60_000 });
+        await Assertions.Expect(page.Locator("[data-interactive=true]")).ToBeVisibleAsync(new() { Timeout = 60_000 });
         await page.Locator("input[autocomplete=username]").FillAsync(Administrator);
         await page.Locator("input[autocomplete=current-password]").FillAsync(app.DemoPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
