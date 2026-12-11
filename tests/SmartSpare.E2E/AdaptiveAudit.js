@@ -87,7 +87,7 @@
   }
   const rects = boxes.map((b) => b.element.getBoundingClientRect());
   // The app bar and a sticky bottom action stay on the screen while the content scrolls under them, by design.
-  const pinned = boxes.map((b) => !!b.element.closest('.mud-appbar, .bottom-action'));
+  const pinned = boxes.map((b) => !!b.element.closest('.mud-appbar, .bottom-action, .bottom-nav'));
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i].element;

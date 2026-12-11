@@ -52,6 +52,36 @@ public sealed class NavigationAndHttpTests : ClientTestContext
         }
     }
 
+    [Theory]
+    [MemberData(nameof(MenuCases))]
+    public void The_bottom_navigation_holds_home_and_the_first_four_areas_of_the_menu(string role, string[] shown, string[] hidden)
+    {
+        _ = hidden;
+        var bar = Render<BottomNav>(p => p.AddCascadingValue(State(User("someone", role))));
+
+        var links = bar.FindAll("a").Select(a => a.GetAttribute("href") ?? "?").ToList();
+        links.ShouldBe([string.Empty, .. shown.Take(BottomNavigation.MaxAreas)], $"{role}: home, then the menu's first areas");
+        bar.Find("nav").GetAttribute("aria-label").ShouldBe("Main areas");
+    }
+
+    [Fact]
+    public void The_bottom_navigation_is_not_rendered_for_an_anonymous_user()
+    {
+        var bar = Render<BottomNav>(p => p.AddCascadingValue(State(Anonymous)));
+
+        bar.FindAll("nav").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_bottom_navigation_keeps_the_menu_order_and_stops_at_four_areas()
+    {
+        var all = NavigationAreas.All;
+
+        BottomNavigation.Pick(all).ShouldBe(all.Take(4).ToList());
+        BottomNavigation.Pick(all.Take(2).ToList()).ShouldBe(all.Take(2).ToList());
+        BottomNavigation.Pick([]).ShouldBeEmpty();
+    }
+
     [Fact]
     public void An_anonymous_user_sees_no_area()
     {
