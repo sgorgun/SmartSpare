@@ -234,7 +234,11 @@ The owner's answers to the night report and the handoff of section 0.
     stylesheet and script are served uncompressed (638 KiB and 75 KiB; the static-assets manifest gives their
     fingerprinted routes no Brotli or gzip variant, unlike the app's own files), render-blocking (#584). 4b, code
     splitting: seven area libraries loaded on their first route and `SmartSpare.Web.Shared` at start (ADR 0037), 3,843
-    KiB at start.
+    KiB at start. 4c, bundle size (#584): R21 fixed (MudBlazor by its plain, compressed path; `tools/static-assets-check.sh`
+    in the gateway's smoke test); `InvariantGlobalization` verified impossible (en-US `d`/`g` formats); the ICU shard
+    deferred to #589 (needs a start script under the CSP); trimming stays partial (FRONTEND.md 9.4). **Decided overnight,
+    to be confirmed by the owner:** MudBlazor's two files are revalidated by ETag instead of cached as immutable
+    (alternative: keep `@Assets` and accept 638 KiB uncompressed; or serve MudBlazor from our own fingerprinted copy).
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 

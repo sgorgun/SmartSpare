@@ -10,6 +10,7 @@
 #    zero, so the first calls may wait for a cold start; /warmup allows two calls a minute in total, so several deploys at
 #    once see 429 and wait their turn.
 # 3. Requires the revision's health state to be Healthy once the warm-up has started a replica.
+# 4. For the gateway: tools/static-assets-check.sh (the web client's files compressed, fingerprinted ones immutable).
 #
 # Every wait is bounded (DEADLINE seconds in all, default 600); on failure the revision's state and the last answer are
 # printed, so the workflow log shows which of the three failed.
@@ -82,6 +83,10 @@ while :; do
     --query properties.healthState --output tsv)"
   if [ "$health" = Healthy ]; then
     echo "== $APP: revision $latest is Healthy"
+    # 4. The gateway serves the web client's files compressed, fingerprinted ones immutable (#584, FRONTEND.md 9.4).
+    if [ "$APP" = gateway ]; then
+      bash "$(dirname "$0")/static-assets-check.sh" "$GATEWAY" || fail "the web client's static files (tools/static-assets-check.sh)"
+    fi
     exit 0
   fi
   left || fail "revision $latest reports $health"
