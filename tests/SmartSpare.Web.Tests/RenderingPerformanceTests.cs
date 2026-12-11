@@ -36,7 +36,7 @@ public sealed class RenderingPerformanceTests : ClientTestContext
     public void Opening_one_explanation_renders_only_its_card()
     {
         var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
-        page.WaitForAssertion(() => page.FindComponents<RecommendationCard>().Count.ShouldBe(ManyItemsClient.Count));
+        ShowAll(page);
         var before = Settled(page);
 
         var watch = Stopwatch.StartNew();
@@ -48,6 +48,33 @@ public sealed class RenderingPerformanceTests : ClientTestContext
         var changed = after.Where(card => card.Value != before[card.Key]).Select(card => card.Key).ToList();
         changed.ShouldBe([1042L], "only the card whose explanation opened renders again; before #585 the cards were the page's own markup, so all 100 did");
         Xunit.TestContext.Current.TestOutputHelper?.WriteLine($"#585: explanation opened among {ManyItemsClient.Count} cards: {changed.Count} card rendered again, {watch.Elapsed.TotalMilliseconds:0.0} ms to the explanation");
+    }
+
+    [Fact]
+    public void The_cards_render_in_steps_and_the_rest_on_request()
+    {
+        var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+        page.WaitForAssertion(() => page.FindComponents<RecommendationCard>().Count.ShouldBe(RecommendationsPage.CardsPerStep));
+        page.Find("[data-testid=recommendations-more]").TextContent.ShouldContain($"Show {RecommendationsPage.CardsPerStep} more ({ManyItemsClient.Count - RecommendationsPage.CardsPerStep} not shown)");
+
+        page.Find("[data-testid=recommendations-more]").Click();
+        page.WaitForAssertion(() => page.FindComponents<RecommendationCard>().Count.ShouldBe(2 * RecommendationsPage.CardsPerStep));
+
+        ShowAll(page);
+        page.FindAll("[data-testid=recommendations-more]").ShouldBeEmpty("every card is shown");
+    }
+
+    private static void ShowAll(IRenderedComponent<RecommendationsPage> page)
+    {
+        page.WaitForElement("[data-testid=recommendations-more]");
+        while (page.FindAll("[data-testid=recommendations-more]").Count > 0)
+        {
+            var shown = page.FindComponents<RecommendationCard>().Count;
+            page.Find("[data-testid=recommendations-more]").Click();
+            page.WaitForAssertion(() => page.FindComponents<RecommendationCard>().Count.ShouldBeGreaterThan(shown));
+        }
+
+        page.FindComponents<RecommendationCard>().Count.ShouldBe(ManyItemsClient.Count);
     }
 
     /// <summary>The render count of every card once MudBlazor's components stop rendering after their first render.</summary>
