@@ -67,6 +67,17 @@ public sealed class ForecastingPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void The_status_filter_names_each_status_in_words_not_by_its_resource_key()
+    {
+        var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+        page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(2));
+
+        var shown = page.Find("[data-testid=recommendation-status] input, input[data-testid=recommendation-status]").GetAttribute("value");
+        shown.ShouldBe("Open");
+        page.Markup.ShouldNotContain("RecommendationStatus.");
+    }
+
+    [Fact]
     public void A_card_is_found_by_hub_and_part_among_the_decided_ones()
     {
         var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
