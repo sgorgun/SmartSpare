@@ -28,6 +28,9 @@
 #                                         story (STAGE_8_PLAN 12.1 F30), with its claim of the UC01 transfer
 #   SHOWCASE=1                            with DECISIONS, also the seasonal showcase claim of DemoStoryTests
 #                                         (db/demo/showcase_season.sql, #558)
+#   DIAGNOSE=1                            with DECISIONS, also print (read only) the gate per demand class, the methods
+#                                         served, those of the showcase series, and CP-4821's plan, proposals, stock and
+#                                         recent demand at every hub (#558)
 #   PIPELINE_DATES="+0d @2027-01-03"      dates of DATES that also run the pipeline (default +0d). Any other list builds the
 #                                         host and the runner once at the real time and starts their assemblies directly
 #                                         (dotnet run would start MSBuild, which hangs under a moved clock); on a date other
@@ -199,6 +202,50 @@ for when in $DATES; do
           psql_as postgres "$db" -tA -c "SELECT r.kind || ' to ' || h.code || coalesce(' from ' || d.code, '') || ': ' || r.recommended_qty FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821' JOIN inventory.warehouse h ON h.id = r.warehouse_id LEFT JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id WHERE r.forecast_run_id = (SELECT max(id) FROM forecast.forecast_run WHERE status = 'succeeded') ORDER BY r.id" | sed 's/^/         /'
         else
           echo "   UC01: the CP-4821 transfer from KLP to PNV is proposed at $PARTS parts"
+        fi
+        if [[ "${DIAGNOSE:-0}" == 1 ]]; then
+          # Read only (#558, the owner's investigation of 11 December): what the gate promoted, how the showcase series are
+          # served, and CP-4821 at every hub.
+          echo "   -- diagnose $when at $PARTS parts"
+          psql_as postgres "$db" -tA -F ' | ' -c "
+            SELECT 'gate', v.id, coalesce(v.demand_class_code, '*'), v.algorithm, v.status, g.series_count, g.served_share,
+                   g.policy_rmsse, g.benchmark_method, g.benchmark_rmsse, g.passed, g.model_passed
+            FROM forecast.ml_model_version v LEFT JOIN forecast.policy_gate g ON g.model_version_id = v.id ORDER BY v.id" | sed 's/^/         /'
+          psql_as postgres "$db" -tA -F ' | ' -c "
+            WITH latest AS (SELECT max(id) id FROM forecast.forecast_run WHERE status = 'succeeded')
+            SELECT 'methods', p.demand_class_code, p.method, count(*) FROM forecast.series_plan p, latest
+            WHERE p.forecast_run_id = latest.id GROUP BY 2, 3 ORDER BY 2, 3" | sed 's/^/         /'
+          psql_as postgres "$db" -tA -F ' | ' -c "
+            WITH latest AS (SELECT max(id) id FROM forecast.forecast_run WHERE status = 'succeeded')
+            SELECT 'showcase-methods', s.category_code, p.demand_class_code, p.method, count(*) FROM forecast.series_plan p
+            JOIN forecast.part_snapshot s ON s.part_id = p.part_id, latest
+            WHERE p.forecast_run_id = latest.id AND p.part_id % 8 = 0 AND s.category_code IN
+              ('BELTS','BEARINGS','SEALS','TINES','COULTERS','METERING','CHOPPER_BLADES','KNIVES','RASP_BARS','SHARES','DISCS')
+            GROUP BY 2, 3, 4 ORDER BY 2, 3, 4" | sed 's/^/         /'
+          psql_as postgres "$db" -tA -F ' | ' -c "
+            WITH latest AS (SELECT max(id) id FROM forecast.forecast_run WHERE status = 'succeeded')
+            SELECT 'cp4821-plan', h.code, p.method, p.demand_class_code, p.mean_weekly_demand, p.sigma, p.lead_time_weeks,
+                   p.safety_stock_qty, p.reorder_point_qty, p.base_over_review, p.maintenance_over_cover
+            FROM forecast.series_plan p JOIN forecast.part_snapshot s ON s.part_id = p.part_id AND s.oem_part_number = 'CP-4821'
+            JOIN inventory.warehouse h ON h.id = p.warehouse_id, latest WHERE p.forecast_run_id = latest.id ORDER BY h.code" | sed 's/^/         /'
+          psql_as postgres "$db" -tA -F ' | ' -c "
+            WITH latest AS (SELECT max(id) id FROM forecast.forecast_run WHERE status = 'succeeded')
+            SELECT 'cp4821-rec', r.kind, h.code, d.code, r.recommended_qty, r.available_qty, r.in_transit_qty, r.net_position_qty,
+                   r.base_demand_qty, r.maintenance_demand_qty, r.safety_stock_qty, r.shortage_qty, r.status
+            FROM forecast.recommendation r JOIN forecast.part_snapshot s ON s.part_id = r.part_id AND s.oem_part_number = 'CP-4821'
+            JOIN inventory.warehouse h ON h.id = r.warehouse_id LEFT JOIN inventory.warehouse d ON d.id = r.donor_warehouse_id, latest
+            WHERE r.forecast_run_id = latest.id ORDER BY r.id" | sed 's/^/         /'
+          psql_as postgres "$db" -tA -c "
+            SELECT 'cp4821-stock ' || h.code || ' ' || to_jsonb(b)::text FROM inventory.stock_balance b
+            JOIN catalog.part c ON c.id = b.part_id AND c.oem_part_number = 'CP-4821' JOIN inventory.warehouse h ON h.id = b.warehouse_id
+            ORDER BY h.code" | sed 's/^/         /' || true
+          psql_as postgres "$db" -tA -c "
+            SELECT 'cp4821-demand ' || h.code || ' ' || string_agg(to_char(l.wk, 'IYYY-IW') || '=' || (l.sale_qty + l.repair_qty), ' ' ORDER BY l.wk)
+            FROM inventory.warehouse h
+            CROSS JOIN LATERAL (SELECT (date_trunc('week', current_date)::date - 7 * k) AS wk FROM generate_series(1, 16) k) g
+            CROSS JOIN LATERAL (SELECT g.wk, x.* FROM inventory.demand_week_lines(h.id, g.wk) x) l
+            JOIN catalog.part c ON c.id = l.part_id AND c.oem_part_number = 'CP-4821'
+            GROUP BY h.code ORDER BY h.code" | sed 's/^/         /' || true
         fi
         # The seasonal showcase (#558): the same query as DemoStoryTests, the same claim.
         risen="$(psql_as postgres "$db" -tA -c "$(cat "$SOURCE/db/demo/showcase_season.sql")")"

@@ -326,6 +326,7 @@ jobs:
         env:
           DATES: "+0d @2027-01-02 @2027-01-03 @2027-02-16"
           DECISIONS: "1"
+          DIAGNOSE: "1"
         run: tools/demo_dates.sh 2000
 
       # libfaketime moves the .NET clock with the database's for the pipeline on the key dates (#558).
@@ -340,6 +341,7 @@ jobs:
           DECISIONS: "1"
           PIPELINE_DATES: "+0d @2027-01-03 @2027-02-16"
           SHOWCASE: "1"
+          DIAGNOSE: "1"
         run: tools/demo_dates.sh 200
 
   ml-backtest:
