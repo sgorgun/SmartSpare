@@ -1,3 +1,4 @@
+using System.Reflection;
 using NetArchTest.Rules;
 using SmartSpare.Infrastructure.Modules;
 
@@ -124,13 +125,42 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void WebClient_ReferencesOnlyApiContracts()
     {
-        // The browser gets the public HTTP contract only (ADR 0006, STAGE_3_PLAN 8.2): no module, no building block.
-        Solution.ProjectReferences("SmartSpare.Web.Client").ShouldBe(["SmartSpare.ApiContracts"]);
-        Solution.SmartSpareReferences(Solution.WebClient).ShouldAllBe(r => r == "SmartSpare.ApiContracts");
+        // The browser gets the public HTTP contract only (ADR 0006, STAGE_3_PLAN 8.2): no module, no building block. Since
+        // the code split (ADR 0037) the client is the shell plus its own libraries: the shared one and the lazy areas.
+        Solution.ProjectReferences("SmartSpare.Web.Client").ShouldBe(["SmartSpare.ApiContracts", .. WebLibraryNames], ignoreOrder: true);
+        Solution.SmartSpareReferences(Solution.WebClient).ShouldAllBe(r => r == "SmartSpare.ApiContracts" || WebLibraryNames.Contains(r));
         Solution.PackageReferences("SmartSpare.Web.Client")
             .ShouldNotContain(p => p.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) || p.StartsWith("Npgsql", StringComparison.Ordinal));
 
         var result = Selection.Of(Solution.WebClient)
+            .ShouldNot().HaveDependencyOnAny("SmartSpare.Modules", "SmartSpare.Infrastructure", "SmartSpare.Bff", "SmartSpare.SharedKernel")
+            .GetResult();
+        result.IsSuccessful.ShouldBeTrue(Describe(result));
+    }
+
+    /// <summary>The web client's libraries (ADR 0037): the shared one first, then the lazily loaded areas.</summary>
+    private static readonly string[] WebLibraryNames =
+    [
+        "SmartSpare.Web.Shared", "SmartSpare.Web.Inventory", "SmartSpare.Web.Fleet", "SmartSpare.Web.Procurement",
+        "SmartSpare.Web.Forecasting", "SmartSpare.Web.Reporting", "SmartSpare.Web.Audit", "SmartSpare.Web.Organisation",
+    ];
+
+    public static TheoryData<string> WebLibraries => [.. WebLibraryNames];
+
+    [Theory]
+    [MemberData(nameof(WebLibraries))]
+    public void Web_libraries_reference_only_the_contract_or_the_shared_library(string name)
+    {
+        // The shared library takes the place of the client's old folders: it may reference the public contract only. An
+        // area references only the shared library, never another area, so each loads on its own (ADR 0037).
+        string[] expected = name == "SmartSpare.Web.Shared" ? ["SmartSpare.ApiContracts"] : ["SmartSpare.Web.Shared"];
+        Solution.ProjectReferences(name).ShouldBe(expected);
+        Solution.PackageReferences(name)
+            .ShouldNotContain(p => p.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) || p.StartsWith("Npgsql", StringComparison.Ordinal));
+
+        var assembly = Assembly.Load(name);
+        Solution.SmartSpareReferences(assembly).ShouldAllBe(r => r == "SmartSpare.ApiContracts" || r == "SmartSpare.Web.Shared");
+        var result = Selection.Of(assembly)
             .ShouldNot().HaveDependencyOnAny("SmartSpare.Modules", "SmartSpare.Infrastructure", "SmartSpare.Bff", "SmartSpare.SharedKernel")
             .GetResult();
         result.IsSuccessful.ShouldBeTrue(Describe(result));

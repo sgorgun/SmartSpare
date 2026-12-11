@@ -85,7 +85,9 @@ app.MapModules(modules, group => group.AddEndpointFilter<AntiforgeryValidationFi
 
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
-    .AddAdditionalAssemblies(typeof(SmartSpare.Web.Client.Routes).Assembly);
+    .AddAdditionalAssemblies(typeof(SmartSpare.Web.Client.Routes).Assembly)
+    // Every lazily loaded area of the client (ADR 0037): the server prerenders, routes deep links and refreshes into them.
+    .AddAdditionalAssemblies([.. SmartSpare.Web.Client.LazyAreas.All.Select(a => System.Reflection.Assembly.Load(a.AssemblyName))]);
 
 await app.RunAsync().ConfigureAwait(false);
 return 0;

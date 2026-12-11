@@ -128,7 +128,7 @@ Details in [FRONTEND.md](docs/architecture/FRONTEND.md).
 | Responsive layout | MudBlazor grid and responsive drawer; the parts grid becomes stacked cards on a phone; Playwright `MobileLayoutTest` at 390 × 844 | done |
 | Accessibility | ARIA labels, visible focus, icons next to colour (`StatusChip`), WCAG 2.1 AA target | done for the existing pages |
 | Tests | bUnit `tests/SmartSpare.Web.Tests` (27 tests); Playwright `tests/SmartSpare.E2E` (sign-in, API reference, mobile, parts catalogue) in CI job "End-to-end smoke test" | done |
-| Server-side data grid | Inventory → Parts catalogue: `MudDataGrid` with server paging and search, loading and error states with the reference ([`InventoryPage.razor`](src/Web/SmartSpare.Web.Client/Features/Inventory/InventoryPage.razor), `InventoryClient`); bUnit `InventoryPageTests`, Playwright `PartsCatalogueTest` | done |
+| Server-side data grid | Inventory → Parts catalogue: `MudDataGrid` with server paging and search, loading and error states with the reference ([`InventoryPage.razor`](src/Web/SmartSpare.Web.Inventory/Features/Inventory/InventoryPage.razor), `InventoryClient`); bUnit `InventoryPageTests`, Playwright `PartsCatalogueTest` | done |
 | Business screens | Inventory, Fleet, Procurement and Forecasting (stages 5–8); Reporting: the KPI dashboard `/reporting` (9b) | done; the audit ledger screen comes with 9d (#307) |
 
 ### API documentation

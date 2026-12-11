@@ -38,6 +38,7 @@
 | [0034](0034-forecasting-pipeline.md) | Forecasting pipeline: inputs as event-fed copies and a planning snapshot per run, baselines and one global ML.NET model, the method per series by rolling-origin backtest, RMSSE/MASE/bias, additive maintenance demand, safety stock and reorder point, the NFR08 decomposition, brand-scoped decisions as events | Accepted; stage 8 (PRs 8c–8i) |
 | [0035](0035-forecast-runs-as-asynchronous-request-reply.md) | Forecast runs as asynchronous request-reply: 202 and a status endpoint, a claim only one worker wins, a lease renewed by a heartbeat, one active run per scope in the database, execution as a job | Accepted; stage 8 (PR 8g2b2) |
 | [0036](0036-caching-strategy.md) | Caching strategy: HybridCache in every service (L1 in memory, Redis as L2 only when configured: locally), invalidation by tag on every write and through integration events, short stated bounds otherwise, 304 revalidation of versioned records; stock never cached | Accepted; stage 10 (expert review of the Backend criterion) |
+| [0037](0037-lazy-loaded-areas-and-the-web-worker.md) | Lazy-loaded areas of the web client: one Razor class library per area loaded on its first route, a shared library at start, the client's namespaces kept, every area registered on the server for prerendering and deep links; the Web Worker | Accepted; stage 10 (expert review of the Frontend criterion) |
 
 New ADRs use the next free number and the same Context / Decision / Consequences format.
 

@@ -303,6 +303,58 @@
           "Microsoft.AspNetCore.Authorization": "[10.0.16, )"
         }
       },
+      "smartspare.web.audit": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.fleet": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.forecasting": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.inventory": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.organisation": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.procurement": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.reporting": {
+        "type": "Project",
+        "dependencies": {
+          "SmartSpare.Web.Shared": "[1.0.0, )"
+        }
+      },
+      "smartspare.web.shared": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Components.WebAssembly": "[10.0.16, )",
+          "Microsoft.AspNetCore.Components.WebAssembly.Authentication": "[10.0.16, )",
+          "Microsoft.Extensions.Localization": "[10.0.16, )",
+          "MudBlazor": "[9.14.0, )",
+          "SmartSpare.ApiContracts": "[1.0.0, )"
+        }
+      },
       "FluentValidation": {
         "type": "CentralTransitive",
         "requested": "[12.2.0, )",

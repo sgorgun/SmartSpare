@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    The Organisation area of the web client (ADR 0037): its pages and components, loaded by LazyAssemblyLoader when the
+    user first opens one of its routes (LazyAreas), never at start. It references only SmartSpare.Web.Shared.
+  -->
+
+  <PropertyGroup>
+    <!-- The namespaces stay those of the client (SmartSpare.Web.Client.Features.*): moving a page changes no using. -->
+    <RootNamespace>SmartSpare.Web.Client</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartSpare.Web.Shared\SmartSpare.Web.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SmartSpare.Web.Tests" />
+  </ItemGroup>
+
+</Project>

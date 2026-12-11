@@ -22,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Code splitting of the web client** (ADR 0037, #583; expert review of the Frontend criterion): each area
+  (Inventory, Fleet, Procurement, Forecasting, Reporting, the audit ledger, Organisation) is its own Razor class library,
+  loaded by `LazyAssemblyLoader` on its first route with a progress bar meanwhile; the shell and the new
+  `SmartSpare.Web.Shared` load at start. The download at start falls from 4,013 to 3,843 KiB (Brotli); deep links and
+  refreshes are prerendered as before.
+
 - README starts with **Live system** and **CI/CD at a glance**: the public URL, what opens without signing in, reviewer
   access, the deployed version, and the pipeline from build to smoke test with links to the latest green runs (#579,
   expert review of the Backend criterion).

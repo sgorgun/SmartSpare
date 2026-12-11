@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    What every area of the web client shares, loaded at start with the shell (ADR 0037): the HTTP handlers and the
+    typed clients (registered at start, so they cannot live in a lazy assembly), the localised texts, the master-data
+    components, the status chip and the area tabs. It references only SmartSpare.ApiContracts.
+  -->
+
+  <PropertyGroup>
+    <!-- The namespaces stay those of the client (SmartSpare.Web.Client.Features.*): moving a page changes no using. -->
+    <RootNamespace>SmartSpare.Web.Client</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" />
+    <PackageReference Include="Microsoft.Extensions.Localization" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmartSpare.ApiContracts\SmartSpare.ApiContracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SmartSpare.Web.Client" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Inventory" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Fleet" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Procurement" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Forecasting" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Reporting" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Audit" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Organisation" />
+    <InternalsVisibleTo Include="SmartSpare.Web.Tests" />
+  </ItemGroup>
+
+</Project>
