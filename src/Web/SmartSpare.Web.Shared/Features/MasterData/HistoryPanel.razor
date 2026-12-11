@@ -19,9 +19,10 @@
         @foreach (var entry in _entries)
         {
             <li class="mb-2" data-testid="history-entry">
-                <MudText Typo="Typo.body2">
+                @* A wrapping row: at a large text scale on a phone the time moves under the sentence instead of running into it. *@
+                <MudText Typo="Typo.body2" Class="d-flex flex-wrap" Style="column-gap: 0.25rem">
                     <strong>@Sentence(entry)</strong>
-                    <span class="mud-text-secondary"> · <time datetime="@entry.At.ToString("o", CultureInfo.InvariantCulture)">@entry.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time></span>
+                    <span class="mud-text-secondary">· <time datetime="@entry.At.ToString("o", CultureInfo.InvariantCulture)">@entry.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time></span>
                 </MudText>
                 @foreach (var change in entry.Changes)
                 {

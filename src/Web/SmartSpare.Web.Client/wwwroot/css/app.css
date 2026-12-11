@@ -46,6 +46,12 @@ html[data-text-scale="large"] {
     font-size: 125%;
 }
 
+/* A heading with a long unbroken token (a user name such as "tomas.radzevicius" in the welcome) wraps inside the
+   screen instead of widening the page, at any text scale. break-word keeps tables' column widths as they are. */
+h1, h2, h3, h4 {
+    overflow-wrap: break-word;
+}
+
 /* The app bar's title gives way to its buttons on a narrow screen or at a large text scale: it is cut with an ellipsis
    instead of running under them. */
 .app-title {
