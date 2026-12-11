@@ -2,10 +2,46 @@
 
 Agricultural machinery maintenance planning and spare-parts demand forecasting (EHU bachelor's diploma project, Sergei Gorgun, 2026/27).
 
+## Live system
+
+**SmartSpare runs in production on Azure** and can be opened by anyone with the link:
+<https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io>.
+
+| Open without signing in | What it shows |
+|---|---|
+| [Sign-in page](https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io/login) | the Blazor WebAssembly client served by the YARP gateway (every other page redirects here until you sign in) |
+| [`/bff/version`](https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io/bff/version) | the deployed version and commit, as JSON |
+| [`/scalar`](https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io/scalar/) | the interactive API reference of the six services (ADR 0019); calls need a session |
+| [`/openapi/inventory.json`](https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io/openapi/inventory.json) | one of the six OpenAPI documents (`identity`, `inventory`, `fleet`, `procurement`, `forecasting`, `reporting`) |
+
+- **Reviewer access:** the demo accounts (one per role, [Sign in as a demo user](#sign-in-as-a-demo-user)) and their
+  passwords are sent to reviewers privately; no password is stored in this repository. The demo data is the API
+  sandbox ([docs/api/guides/sandbox.md](docs/api/guides/sandbox.md)); a walk through it is the
+  [demo script](docs/demo/DEMO_SCRIPT.md).
+- **Deployed version:** `GET /bff/version` answers with what runs now. Production changes once a day at 17:43 UTC
+  (19:43 Vilnius) through the gated daily deploy, and every release is deployed in full ([DEPLOYMENT.md](docs/operations/DEPLOYMENT.md)).
+  On 11 December 2026 it ran commit `2c60b08` (the daily deploy of 10 December); the last release deployed is
+  [`v0.9.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.9.0) ([release deploy run](https://github.com/sgorgun/SmartSpare/actions/runs/48215099376)).
+- **Cold start:** the services scale to zero; on review days the gateway and Identity stay running, and the first
+  request to another service may take up to about 30 seconds ([Scaling, cold start and availability](#scaling-cold-start-and-availability)).
+
+### CI/CD at a glance
+
+| Stage | What runs | Where to see it |
+|---|---|---|
+| Build | `dotnet build -warnaserror` (analyzers, nullable, warnings as errors), `dotnet format --verify-no-changes` | [ci.yml](.github/workflows/ci.yml), job "Build and test"; main's latest green run [48666522891](https://github.com/sgorgun/SmartSpare/actions/runs/48666522891) |
+| Tests | unit, architecture, bUnit; integration on PostgreSQL 17 with Testcontainers (3 shards); the topology test (gateway + services + RabbitMQ); end-to-end Playwright scenarios at three widths; 414 SQL assertions; the schema diff and the v0.6.0 upgrade test; the demo data on eight dates; the forecast backtest | the jobs of [ci.yml](.github/workflows/ci.yml); `tools/check.sh` runs the same steps locally ([Contributing](.github/CONTRIBUTING.md)) |
+| Quality gates | unit coverage of business logic **≥ 77 %** (77.9 % on main), vulnerable packages as errors (NuGet audit, [vulnerabilities.yml](.github/workflows/vulnerabilities.yml)), a smoke test of two built images, generated-file and API-documentation drift checks, Redocly lint | job "Coverage report"; job "Docs and repository checks"; the repository ruleset requires every check |
+| Images | one chiseled, non-root image per service, built and pushed to Azure Container Registry | [images.yml](.github/workflows/images.yml) and the build step of each `deploy-<service>.yml` |
+| Deploy | per service: wait for main's green CI on the commit, image, the module's migrations (MigrationRunner job), new Container Apps revision, its cron jobs moved to the new image. Azure sign-in through OIDC (no client secret); runtime secrets are Key Vault references read by each app's managed identity; settings in the GitHub `production` environment | the generated [deploy-gateway.yml](.github/workflows/deploy-gateway.yml) (one per service), [daily-deploy.yml](.github/workflows/daily-deploy.yml), [release-deploy.yml](.github/workflows/release-deploy.yml); [Secrets](#secrets) |
+| Smoke tests | `tools/smoke-test.sh` through the public gateway after every deploy; [demo-walk.yml](.github/workflows/demo-walk.yml) reads every step of the demo script on production every morning | the deploy runs below |
+| Latest green deploy | the daily deploy of 10 December at `2c60b08`: [daily deploy 48629472521](https://github.com/sgorgun/SmartSpare/actions/runs/48629472521), [gateway 48629566605](https://github.com/sgorgun/SmartSpare/actions/runs/48629566605), [inventory 48629576867](https://github.com/sgorgun/SmartSpare/actions/runs/48629576867); the release deploy of v0.9.0 [48215099376](https://github.com/sgorgun/SmartSpare/actions/runs/48215099376); the demo walk [48535826634](https://github.com/sgorgun/SmartSpare/actions/runs/48535826634) | [all deploy runs](https://github.com/sgorgun/SmartSpare/actions/workflows/daily-deploy.yml) |
+| Cloud evidence | 33 redacted screenshots of 9 December 2026: resource group, apps and scaling, ingress, Key Vault, PostgreSQL, budget, Grafana, a deploy run, the fault-tolerance test, the live start page | [docs/cloud/images](docs/cloud/images/README.md), for example [a deploy run](docs/cloud/images/22-deploy-gateway-run.png) and [the start page with its version](docs/cloud/images/24b-start-page-version.png) |
+
 ## For reviewers
 
 - **Review target:** the release [`v0.7.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.7.0) (1 December 2026). `main` keeps moving with stage 8. Changes made after the release: [`v0.7.0...main`](https://github.com/sgorgun/SmartSpare/compare/v0.7.0...main). The earlier snapshot tag `review-2026-12-01` is superseded by the release.
-- **Live:** <https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io>; the cloud deployment, its resources, security, cost and the cloud criteria are in [Cloud (Azure)](#cloud-azure).
+- **Live:** see [Live system](#live-system) at the top: the public URL, what opens without signing in, reviewer access and the deployed version; the cloud deployment, its resources, security, cost and the cloud criteria are in [Cloud (Azure)](#cloud-azure).
 - **Walk it:** the 10–15 minute [demo script](docs/demo/DEMO_SCRIPT.md) on production, step by step with the demo user of each
   step; `demo-walk.yml` reads every step on production without changing anything. Where each thesis claim has its
   evidence: [EVIDENCE_INDEX.md](docs/thesis/EVIDENCE_INDEX.md).
