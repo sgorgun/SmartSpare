@@ -51,7 +51,8 @@ No pull request is open. No session job or timer is running.
 
 **Adaptive UI (#604, closed).**
 - The specification is `docs/ui/UI_DESIGN_SPECIFICATION.pdf`: 35 pages, production screenshots at `b859666a`
-  (12 December, `ui-screenshots.yml` 49020677586, the spanned Duo with the hinge), 164 shots on 11 devices including Galaxy Z Fold5 (folded and unfolded), Surface Duo (single and spanned), ultrawide and 4K.
+  (12 December, `ui-screenshots.yml` 49020677586, the spanned Duo with the hinge), 164 shots on 11 devices including
+  Galaxy Z Fold5 (folded and unfolded), Surface Duo (single and spanned), ultrawide and 4K.
 - The minimum is met. Three of the four maximum items are met: device detection, display settings, and one-hand use with
   the bottom navigation.
 - "Any screen type" stays **partly met** only because smartwatches are out of scope by decision: the spanned Duo is
