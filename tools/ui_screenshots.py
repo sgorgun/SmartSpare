@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, CDPSession, Page, sync_playwright
 
 # The brand manager of the demo script (DEMO_SCRIPT.md step 1 and 4). A screen the brand manager's position does not
 # grant is taken as the demo user the script uses there, and the index says so.
@@ -230,25 +230,46 @@ def prepare(page: Page, screen: Screen, device: Device) -> None:
         page.wait_for_timeout(400)
 
 
-def emulate_hinge(context: BrowserContext, page: Page, device: Device, width: int, height: int) -> None:
-    """The device's hinge as a display feature of the DevTools protocol: the page sees two viewport segments."""
+SEGMENTS = "() => matchMedia('(horizontal-viewport-segments: 2)').matches ? (window.viewport?.segments?.length ?? 0) : 1"
+
+
+def emulate_hinge(context: BrowserContext, page: Page, device: Device, width: int, height: int) -> CDPSession | None:
+    """The device's hinge as a display feature of the DevTools protocol: the page sees two viewport segments.
+
+    The session is returned and kept for the page's lifetime: an override belongs to its session."""
     if device.hinge is None:
-        return
+        return None
     offset, mask = device.hinge
     session = context.new_cdp_session(page)
     session.send("Emulation.setDeviceMetricsOverride", {
         "width": width, "height": height, "deviceScaleFactor": device.scale, "mobile": device.mobile,
         "displayFeature": {"orientation": "vertical", "offset": offset, "maskLength": mask}})
+    return session
+
+
+def require_hinge(context: BrowserContext, page: Page, device: Device, width: int, height: int) -> CDPSession | None:
+    """A spanned shot is only taken while the page sees the hinge (two segments), so no shot can claim it without it.
+    The 12 December run lost the emulation on the signed-in pages and took them as one 1114 px screen: if the page no
+    longer sees two segments, the hinge is applied again once, then the shot fails."""
+    if device.hinge is None or page.evaluate(SEGMENTS) == 2:
+        return None
+    log(f"{device.folder}: the page lost the hinge emulation; applying it again")
+    session = emulate_hinge(context, page, device, width, height)
+    page.wait_for_timeout(800)
+    if page.evaluate(SEGMENTS) != 2:
+        raise RuntimeError("the page does not see the hinge (two viewport segments)")
+    return session
 
 
 def shoot(context: BrowserContext, base: str, screen: Screen, path: str, device: Device, target: Path,
           width: int, height: int) -> None:
     page = context.new_page()
     try:
-        emulate_hinge(context, page, device, width, height)
+        cdp = [emulate_hinge(context, page, device, width, height)]  # kept alive with the page
         page.goto(base + path, wait_until="domcontentloaded", timeout=120_000)
         settle(page)
         prepare(page, screen, device)
+        cdp.append(require_hinge(context, page, device, width, height))
         target.parent.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(target), full_page=False, animations="disabled", caret="initial")
     finally:
