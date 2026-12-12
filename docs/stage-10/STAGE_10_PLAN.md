@@ -8,57 +8,94 @@ the services topology went live in stage 8 (#85, STAGE_8_PLAN 15.32–15.33), wi
 **Rule for this plan (owner, 9 December):** only what costs nothing and changes no Azure setting, secret or GitHub setting is
 done without the owner; everything else is listed under "needs the owner".
 
-## 0. Handoff (11 December 2026, morning, after the night run)
+## 0. Handoff (12 December 2026, morning, after the night run)
 
-The handoff of the previous evening is in the history of this file; its rules (deploy, forecast-run pause, demo rebuild)
-are kept below.
+The handoffs of 10 and 11 December are in the history of this file; their rules (deploy, forecast-run pause, demo
+rebuild) are kept below.
 
-**State.** The expert reviews of the Backend (9/10) and Frontend (8/10) criteria were worked through overnight (decisions
-17–22 in section 7; R21–R27 in section 6): #577 (the daily deploy's gated 17:43 UTC schedule), #578 (`/ping` removed),
-#580 (README "Live system"), #581 (caching, ADR 0036), #590–#594 (code splitting, bundle size, rendering, the .NET Web
-Worker, the dark theme; ADR 0037), #595 (Lighthouse tooling, REVIEW_TABLES, CODE_DESIGN), #596 (the red-main fix of R25).
-Coverage of business logic 77.8 % (gate 77 %).
+**State.** `main` is at `450b3ed2`, and its post-merge CI (run 48908801066) is green. Coverage of business logic is
+77.8 % (gate 77 %). Merged overnight:
+- #612: decisions 32–33 (section 7), the #558 demo-story claims; closes #558 and #602.
+- #615: the final UI design specification, 35 pages; closes #604.
+- #616: the recommendations page's introduction is in the prerender (#582); FRONTEND.md 9.9 explains simulated and
+  observed LCP, and `tools/lighthouse.sh` reports both.
 
-**Tonight's deploy (11 December, 17:43 UTC, the first scheduled one) carries** everything above that changes the apps:
-caching (every service), the web client's code split, compressed MudBlazor, the rendering work, the worker and the theme,
-and the gateway's new smoke step (`tools/static-assets-check.sh`). Afterwards: `GET /bff/version`, the smoke tests,
-`demo-walk.yml`, then `gh workflow run lighthouse.yml --ref main` for the after-figures of #582 (FRONTEND.md 9.7).
+No pull request is open. No session job or timer is running.
 
-**Open issues:** #533 (stage 10, v0.10.0, the running log) and #582 (Lighthouse after tonight's deploy). From the API review: #566 (`Idempotency-Key`, `future`) and
-#568 (SS503 status, v0.11.0) are open and documented as known limitations with client guidance in `docs/api/concepts`;
-#567, #569 and #570 are closed. #528 is closed (#559). v0.11.0: 24 open (#148, #152, #285, #308–#314, #349,
-#375, #379, #384, #406, #408, #444, #455, #457, #480, #520, #558, #568, #589). No milestone: 38 (36 `future` with #566, plus #294
-and #75).
+**Production is already at `450b3ed2`.**
+- `GET /bff/version` returns `450b3ed2d70dba7e7833fd5ed1d8c3a68e2320c5`.
+- The first scheduled run of `daily-deploy.yml` (48955006061) started at **08:57 UTC on 12 December**, not at 17:43. It
+  was most likely GitHub's late delivery of 11 December's schedule; no scheduled run appeared on 11 December.
+- Its gate passed: CI 48908801066 green, watchdog 48951212431 green.
+- It deployed the gateway (48955041706) and the migrations (48955043496); both succeeded.
+- So #612 and #616 are live. Tonight's 17:43 UTC run deploys only what merges after `450b3ed2`; with nothing merged it
+  finds no changes. Check that it fires on time.
+- Earlier deploys: 11 December 22:22 UTC, 48888378349 (gateway 48888453633, `9debec0f`, demo walk 48889103082 green). No
+  rollback was needed.
 
-**Owner items (section 3), unchanged on 11 December:** O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and
-rotation), O8 (the production restore drill, #310) are open. O4 is done (`DEPLOY_ON_PUSH=false` since 10 December). O1, O7
-and O9 are done, and O5 (#16) is in `future`. Answered on 11 December (decision 17): `daily-deploy.yml` has its own
-schedule, 17:43 UTC, behind a gate (#576). Still to answer: the question in #558.
+**What must run next (the new session).** No demo walk has run since the 08:57 deploy. Run, in order:
+1. `gh workflow run demo-rebuild.yml --ref main`. It refreshes the demo with #612's data and ends with the demo walk,
+   which must be green. The owner asked for this (item 3d).
+2. `gh workflow run lighthouse.yml --ref main` for #582.
+   - Read the recommendations page's simulated and observed LCP, mobile and desktop (FRONTEND.md 9.9).
+   - Compare them with run 48824912895: mobile 21.9 s simulated, 4.2–4.4 s observed.
+   - Record the figures in #582. Close it only if the figures show the fix works.
+
+**Open issues.**
+- #533: stage 10 and the running log.
+- #582: the Lighthouse after-figures.
+- #608: search fields drop the search when left within the debounce.
+- #589: the en-US ICU shard.
+- #566 (`Idempotency-Key`, `future`) and #568 (SS503 status): known limitations, documented in `docs/api/concepts`.
+- The v0.11.0 and `future` lists are otherwise unchanged since 11 December; #558 and #604 are closed.
+
+**Adaptive UI (#604, closed).**
+- The specification is `docs/ui/UI_DESIGN_SPECIFICATION.pdf`: 35 pages, production screenshots at `9debec0f`, 164 shots
+  on 11 devices including Galaxy Z Fold5 (folded and unfolded), Surface Duo (single and spanned), ultrawide and 4K.
+- The minimum is met. Three of the four maximum items are met: device detection, display settings, and one-hand use with
+  the bottom navigation.
+- "Any screen type" stays **partly met**: there is no hinge-aware layout for the spanned Duo (it gets the wide layout
+  across the hinge), and smartwatches are out of scope.
+
+**Owner items (section 3).**
+- Open: O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and rotation), O8 (the production restore drill,
+  #310).
+- O4 is done (`DEPLOY_ON_PUSH=false`). O1, O7 and O9 are done, and O5 (#16) is in `future`.
+- #558 was answered on 12 December (decisions 32–33).
 
 **Deploy rules (ADR 0009 amendment 6, [DEPLOYMENT.md](../operations/DEPLOYMENT.md)):**
 - `DEPLOY_ON_PUSH=false`: a merge to `main` deploys nothing. Production changes only through `daily-deploy.yml` and the
   release deploy.
-- One batched deploy a day: `daily-deploy.yml` on its own schedule at 17:43 UTC (19:43 Vilnius; decision 17, #576), **only
-  when main's latest post-merge CI is green** and the schedule watchdog is green or explained; otherwise its gate skips that
-  day with the reasons in the summary. `gh workflow run daily-deploy.yml --ref main` runs the same gate by hand.
-  Afterwards: the smoke tests, `GET /bff/version`, and `demo-walk.yml` green. While a session runs it, nobody merges between
-  19:30 and 21:00 Vilnius until it says the deploy is done (decision 15).
+- One batched deploy a day: `daily-deploy.yml` on its own schedule at 17:43 UTC (19:43 Vilnius; decision 17, #576).
+  - It deploys **only when main's latest post-merge CI is green** and the schedule watchdog is green or explained;
+    otherwise its gate skips that day and gives the reasons in the summary.
+  - `gh workflow run daily-deploy.yml --ref main` runs the same gate by hand.
+  - Afterwards: the smoke tests, `GET /bff/version`, and `demo-walk.yml` green.
+  - While a session runs the deploy, nobody merges between 19:30 and 21:00 Vilnius until it says the deploy is done
+    (decision 15).
 - "All checks green" means main's post-merge CI run, not the pull request's run.
-- The release deploy (`release-deploy.yml`) is mandatory at every stage end. Roll back by redeploying the last green commit
-  or tag; never move a tag.
+- The release deploy (`release-deploy.yml`) is mandatory at every stage end. Roll back by redeploying the last green
+  commit or tag (`gh workflow run release-deploy.yml --ref main -f tag=<previous tag>`), or roll forward with a revert;
+  never move a tag.
 - Only security package updates in the review window (#532).
 
-**Forecast-run pause and the Grafana silence (section 7, decision 11):** no weekly forecast run on 14 and 21 December;
-`forecast-run-schedule.yml` (run 48391928279) set the job to run once on 28 December (`action=resume` undoes it). The Grafana
-silence 7b9e3f92-746d-4735-937e-ab8096bd7d6b mutes "Weekly forecast run missing" (`ss-forecast-run-missing`) until
-24 December 00:00 UTC. The watchdog does not check the forecast run, so the pause cannot read as late.
+**Forecast-run pause and the Grafana silence (section 7, decision 11).**
+- No weekly forecast run on 14 and 21 December. `forecast-run-schedule.yml` (run 48391928279) set the job to run once on
+  28 December; `action=resume` undoes it.
+- The Grafana silence 7b9e3f92-746d-4735-937e-ab8096bd7d6b mutes "Weekly forecast run missing"
+  (`ss-forecast-run-missing`) until 24 December 00:00 UTC.
+- The watchdog does not check the forecast run, so the pause cannot read as late.
 
-**Demo rebuild:** `gh workflow run demo-rebuild.yml --ref main` (refresh, demand publish, training, the forecast run, the
-demo decisions and the demo walk, each after the previous one succeeded). The production demo is the API sandbox
-([docs/api/guides/sandbox.md](../api/guides/sandbox.md)); only the owner resets it.
+**Demo rebuild:** `gh workflow run demo-rebuild.yml --ref main`. It runs the refresh, the demand publish, training, the
+forecast run, the demo decisions and the demo walk, each only after the previous one succeeded. The production demo is the
+API sandbox ([docs/api/guides/sandbox.md](../api/guides/sandbox.md)); it is reset only at the owner's request.
 
-**What's next:** tonight's deploy, the expert-review fixes, stage 10's items that need nothing from the owner (section 4),
-`v0.10.0` with its release deploy, and the code freeze on 15 December (section 5).
+**What's next:**
+1. The demo rebuild and Lighthouse above.
+2. The remaining expert-review fixes.
+3. Stage 10's items that need nothing from the owner (section 4).
+4. `v0.10.0` with its release deploy.
+5. The code freeze on 15 December (section 5).
 
 ## 1. Where production stands (verified 9 December 2026)
 
