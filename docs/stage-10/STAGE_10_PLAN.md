@@ -54,8 +54,8 @@ No pull request is open. No session job or timer is running.
   on 11 devices including Galaxy Z Fold5 (folded and unfolded), Surface Duo (single and spanned), ultrawide and 4K.
 - The minimum is met. Three of the four maximum items are met: device detection, display settings, and one-hand use with
   the bottom navigation.
-- "Any screen type" stays **partly met**: there is no hinge-aware layout for the spanned Duo (it gets the wide layout
-  across the hinge), and smartwatches are out of scope.
+- "Any screen type" stays **partly met**: there is no hinge-aware layout for the spanned Duo, and smartwatches
+  are out of scope.
 
 **Owner items (section 3).**
 - Open: O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and rotation), O8 (the production restore drill,
