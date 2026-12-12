@@ -63,6 +63,37 @@ h1, h2, h3, h4 {
     overflow-x: auto;
 }
 
+/* Dual-screen devices with both screens spanned (a Surface Duo at 1114 x 720 CSS px, #604): the browser reports two
+   viewport segments side by side with the hinge between them (CSS Viewport Segments). Nothing may sit on the seam, so
+   the navigation fills the left screen and the page the right one, each exactly within its segment; the page's grid
+   stacks as on a phone, since the right screen is 540 px wide while the breakpoints see the whole 1114 px. A dialog
+   centres on the right screen. Every other device has one segment and never matches. Checked by AdaptiveUiTest with the
+   hinge emulated (the "seam" rule of AdaptiveAudit.js). */
+@media (horizontal-viewport-segments: 2) {
+    .mud-layout {
+        --mud-drawer-width-left: env(viewport-segment-right 0 0);
+    }
+
+    .mud-layout .mud-main-content {
+        margin-left: env(viewport-segment-left 1 0);
+        width: env(viewport-segment-width 1 0);
+    }
+
+    .mud-main-content .mud-grid-item {
+        flex-basis: 100%;
+        flex-grow: 0;
+        max-width: 100%;
+    }
+
+    .app-title {
+        max-width: calc(env(viewport-segment-right 0 0) - 5rem);
+    }
+
+    .mud-dialog-container {
+        padding-left: env(viewport-segment-left 1 0);
+    }
+}
+
 /* The app bar's title gives way to its buttons on a narrow screen or at a large text scale: it is cut with an ellipsis
    instead of running under them. */
 .app-title {

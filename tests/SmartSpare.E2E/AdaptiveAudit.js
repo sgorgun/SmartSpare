@@ -6,11 +6,13 @@
 //               sentence are exempt, as WCAG exempts them);
 //   contrast  - text below 4.5:1 against its background (WCAG 2.1 AA 1.4.3, applied to all text sizes; text of disabled
 //               controls is exempt, as WCAG exempts it).
+//   seam      - on a device with two viewport segments side by side (a dual-screen device spanned, the hinge emulated by
+//               AdaptiveUiTest), an interactive element or a text block that reaches into the gap between the segments.
 // Only what is on the page horizontally counts: the closed drawer slides out to the left and is not on the screen.
 (options) => {
   const touch = options.touch;
   const minTarget = 44;
-  const result = { overflow: null, overlaps: [], small: [], contrast: [] };
+  const result = { overflow: null, overlaps: [], small: [], contrast: [], seam: [], segments: 1 };
 
   const root = document.scrollingElement || document.documentElement;
   if (root.scrollWidth > root.clientWidth + 1) {
@@ -99,6 +101,24 @@
       const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (w > 2 && h > 2 && pinned[i] === pinned[j]) {
         result.overlaps.push(`${boxes[i].label} overlaps ${boxes[j].label} by ${Math.round(w)} x ${Math.round(h)} px`);
+      }
+    }
+  }
+
+  // The seam: the gaps between viewport segments side by side (the Viewport Segments API; one segment everywhere else).
+  const segments = (window.viewport && window.viewport.segments) || null;
+  result.segments = segments ? segments.length : 1;
+  if (segments && segments.length > 1) {
+    const ordered = [...segments].sort((a, b) => a.x - b.x);
+    for (let k = 1; k < ordered.length; k++) {
+      const left = ordered[k - 1].x + ordered[k - 1].width;
+      const right = ordered[k].x;
+      if (right - left < 1) continue;
+      for (let i = 0; i < boxes.length; i++) {
+        const r = rects[i];
+        if (r.right > left + 0.5 && r.left < right - 0.5) {   // at any height: scrolling moves content up and down, not sideways
+          result.seam.push(`${boxes[i].label} at ${Math.round(r.left)}-${Math.round(r.right)} px reaches the hinge at ${Math.round(left)}-${Math.round(right)} px`);
+        }
       }
     }
   }

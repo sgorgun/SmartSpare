@@ -721,12 +721,23 @@ its CSS viewport times its scale factor.
 | Galaxy Z Fold5 folded | 344 × 882 | ×2.625 | portrait | yes (home, recommendations, stock, menu) | yes, with touch |
 | Galaxy Z Fold5 unfolded | 690 × 829 | ×2.625 | portrait | yes (the same) | yes, with touch |
 | Surface Duo, one screen | 540 × 720 | ×2.5 | portrait | yes (the same) | yes, with touch |
-| Surface Duo, both screens spanned | 1114 × 720 | ×2.5 | spanned | yes (the same) | yes, with touch |
+| Surface Duo, both screens spanned | 1114 × 720, hinge at 540–574 | ×2.5 | spanned | yes (the same), hinge emulated | yes, with touch and the hinge |
 
 **Foldables** are widths like any other to the layout: the Fold5 folded and the Duo's single screen are phones (below
-sm, with the bottom navigation), the Fold5 unfolded is sm and the spanned Duo is md (the drawer beside the content). The
-hinge is not modelled: nothing is placed around the fold, and the spanned Duo shows one continuous layout across both
-screens, as the browser does without the Viewport Segments API.
+sm, with the bottom navigation), the Fold5 unfolded is sm and the spanned Duo is md (the drawer beside the content).
+
+**The spanned Duo is hinge-aware.** Spanned, the Duo's two 540 px screens lie either side of a 34 px hinge, and the
+browser reports them as two viewport segments side by side (CSS Viewport Segments: `horizontal-viewport-segments: 2` and
+the `env(viewport-segment-*)` variables). `app.css` then places the navigation exactly on the left screen and the page
+exactly on the right one, so no control or text sits on the seam: the drawer is as wide as the first segment, the main
+content starts at the second segment's left edge and is as wide as it, the page's grid stacks as on a phone (the right
+screen is 540 px wide while the breakpoints see 1114 px), the app bar's title stops before the hinge, and a dialog
+centres on the right screen. Every other device has one segment, so the rule never applies there, and a browser without
+the API shows the continuous md layout as before. `AdaptiveUiTest` emulates the hinge as the browser reports it (the
+DevTools protocol's display feature) and its audit's **seam** rule fails on any control or text that reaches into the gap
+between the segments; it also fails if the page does not see two segments, so the check cannot pass without the hinge.
+`ui-screenshots.yml` takes the spanned shots with the same emulation. The Fold5 unfolded is one continuous screen to the
+browser (its fold is not a gap), so nothing changes there.
 
 **Smartwatches are out of scope.** SmartSpare is a stock-planning back office: deciding a transfer, approving a purchase
 order or reading a forecast needs tables, filters and an explanation that do not fit a watch face, and none of its users

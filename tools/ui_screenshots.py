@@ -46,6 +46,9 @@ class Device:
     orientations: tuple[str, ...]
     # Only these screens (by name); None for every screen. The foldables show the screens whose layout changes most.
     screens: tuple[str, ...] | None = None
+    # A dual-screen device spanned: the hinge's left edge and width in CSS px, emulated as the browser reports it (two
+    # viewport segments), so the page lays out around it as on the device (app.css, AdaptiveUiTest).
+    hinge: tuple[int, int] | None = None
 
 
 FOLDABLE_SCREENS = ("home", "recommendations", "stock", "navigation-open")
@@ -61,13 +64,13 @@ DEVICES = [
     Device("desktop-zoom-200", "Desktop 1440 x 900 at browser zoom 200 % (720 x 450 CSS px at x4)", 720, 450, 4, False,
            ("landscape",)),
     # Foldables (#604): the Galaxy Z Fold5's cover screen (904 x 2316 px) and main screen (1812 x 2176 px) at its x2.625,
-    # and the Surface Duo's single screen (1350 x 1800 px) and both screens spanned (2784 x 1800 px, the hinge not
-    # modelled) at x2.5.
+    # and the Surface Duo's single screen (1350 x 1800 px) and both screens spanned (2784 x 1800 px: two 540 px screens
+    # either side of a 34 px hinge, emulated) at x2.5.
     Device("fold-folded", "Galaxy Z Fold5 folded, 344 x 882 CSS px at x2.625", 344, 882, 2.625, True, ("portrait",), FOLDABLE_SCREENS),
     Device("fold-unfolded", "Galaxy Z Fold5 unfolded, 690 x 829 CSS px at x2.625", 690, 829, 2.625, True, ("portrait",), FOLDABLE_SCREENS),
     Device("surface-duo", "Surface Duo, one screen, 540 x 720 CSS px at x2.5", 540, 720, 2.5, True, ("portrait",), FOLDABLE_SCREENS),
-    Device("surface-duo-spanned", "Surface Duo, both screens spanned, 1114 x 720 CSS px at x2.5", 1114, 720, 2.5, True,
-           ("spanned",), FOLDABLE_SCREENS),
+    Device("surface-duo-spanned", "Surface Duo, both screens spanned, 1114 x 720 CSS px at x2.5, the hinge at 540-574 px",
+           1114, 720, 2.5, True, ("spanned",), FOLDABLE_SCREENS, hinge=(540, 34)),
 ]
 THEMES = ("light", "dark")
 
@@ -227,9 +230,22 @@ def prepare(page: Page, screen: Screen, device: Device) -> None:
         page.wait_for_timeout(400)
 
 
-def shoot(context: BrowserContext, base: str, screen: Screen, path: str, device: Device, target: Path) -> None:
+def emulate_hinge(context: BrowserContext, page: Page, device: Device, width: int, height: int) -> None:
+    """The device's hinge as a display feature of the DevTools protocol: the page sees two viewport segments."""
+    if device.hinge is None:
+        return
+    offset, mask = device.hinge
+    session = context.new_cdp_session(page)
+    session.send("Emulation.setDeviceMetricsOverride", {
+        "width": width, "height": height, "deviceScaleFactor": device.scale, "mobile": device.mobile,
+        "displayFeature": {"orientation": "vertical", "offset": offset, "maskLength": mask}})
+
+
+def shoot(context: BrowserContext, base: str, screen: Screen, path: str, device: Device, target: Path,
+          width: int, height: int) -> None:
     page = context.new_page()
     try:
+        emulate_hinge(context, page, device, width, height)
         page.goto(base + path, wait_until="domcontentloaded", timeout=120_000)
         settle(page)
         prepare(page, screen, device)
@@ -294,13 +310,14 @@ def main() -> int:
                             name = f"{screen.number}-{screen.name}-{orientation}-{theme}.png"
                             target = out / device.folder / name
                             try:
-                                shoot(contexts[screen.user], base, screen, paths[screen.name], device, target)
+                                shoot(contexts[screen.user], base, screen, paths[screen.name], device, target, width, height)
                                 log(f"{device.folder}/{name}")
                                 shots.append({"device": device.folder, "screen": screen.number, "name": screen.name,
                                               "title": screen.title, "orientation": orientation, "theme": theme,
                                               "file": f"{device.folder}/{name}", "user": screen.user or "signed out",
                                               "path": paths[screen.name], "css": f"{width}x{height}",
-                                              "scale": device.scale, "pixels": f"{int(width * device.scale)}x{int(height * device.scale)}"})
+                                              "scale": device.scale, "pixels": f"{int(width * device.scale)}x{int(height * device.scale)}",
+                                              **({"hinge": f"{device.hinge[0]}-{device.hinge[0] + device.hinge[1]}"} if device.hinge else {})})
                             except Exception as error:  # noqa: BLE001 - every failed shot is listed, the run fails at the end
                                 failures.append(f"{device.folder}/{name}: {str(error).splitlines()[0]}")
                                 log(f"FAILED {device.folder}/{name}: {str(error).splitlines()[0]}")

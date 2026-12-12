@@ -29,14 +29,16 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
 
     /// <summary>
     /// Foldables (#604), as tools/ui_screenshots.py takes them: the Galaxy Z Fold5 folded (cover screen) and unfolded (main
-    /// screen) at x2.625, the Surface Duo on one screen and with both screens spanned at x2.5 (the hinge not modelled).
+    /// screen) at x2.625, the Surface Duo on one screen and with both screens spanned at x2.5. Spanned, the Duo's two 540 px
+    /// screens lie either side of a 34 px hinge: the test emulates it as the browser reports it (two viewport segments,
+    /// <see cref="NewPageAsync"/>), and the audit's seam rule requires that no control or text reaches into it.
     /// </summary>
     private static readonly Device[] Foldables =
     [
         new("Galaxy Z Fold5 folded", 344, 882, 2.625f, Touch: true),
         new("Galaxy Z Fold5 unfolded", 690, 829, 2.625f, Touch: true),
         new("Surface Duo", 540, 720, 2.5f, Touch: true),
-        new("Surface Duo spanned", 1114, 720, 2.5f, Touch: true),
+        new("Surface Duo spanned", 1114, 720, 2.5f, Touch: true, HingeAt: 540, HingeWidth: 34),
     ];
 
     private static readonly Device[] Devices = [Phone, Phone.Turned(), Tablet, Tablet.Turned(), Desktop];
@@ -92,7 +94,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
                 foreach (var screen in Screens)
                 {
                     await using var context = await ContextAsync(device, dark, screen.User);
-                    var page = await context.NewPageAsync();
+                    var page = await NewPageAsync(context, device);
                     var path = await screen.Path(app);
                     await OpenAsync(page, path);
                     failures.AddRange(await AuditAsync(page, device, $"{screen.Name} ({path}) on the {device.Name}, {(dark ? "dark" : "light")}"));
@@ -100,7 +102,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
             }
 
             await using var navigation = await ContextAsync(device, dark: false, BrandManager);
-            var home = await navigation.NewPageAsync();
+            var home = await NewPageAsync(navigation, device);
             await OpenAsync(home, "/");
             if (await NavigationProblemAsync(home, device) is { } problem)
             {
@@ -134,7 +136,7 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         foreach (var (device, form, orientation, density, bar) in expected)
         {
             await using var context = await ContextAsync(device, dark: false, BrandManager);
-            var page = await context.NewPageAsync();
+            var page = await NewPageAsync(context, device);
             await OpenAsync(page, "/");
             var actual = await ProfileAsync(page);
             var wanted = $"{form} {orientation} {density} {bar}";
@@ -506,12 +508,18 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         var script = await File.ReadAllTextAsync(Path.Combine(E2EEnvironment.RepositoryRoot(), "tests", "SmartSpare.E2E", "AdaptiveAudit.js"));
         var result = await page.EvaluateAsync<JsonElement>(script, new { touch = device.Touch });
         var failures = new List<string>();
+        var segments = result.GetProperty("segments").GetInt32();
+        if (segments != (device.HingeWidth > 0 ? 2 : 1))
+        {
+            failures.Add($"{where}: the page sees {segments} viewport segment(s)");
+        }
+
         if (result.GetProperty("overflow").ValueKind == JsonValueKind.String)
         {
             failures.Add($"{where}: sideways scroll, {result.GetProperty("overflow").GetString()}");
         }
 
-        foreach (var (kind, label) in new[] { ("overlaps", "overlap"), ("small", "touch target under 44 px"), ("contrast", "contrast under 4.5:1") })
+        foreach (var (kind, label) in new[] { ("overlaps", "overlap"), ("small", "touch target under 44 px"), ("contrast", "contrast under 4.5:1"), ("seam", "on the hinge") })
         {
             failures.AddRange(result.GetProperty(kind).EnumerateArray().Select(v => $"{where}: {label}: {v.GetString()}"));
         }
@@ -592,7 +600,37 @@ public sealed class AdaptiveUiTest(E2EEnvironment app)
         return id.Value.ToString(CultureInfo.InvariantCulture);
     }
 
-    private sealed record Device(string Name, int Width, int Height, float Scale, bool Touch)
+    /// <summary>
+    /// A new page; on a dual-screen device spanned, with its hinge emulated as the browser reports one (two viewport
+    /// segments, CSS <c>horizontal-viewport-segments: 2</c> and the <c>viewport-segment-*</c> variables) through the
+    /// DevTools protocol's display feature, on the same metrics as the context.
+    /// </summary>
+    private static async Task<IPage> NewPageAsync(IBrowserContext context, Device device)
+    {
+        var page = await context.NewPageAsync();
+        if (device.HingeWidth > 0)
+        {
+            var session = await context.NewCDPSessionAsync(page);
+            await session.SendAsync("Emulation.setDeviceMetricsOverride", new Dictionary<string, object>
+            {
+                ["width"] = device.Width,
+                ["height"] = device.Height,
+                ["deviceScaleFactor"] = device.Scale,
+                ["mobile"] = device.Touch,
+                ["displayFeature"] = new Dictionary<string, object>
+                {
+                    ["orientation"] = "vertical",
+                    ["offset"] = device.HingeAt,
+                    ["maskLength"] = device.HingeWidth,
+                },
+            });
+        }
+
+        return page;
+    }
+
+    /// <summary>A device as the screenshots take it; a dual-screen device spanned has its hinge at <c>HingeAt</c> CSS px.</summary>
+    private sealed record Device(string Name, int Width, int Height, float Scale, bool Touch, int HingeAt = 0, int HingeWidth = 0)
     {
         public Device Turned() => this with
         {
