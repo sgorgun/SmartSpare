@@ -20,6 +20,7 @@ Needs: pip install playwright==1.65.2 && python -m playwright install --with-dep
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import sys
@@ -236,7 +237,7 @@ SEGMENTS = "() => matchMedia('(horizontal-viewport-segments: 2)').matches ? (win
 def emulate_hinge(context: BrowserContext, page: Page, device: Device, width: int, height: int) -> CDPSession | None:
     """The device's hinge as a display feature of the DevTools protocol: the page sees two viewport segments.
 
-    The session is returned and kept for the page's lifetime: an override belongs to its session."""
+    The session holds the override; the shot is captured through it (shoot)."""
     if device.hinge is None:
         return None
     offset, mask = device.hinge
@@ -247,31 +248,31 @@ def emulate_hinge(context: BrowserContext, page: Page, device: Device, width: in
     return session
 
 
-def require_hinge(context: BrowserContext, page: Page, device: Device, width: int, height: int) -> CDPSession | None:
-    """A spanned shot is only taken while the page sees the hinge (two segments), so no shot can claim it without it.
-    The 12 December run lost the emulation on the signed-in pages and took them as one 1114 px screen: if the page no
-    longer sees two segments, the hinge is applied again once, then the shot fails."""
-    if device.hinge is None or page.evaluate(SEGMENTS) == 2:
-        return None
-    log(f"{device.folder}: the page lost the hinge emulation; applying it again")
-    session = emulate_hinge(context, page, device, width, height)
-    page.wait_for_timeout(800)
+def require_hinge(page: Page, when: str) -> None:
+    """A spanned shot claims the hinge, so the page must see it (two viewport segments) before and after the capture."""
     if page.evaluate(SEGMENTS) != 2:
-        raise RuntimeError("the page does not see the hinge (two viewport segments)")
-    return session
+        raise RuntimeError(f"the page does not see the hinge (two viewport segments) {when} the capture")
 
 
 def shoot(context: BrowserContext, base: str, screen: Screen, path: str, device: Device, target: Path,
           width: int, height: int) -> None:
     page = context.new_page()
     try:
-        cdp = [emulate_hinge(context, page, device, width, height)]  # kept alive with the page
+        session = emulate_hinge(context, page, device, width, height)
         page.goto(base + path, wait_until="domcontentloaded", timeout=120_000)
         settle(page)
         prepare(page, screen, device)
-        cdp.append(require_hinge(context, page, device, width, height))
         target.parent.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(target), full_page=False, animations="disabled", caret="initial")
+        if session is None:
+            page.screenshot(path=str(target), full_page=False, animations="disabled", caret="initial")
+            return
+        # page.screenshot() sets Playwright's own device metrics again, which drops the display feature: the page
+        # falls back to one segment just before the capture (#622, the 12 December runs). The hinge shots are captured
+        # through the session that holds the override instead, at the same physical resolution.
+        require_hinge(page, "before")
+        data = session.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})["data"]
+        require_hinge(page, "after")
+        target.write_bytes(base64.b64decode(data))
     finally:
         page.close()
 
