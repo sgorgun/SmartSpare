@@ -19,9 +19,7 @@
 <MudText Typo="Typo.body2" Class="mb-3">@Text["Employees.Intro"]</MudText>
 
 <div class="d-flex flex-wrap align-center mb-3">
-    <MudTextField T="string" @bind-Value="_search" Label="@Text["Employees.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" DebounceInterval="400"
-                  OnDebounceIntervalElapsed="SearchAsync" OnClearButtonClick="ClearAsync" InputMode="InputMode.search" Class="mr-3" />
+    <SearchField @bind-Value="_search" Label="@Text["Employees.Search"]" OnSearch="ReloadAsync" Class="mr-3" />
     <MudSelect T="short?" Value="_positionFilter" ValueChanged="FilterAsync" Label="@Text["Users.Position"]" Variant="Variant.Outlined" Dense="true" Class="mr-3" Style="min-width:12rem" data-testid="position-filter">
         <MudSelectItem T="short?" Value="null">@Text["Employees.AllPositions"]</MudSelectItem>
         @foreach (var position in _positions)
@@ -375,14 +373,6 @@
         {
             Snackbar.Add(Messages.Describe(result.Problem!), Severity.Error);
         }
-    }
-
-    private Task SearchAsync(string? _) => ReloadAsync();
-
-    private Task ClearAsync(MouseEventArgs _)
-    {
-        _search = null;
-        return ReloadAsync();
     }
 
     private Task FilterAsync(short? positionId)

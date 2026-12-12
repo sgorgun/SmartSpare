@@ -1,0 +1,85 @@
+@* The list pages' search box (#608). The search runs when typing pauses (the debounce), when the field is left
+   (Tab, a tap elsewhere) and when it is cleared; leaving the field within the debounce used to keep the text but
+   drop the search. A text that was already searched is not searched again. *@
+<MudTextField T="string" Value="Value" ValueChanged="OnValueChangedAsync" TextChanged="OnTextChanged" Label="@Label"
+              Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" DebounceInterval="DebounceMilliseconds"
+              OnDebounceIntervalElapsed="SearchAsync" OnBlur="SearchOnBlurAsync" OnClearButtonClick="ClearAsync"
+              MaxLength="MaxLength" InputMode="InputMode.search" @attributes="AdditionalAttributes" />
+
+@code {
+    /// <summary>The pause in typing after which the search runs.</summary>
+    public const int DebounceMilliseconds = 400;
+
+    private string? _text;
+    private string? _searched;
+    private bool _searchedSet;
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Runs the search; <see cref="Value"/> already holds the text.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnSearch { get; set; }
+
+    /// <summary>The longest text the field takes (MudBlazor's default otherwise).</summary>
+    [Parameter]
+    public int MaxLength { get; set; } = 524288;
+
+    /// <summary>Passed to the text field, such as <c>Class</c> and <c>data-testid</c>.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // The text the page loaded with counts as searched, so leaving the field untouched does not reload.
+        if (!_searchedSet)
+        {
+            _searched = Normalize(Value);
+            _text = Value;
+            _searchedSet = true;
+        }
+    }
+
+    // The text as typed, before the debounce commits it to Value.
+    private void OnTextChanged(string? text) => _text = text;
+
+    private async Task OnValueChangedAsync(string? value)
+    {
+        Value = value;
+        _text = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    private Task SearchAsync(string? text) => RunAsync(text);
+
+    // On blur the field holds the typed text even when the debounce has not elapsed yet.
+    private Task SearchOnBlurAsync(FocusEventArgs _) => RunAsync(_text);
+
+    private Task ClearAsync(MouseEventArgs _) => RunAsync(null);
+
+    private async Task RunAsync(string? text)
+    {
+        var normalized = Normalize(text);
+        if (_searched == normalized)
+        {
+            return;
+        }
+
+        _searched = normalized;
+        if (Value != text)
+        {
+            await OnValueChangedAsync(text);
+        }
+
+        await OnSearch.InvokeAsync();
+    }
+
+    private static string? Normalize(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}

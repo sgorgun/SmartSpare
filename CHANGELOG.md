@@ -49,6 +49,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **A search is no longer dropped when the field is left early** (#608): typing in a list page's search box and
+  pressing Tab or tapping elsewhere within the 400 ms debounce kept the text but left the list unfiltered. One shared
+  search box (`SearchField`) on the stock, machines, employees, positions, users and catalogue pages now searches on
+  leaving the field too, and never twice for the same text.
 - **Touch targets and the on-screen keyboard** (#604): on touch screens every button, navigation link and field is at least 2.75rem (44 px) high; the viewport resizes with the keyboard, and a dialog on a short screen scrolls inside, so the engine-hours field stays visible in phone landscape. The recommendations status filter names each status in words instead of its resource key.
 - **Signed-in pages faster on phones** (#582): the recommendations page renders its cards 24 at a time ("Show 24
   more") instead of up to 200 at once, which Lighthouse measured as a 22 s largest paint on an emulated phone; the

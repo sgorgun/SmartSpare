@@ -36,10 +36,7 @@
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="4" md="6">
-        <MudTextField T="string" @bind-Value="_search" Label="@Text["Parts.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true"
-                      DebounceInterval="400" OnDebounceIntervalElapsed="SearchAsync" OnClearButtonClick="ClearAsync"
-                      MaxLength="StockSearch.MaxSearchLength" InputMode="InputMode.search" />
+        <SearchField @bind-Value="_search" Label="@Text["Parts.Search"]" OnSearch="ReloadAsync" MaxLength="StockSearch.MaxSearchLength" />
     </MudItem>
 </MudGrid>
 
@@ -143,14 +140,6 @@
     {
         _status = status;
         await ReloadAsync();
-    }
-
-    private Task SearchAsync(string? _) => ReloadAsync();
-
-    private Task ClearAsync(MouseEventArgs _)
-    {
-        _search = null;
-        return ReloadAsync();
     }
 
     /// <summary>A new filter starts at the first page; NavigateTo reloads the server data.</summary>

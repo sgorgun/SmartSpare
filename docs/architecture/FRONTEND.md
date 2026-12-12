@@ -448,6 +448,12 @@ ADR 0009 amendment 6).
 - `MudForm` validates per field as the user types (`Immediate`, `ValidationDelay = 0`). Submit validates the whole
   form and sends nothing when it is invalid (bUnit `Empty_fields_show_the_shared_validator_messages_and_send_nothing`).
 - Inputs carry `autocomplete` hints (`username`, `current-password`) so password managers work.
+- The list pages' search box is one component, `SearchField` (`SmartSpare.Web.Shared`): stock, machines, employees,
+  positions, users and every catalogue. The search runs when typing pauses for 400 ms, when the field is left (Tab or a
+  tap elsewhere) and when it is cleared, and a text already searched is not searched again. Before #608, leaving the
+  field within the debounce kept the text but dropped the search (bUnit
+  `Leaving_the_search_field_before_the_debounce_runs_the_search_once`; `StockScreensTest` presses Tab right after
+  typing).
 
 ## 5. Error handling
 

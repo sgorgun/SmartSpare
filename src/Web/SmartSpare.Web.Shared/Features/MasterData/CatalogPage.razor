@@ -20,10 +20,7 @@
 @Header
 
 <div class="d-flex flex-wrap align-center mb-3">
-    <MudTextField T="string" @bind-Value="_search" Label="@Text["Catalog.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" DebounceInterval="400"
-                  OnDebounceIntervalElapsed="SearchAsync" OnClearButtonClick="ClearAsync" InputMode="InputMode.search" Class="mr-3"
-                  data-testid="catalog-search" />
+    <SearchField @bind-Value="_search" Label="@Text["Catalog.Search"]" OnSearch="ReloadAsync" Class="mr-3" data-testid="catalog-search" />
     <MudSwitch T="bool" Value="_archived" ValueChanged="ShowArchivedAsync" Color="Color.Primary" Label="@Text["Catalog.ShowArchived"]" data-testid="catalog-show-archived" />
 </div>
 
@@ -169,14 +166,6 @@
 
     private void ToggleHistory(TItem item) =>
         _history = _history is not null && IdOf(_history) == IdOf(item) ? default : item;
-
-    private Task SearchAsync(string? _) => ReloadAsync();
-
-    private Task ClearAsync(MouseEventArgs _)
-    {
-        _search = null;
-        return ReloadAsync();
-    }
 
     private Task ShowArchivedAsync(bool archived)
     {

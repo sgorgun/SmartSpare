@@ -33,10 +33,7 @@
 <MudGrid Spacing="2" Class="mb-2">
     <MudItem xs="12" sm="6" md="4">
         @* UC02 step 1: the engineer types part of the VIN from the machine plate. *@
-        <MudTextField T="string" @bind-Value="_search" Label="@Text["Machines.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true"
-                      DebounceInterval="400" OnDebounceIntervalElapsed="SearchAsync" OnClearButtonClick="ClearAsync"
-                      MaxLength="FleetSearch.MaxSearchLength" InputMode="InputMode.search" data-testid="machines-search" />
+        <SearchField @bind-Value="_search" Label="@Text["Machines.Search"]" OnSearch="ReloadAsync" MaxLength="FleetSearch.MaxSearchLength" data-testid="machines-search" />
     </MudItem>
     <MudItem xs="6" sm="3" md="2">
         <MudSelect T="string" Value="_status" ValueChanged="StatusChangedAsync" Label="@Text["Machines.Status"]" Variant="Variant.Outlined"
@@ -228,14 +225,6 @@
     {
         _dueStatus = status;
         await ReloadAsync();
-    }
-
-    private Task SearchAsync(string? _) => ReloadAsync();
-
-    private Task ClearAsync(MouseEventArgs _)
-    {
-        _search = null;
-        return ReloadAsync();
     }
 
     /// <summary>A new filter starts at the first page; NavigateTo reloads the server data.</summary>
