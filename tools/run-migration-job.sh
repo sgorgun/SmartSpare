@@ -37,9 +37,22 @@ PY
 EXECUTION="$(az containerapp job start --name "$JOB" --resource-group "$GROUP" --yaml "$TEMPLATE" --query name --output tsv)"
 echo "== started $JOB execution $EXECUTION: ${*:-migrate}"
 
+# A status read that fails (a transient error of the management API, #619) is tried again; only five failed reads in a
+# row, a final status or the time limit end the wait. The start itself is never repeated.
+FAILED_READS=0
 for _ in $(seq 1 120); do
-  STATUS="$(az containerapp job execution show --name "$JOB" --resource-group "$GROUP" --job-execution-name "$EXECUTION" \
-    --query properties.status --output tsv)"
+  if ! STATUS="$(az containerapp job execution show --name "$JOB" --resource-group "$GROUP" --job-execution-name "$EXECUTION" \
+    --query properties.status --output tsv)"; then
+    FAILED_READS=$((FAILED_READS + 1))
+    echo "== could not read the status of $EXECUTION ($FAILED_READS of 5 in a row)" >&2
+    if [ "$FAILED_READS" -ge 5 ]; then
+      echo "== FAILED: the status of $EXECUTION could not be read five times in a row" >&2
+      exit 1
+    fi
+    sleep 10
+    continue
+  fi
+  FAILED_READS=0
   case "$STATUS" in
     Succeeded) echo "== OK: $EXECUTION succeeded"; exit 0 ;;
     Failed | Stopped | Degraded) echo "== FAILED: $EXECUTION ended $STATUS" >&2; exit 1 ;;

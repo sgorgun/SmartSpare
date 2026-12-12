@@ -53,6 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **A job's status poll survives a transient Azure error** (#619, STAGE_10_PLAN R28): `run-job.yml` and
+  `tools/run-migration-job.sh` try a failed status read again and fail only after five failed reads in a row, so a single
+  503 from the management API no longer fails a job (and a demo rebuild or a deploy's migrations) that succeeded.
 - **A search is no longer dropped when the field is left early** (#608): typing in a list page's search box and
   pressing Tab or tapping elsewhere within the 400 ms debounce kept the text but left the list unfiltered. One shared
   search box (`SearchField`) on the stock, machines, employees, positions, users and catalogue pages now searches on
