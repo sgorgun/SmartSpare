@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The spanned Surface Duo is hinge-aware** (Adaptive UI, #604's remaining maximum item): when the browser reports two
+  viewport segments side by side (CSS Viewport Segments), the navigation fills the left screen and the page the right
+  one, so nothing sits on the 34 px hinge; dialogs centre on the right screen. `AdaptiveUiTest` emulates the hinge and
+  its new seam rule fails on any control or text in the gap; `ui-screenshots.yml` takes the spanned shots with the hinge.
 - **The demo story's claims** (#558, owner's decisions of 11 and 12 December 2026, STAGE_10_PLAN 28–33): the production demo
   claims the pipeline and the gate's verdict; the claim that model-served series rise into their season is withdrawn and
   the seasonal showcase is shown in "Try a series", labelled "not promoted by the gate". `DemoStoryTests` checks the gate's
