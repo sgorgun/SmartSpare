@@ -850,5 +850,4 @@ renders the components the screens use, with the app's theme.
   SVGs from the page. CI uploads them as the `ui-spec` artifact, from which `tools/ui_spec.py` builds the PDF.
 
 **What the specification does not claim** (of the rubric's maximum, three items are met and "any screen type" is partly met):
-- the foldable's hinge is not modelled (no Viewport Segments API layout);
 - smartwatches, by decision: a stock-planning back office is not a watch task (above);

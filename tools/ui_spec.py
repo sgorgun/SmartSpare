@@ -394,8 +394,9 @@ The note under each title says how the layout changes with the width.</p>
 <h2>8. Foldables</h2>
 <p>A foldable is a width like any other to the layout: the Galaxy Z Fold5 folded is a narrow phone (344 px, below sm: the phone layout
 with the bottom navigation), unfolded a small tablet (690 px, sm: two columns, the drawer over the content); the Surface Duo's single
-screen is a phone too (540 px, below sm) and both screens spanned are md (1114 px, the drawer beside the content). The hinge is not modelled: no content is
-placed around it. The same adaptive checks run on all four (AdaptiveUiTest).</p>
+screen is a phone too (540 px, below sm) and both screens spanned are md (1114 px, the drawer beside the content). Spanned, the layout is hinge-aware:
+when the browser reports two viewport segments, the drawer fills the left screen and the content the right one, so nothing sits on
+the 34 px hinge; the spanned shots are taken with the hinge emulated. The same adaptive checks run on all four (AdaptiveUiTest).</p>
 {foldables_section(manifest)}
 </body></html>
 """
