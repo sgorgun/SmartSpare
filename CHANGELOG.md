@@ -53,6 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Spanned screenshots are taken only while the page sees the hinge** (#622, STAGE_10_PLAN R29): the production run
+  after #620's deploy took the Surface Duo spanned shots as one 1114 px screen; `tools/ui_screenshots.py` now checks
+  for two viewport segments before each spanned shot, applies the hinge once more if needed, and otherwise fails.
 - **A job's status poll survives a transient Azure error** (#619, STAGE_10_PLAN R28): `run-job.yml` and
   `tools/run-migration-job.sh` try a failed status read again and fail only after five failed reads in a row, so a single
   503 from the management API no longer fails a job (and a demo rebuild or a deploy's migrations) that succeeded.
