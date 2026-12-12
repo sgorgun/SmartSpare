@@ -13,6 +13,14 @@ Actions is under load, most often at the start of an hour. Between 6 and 8 Decem
 - after 7 December 18:03 UTC no scheduled run started at all, so the 8 December always-on run never ran;
 - the demo walk of 11 December 05:17 UTC never started; the manual run of the morning check replaced it (48721850470,
   green; STAGE_10_PLAN decision 27).
+- the daily deploy's first scheduled run (17:43 UTC, #576) did not start on 11 December; a scheduled run (48955006061)
+  started at **08:57 UTC on 12 December** instead, most likely GitHub's late delivery of 11 December's event. Its gate
+  held (main's CI 48908801066 and the watchdog 48951212431 green), so it deployed `450b3ed2` correctly, only 15 hours late
+  and in the morning. On 12 December the 17:43 UTC run did not start either: by 18:31 UTC no scheduled run existed, and
+  the watchdog's 18:11 run was missing too. The daily deploy was dispatched by hand at 18:31 UTC (run 49010513683); its
+  gate held (main's CI 48971289162 and the watchdog 49003041277 green), it deployed `b859666a` to the gateway, the six
+  services and the migrations, and the demo walk after it (49011295463) was green. A late delivery of the scheduled event
+  is harmless: its gate holds and `tools/deploy_changed.py` finds nothing changed since the last successful deploy.
 
 Nothing fails when a run never starts, so the measures below make a dropped run harmless and a missed one visible.
 

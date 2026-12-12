@@ -670,8 +670,26 @@ their largest element is in the prerendered HTML: their LCP equals their first p
 card title on every form factor, so its largest paint is in the server-rendered HTML and lands at the first paint. When
 the WebAssembly app takes over, the paragraph is rendered again at the same size, which is not a new, larger candidate,
 and the cards that follow are smaller. The API call stays skipped while prerendering (no session cookie there).
-`tools/lighthouse.sh` prints both figures, so the simulated value is never read as the measured one. The after-figures
-come from the `lighthouse.yml` run after the daily deploy that carries the change.
+`tools/lighthouse.sh` prints both figures, so the simulated value is never read as the measured one.
+
+**After the deploy** (`lighthouse.yml` run 48968160002, 12 December 2026, production at `450b3ed2`, the demo rebuilt just
+before; the same method, the median of three runs):
+
+| Page | Form factor | Performance (runs) | FCP | LCP (simulated) | LCP observed | TBT |
+|---|---|---:|---:|---:|---:|---:|
+| /login | desktop | 71 (70, 71, 71) | 0.63 s | 0.63 s | 0.62 s | 0.84 s |
+| /login | mobile | 68 (68, 68, 68) | 1.53 s | 1.53 s | 0.64 s | 4.25 s |
+| /forecasting/recommendations | desktop | 63 (62, 63, 63) | 0.50 s | 0.50 s | 0.58 s | 1.43 s |
+| /forecasting/recommendations | mobile | 65 (65, 65, 67) | 1.68 s | 1.68 s | 0.58 s | 6.88 s |
+| /inventory | desktop | 44 (43, 44, 44) | 0.63 s | 0.63 s | 0.61 s | 1.38 s |
+| /inventory | mobile | 51 (52, 49, 51) | 1.68 s | 1.68 s | 0.66 s | 6.87 s |
+
+On the recommendations page the simulated LCP fell from 21.89 s to **1.68 s** on mobile and from 3.82 s to **0.50 s** on
+desktop (run 48824912895 before), the observed LCP from 4.2–4.4 s to **0.58 s**, and the score from 39 to 65 (mobile)
+and 43 to 63 (desktop): the largest paint is now the prerendered introduction, so LCP equals the first paint, as on
+`/login` and `/inventory`. No page reaches 90. What is left is total blocking time (4.3–6.9 s on the emulated phone),
+nearly all of it starting the .NET runtime (9.7, 9.8, ADR 0006); `/inventory`'s desktop score is also held by its layout
+shift (9.8). The remaining lever within the architecture is the ICU shard (#589). #582 is closed with these figures.
 
 ## 10. Theming
 
