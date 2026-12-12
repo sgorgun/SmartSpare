@@ -85,6 +85,40 @@ public sealed class StockPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void Leaving_the_search_field_before_the_debounce_runs_the_search_once()
+    {
+        var page = Render<StockPage>();
+        page.WaitForAssertion(() => _inventory.StockCalls.Count.ShouldBe(1));
+
+        // #608: typing and pressing Tab within the 400 ms debounce kept the text and dropped the search.
+        var field = page.Find("input[inputmode=search]");
+        field.Input("CP-4821");
+        field.Blur();
+
+        page.WaitForAssertion(() => _inventory.StockCalls[^1].Search.ShouldBe("CP-4821"));
+        _inventory.StockCalls[^1].Page.ShouldBe(1);
+        var calls = _inventory.StockCalls.Count;
+
+        _time.Advance(TimeSpan.FromSeconds(1));   // the debounce elapses afterwards: the same text is not searched again
+        page.Find("input[inputmode=search]").Blur();
+
+        page.WaitForAssertion(() => _inventory.StockCalls.Count.ShouldBe(calls));
+        _inventory.StockCalls.Count(c => c.Search == "CP-4821").ShouldBe(1);
+    }
+
+    [Fact]
+    public void Leaving_the_search_field_untouched_does_not_reload()
+    {
+        var page = Render<StockPage>();
+        page.WaitForAssertion(() => _inventory.StockCalls.Count.ShouldBe(1));
+
+        page.Find("input[inputmode=search]").Blur();
+        _time.Advance(TimeSpan.FromSeconds(1));
+
+        page.WaitForAssertion(() => _inventory.StockCalls.Count.ShouldBe(1));
+    }
+
+    [Fact]
     public void A_reader_sees_the_position_without_forms()
     {
         var page = Position(AppRoles.Sponsor);

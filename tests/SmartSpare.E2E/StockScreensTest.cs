@@ -39,7 +39,10 @@ public sealed partial class StockScreensTest(E2EEnvironment app)
         var rows = page.Locator("[data-testid=stock-grid] tbody tr.mud-table-row");
         await Assertions.Expect(rows.First).ToBeVisibleAsync(new() { Timeout = 30_000 });
 
-        await page.Locator("input[inputmode=search]").FillAsync("cp-4821");
+        // Tab out at once, within the 400 ms debounce: leaving the field runs the search too (#608).
+        var search = page.Locator("input[inputmode=search]");
+        await search.FillAsync("cp-4821");
+        await search.PressAsync("Tab");
         await Assertions.Expect(rows.First).ToContainTextAsync("CP-4821", new() { Timeout = 15_000 });
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = Artifact($"stock-1-overview-{name}.png"), FullPage = true });
 

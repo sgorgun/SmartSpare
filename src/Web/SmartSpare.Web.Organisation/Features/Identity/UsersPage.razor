@@ -12,9 +12,7 @@
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">@Text["Users.Title"]</MudText>
 <MudText Typo="Typo.body2" Class="mb-3" data-testid="rights-origin-note">@Text["Users.RightsFromOrganisation"]</MudText>
 
-<MudTextField T="string" @bind-Value="_search" Label="@Text["Users.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" DebounceInterval="400"
-              OnDebounceIntervalElapsed="SearchAsync" OnClearButtonClick="ClearAsync" InputMode="InputMode.search" Class="mb-3" />
+<SearchField @bind-Value="_search" Label="@Text["Users.Search"]" OnSearch="ReloadAsync" Class="mb-3" />
 
 @if (_error is not null)
 {
@@ -158,14 +156,6 @@
         {
             Snackbar.Add(Messages.Describe(result.Problem!), Severity.Error);
         }
-    }
-
-    private Task SearchAsync(string? _) => ReloadAsync();
-
-    private Task ClearAsync(MouseEventArgs _)
-    {
-        _search = null;
-        return ReloadAsync();
     }
 
     private async Task ReloadAsync()
