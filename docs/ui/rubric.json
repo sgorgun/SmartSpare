@@ -71,7 +71,7 @@
         {
           "item": "Any screen type (4K, ultrawide, foldable, smartwatch)",
           "status": "partly-met",
-          "where": "Section 7: 2560×1440, ultrawide 3440×1440 and 4K 3840×2160, the content at a readable width; section 8: the Galaxy Z Fold5 folded and unfolded and the Surface Duo on one screen and spanned, each checked by AdaptiveUiTest on every main screen in both themes. Smartwatches are out of scope by decision: a stock-planning back office is not a watch task (FRONTEND.md 11). The foldable's hinge is not modelled."
+          "where": "Section 7: 2560×1440, ultrawide 3440×1440 and 4K 3840×2160, the content at a readable width; section 8: the Galaxy Z Fold5 folded and unfolded and the Surface Duo on one screen and spanned, each checked by AdaptiveUiTest on every main screen in both themes. Smartwatches are out of scope by decision: a stock-planning back office is not a watch task (FRONTEND.md 11). The spanned Duo is hinge-aware: the drawer on the left screen, the content on the right, nothing on the 34 px hinge (AdaptiveUiTest's seam rule, FRONTEND.md 11). Partly met only because smartwatches are left out."
         },
         {
           "item": "Automatic device detection (pixel density, orientation, aspect ratio)",

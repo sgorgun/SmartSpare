@@ -50,12 +50,12 @@ No pull request is open. No session job or timer is running.
 - The v0.11.0 and `future` lists are otherwise unchanged since 11 December; #558 and #604 are closed.
 
 **Adaptive UI (#604, closed).**
-- The specification is `docs/ui/UI_DESIGN_SPECIFICATION.pdf`: 35 pages, production screenshots at `9debec0f`, 164 shots
-  on 11 devices including Galaxy Z Fold5 (folded and unfolded), Surface Duo (single and spanned), ultrawide and 4K.
+- The specification is `docs/ui/UI_DESIGN_SPECIFICATION.pdf`: 35 pages, production screenshots at `b859666a`
+  (12 December, `ui-screenshots.yml` 49020677586, the spanned Duo with the hinge), 164 shots on 11 devices including Galaxy Z Fold5 (folded and unfolded), Surface Duo (single and spanned), ultrawide and 4K.
 - The minimum is met. Three of the four maximum items are met: device detection, display settings, and one-hand use with
   the bottom navigation.
-- "Any screen type" stays **partly met**: there is no hinge-aware layout for the spanned Duo, and smartwatches
-  are out of scope.
+- "Any screen type" stays **partly met** only because smartwatches are out of scope by decision: the spanned Duo is
+  hinge-aware since #620 (nothing on the hinge, checked by `AdaptiveUiTest` and shown in the PDF).
 
 **Owner items (section 3).**
 - Open: O2 (restore point), O3 (the month's spend), O6 (Key Vault keys and rotation), O8 (the production restore drill,
