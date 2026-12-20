@@ -1,0 +1,36 @@
+Unit-test coverage of business logic (the gate of tools/check.sh, 77 %)
+CI run 50553907806 on main (55337c24), 19 December 2026, job "Coverage report", artefact coverage-report
+https://github.com/sgorgun/SmartSpare/actions/runs/50553907806
+ReportGenerator text summary, assembly level; the per-class lines are in the artefact.
+
+Summary
+  Generated on: 12/19/2026 - 23:40:55
+  Coverage date: 12/19/2026 - 23:36:22 - 12/19/2026 - 23:39:37
+  Parser: MultiReport (19x Cobertura)
+  Assemblies: 9
+  Classes: 868
+  Files: 250
+  Line coverage: 77.8%
+  Covered lines: 10357
+  Uncovered lines: 2953
+  Coverable lines: 13310
+  Total lines: 27937
+  Branch coverage: 70.4% (2797 of 3969)
+  Covered branches: 2797
+  Total branches: 3969
+  Method coverage: 84.7% (2901 of 3425)
+  Full method coverage: 81.3% (2785 of 3425)
+  Covered methods: 2901
+  Fully covered methods: 2785
+  Total methods: 3425
+
+
+SmartSpare.ApiContracts                                                                                        99%
+SmartSpare.Infrastructure                                                                                     100%
+SmartSpare.Modules.Fleet                                                                                     80.4%
+SmartSpare.Modules.Forecasting                                                                               90.7%
+SmartSpare.Modules.Identity                                                                                  59.3%
+SmartSpare.Modules.Inventory                                                                                   68%
+SmartSpare.Modules.Procurement                                                                               70.3%
+SmartSpare.Modules.Reporting                                                                                 95.3%
+SmartSpare.SharedKernel                                                                                      89.3%
