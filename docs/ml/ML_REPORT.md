@@ -1,21 +1,23 @@
 # SmartSpare — Machine learning report
 
 Spare-parts demand forecasting for agricultural machinery dealers: what is forecast, from which data, with which methods, how
-it is evaluated, and what the results are. The report grows with each stage 8 PR ([STAGE_8_PLAN](../stage-8/STAGE_8_PLAN.md)
-section 15). A section marked *follows in 8x* is not built yet; every figure in this report comes from a CI run, never typed in.
+it is evaluated, and what the results are. The report is complete: every section below is final, and every figure in it comes
+from a CI run on the recorded datasets, never typed in. Codes such as F11 or ADR 0034 amendment 7 point to the project's
+records; section 11 says what each kind means and where to find it.
 
-| Section | State |
+| Section | Content |
 |---|---|
-| 1. Task | written (8e) |
-| 2. Datasets | the synthetic generator as built and what it can teach a model (2.2); E1 (2.1); Car Parts, real data (2.3, 8l2) |
-| 3. Evaluation design: training, validation and test | written (8e); the final test pre-registered (3.1, 2 December); the gate on the served policy (3.2, 4 December); open finding F11 (3.3) |
-| 4. Methods | the eight baselines (8e), the ML model (8f1a), its training (8f1b), the feature groups and the combination (8f2a), the hyperparameter search and learning curve (8f2b1, figures from E1), feature importance (8f2b2), grouped importance (8g1b3) and inference measured before and after (8g2c) written |
-| 5. Metrics | written (8e) |
-| 6. Preprocessing and its measured impact | written (8l1): the cleaning steps stated, encoding and feature selection measured, the descriptive figures from validation origins 5–6 |
-| 7. Results and comparison | the pre-registered final test on E1 (7.1, run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December); Car Parts, real data (7.2, run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574), 8 December) |
-| 8. Explainability, data bias and ethical use | written (8l1): the explanation at three levels, the data bias and the ethical-use note (also on the model screen) |
-| 9. Usage guide | 9.1 operating on real data written (4 December); 9.2 invalid input and the model fallback (8g2c); 9.3 trying a series through the API (8g2d); the screens follow in 8j |
-| 10. Future improvements | written (8l1) |
+| 1. Task | what is forecast and why the demand is intermittent; the result in one paragraph (1.1) |
+| 2. Datasets | the synthetic generator as built; the evaluation dataset E1 and its series counts (2.1); what the synthetic data can teach a model (2.2); Car Parts, real data (2.3) |
+| 3. Evaluation design: training, validation and test | the rolling-origin split; the pre-registered final test (3.1); the gate on the served policy (3.2); test-period data in the choices, found and resolved before the test (3.3) |
+| 4. Methods | the eight baselines, the ML model and its features, the combination, training, the hyperparameter search and learning curve, permutation importance, inference measured before and after, NFR02 at 20,000 SKUs |
+| 5. Metrics | RMSSE, MASE and scaled bias; the 80 % interval |
+| 6. Preprocessing and its measured impact | the cleaning steps, the feature-group ablation, encoding and feature selection measured; the descriptive figures of validation origins 5–6 |
+| 7. Results and comparison | the pre-registered final test on E1 (7.1, CI run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December 2026); Car Parts, real data (7.2, CI run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574), 8 December 2026) |
+| 8. Explainability, data bias and ethical use | the explanation at three levels, the data bias and the ethical-use note (also on the model screen) |
+| 9. Usage guide | running it (9.0); operating on real data (9.1); invalid input and the model fallback (9.2); trying a series (9.3) |
+| 10. Future improvements | in order of expected value, each with its issue |
+| 11. Internal references | the codes used in this report and where they are defined |
 
 ## 1. Task
 
@@ -29,25 +31,26 @@ Demand that maintenance plans prescribe (the planned kits of service orders) is 
 deterministically from the fleet's maintenance plans and added (ADR 0034, decision 2 and its amendments), so it is never
 counted twice.
 
-### 1.1 The framing of the result (product owner; numbers of the final configuration, trial 21)
+### 1.1 The result in one paragraph (final configuration, trial 21)
 
-> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. On validation, the TSB + model mean had lower bias than TSB and SES in the intermittent and lumpy classes. On the held-out test origins, evaluated once as pre-registered, per-series choice did not beat one method per class overall (H1 inconclusive: Δ RMSSE −0.0017, 95 % CI [−0.0036, +0.0005]); it was better in the intermittent class and on the series the model serves (H1a intermittent and H1b supported), by less than 1 % of RMSSE, consistent with the 10 % gate withholding the model. The combination's lower bias held on the test set in the lumpy class only; in the intermittent class its absolute bias was higher than TSB's and SES's, so H2 is contradicted overall, while the bias stayed within the pre-registered tolerance of its validation value (H2a supported). H1 and H2 are judged once on held-out test origins (8l1), and the approach is checked on real data (Car Parts, 8l2).
+> SmartSpare forecasts with a hybrid system: for each series it chooses among statistical methods for intermittent demand, an ML model (FastTree with Tweedie loss) and their combination. The model is put into service only through a pre-registered gate: the policy that would actually be served must beat the strongest benchmark by at least 10 % RMSSE, scored with nested selection and without look-ahead. On the frozen evaluation dataset, whose only exogenous signal is one seasonal curve on demand occurrence, the per-series policy lands within 1.8 % of the best benchmark in every class (1.5 % better in the intermittent class, 0.2–1.8 % worse in the others), far from the 10 % the gate requires, so the gate keeps the statistical methods in service; if promoted, the policy would hand 58.4 % of series to the model or the combination. On validation, the TSB + model mean had lower bias than TSB and SES in the intermittent and lumpy classes. On the held-out test origins, evaluated once as pre-registered, per-series choice did not beat one method per class overall (H1 inconclusive: Δ RMSSE −0.0017, 95 % CI [−0.0036, +0.0005]); it was better in the intermittent class and on the series the model serves (H1a intermittent and H1b supported), by less than 1 % of RMSSE, consistent with the 10 % gate withholding the model. The combination's lower bias held on the test set in the lumpy class only; in the intermittent class its absolute bias was higher than TSB's and SES's, so H2 is contradicted overall, while the bias stayed within the pre-registered tolerance of its validation value (H2a supported). H1 and H2 were judged once, on the held-out test origins (section 7.1), and the approach was checked on real data (Car Parts, section 7.2): there the standalone model is the most accurate method on test in every class, and the gate still promotes no class.
 
-*History.* On 7 December 2026, after the final test (section 7.1), the owner replaced the sentence on validation accuracy
-and bias with the test result (STAGE_8_PLAN 15.42). It read: "On validation, the TSB + model mean is the most accurate
-single method in all four classes (erratic indicative), and it has lower bias than TSB and SES in the intermittent and lumpy
-classes." Earlier: the framing first recorded on 4 December 2026, before the F11 fix (STAGE_8_PLAN 15.21): "a hybrid forecasting
-system: per-series automatic choice among statistical methods, the ML model and their combination; the model serves 59 % of
-series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets the 10 % gate in
-no class, and the system detects that." After the fix the mean is best in 2 of 4 classes and its bias is not lower in erratic,
-so the owner restated it (15.27). That restatement read "within 0.1–2.5 % of the best benchmark (slightly worse) in every class
-... 58.7 % ... lower bias than TSB and SES in the intermittent, lumpy and smooth classes" (trial 1, before the F12 fix); after the
-fix and the change to trial 21 (ADR 0034 amendment 8) the owner's wording keeps its structure with the numbers above (15.29).
+*History of this paragraph.* On 7 December 2026, after the final test (section 7.1), the owner replaced the sentence on
+validation accuracy and bias with the test result. It read: "On validation, the TSB + model mean is the most accurate single
+method in all four classes (erratic indicative), and it has lower bias than TSB and SES in the intermittent and lumpy
+classes." The first version, recorded on 4 December 2026 before the look-ahead fix (finding F11, section 3.3), read: "a hybrid
+forecasting system: per-series automatic choice among statistical methods, the ML model and their combination; the model
+serves 59 % of series, the TSB + model mean is best in 3 of 4 classes and has markedly lower bias; the standalone model meets
+the 10 % gate in no class, and the system detects that." After that fix the mean was best in 2 of 4 classes and its bias was
+not lower in erratic, so the owner restated it: "within 0.1–2.5 % of the best benchmark (slightly worse) in every class ...
+58.7 % ... lower bias than TSB and SES in the intermittent, lumpy and smooth classes" (trial 1, before the tree-overflow fix,
+finding F12, section 4). After that fix and the change to trial 21 (ADR 0034 amendment 8) the wording kept its structure with
+the numbers above.
 
 The figures behind it, on validation of the frozen evaluation dataset E1 (section 2.1). The last column is the final
 configuration (trial 21, ADR 0034 amendment 8); the others are kept for the record:
 
-| On validation | Trial 1, whole-window classes (before F11) | Trial 1, class as of origin 1 (after F11, before F12) | **Trial 21 (after F12)** |
+| On validation | Trial 1, whole-window classes (before the look-ahead fix) | Trial 1, class as of origin 1 (after the look-ahead fix, before the tree-overflow fix) | **Trial 21 (after both fixes)** |
 |---|---|---|---|
 | Series whose chosen method uses the model (alone or in the mean) | 59.4 % | 59.7 % | **59.5 %** (of 7,219) |
 | Classes where the TSB + model mean is the best method | 3 of 4 | 2 of 4 | **4 of 4** |
@@ -55,8 +58,8 @@ configuration (trial 21, ADR 0034 amendment 8); the others are kept for the reco
 | The standalone model meets the 10 % gate (`promote_model`, information only since amendment 6) | in no class | in no class | in no class |
 
 **The gate on the served policy (ADR 0034 amendment 6, section 3.2):** scored without selection optimism, the final
-configuration's per-series policy lies between −1.8 % and +1.5 % of the best BA benchmark (trial 1 after F11: −0.1 % to
-−2.5 %; before F11: −0.3 % to +1.4 %), far from the 10 % threshold. So **the gate correctly withholds the model**: every class
+configuration's per-series policy lies between −1.8 % and +1.5 % of the best BA benchmark (trial 1 after the look-ahead fix:
+−0.1 % to −2.5 %; before it: −0.3 % to +1.4 %), far from the 10 % threshold. So **the gate correctly withholds the model**: every class
 serves each series' best baseline, and the policy would serve the model (alone or in the mean) for **58.4 % of the series**
 (4,113 of 7,040) if promoted.
 
@@ -101,18 +104,18 @@ frozen export E1 (2.1), whose counts are given there; the demo data change with 
 
 **The demo story is in the demo data, not in E1.** Seasonal profiles per part category with showcase parts, a superseded CLAAS
 filter, an OEM ↔ aftermarket interchangeable group, a maintenance cluster inside the horizon and a service history with
-planned kits were added to T001 in 8k1 (7 December, STAGE_8_PLAN section 8), after E1 was frozen (4 December). E1 holds none
-of them and is never regenerated, so no figure of this report changes; the demo shows the pipeline on the richer data.
+planned kits were added to the demo generator on 7 December 2026, after E1 was frozen (4 December). E1 holds none of them and
+is never regenerated, so no figure of this report changes; the demo shows the pipeline on the richer data.
 On the demo data, too, the gate promotes no demand class at 2,000 SKUs, so the demo claims the pipeline and the gate's
 verdict, and shows the model's seasonal forecast only in "Try a series", labelled "not promoted by the gate — for
-comparison" (owner's decisions of 11 December 2026, STAGE_10_PLAN 28–30). What the demo claims there is descriptive,
-not a hypothesis test, and its rule was chosen after observing the data (decision 32): for at least two thirds of the
-showcase series tried, the comparison forecast averages higher in the part's season than outside it (17 of 18 series at
-2,000 SKUs on 3 January and 16 February 2027, by at most 1.42 times); the first wording, at least 1.5 times for one series,
-failed on those dates and is withdrawn. **One stock-only change to T001 after E1**
-(11 December 2026, decision 31): Panevėžys' CP-4821 stock is 3 instead of 6, below its safety stock, so the UC01 transfer
-is proposed on every date (from Klaipėda at 2,000 SKUs; at 200 SKUs on 3 January from Šiauliai, the nearer hub with
-one unit over, decision 33); it changes no demand series, no training input and no figure of this report.
+comparison" (owner's decisions of 11 December 2026). What the demo claims there is descriptive, not a hypothesis test, and
+its rule was chosen after observing the data: for at least two thirds of the showcase series tried, the comparison forecast
+averages higher in the part's season than outside it (17 of 18 series at 2,000 SKUs on 3 January and 16 February 2027, by at
+most 1.42 times); the first wording, at least 1.5 times for one series, failed on those dates and is withdrawn. **One
+stock-only change to the demo generator after E1** (11 December 2026): Panevėžys' CP-4821 stock is 3 instead of 6, below its
+safety stock, so the transfer of use case UC01 is proposed on every date (from Klaipėda at 2,000 SKUs; at 200 SKUs on
+3 January from Šiauliai, the nearer hub with one unit over); it changes no demand series, no training input and no figure of
+this report.
 
 ### 2.1 The evaluation dataset E1
 
@@ -125,31 +128,37 @@ keys, the warehouses and the parts written to gzip CSVs. It is never regenerated
 |---|---|
 | Location | `db/evaluation/E1/` with its dataset card (`README.md`) and `MANIFEST.sha256` |
 | Content | 190,284 demand rows (hub x ISO week x part), 7,230 hub x part series, weeks 2024-11-18 to 2026-11-30; 7 hubs; 2,032 parts; 1 non-trivial demand key |
-| As the training reads it | 104 complete weeks from 2024-12-02 to 2026-11-23; 7,219 hub x demand-key series, 75 % of their weeks zero; classes over the whole window, as served (R3): 5,285 intermittent, 1,880 lumpy, 37 smooth, 17 erratic (`choices.csv`); as of origin 1, which groups the validation tables (R2): 5,236 intermittent, 1,561 lumpy, 51 smooth, 15 erratic, 356 without demand yet; as of origin 5 (the gate): 5,289, 1,706, 33, 12 and 179; as of origin 7 (the test tables): 5,287, 1,764, 50, 16 and 102 |
-| Training data hash | `5ef7e393dd7b0dd96142a9787d065c78f3b5b27b4a4085f344c31791b4436c9c` (amendment 3's data hash of the training snapshot) |
-| Model file hash | `d96bbe91a901cf46cff7556fc101fcfb1855a4c30dc319b4b0338f6f574d1646` (the frozen configuration trained on E1) |
+| As the training reads it | 104 complete weeks from 2024-12-02 to 2026-11-23; 7,219 hub x demand-key series, 75 % of their weeks zero; classes over the whole window, the class a series is served by: 5,285 intermittent, 1,880 lumpy, 37 smooth, 17 erratic (`choices.csv`); as of origin 1, which groups the validation tables: 5,236 intermittent, 1,561 lumpy, 51 smooth, 15 erratic, 356 without demand yet; as of origin 5 (the gate): 5,289, 1,706, 33, 12 and 179; as of origin 7 (the test tables): 5,287, 1,764, 50, 16 and 102 |
+| Training data hash | `5ef7e393dd7b0dd96142a9787d065c78f3b5b27b4a4085f344c31791b4436c9c` (the SHA-256 of the training snapshot, ADR 0034 amendment 3; `results/FullBacktest/data.sha256`) |
+| Model file hash | `13abaeaf4bc40e9dcf0afa489425cba3a8647e1bd04432a2945f90f8660e6507` (the final configuration, trial 21, trained on E1; `results/FullBacktest/model.sha256`) |
 | Licence and privacy | synthetic, generated by the repository's own script: no personal data, no third-party licence |
 
-The CI job "Forecast backtest at 2,000 SKUs" trains on E1 on every pull request and fails if any recorded figure
-(`db/evaluation/E1/results/`: the per-class table, the choices, the ablation, both importance tables, the data hash) differs;
-the search job does the same for its trial table and learning curve. On E1 the search without the F12 defect picks trial 21
-(validation RMSSE 0.6390), the final configuration (ADR 0034 amendment 8); the distorted searches before it picked trial 1, so the earlier pick of trial 21 on the drifting demo data was the drift (plan 15.20). Training on the demo data
-remains a weekly smoke check within a sane band and gives no figure.
+**Series counts.** Several counts of series appear in this report and in [ML_CRITERIA](ML_CRITERIA.md) and
+[ML_SUMMARY](ML_SUMMARY.md). Each one counts something different, and every one comes from E1 or a recorded result:
 
-### 2.3 Car Parts, real data (8l2)
+| Count | What it counts | Where it comes from |
+|---:|---|---|
+| 7,230 | hub × part pairs with any demand row in E1's export (weeks 2024-11-18 to 2026-11-30, 107 weeks including three partial ones) | E1's dataset card |
+| 7,221 | the same pairs inside the 104 complete weeks the training reads (2024-12-02 to 2026-11-23): 9 pairs have demand only in the three weeks outside that window | counted from `demand_week_copy.csv.gz` |
+| **7,219** | **the series the training reads:** hub × demand key. The one non-trivial demand key pools a superseded oil filter into its successor (section 2), and both have demand at 2 hubs, so 2 series merge. Every validation and per-class table counts from this set; 86,628 forecast rows = 7,219 × 12 horizons | `choices.csv`, the training's log |
+| 6,863 | the series with a demand class as of origin 1, which group the validation tables; 356 have no demand before origin 1 | `backtest.csv` |
+| **7,040** | **the series the gate scores** (section 3.2): the series with a demand class as of origin 5, from the weeks before it (ADR 0034 amendment 7). The other 179 have no demand before origin 5, so their nested choice on origins 1–4 cannot be scored. 4,113 of the 7,040 would be served by the model or the mean if promoted (58.4 %) | `policy.csv` |
+| **7,117** | **the series the final test scores** (section 7.1): a demand class as of origin 7; the other 102 form the "no history" group, of which 75 have no scale (a constant history) and 27 are reported beside Δ₁. 4,190 of the 7,117 are served by the model or the mean (H1b) | `final-test.csv` |
+| 4,292 | the series whose own validation choice uses the model, alone (1,718) or in the TSB + model mean (2,574): 59.5 % of 7,219 | `choices.csv` |
+| 2,674 / 2,509 | Car Parts: all monthly series / those without a missing month, the primary set (section 2.3) | `db/evaluation/CarParts/results` |
+| 70,228 | the series of the demo data at 20,000 SKUs (70,311 hub × part pairs), measured once for NFR02 (section 4) | CI run 48051416284 |
 
-The public **Car Parts** dataset is the real-data check (STAGE_8_PLAN 15.10, ADR 0034 amendment 10):
-- **What:** 2,674 monthly series of a US car-parts retailer, January 1998 to March 2002 (51 months), mostly intermittent.
-- **Source:** Godahewa, Bergmeir, Webb, Hyndman and Montero-Manso, *Car Parts Dataset (with Missing Values)*, Monash Time Series
-  Forecasting Archive, Zenodo, doi:10.5281/zenodo.4656022, licence **CC BY 4.0** as the record states. The licence allows
-  redistribution with attribution, so the archive is committed unchanged in `db/evaluation/CarParts` with its SHA-256;
-  `tools/carparts_backtest.sh --download` fetches it again and checks it.
-- **Missing months:** 165 series have missing months (6,122 values, 4.5 %). The primary figures use the 2,509 complete series;
-  all 2,674 with a missing month as 0 are a sensitivity.
-- **What it can add:** real monthly sales with their own seasonality and part-to-part differences, which E1's single seasonal
-  curve lacks (2.2). What it cannot add: hubs, brands, categories or a fleet; those features are constant here.
-
-The results are in section 7.2.
+The CI job "Forecast backtest at 2,000 SKUs" trains on E1 and fails if any recorded figure (`db/evaluation/E1/results/`: the
+per-class table, the choices, the gate, both importance tables, the descriptive figures, the data hash and the model hash)
+differs. It runs on every pull request that can change training (the forecasting code and its SQL, the evaluation data, the
+backtest tools, the shared building blocks, the migrations and the demo data, as `tools/ci_changes.py` maps them), on every push to `main`, nightly and on a manual run. The ablation and the
+preprocessing variants (section 6) run on push, nightly and manual runs only, and the Car Parts check on push, nightly and
+manual runs and on a pull request that touches it. The search job ("Hyperparameter search at 2,000 SKUs") reproduces its trial
+table and learning curve nightly and on a manual run, and a release needs a green run of it on the tagged commit
+(`tools/release-gate.sh`). On E1 the search picks trial 21 (validation RMSSE 0.6390), the final configuration (ADR 0034
+amendment 8); the searches before the tree-overflow fix (section 4) picked trial 1, so an earlier pick of trial 21 on the
+day-dependent demo data was the drift of those data, not a stable result. Training on the demo data remains a nightly smoke
+check within a sane band and gives no figure.
 
 ### 2.2 What the synthetic data can teach a model
 
@@ -171,11 +180,28 @@ each feature of section 4 can carry follows from that, and it explains the gate 
 | Engine hours, fleet age, operating condition, maintenance schedules | **None**: they never enter the generator, and the model has no fleet feature (the installed base is recorded, not built, 3.1) | — |
 
 So the model's only edge over TSB is one multiplicative season on occurrence, on series that are mostly sparse, where the
-week-to-week Bernoulli noise dominates; and a more efficient level estimate. A gain of the policy within ±1.4 % of the best
-benchmark (3.2) is what this data can give. Real dealer data, with category seasons and fleet-driven demand, could give more;
-the Car Parts run (8l2) is the real-data check.
+week-to-week Bernoulli noise dominates; and a more efficient level estimate. A policy between −1.8 % and +1.5 % of the best
+benchmark (3.2) is what this data can give. Real dealer data, with category seasons and fleet-driven demand, could give more.
+The real-data check bears this out (sections 2.3 and 7.2): on Car Parts' real monthly sales the standalone model is the most
+accurate method on test in every class, and the served policy comes closer to the gate (3.1 % to just under 10 % better than
+the best benchmark in three classes) without reaching it.
 
-**Car Parts** (real, public): *follows in 8l2* with its citation, licence and preprocessing.
+### 2.3 Car Parts, real data
+
+The public **Car Parts** dataset is the real-data check (ADR 0034 amendment 10):
+- **What:** 2,674 monthly series of a US car-parts retailer, January 1998 to March 2002 (51 months), mostly intermittent.
+- **Source:** Godahewa, Bergmeir, Webb, Hyndman and Montero-Manso, *Car Parts Dataset (with Missing Values)*, Monash Time Series
+  Forecasting Archive, Zenodo, doi:10.5281/zenodo.4656022, licence **CC BY 4.0** as the record states. The licence allows
+  redistribution with attribution, so the archive is committed unchanged in `db/evaluation/CarParts` with its SHA-256;
+  `tools/carparts_backtest.sh --download` fetches it again and checks it.
+- **Missing months:** 165 series have missing months (6,122 values, 4.5 %). The primary figures use the 2,509 complete series;
+  all 2,674 with a missing month as 0 are a sensitivity.
+- **Preprocessing:** the same pipeline as E1 with a monthly design (season of 12 months); the agricultural-calendar features
+  are off, and exceptional-demand cleaning is measured as a variant (section 7.2).
+- **What it can add:** real monthly sales with their own seasonality and part-to-part differences, which E1's single seasonal
+  curve lacks (2.2). What it cannot add: hubs, brands, categories or a fleet; those features are constant here.
+
+The results are in section 7.2.
 
 ## 3. Evaluation design: training, validation and test
 
@@ -191,19 +217,19 @@ A **rolling-origin** backtest (Tashman 2000): at each origin every method is ref
 **Validation figures are optimistic by construction.** The validation origins are used three times: by the hyperparameter
 search, by each series' choice of method, and by the gate, so every validation figure in this report is the best of several
 candidates measured on the same weeks and overstates what to expect on new weeks; the held-out test origins 7–8, evaluated once
-for the final configuration in 8l1 (section 3.1), are the honest estimate.
+for the final configuration on 7 December 2026 (sections 3.1 and 7.1), are the honest estimate.
 
-Choosing on validation and reporting on test keeps the test result honest: an earlier draft promoted the ML model by its score
-on the test origins, which leaks them into the result (STAGE_8_PLAN 12.1 F4).
+Choosing on validation and reporting on test keeps the test result honest: an earlier draft of the design promoted the ML model
+by its score on the test origins, which leaks them into the result (finding F4, found in the rubric review of 2 December 2026
+and fixed before any result).
 
-**Disclosure.** The test origins 7–8 were seen once, at the untuned stage: the first full backtest (PR 8f1b, 2 December 2026,
-before any search or feature work) printed validation and test figures in its CI summary. Nothing has been chosen on the test
-origins since: every later decision (the hyperparameter search, the features, the combination, the gate) uses the validation
-origins only,
-the CI summary shows validation only, the promotion gate (10 % better than the best of the BA's five benchmarks) was fixed
-before any result and does not change, and the test figures of section 7 are reported once, for the final configuration
-(STAGE_8_PLAN 15.15). Two ways in which test-period data still reach the choices were found on 4 December and are open
-(section 3.3).
+**Disclosure.** The test origins 7–8 were seen once, at the untuned stage: the first full backtest (2 December 2026, before any
+search or feature work) printed validation and test figures in its CI summary. Nothing was chosen on the test origins after
+that: every later decision (the hyperparameter search, the features, the combination, the gate) used the validation origins
+only, the CI summary showed validation only, the promotion gate (10 % better than the best of the BA's five benchmarks) was
+fixed before any result and did not change, and the test figures of section 7 were reported once, for the final configuration.
+Three ways in which test-period data reached the choices were found on 4 December, before the test origins were opened, and
+were resolved before the final test (section 3.3).
 
 A series with fewer than 4 non-zero periods before the first origin cannot choose by itself and takes its demand class's best method. The production model is retrained on
 the whole history with the chosen settings.
@@ -213,25 +239,24 @@ Code: `RollingOrigin`, `BacktestDesign` (`src/Modules/Forecasting/SmartSpare.Mod
 
 ### 3.1 The pre-registered final test
 
-Written on 2 December 2026, before any test figure is looked at again (product owner; STAGE_8_PLAN 15.17). The test origins 7–8
-are evaluated **once**, for the final configuration, and every result below is reported whatever it is, including a null or
-negative one.
+Written on 2 December 2026, before any test figure was looked at again (product owner). The test origins 7–8 are evaluated
+**once**, for the final configuration, and every result below is reported whatever it is, including a null or negative one.
 
-**The final configuration** is the one in place when 8f2b (the hyperparameter search) and 8g1b (the maintenance side and
-grouped importance) are merged, with the F12 defect fixed: the hyperparameters `FastTreeSettings.Chosen`, trial 21 (500 trees,
-64 leaves, at least 40 examples per leaf, learning rate 0.0655, Tweedie power 1.86, seed 2026; ADR 0034 amendment 8; trial 1
-was the choice of the searches the defect distorted), with a maximum tree output of 1, and every feature group of 8f2a (`FeatureGroups.All`: history,
-season position, hub, brand, demand class, category, the agricultural calendar and peer demand), trained by
-`forecasting.train` on the evaluation dataset E1 (section 2.1, ADR 0034 amendment 5) at the commit that 8l1 names. Its model versions are pinned and listed in
-section 7 with their hashes. Nothing is tuned, added or removed after that run; a fault found by the run is fixed and the
-whole run repeated, and the report says so.
+**The final configuration** is the one in place once the hyperparameter search, the maintenance projection and the grouped
+importance were built, with the tree-overflow defect fixed (finding F12, section 4): the hyperparameters
+`FastTreeSettings.Chosen`, trial 21 (500 trees, 64 leaves, at least 40 examples per leaf, learning rate 0.0655, Tweedie power
+1.86, seed 2026; ADR 0034 amendment 8; trial 1 was the choice of the searches the defect distorted), with a maximum tree
+output of 1, and every feature group (`FeatureGroups.All`: history, season position, hub, brand, demand class, category, the
+agricultural calendar and peer demand), trained by `forecasting.train` on the evaluation dataset E1 (section 2.1, ADR 0034
+amendment 5) at commit `372e119` (section 7.1). Nothing is tuned, added or removed after that run; a fault found by the run is
+fixed and the whole run repeated, and the report says so (none was found).
 
-**The installed base is not a feature** (owner, 3 December, plan 15.19). It was planned as one (the machines at the hub whose
-plans use the part, their hours and due services), but on this data it cannot be measured: the demo fleet's maintenance kits
-use about 30 of the 2,000 SKUs, so it would touch about 1.5 % of the series, and planned kits are already outside the base
-series and enter the forecast additively through the maintenance projection, which is backtested on its own with and
-without the attach rate (`forecast.maintenance_backtest`, 8g1b2). Measuring it would also need Fleet's snapshots inside the
-CI backtest. It is recorded as future work.
+**The installed base is not a feature** (owner, 3 December 2026). It was planned as one (the machines at the hub whose plans
+use the part, their hours and due services), but on this data it cannot be measured: the demo fleet's maintenance kits use
+about 30 of the 2,000 SKUs, so it would touch about 1.5 % of the series, and planned kits are already outside the base series
+and enter the forecast additively through the maintenance projection, which is backtested on its own with and without the
+attach rate (`forecast.maintenance_backtest`). Measuring it would also need Fleet's snapshots inside the CI backtest. It is
+future work (#373, section 10).
 
 **What is compared, all on test origins 7–8, for each series and each class:** every choice below is made on validation
 origins 1–6 only, as the training job already does.
@@ -250,7 +275,7 @@ gives a 95 % percentile interval for each difference; series are the unit, becau
 | H1a | The same within a class. | Δ₁ per class. | the interval of the class's Δ₁ is below 0. | intermittent, lumpy |
 | H1b | Where the per-series choice uses the model, it beats the class's best single method on those series. | Δ₁ over the series whose chosen method is FastTree or the mean (the ML-served series of section 4). | the interval of Δ₁ on those series is below 0. | all classes together |
 | H2 | The mean's low bias holds on test. | Δ₂ = \|class test bias (mean)\| − \|class test bias (TSB)\|, and the same against SES. | both intervals are below 0; contradicted if either lies above 0, else inconclusive (amendment 9). | intermittent, lumpy |
-| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its E1 validation bias as re-recorded after F11, **frozen on the final configuration (trial 21, ADR 0034 amendment 8): −0.259 intermittent, −0.018 lumpy** (`backtest.csv`, `tsb_fasttree`, validation, classes as of origin 1). Earlier values, kept for the record: −0.022 intermittent, −0.171 lumpy (demo data); −0.095, −0.187 (E1, trial 1, before the F11 fix); −0.139, +0.010 (trial 1 after F11, frozen by PR 8g2q1); −0.166, +0.006 (trial 1 after the F12 fix, never frozen). | intermittent, lumpy |
+| H2a | The mean's bias keeps its validation sign and size. | the mean's class test bias. | it lies within ±0.10 scale units of its E1 validation bias as re-recorded after the look-ahead fix, **frozen on the final configuration (trial 21, ADR 0034 amendment 8): −0.259 intermittent, −0.018 lumpy** (`backtest.csv`, `tsb_fasttree`, validation, classes as of origin 1). Earlier values, kept for the record: −0.022 intermittent, −0.171 lumpy (demo data); −0.095, −0.187 (E1, trial 1, before the look-ahead fix); −0.139, +0.010 (trial 1 after it, frozen on 4 December); −0.166, +0.006 (trial 1 after the tree-overflow fix, never frozen). | intermittent, lumpy |
 
 **How it is judged.** Each hypothesis is reported as supported, contradicted (the interval lies above 0), or inconclusive (the interval contains 0) with
 its point estimate and interval; nothing else is concluded from it. H1 is the primary claim; H1a, H1b, H2 and H2a are secondary
@@ -260,7 +285,7 @@ revisited: the gate stays as fixed before any result. The test figures are alrea
 itself only reads them); until the final run nobody reads them: the CI summary shows validation only, and the models API, which
 returns them for the model screen, is not read for test rows before then.
 
-**Added before the test set is opened** (owner, 4 December 2026; ADR 0034 amendment 7; plan 15.17 item 4, 15.25, 15.26):
+**Added before the test set was opened** (owner, 4 December 2026; ADR 0034 amendment 7):
 - **Classes.** The test tables and H1/H2 group series by their class as of origin 7 (computed from the weeks before it);
   series without demand before it are a reported "no history" group.
 - **Weeks 102–103 are not scored** for any method: origin 7 is scored in full, origin 8 on its first 10 weeks (section 3.3).
@@ -271,8 +296,7 @@ returns them for the model screen, is not read for test rows before then.
   reported as not robust to the overlap. A result against it stands as it is. The clean-weeks series counts are given per
   class.
 
-**Decided before the test set is opened** (owner, 7 December 2026, before any test figure exists; ADR 0034 amendment 9;
-plan 15.38):
+**Decided before the test set was opened** (owner, 7 December 2026, before any test figure existed; ADR 0034 amendment 9):
 - **The best single method per class.** The class → method mapping is chosen on validation as recorded (classes as of
   origin 1) and applied to each test series by its class as of origin 7, the way serving classifies a series at run time.
   Within each reported class every series is compared with that class's method; a series with no history at origin 7 takes
@@ -287,7 +311,7 @@ plan 15.38):
 - **The clean-weeks rule applies to H1, H1a and H1b** (owner, 7 December 2026): each counts as supported only if its interval
   is also below 0 on the clean weeks 96–101; otherwise it is reported as not robust to the overlap.
 
-**As built (8l1, #339).** `FinalTest` (`Domain/Forecasting/FinalTest.cs`, unit-tested on synthetic series in
+**As built.** `FinalTest` (`Domain/Forecasting/FinalTest.cs`, unit-tested on synthetic series in
 `FinalTestTests`) scores the training's stored forecasts and choices on the test origins: the class → method mapping from the
 validation table (`BacktestSummary.ByClass`, classes as of origin 1; on E1 every class maps to the TSB + model mean, the
 recorded `backtest.csv`), each series' class as of origin 7 or, for the sensitivity, as of origin 1, and the masks of
@@ -299,11 +323,11 @@ figures), not from the stored rows; they are opened only by a manual CI run from
 (`FULL_BACKTEST_FINAL_TEST=open`, E1 only), which writes `final-test.md` and `final-test.csv` to the job's artefact and
 summary. Every other run, pull requests included, reads validation only.
 
-**Optional: the business effect of bias.** If 8l1 has time (otherwise it is tracked for stage 11), an inventory simulation on
-the 24 test weeks replays each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety
+**Optional, not run: the business effect of bias.** An inventory simulation on the 24 test weeks would replay each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety
 stock z · σ · √(L + R), the class's service level), starting from the stock at the first test origin, with real lead times and
-the actual demand. It reports stock-out weeks, fill rate and average stock per method and class, so the effect of a systematic
-bias is shown in stock rather than in scaled error. It is reported descriptively, without a hypothesis.
+the actual demand. It would report stock-out weeks, fill rate and average stock per method and class, so the effect of a
+systematic bias shows in stock rather than in scaled error, descriptively, without a hypothesis. It was optional and did not
+fit the stage; it is future work (#631, section 10).
 
 ### 3.2 The gate on the served policy (ADR 0034 amendment 6)
 
@@ -328,10 +352,10 @@ series without demand before origin 5 are in no class):
 | Lumpy | 1,706 | 0.629 | SES | 0.628 | -0.2 % | no | no | 47.0 % |
 | Smooth | 33 | 0.599 | Croston | 0.591 | -1.4 % | no | no | 72.7 % |
 
-Trial 1 after the F12 fix, never adopted (kept for the record): erratic +0.6 %, intermittent −0.0 %, lumpy −0.3 %, smooth
+Trial 1 after the tree-overflow fix (F12), never adopted (kept for the record): erratic +0.6 %, intermittent −0.0 %, lumpy −0.3 %, smooth
 −2.8 %; no class passes.
 
-Trial 1 after the F11 fix, before the F12 fix (kept for the record):
+Trial 1 after the look-ahead fix, before the tree-overflow fix (kept for the record):
 
 | Class | Series scored | Policy RMSSE (5-6) | Best BA benchmark (5-6) | Its RMSSE | Policy improvement | Passes | Standalone model passes | Served by the model after a pass |
 |---|---:|---:|---|---:|---:|---|---|---:|
@@ -357,26 +381,26 @@ the membership. The per-series choice
 on origins 1-6 (section 4) looks better than this because the same origins chose and scored it; the nested score removes that
 optimism, which is why the gate uses it.
 
-### 3.3 Test-period data in the choices (STAGE_8_PLAN 12.1 F11, found 4 December 2026)
+### 3.3 Test-period data in the choices (finding F11, found and resolved before the final test)
 
-Found while checking which origins the go-live weeks touch, before the test origins were scored; item 1 is fixed (8g2q1),
-item 2 and the clean-weeks check are built in 8g2q2:
+Found on 4 December 2026 while checking which origins the go-live weeks touch, before the test origins were scored. All three
+were resolved before the final test: item 1 fixed, item 2 excluded from scoring, item 3 guarded by a pre-registered check.
 
 1. **The demand class looked ahead (fixed).** The training classifies each series once over all 104 weeks (`ModelTrainer`), test
    weeks 88–103 included, and that class is a model feature at every origin, the grouping of the gate and the per-class
    tables, and the class-best fallback of short series. On E1, 87 of 7,219 series change class without the last two weeks,
    513 without the test weeks and 1,125 when classified on the weeks before origin 1. **Decided (owner, 4 December; ADR 0034
-   amendment 7, rules R1–R3):** the model feature uses the class from the weeks before each origin; what is scored is grouped
+   amendment 7, its rules R1–R3):** the model feature uses the class from the weeks before each origin; what is scored is grouped
    by the class at the first scored origin of its set (validation as of origin 1, the nested gate as of origin 5, test as of
-   origin 7), with a reported "no history" group; serving keeps the whole-window class. **Fixed in PR 8g2q1**: E1's results
+   origin 7), with a reported "no history" group; serving keeps the whole-window class. **Fixed on 4 December 2026**: E1's results
    are re-recorded (the data hash and the model hash are unchanged), and this report shows the old and new figures side by
    side (1.1, 2.1, 3.1, 3.2).
 2. **The last two weeks are not demand.** Weeks 102–103 (2026-11-16 and 2026-11-23) are the demo's live counter sales after
    go-live: drawn without the seasonal weight and capped by the stock on hand, so censored sales from a different generator.
    They lie only in the horizon of test origin 8. **Decided (owner, 4 December):** they are excluded from scoring at every
-   origin and for every method (PR 8g2q2, amendment 7), so origin 7 is scored in full and origin 8 on its first 10 weeks;
-   H1 and H2 are unchanged, and 8l1 reports them with and without the exclusion side by side, the exclusion primary. E1
-   itself is unchanged; the demo generator is fixed later (#406). **Built in PR 8g2q2:** `BacktestDesign.Unscored` with
+   origin and for every method (amendment 7), so origin 7 is scored in full and origin 8 on its first 10 weeks;
+   H1 and H2 are unchanged, and section 7.1 reports them with and without the exclusion side by side, the exclusion primary. E1
+   itself is unchanged; the demo generator's fix is tracked in #406. **Built:** `BacktestDesign.Unscored` with
    `RollingOrigin.ScoreOn` leaves the periods out of every method's score at every origin; the evaluation job passes E1's two
    weeks (`EvaluationRun.UnscoredWeeks`), the weekly training none. The recorded validation results reproduce unchanged.
 
@@ -389,9 +413,9 @@ item 2 and the clean-weeks check are built in 8g2q2:
      margin. The policy still fails the gate in every class (section 3.2), so the conclusion that the gate correctly
      withholds the model holds.
    - *H1:* a pre-registered clean-weeks check on weeks 96–101 (section 3.1); a result for the per-series choice counts only
-     if it also holds there. Built in PR 8g2q2 with the same mask: `BacktestDesign.IsCleanTestPeriod` and
+     if it also holds there. Built with the same mask: `BacktestDesign.IsCleanTestPeriod` and
      `RollingOrigin.Rescore` score the stored forecasts again on the clean weeks only, and `BacktestSummary.ByClass` gives
-     the clean-weeks series counts per class; 8l1 runs it once.
+     the clean-weeks series counts per class; the final test ran it once (section 7.1).
 
 ## 4. Methods
 
@@ -428,14 +452,14 @@ horizon drawn with a seeded generator, which keeps the training set at the size 
 | non-zero rates over 13 and one season; periods since the last demand; mean demand size | the two parts of intermittent demand: how often and how much |
 | season position of the target period (sine, cosine) | seasonality without 52 dummies; weekly or monthly |
 | hub, part category, brand, demand class (one-hot); the horizon | pooling across series: what the global model learns from |
-| *Calendar group (8f2a):* season phase (one-hot), seasonal weight and weeks to the harvest of the target week, from `ref.agro_calendar_week` | the agricultural season in Lithuania, more specific than the sine and cosine |
-| *Peer group (8f2a):* the 13-period mean demand of the other series of the same hub and category | pooled analogue demand: what similar parts at the hub sell, for sparse series with little history of their own |
+| *Calendar group:* season phase (one-hot), seasonal weight and weeks to the harvest of the target week, from `ref.agro_calendar_week` | the agricultural season in Lithuania, more specific than the sine and cosine |
+| *Peer group:* the 13-period mean demand of the other series of the same hub and category | pooled analogue demand: what similar parts at the hub sell, for sparse series with little history of their own |
 
-The category, calendar and peer groups were added after the first backtest (STAGE_8_PLAN 15.15); the part category reaches
-Forecasting with `PartCatalogChanged` (additive `CategoryCode`), so 8f1b's model saw a constant category. Each group is
+The category, calendar and peer groups were added after the first backtest (2 December 2026); the part category reaches
+Forecasting with `PartCatalogChanged` (additive `CategoryCode`), so the first model saw a constant category. Each group is
 measured by an **ablation on the validation origins**: the model is backtested with all groups, with each group left out, and
-with none of them (8f1b's set), and its validation RMSSE per class is compared (CI job, `ablation.csv`; the table is in
-section 7). A group that is off enters as a constant, which no tree splits on.
+with none of them (the first model's set), and its validation RMSSE per class is compared (CI job, `ablation.csv`; the table
+is in section 6). A group that is off enters as a constant, which no tree splits on.
 
 **The combination** TSB + model (the mean of the two forecasts per period) is one more candidate method: it competes per series
 on validation like every other method and has its own row in the per-class tables. **How much of the forecast the model
@@ -446,13 +470,12 @@ the gate on the served policy (section 3.2, `forecast.promote_policy`), with the
 standalone model's own gate (`promote_model`) is recorded for information only.
 
 No numeric scaling: trees split on thresholds and are invariant to monotone transformations of a feature; the categories are
-one-hot encoded (the comparison with ML.NET's categorical splits is in section 6, *8l1*). A test changes the periods from t on
+one-hot encoded (the comparison with ML.NET's categorical splits is in section 6). A test changes the periods from t on
 and shows the features do not move (no leakage).
 
 **Reproducibility** (ADR 0034 amendment 4): training is single-threaded and seeded, and the rows enter in a fixed order, so the
 same data and seed give the same model; the model's hash covers the entries of its zip, not the container's timestamps. A test
-trains twice and requires the same hash and the same forecasts. Every model version records its **reproducibility record**
-(15.7): the git commit the code was built from (stamped into the assembly by the build), the SHA-256 of the training snapshot
+trains twice and requires the same hash and the same forecasts. Every model version records its **reproducibility record**: the git commit the code was built from (stamped into the assembly by the build), the SHA-256 of the training snapshot
 (every series in order with its descriptors and weekly demand, the window and the demand-key revision) and the seed; the models
 API returns it, and the same commit, data hash and seed give the same model hash. **Storage**: the model zip is kept in the database
 (`forecast.ml_model_artifact`), written with its version and never loaded if its hash does not match; pinned models (the ones
@@ -468,7 +491,7 @@ that fails serves each series' best baseline; `promote_model`'s verdict on the s
 The full run on E1 is its own CI job (`tools/ml_backtest.sh`), whose summary holds the per-class table of section 7 and the
 ablation.
 
-**Hyperparameter search** (15.1; `HyperparameterSearch`, `ModelTuner`; job `forecasting.tune`, CI job "Hyperparameter search
+**Hyperparameter search** (`HyperparameterSearch`, `ModelTuner`; job `forecasting.tune`, CI job "Hyperparameter search
 at 2,000 SKUs"). A seeded random search of 24 trials: trial 0 is ADR 0034's starting set (300 trees, 31 leaves, 20 examples per
 leaf, learning rate 0.05, Tweedie power 1.5); the others are drawn from trees 100–600, leaves 8–64, examples per leaf 5–50,
 learning rate 0.02–0.2 on a log scale and Tweedie power 1.1–1.9. Each trial is backtested on the **validation origins 1–6
@@ -476,9 +499,10 @@ only** with every feature group, and scored by the series-weighted validation RM
 to fewer trees. Random search rather than AutoML: a fixed, reproducible budget, no extra package, every trial visible. The search
 on E1 (`db/evaluation/E1/results/HyperparameterSearch/trials.csv`, reproduced by the CI job "Hyperparameter search at 2,000
 SKUs"; trials in parallel, each training single-threaded and seeded), with the demand class at each origin (amendment 7) and
-the F12 defect fixed (amendment 8); the last column is the same search before the F12 fix, which the defect distorted:
+the tree-overflow defect fixed (finding F12, below; amendment 8); the last column is the same search before that fix, which
+the defect distorted:
 
-| Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Validation RMSSE | Before the F12 fix |
+| Trial | Trees | Leaves | Min per leaf | Learning rate | Tweedie power | Validation RMSSE | Before the fix |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | **21 (chosen)** | 500 | 64 | 40 | 0.0655 | 1.86 | **0.6390** | 0.6859 (12th) |
 | 17 | 600 | 43 | 48 | 0.0288 | 1.86 | 0.6510 | 0.7970 (23rd) |
@@ -494,8 +518,8 @@ the F12 defect fixed (amendment 8); the last column is the same search before th
 
 The chosen set is 5.6 % better than trial 0 on validation. The four best trials share a Tweedie power of 1.79–1.90 and many
 trees (500–600) at slow learning rates: with the defect fixed, slow boosting with many trees fits intermittent demand best,
-where before the defect cut such trials short (ADR 0034 amendment 8). Trial 1, chosen by every search before the fix
-(STAGE_8_PLAN 15.15, 15.20), falls to 5th.
+where before the defect cut such trials short (ADR 0034 amendment 8). Trial 1, chosen by every search before the fix,
+falls to 5th.
 
 **Learning curve** of the chosen set (tree count varied, the rest fixed; validation RMSSE over origins 1–6, RMSE in units on
 origin 6's training and forecast rows):
@@ -531,22 +555,22 @@ Before the fix (whole-window classes; kept for the record) the curve kept improv
 overfitting the large series while still improving on the small ones. The class feature then carried information from the
 later weeks, which may account for part of that improvement.
 
-**Permutation feature importance** (15.3; `FeatureImportance`): each training shuffles every feature the model reads across the
+**Permutation feature importance** (`FeatureImportance`): each training shuffles every feature the model reads across the
 validation rows of origin 6 (three seeded permutations; a categorical feature as a whole, not per one-hot slot) and measures how
 much the RMSE in units rises, per demand class. It is stored with each version (`forecast.feature_importance`), returned by the
-models API and listed in the CI summary (`importance.csv`); the chart and its reading follow in section 8 (8l1). PFI measures
+models API and listed in the CI summary (`importance.csv`); its bar chart is on the model screen and its reading in section 8. PFI measures
 what the model relies on, not causation, and correlated features (the lags, the means, the peer demand) share their importance,
 so a feature with a low score may still carry information another feature already gives.
 
-**Grouped importance** (15.18; `FeatureImportance.ComputeGroups`) answers that: each group is shuffled as a whole, every
-feature of it taken from the same other row, with the same seed, repeats and measure. The groups are the three 8f2a added
-(calendar, category, peer demand) and the series' own past in two parts (seasonal history: the season lag, mean, non-zero
+**Grouped importance** (`FeatureImportance.ComputeGroups`) answers that: each group is shuffled as a whole, every
+feature of it taken from the same other row, with the same seed, repeats and measure. The groups are the three added after the first
+backtest (calendar, category, peer demand) and the series' own past in two parts (seasonal history: the season lag, mean, non-zero
 rate and position; recent history: the short lags and means, the non-zero rate, the weeks since demand and the mean demand
 size). It is computed by every training and listed in the CI summary next to the per-feature table and the ablation
 (`importance-groups.csv`); a group whose features score low one by one but high together carries information the model can
 take from either of them.
 
-**Inference** (STAGE_8_PLAN 15.4; `FeatureBuilder.ForecastRows`, `FastTreeModel.Predict`). A forecast run builds the model's
+**Inference** (`FeatureBuilder.ForecastRows`, `FastTreeModel.Predict`). A forecast run builds the model's
 rows for the series it serves and scores them in one batch. Two choices were measured before and after on E1 in the CI job
 "Forecast backtest at 2,000 SKUs" (`InferenceBenchmark`, run 47675588038), with the model forced on all 7,219 series
 (86,628 rows, 12 horizons each). Forcing the model is part of the measurement only: the gate decides what a run serves, and on
@@ -562,7 +586,7 @@ forecasts (largest difference 0), so every recorded figure reproduces. The run u
 fails if either stops being the faster one. For NFR02 this means that a run with the model on every series would add about
 0.7 s to the 2.05 s the run takes on E1 today (read 1.02 s, plan 0.06 s, write 0.97 s), within the 6 s budget at 2,000 SKUs.
 
-**NFR02 at 20,000 SKUs** (9c, #488). NFR02 asks for one forecast run at 20,000 SKUs within 60 s. It was measured once (owner, 8 December 2026; a 4-hour box, no
+**NFR02 at 20,000 SKUs** (#488). NFR02 asks for one forecast run at 20,000 SKUs within 60 s. It was measured once (owner, 8 December 2026; a 4-hour box, no
 model or configuration change) by the manual CI job "Forecast run at 20,000 SKUs" (input `scale_20000`, `ScaleRunTests`,
 `tools/ml_backtest.sh` with `CATEGORY=ScaleRun`), run [48051416284](https://github.com/sgorgun/SmartSpare/actions/runs/48051416284)
 on a GitHub-hosted Linux runner with 4 processors:
@@ -607,7 +631,7 @@ recommendations are built on the forecast, so a method that under-forecasts syst
 (stock-outs, lost or delayed repairs during the season), and one that over-forecasts systematically keeps it permanently
 overstocked (tied-up capital, ageing stock). Safety stock covers random error, not a systematic one. Two methods with similar
 RMSSE can therefore differ a lot in what they do to stock, and the per-class tables show RMSSE and bias side by side (CI
-backtest summary, the model-comparison screen of 15.5). The zero forecast is the extreme: low RMSSE on very sparse series, but a
+backtest summary, the model screen). The zero forecast is the extreme: low RMSSE on very sparse series, but a
 bias of −1 scale unit, which is a stock-out policy.
 
 **Small samples.** The erratic class of E1 is small at every origin (15 series as of origin 1, 12 as of origin 5, 16 as of
@@ -623,15 +647,16 @@ stock is z · σ · √(L + R) and the reorder point d̄ · L + SS (`ForecastUnc
 
 ## 6. Preprocessing and its measured impact
 
-Each preprocessing step is stated with its effect on validation (STAGE_8_PLAN 15.9, 15.12). The steps E1 cannot show are
+Each preprocessing step is stated with its effect on validation. The steps E1 cannot show are
 stated with the reason instead of measured (owner, 7 December 2026). Encoding and feature selection are measured as ablation
 variants on validation origins 1–6, only in the runs that also run the ablation (push to `main`, nightly, manual), never on
 a pull request.
 
 **Cleaning: stated, not measured on E1.** Each effect is nil by construction:
 - **Exceptional demand** (US08). Lines a planner flags are left out of Forecasting's demand copy. E1 was exported from that
-  copy after the flagged lines had been removed, so there is nothing to put back. Whether the cleaning helps on real
-  outliers is measured on the Car Parts data in 8l2 if it costs little, otherwise stated there.
+  copy after the flagged lines had been removed, so there is nothing to put back. Its effect on real outliers was measured
+  on Car Parts (section 7.2): the same rule removes 171 months, one in each of 171 series; the statistical baselines gain a
+  little, the model and the mean lose a little, and every change is below 3 % of RMSSE.
 - **The planned-kit split** (ADR 0034 decision 2). The planned kits of service orders leave the series and enter through the
   maintenance projection. In E1 they are 27 hub-weeks and 338 of 919,703 units (0.04 %).
 - **Pooling by the demand key** (ADR 0027). Superseded and interchangeable parts pool into one series. E1 has one demand-key
@@ -639,6 +664,27 @@ a pull request.
 
 **Scaling: none, by design.** Trees are invariant to monotone scaling of their inputs. The baselines and the metrics work on
 the raw scale, and RMSSE and MASE scale every series by its own in-sample naive error (section 5).
+
+**Feature extraction, measured by ablation.** The three feature groups added after the first backtest (section 4) are each
+left out in turn, and all three together, and the model is backtested on validation origins 1–6 (classes as of origin 1). A
+positive change means the model is worse without the group. From `db/evaluation/E1/results/FullBacktest/ablation.csv`,
+reproduced exactly by every run that runs the ablation:
+
+| Class | Series | All groups (RMSSE) | Without category | Without calendar | Without peer demand | Without all three |
+|---|---:|---:|---:|---:|---:|---:|
+| Intermittent | 5,236 | 0.6546 | +0.0008 | −0.0022 | +0.0031 | +0.0061 |
+| Lumpy | 1,561 | 0.5874 | −0.0003 | −0.0001 | +0.0016 | +0.0007 |
+| Smooth | 51 | 0.6400 | −0.0007 | +0.0080 | −0.0013 | +0.0066 |
+| Erratic (n < 30, indicative) | 15 | 0.5747 | +0.0014 | +0.0030 | −0.0027 | +0.0021 |
+
+- **Peer demand helps most** in the two large classes: without it the model is 0.5 % worse in intermittent and 0.3 % in
+  lumpy.
+- **The calendar group** adds little where the series' own seasonal history and the season position already carry the one
+  seasonal curve of E1 (section 2.2): leaving it out is slightly better in intermittent (−0.3 %) and worse in smooth
+  (+1.3 %).
+- **The three groups together** improve the intermittent class by 0.9 % (0.6607 without them). Every effect is at most 1.3 %
+  of RMSSE, consistent with what the synthetic data can carry (section 2.2). The groups stay in the frozen configuration:
+  they were fixed before the final test, and dropping one would be a new choice on the same validation origins.
 
 **Encoding, measured.** Categories (hub, category, brand, demand class, season phase) are one-hot encoded for the served
 model. The variant lets FastTree split on groups of categories itself (`CategoricalSplit`).
@@ -662,7 +708,7 @@ runs the ablation:
 - **Dropping the five features** changes it by −0.4 % to +0.3 %. They carry no measurable information on this data, which
   agrees with their importance.
 
-**What this changes: nothing.** The configuration was frozen before the final test (section 3.1, STAGE_8_PLAN 15.15), and the
+**What this changes: nothing.** The configuration was frozen before the final test (section 3.1), and the
 gate requires the served policy to beat the strongest benchmark by 10 % while it lies within 1.8 % of it (section 3.2), far
 more than either effect could close. These are
 measurements of the preprocessing, not a new choice on the same validation origins. Adopting categorical splits would be a
@@ -720,7 +766,7 @@ Every figure below comes from that output; the intervals are given to four decim
   reproduced exactly (`backtest.csv`, `choices.csv`, `policy.csv`, `importance.csv`, `importance-groups.csv`, `ablation.csv`
   and the data hash).
 - **The run's status.** The run as a whole shows *cancelled*. The job reached its 45-minute limit in the step after the final
-  test: the smoke check on demo data, which only manual and scheduled runs add (STAGE_8_PLAN 12.1 F33). By then the E1 step had
+  test: the smoke check on demo data, which only manual and scheduled runs add (finding F33; the limit was raised afterwards). By then the E1 step had
   passed and the results had been uploaded. Test figures existed, so under the owner's rule there was no rerun.
 
 **What was compared.** These choices were fixed before the run (section 3.1):
@@ -820,7 +866,8 @@ Every supported effect on the primary scoring is below 1 % of RMSSE:
 
 **The run.** The protocol of ADR 0034 amendment 10 was committed before any code that could produce a figure. The first run is
 CI run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574) (8 December 2026); its results are recorded unchanged in `db/evaluation/CarParts/results`, and every later run only
-reproduces them exactly.
+reproduces them exactly. That run shows as *failed* on GitHub by design: a first run writes its results to the artefact and
+fails until they are committed (`tools/carparts_backtest.sh`), so no result enters the repository without a reviewed commit.
 - **Dataset:** Car Parts, 2,674 monthly series of a US car-parts retailer, January 1998 to March 2002 (Godahewa et al., Monash
   Forecasting Archive, doi:10.5281/zenodo.4656022, CC BY 4.0; `db/evaluation/CarParts/README.md`).
 - **Primary:** the 2,509 series without a missing month. **Sensitivity:** all 2,674 with a missing month as 0.
@@ -922,8 +969,9 @@ differences between the methods.
   than E1's single seasonal curve (section 2.2).
 - Even so, the served policy stays short of the gate's 10 % in every class, so in production the statistical methods would
   still serve these series.
-- The cross-check with the owner's single-holdout analysis (`carparts_analysis.py`) waits for the script (amendment 10
-  point 6).
+- The cross-check with the owner's earlier single-holdout analysis of Car Parts (ADR 0034 amendment 10 point 6) was not made:
+  that analysis script is not in the repository, so there is nothing to reproduce it with. The figures above stand on their
+  own and are reproduced exactly by CI.
 
 
 ## 8. Explainability, data bias and ethical use
@@ -934,7 +982,7 @@ differences between the methods.
   measured effect when dropped are in section 6.
 - **Per method:** each series' chosen method, its validation scores and the gate's decision (section 3.2, the model screen).
 - **Per recommendation:** "Explain calculation" shows each proposal's forecast, stock position, lead time, safety stock and
-  the four demand drivers (US09, the recommendation cards).
+  the four demand drivers (the recommendation cards; user story US09 of the business analysis).
 
 **Data bias** (what the data can and cannot teach, section 2.2):
 - **Synthetic data.** Every figure comes from E1, a synthetic two-year history. One seasonal curve shapes every part's demand
@@ -943,15 +991,15 @@ differences between the methods.
 - **Skew of the demo.** Vilnius stocks every part, and each other hub about 45 % of them, so the central hub dominates.
   Intermittent and lumpy series are 98 % of E1; smooth (50 series as of origin 7) and erratic (16) are small samples, cited
   with that caveat everywhere.
-- **Two years of history.** Seasonality is learned from two seasons only. The real-data check (Car Parts, 8l2) is one US
-  retailer's monthly sales, a different domain.
+- **Two years of history.** Seasonality is learned from two seasons only. The real-data check (Car Parts, section 7.2) is one
+  US retailer's monthly sales, a different domain.
 - **Measured bias of the forecast itself.** Scaled bias is reported next to RMSSE for every class and method (section 5). On
   the held-out test origins the TSB + model mean under-forecasts the intermittent class more than TSB and SES (section 7.1,
   H2), a direction that risks stock-outs.
 
 **Ethical use.** The note on the model screen states the same rules:
 - **The forecast supports planners and never decides alone.** A recommendation becomes a transfer or purchase only by a
-  person's decision, brand-scoped and audited (UC01, ADR 0024). The gate keeps the model out of service unless it clearly beats
+  person's decision, brand-scoped and audited (use case UC01, ADR 0024). The gate keeps the model out of service unless it clearly beats
   the benchmarks (section 3.2).
 - **Not for judging people.** Forecasts must not be used to assess staff or customers. Planners' decisions are recorded for
   accountability, not scored.
@@ -962,6 +1010,31 @@ differences between the methods.
   telemetry is filtered (ADR 0018).
 
 ## 9. Usage guide
+
+### 9.0 Running it
+
+1. **Install.** The .NET 10 SDK (pinned in `global.json`), Docker Desktop (running) and the Aspire CLI bundle, as in
+   [README, Quick start](../../README.md#quick-start-application). No secret is stored in the repository; local settings use
+   `dotnet user-secrets`.
+2. **Start.** `dotnet run --project src/SmartSpare.AppHost` starts PostgreSQL 17, applies every module's migrations, starts
+   the host and the MLflow container, and opens the Aspire dashboard.
+3. **Load the demo data.** On the `postgres` resource, run **Load demo data**. It loads the demo generator, then runs the
+   pipeline itself: the demand publish, `forecasting.train` (the backtest, the gate and a model version per class, mirrored
+   to MLflow) and `forecasting.forecast-run`. Nothing of the forecasting output is loaded from a file.
+4. **Sign in** at https://localhost:7080 as a demo user ([README, Sign in as a demo user](../../README.md#sign-in-as-a-demo-user)),
+   for example `ignas.zukauskas` (inventory planner) or `tomas.radzevicius` (brand manager).
+5. **Use it.** The model screen (`/forecasting/models`) shows each version's evaluation per method, the gate's decision, the permutation
+   importance, the ethical-use note and "Try a series" (section 9.3); the series screen (`/forecasting/series`) shows a
+   series' history and forecast with its 80 % band; `/forecasting/recommendations` shows the proposals with "Explain
+   calculation". The same through the API:
+   [API documentation](../api/README.md), or the Scalar UI at `/scalar`.
+6. **Train or forecast again.** `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train` (or
+   `forecasting.forecast-run`), or "Run now" on `/forecasting`; every job and what to do when one fails:
+   [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md).
+7. **Reproduce the evaluation.** `tools/ml_backtest.sh` (Docker; it runs in its own CI job, about 30–45 minutes) loads E1
+   into a fresh database, trains and backtests, and fails if any figure of `db/evaluation/E1/results` differs;
+   `tools/carparts_backtest.sh` does the same for Car Parts. `python tools/ml_figures.py --check` redraws the figures of
+   this report from the recorded results.
 
 ### 9.1 Operating on real data
 
@@ -981,21 +1054,21 @@ The pipeline needs no code change when a dealer's real data replace the demo dat
   global, it still forecasts a short series from its hub, category, brand and peer features. A part that supersedes another,
   or belongs to an interchangeability group, inherits the history of its predecessors through the demand keys (ADR 0027).
   A part or hub with no demand at all has no series yet: it gets the maintenance projection where its kits are due, and a
-  statistical forecast once demand arrives (the forecast run, 8g2, defines what a part without a series shows).
+  statistical forecast once demand arrives.
 - **Hyperparameters.** The search runs against the live database on demand (`forecasting.tune`, the same seeded trials on
   the validation origins), but the training uses `FastTreeSettings.Chosen` from the code, so adopting a different set needs
   a code change today: #379 proposes an approved set in the database. An alert when a new version degrades against the
-  previous one is #380; 8m (#340) alerts on a failed or missing weekly run.
-- **Invalid input and a broken model file** (STAGE_8_PLAN 15.8, section 9.2) never stop a run: the series is skipped and
+  previous one is #380. A failed or missing weekly run alerts already ([FORECASTING_JOBS, Monitoring](../operations/FORECASTING_JOBS.md#monitoring)).
+- **Invalid input and a broken model file** (section 9.2) never stop a run: the series is skipped and
   listed with a code, and the model's series take their best baseline.
 - **Censored sales (known limitation, not built).** Real sales are censored when a part is out of stock: a week with no stock
-  records what could be sold, not what was demanded (the demo's live sales after go-live show the same effect, section 3.3; the demo generator is fixed in #406).
+  records what could be sold, not what was demanded (the demo's live sales after go-live show the same effect, section 3.3; the demo generator's fix is tracked in #406).
   Retraining on real data should flag stock-out weeks (from the stock ledger) and exclude them from training and scoring; this
   is not built (#406).
 
 ### 9.2 Invalid input, the model fallback and the log records
 
-A forecast run checks its input before it forecasts (`RunInputCheck`, 8g2c). A series is skipped and listed in
+A forecast run checks its input before it forecasts (`RunInputCheck`). A series is skipped and listed in
 `forecast.run_issue` with a code when one of these holds: a week is negative (`NEGATIVE_QUANTITY`) or not a number
 (`MISSING_QUANTITY`); the series has no demand in the window (`EMPTY_SERIES`); its hub is not in Forecasting's warehouse copy
 (`UNKNOWN_HUB`); a part with demand in it is not in the part copy (`UNKNOWN_PART`); or its demand key points to a part the copy
@@ -1007,7 +1080,7 @@ structured log record of its inputs and one of its outputs. Codes, records and w
 
 ### 9.3 Trying a series: the interface for new input
 
-`POST /api/v1/forecasting/predictions` (8g2d, STAGE_8_PLAN 15.11 and 15.36) forecasts a weekly demand history a planner sends,
+`POST /api/v1/forecasting/predictions` forecasts a weekly demand history a planner sends,
 with what is known about it: the hub, the category and the lead time. The series takes the same steps as a series in a
 forecast run (`SeriesTrial`, with the run's own `ForecastMethods.Served` and `RunPlanner`):
 
@@ -1029,7 +1102,7 @@ today the baseline serves and the model is shown for comparison.
   are not given.
 - **A run's new series differs.** A run serves a series it has never seen by its class's best baseline even where the class
   passed, because it has no backtest of that series. A typed-in series in such a class takes the class's choice, as the
-  owner decided (15.36).
+  owner decided.
 
 Nothing of the series is stored. Each call is recorded in `forecast.prediction_try` (who, when, the number of weeks, the
 class, the method served) through `forecast.record_prediction_try`, which checks `Forecasting.Prediction.Try` again in the
@@ -1042,13 +1115,34 @@ database, and is kept 90 days. The request, the answer, the limits and the error
 What the results and the reviews suggest, in order of expected value:
 1. **Real data.** Train and evaluate on a dealer's own ledger, with its category seasons and fleet. The gate decides whether
    the model then serves (section 3.2); the pipeline needs no code change (section 9.1).
-2. **The installed base as a feature.** Machines at the hub whose plans use the part, their hours and due services (section
-   3.1). It could not be measured on E1, where kits touch about 1.5 % of the series.
-3. **An inventory simulation of bias.** Replay each method's forecasts through the planning policy to show stock-outs, fill
-   rate and average stock (section 3.1, optional).
-4. **Probabilistic forecasts.** Quantile models or conformal intervals instead of the empirical error quantiles per class,
-   checked by coverage on validation.
-5. **Hierarchical reconciliation.** Hub and network totals that add up, and pooling decided per group on validation (section 4).
-6. **Adopting a search result without a code change.** An approved hyperparameter set in the database (#379).
-7. **A scheduled ERP pull** (#480), so the ERP's demand arrives daily instead of by import; counter sales recorded in
+2. **The installed base as a feature** (#373). Machines at the hub whose plans use the part, their hours and due services
+   (section 3.1). It could not be measured on E1, where kits touch about 1.5 % of the series.
+3. **An inventory simulation of bias** (#631). Replay each method's forecasts through the planning policy to show stock-outs,
+   fill rate and average stock (section 3.1, optional and not run).
+4. **Probabilistic forecasts** (#632). Quantile models or conformal intervals instead of the empirical error quantiles per
+   class, checked by coverage on validation.
+5. **Hierarchical reconciliation** (#633). Hub and network totals that add up, and pooling decided per group on validation
+   (section 4).
+6. **Stock-out weeks out of training** (#406). Real sales are censored when a part is out of stock (section 9.1).
+7. **Adopting a search result without a code change.** An approved hyperparameter set in the database (#379).
+8. **A scheduled ERP pull** (#480), so the ERP's demand arrives daily instead of by import; counter sales recorded in
    SmartSpare arrive at once since v0.9.0 (#479).
+
+## 11. Internal references
+
+The report keeps a project code only where a reader may want to follow it. What each kind of code means, and where it is
+defined:
+
+| Code | Meaning | Where |
+|---|---|---|
+| ADR 0034, "amendment N" | The forecasting pipeline's decision record and its dated amendments, each written before the result it governs: 3 the ML assessment criteria and experiment tracking, 4 reproducibility and model storage, 5 the frozen dataset E1, 6 the gate on the served policy, 7 test-period data in the choices, 8 the tree-overflow fix and trial 21, 9 the final test's comparisons, 10 the Car Parts protocol | [ADR 0034](../adr/0034-forecasting-pipeline.md) |
+| R1–R3 | The rules of amendment 7: the model's class feature uses the weeks before each origin (R1); what is scored is grouped by the class at the first scored origin of its set (R2); serving keeps the whole-window class (R3) | ADR 0034 amendment 7; section 3.3 |
+| F4, F11, F12, F33 | Findings recorded during the forecasting stage: F4 an early design that chose on the test origins, fixed before any result (section 3); F11 test-period data in the choices (section 3.3); F12 the tree-overflow defect that stopped FastTree growing trees (section 4); F33 the backtest job's time limit on manual and scheduled runs (section 7.1) | the table "Found during the stage" in [STAGE_8_PLAN](../stage-8/STAGE_8_PLAN.md), section 12.1 |
+| H1, H1a, H1b, H2, H2a | The pre-registered hypotheses of the final test | section 3.1; verdicts in 7.1 |
+| Origins 1–8 | The rolling-origin forecast points: 1–6 validation, 7–8 the held-out test | section 3 |
+| Trial 0, 1, 21 | Rows of the hyperparameter search: trial 0 is ADR 0034's starting set, trial 21 the final configuration | section 4; `results/HyperparameterSearch/trials.csv` |
+| E1 | The frozen evaluation dataset behind every figure | section 2.1; [`db/evaluation/E1`](../../db/evaluation/E1/README.md) |
+| UC01, US08, US09, KPI-02, NFR02, TR-01 | Requirements of the business analysis: UC01 the transfer on a recommendation; US08 flagging exceptional demand; US09 explaining a recommendation; KPI-02 forecast accuracy by RMSSE against the benchmarks; NFR02 a forecast run's time; TR-01 the demand-history import | [TRACEABILITY.md](../requirements/TRACEABILITY.md) |
+| #N | A GitHub issue of the repository (open ones are future work) | the repository's issues |
+| CI run N | A GitHub Actions run; its summary and artefacts hold the raw output | the repository's Actions tab |
+| Plan sections (for example 15.29) and pull-request ids (for example 8l2) | No longer used in this report. The stage plan records every owner decision with its date (section 15) and the pull requests of the stage (section 12); the commit history has the rest | [STAGE_8_PLAN](../stage-8/STAGE_8_PLAN.md) |
