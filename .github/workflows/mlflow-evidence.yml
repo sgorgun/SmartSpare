@@ -1,0 +1,66 @@
+# The MLflow evidence of the ML criteria (Max 3; docs/ml/ML_CRITERIA.md): MLflow 3.18.0 in a container, ADR 0034's starting
+# set (trial 0) and the final configuration (trial 21) trained on the frozen evaluation dataset E1 by the real training and
+# mirrored to MLflow by the real tracker (MlflowEvidenceTests through tools/ml_backtest.sh), then MLflow's store uploaded, so
+# anyone can open the two runs in MLflow's UI (`mlflow server --backend-store-uri sqlite:///mlflow.db` on the artefact). The
+# screenshots in docs/ml/figures/mlflow come from that store. Production never runs MLflow (FORECASTING_JOBS.md); training
+# runs in CI, never on a developer's machine. Manual, or when this workflow or its test changes on a branch.
+name: MLflow evidence
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/mlflow-evidence.yml
+      - tests/SmartSpare.Modules.Forecasting.IntegrationTests/MlflowEvidenceTests.cs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlflow-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mlflow:
+    name: Trial 0 and trial 21 on E1, tracked in MLflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Start MLflow 3.18.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/mlflow"
+          docker run -d --name mlflow -p 5000:5000 -v "$RUNNER_TEMP/mlflow:/mlflow" ghcr.io/mlflow/mlflow:v3.18.0 \
+            mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts
+          for _ in $(seq 1 60); do curl -fsS http://localhost:5000/health && exit 0; sleep 2; done
+          docker logs mlflow
+          exit 1
+
+      - name: Train trial 0 and trial 21 on E1
+        env:
+          MLFLOW_TRACKING_URL: http://localhost:5000
+        run: CATEGORY=MlflowEvidence OUTPUT="$PWD/TestResults/mlflow-evidence" tools/ml_backtest.sh 2000
+
+      - name: Stop MLflow, so its store is complete
+        if: always()
+        run: |
+          docker stop mlflow
+          cp -r "$RUNNER_TEMP/mlflow" TestResults/mlflow-store
+
+      - name: Upload the MLflow store and the run ids
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mlflow-evidence
+          path: |
+            TestResults/mlflow-store
+            TestResults/mlflow-evidence
+          if-no-files-found: error
