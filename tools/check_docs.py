@@ -67,8 +67,8 @@ def bad_yaml() -> list[str]:
 ML_DOCS = "docs/ml/"
 STALE_MARKERS = re.compile(r"follows in 8|\bby \d{1,2} Dec\b|if it costs little|\*planned\*|\bnot built yet\b", re.IGNORECASE)
 GATE = re.compile(r"gate[^|]{0,60}?\*{0,2}(\d{2}) %")
-SETTINGS = re.compile(r"(\d+) trees, (\d+) leaves, (?:at least )?(\d+) (?:examples )?per leaf, learning rate ([\d.]+),"
-                      r" Tweedie power ([\d.]+)")
+SETTINGS = re.compile(r"(\d+) trees, (\d+) leaves, (?:at least )?(\d+) (?:examples )?per leaf, learning rate ([\d.]*\d),"
+                      r" Tweedie power ([\d.]*\d)")
 HASH = re.compile(r"\b[0-9a-f]{64}\b")
 E1 = ROOT / "db" / "evaluation" / "E1"
 

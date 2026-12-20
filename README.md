@@ -152,7 +152,8 @@ Details in [docs/api](docs/api/README.md).
 ### Forecasting (ML)
 
 A short overview for reviewers: [docs/ml/ML_SUMMARY.md](docs/ml/ML_SUMMARY.md); each ML assessment criterion with its status,
-where it is implemented and how to check it: [docs/ml/ML_CRITERIA.md](docs/ml/ML_CRITERIA.md).
+where it is implemented and how to check it: [docs/ml/ML_CRITERIA.md](docs/ml/ML_CRITERIA.md). For the ML review: the current
+short report and criteria map, and what changed after the review, in [docs/ml/review](docs/ml/review/CHANGES_AFTER_REVIEW.md).
 
 What the model does, how it is evaluated and the results: [docs/ml/ML_REPORT.md](docs/ml/ML_REPORT.md), with a glossary of
 the project's internal references in its section 11; the plan of the stage: [STAGE_8_PLAN](docs/stage-8/STAGE_8_PLAN.md).

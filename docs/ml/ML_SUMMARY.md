@@ -1,7 +1,9 @@
 # SmartSpare — Machine learning summary
 
 A short overview of the machine-learning part of SmartSpare for reviewers. The full method, every figure and its source are in
-[ML_REPORT.md](ML_REPORT.md); how each assessment criterion is met is in [ML_CRITERIA.md](ML_CRITERIA.md).
+[ML_REPORT.md](ML_REPORT.md); how each assessment criterion is met is in [ML_CRITERIA.md](ML_CRITERIA.md). For the ML review: the
+current [short report](review/ML_SHORT_REPORT.md) and [criteria map](review/ML_CRITERIA_MAP.md), and
+[what changed after the review](review/CHANGES_AFTER_REVIEW.md).
 
 ## What is predicted
 
