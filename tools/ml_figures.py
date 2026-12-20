@@ -7,7 +7,9 @@ Every figure comes from a CSV the CI backtest reproduces exactly (db/evaluation/
 - learning-curve.svg       HyperparameterSearch/curve.csv: validation RMSSE against the number of trees (trial 21);
 - forecast-actual.svg      FullBacktest/weekly-totals.csv: summed forecast and actual demand per week, origins 5 and 6;
 - residuals.svg            FullBacktest/residuals.csv: forecast minus actual per series and week, origins 5 and 6;
-- occurrence.svg           FullBacktest/occurrence.csv: the confusion matrix of demand occurrence, origins 5 and 6.
+- occurrence.svg           FullBacktest/occurrence.csv: the confusion matrix of demand occurrence, origins 5 and 6;
+- importance.svg           FullBacktest/importance.csv: permutation importance of the most important features, per class;
+- importance-groups.svg    FullBacktest/importance-groups.csv: permutation importance of the feature groups, per class.
 Origins 5 and 6 are the last validation origins; the test origins were opened once, for the final test.
 Plain SVG, no plotting library: the same inputs always give the same bytes.
 """
@@ -35,10 +37,10 @@ def number(value: float) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
-def svg(title: str, body: list[str], subtitle: str) -> str:
-    head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" '
+def svg(title: str, body: list[str], subtitle: str, height: int = HEIGHT) -> str:
+    head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" '
             f'role="img" aria-label="{escape(title)}" font-family="sans-serif" font-size="12" fill="{INK}">')
-    parts = [head, f"<title>{escape(title)}</title>", f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>',
+    parts = [head, f"<title>{escape(title)}</title>", f'<rect width="{WIDTH}" height="{height}" fill="#ffffff"/>',
              f'<text x="{LEFT}" y="22" font-size="15" font-weight="bold">{escape(title)}</text>',
              f'<text x="{LEFT}" y="40" font-size="11">{escape(subtitle)}</text>']
     return "\n".join(parts + body + ["</svg>", ""])
@@ -183,8 +185,94 @@ def occurrence() -> str:
                "Demand forecast when the chosen method gives at least 0.5; rows: actual, columns: forecast; FullBacktest/occurrence.csv")
 
 
+# The features as a reader knows them; the code names stay in brackets so the tables and the CSVs can be found.
+FEATURE_NAMES = {
+    "Lag1": "demand 1 week before", "Lag2": "demand 2 weeks before", "Lag4": "demand 4 weeks before",
+    "Lag13": "demand 13 weeks before", "LagSeason": "demand a year before", "Mean4": "mean of 4 weeks",
+    "Mean13": "mean of 13 weeks", "MeanSeason": "mean of 52 weeks", "NonZeroRate13": "weeks with demand, 13",
+    "NonZeroRateSeason": "weeks with demand, 52", "PeriodsSinceDemand": "weeks since demand", "MeanDemandSize": "mean order size",
+    "SeasonPosition": "season position", "SeasonWeight": "seasonal weight", "WeeksToHarvest": "weeks to harvest",
+    "SeasonPhase": "season phase", "PeerMean13": "peer demand, 13 weeks", "Horizon": "horizon", "Hub": "hub",
+    "Category": "category", "Brand": "brand", "DemandClass": "demand class",
+    "SeasonalHistory": "seasonal history", "RecentHistory": "recent history", "PeerDemand": "peer demand", "Calendar": "calendar",
+}
+CLASSES = [("INTERMITTENT", "Intermittent"), ("LUMPY", "Lumpy"), ("SMOOTH", "Smooth"), ("ERRATIC", "Erratic (fewer than 30 series)")]
+
+
+def bar_panels(panels: list[tuple[str, list[tuple[str, float]]]], top: int, panel_h: int, colour: str) -> list[str]:
+    """Horizontal bars in a 2 x 2 grid, one panel per class, each with its own scale and its values written at the bars."""
+    body = []
+    panel_w = (WIDTH - 40) / 2
+    for k, (name, items) in enumerate(panels):
+        x0, y0 = 20 + (k % 2) * panel_w, top + (k // 2) * panel_h
+        body.append(f'<text x="{x0:.0f}" y="{y0:.0f}" font-weight="bold">{escape(name)}</text>')
+        label_w, bar_w = 165, panel_w - 165 - 60
+        largest = max((v for _, v in items), default=1) or 1
+        row_h = (panel_h - 40) / max(len(items), 1)
+        for j, (feature, value) in enumerate(items):
+            y = y0 + 12 + j * row_h
+            width = max(bar_w * max(value, 0) / largest, 1)
+            body.append(f'<text x="{x0 + label_w - 6:.1f}" y="{y + row_h / 2 + 4:.1f}" text-anchor="end" font-size="11">'
+                        f'{escape(FEATURE_NAMES.get(feature, feature))}</text>')
+            body.append(f'<rect x="{x0 + label_w:.1f}" y="{y + 2:.1f}" width="{width:.1f}" height="{row_h - 4:.1f}" rx="2" fill="{colour}">'
+                        f'<title>{escape(feature)}: {value:.4f}</title></rect>')
+            body.append(f'<text x="{x0 + label_w + width + 4:.1f}" y="{y + row_h / 2 + 4:.1f}" font-size="10">{value:.3f}</text>')
+    return body
+
+
+def importance() -> str:
+    data = rows(RESULTS / "FullBacktest" / "importance.csv")
+    panels = [(label, [(r["feature"], float(r["rmse_increase"])) for r in data if r["demand_class"] == code][:8]) for code, label in CLASSES]
+    body = bar_panels(panels, 70, 210, BLUE)
+    return svg("Permutation feature importance per class (E1, validation origin 6)", body,
+               "RMSE rise in units when a feature is shuffled; 8 largest per class, own scale per panel; FullBacktest/importance.csv",
+               height=500)
+
+
+def importance_groups() -> str:
+    data = rows(RESULTS / "FullBacktest" / "importance-groups.csv")
+    panels = [(label, [(r["feature_group"], float(r["rmse_increase"])) for r in data if r["demand_class"] == code]) for code, label in CLASSES]
+    body = bar_panels(panels, 70, 160, BLUE)
+    return svg("Permutation importance of the feature groups (E1, validation origin 6)", body,
+               "RMSE rise in units when a whole group is shuffled; own scale per panel; FullBacktest/importance-groups.csv",
+               height=400)
+
+
+def contributions() -> str:
+    """The final model's forecast for the intermittent showcase series, one week ahead, and its ten largest contributions."""
+    data = [r for r in rows(RESULTS / "FullBacktest" / "contributions.csv") if r["demand_class"] == "INTERMITTENT" and r["horizon"] == "1"]
+    items = [(r["feature"], float(r["contribution"])) for r in data][:10]
+    first = data[0]
+    largest = max(abs(v) for _, v in items) or 1
+    label_w, top, row_h = 200, 80, 26
+    zero = LEFT + label_w + (WIDTH - LEFT - label_w - RIGHT - 60) / 2
+    half = (WIDTH - LEFT - label_w - RIGHT - 60) / 2
+    body = [f'<line x1="{zero:.1f}" y1="{top - 6}" x2="{zero:.1f}" y2="{top + row_h * len(items) + 2}" stroke="{INK}"/>']
+    for j, (feature, value) in enumerate(items):
+        y = top + j * row_h
+        width = max(half * abs(value) / largest, 1)
+        x = zero if value >= 0 else zero - width
+        colour = ORANGE if value >= 0 else BLUE
+        body.append(f'<text x="{LEFT + label_w - 8}" y="{y + row_h / 2 + 4:.1f}" text-anchor="end" font-size="11">'
+                    f'{escape(FEATURE_NAMES.get(feature, feature))}</text>')
+        body.append(f'<rect x="{x:.1f}" y="{y + 3:.1f}" width="{width:.1f}" height="{row_h - 6}" rx="2" fill="{colour}">'
+                    f'<title>{escape(feature)}: {value:+.4f}</title></rect>')
+        text_x, anchor = (x + width + 4, "start") if value >= 0 else (x - 4, "end")
+        body.append(f'<text x="{text_x:.1f}" y="{y + row_h / 2 + 4:.1f}" text-anchor="{anchor}" font-size="10">{value:+.3f}</text>')
+    legend_y = top + row_h * len(items) + 28
+    for k, (name, colour) in enumerate((("raises the forecast", ORANGE), ("lowers the forecast", BLUE))):
+        x = LEFT + label_w + 180 * k
+        body.append(f'<rect x="{x}" y="{legend_y - 9}" width="12" height="12" rx="2" fill="{colour}"/>')
+        body.append(f'<text x="{x + 18}" y="{legend_y + 1}" font-size="11">{escape(name)}</text>')
+    body.append(f'<text x="{LEFT}" y="{legend_y + 24}" font-size="11">Forecast {float(first["forecast"]):.3f} units a week; '
+                f'contributions in the log of the forecast (Tweedie link), not additive: ML.NET tree-path attribution.</text>')
+    return svg(f"Why the model forecasts this: hub {first['warehouse_id']}, demand key {first['group_id']} (E1)", body,
+               "The final model's forecast one week after the window for the busiest intermittent series; FullBacktest/contributions.csv",
+               height=legend_y + 44)
+
+
 FIGURES_BY_NAME = {"learning-curve.svg": learning_curve, "forecast-actual.svg": forecast_actual, "residuals.svg": residuals,
-                   "occurrence.svg": occurrence}
+                   "occurrence.svg": occurrence, "importance.svg": importance, "importance-groups.svg": importance_groups}
 
 
 def main() -> int:
