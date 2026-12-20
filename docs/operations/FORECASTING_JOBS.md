@@ -111,6 +111,19 @@ reproducibility record), so production on Azure runs without MLflow and records 
   | Tags | `git_commit`, `data_sha256`, `model_sha256`, and `model_version/<class>` (the version ids in `GET /api/v1/forecasting/models`) |
   | Metrics | `<set>/<rmsse\|mase\|bias>/<class>/<method>` per backtest set; `origin/rmsse/<class>/<method>` with one step per origin (1–8, so the stability across origins shows as a chart); `ml_share/<class>`, `promoted/<class>`, `group_importance/<class>/<group>`, `training/series` and `training/seconds` |
   | Files | `scores.json` (every score per set and per origin, the ML shares, the versions) and `importance.json` (per feature and per group) |
+- **Evidence a reviewer can open without running it** (`.github/workflows/mlflow-evidence.yml`, manual or when it or its test
+  changes): MLflow 3.18.0 in a container, ADR 0034's starting set (trial 0) and the final configuration (trial 21) trained on
+  E1 by the real training and mirrored by the real tracker (`MlflowEvidenceTests`), then MLflow's store uploaded as the
+  artefact `mlflow-evidence`. Its run [50622088760](https://github.com/sgorgun/SmartSpare/actions/runs/50622088760) gives
+  trial 21 the recorded model hash `13abaeaf…` and a lower validation RMSSE than trial 0 in every class (intermittent 0.6546
+  against 0.6992, lumpy 0.5874 against 0.6029). The screenshots are taken from that store with a local `mlflow server
+  --backend-store-uri sqlite:///mlflow.db --artifacts-destination ./artifacts` (the runs carry E1's training date, 4 December
+  2026):
+  - [the runs list](../ml/figures/mlflow/01-runs.png);
+  - [one run's metrics, tags and hashes](../ml/figures/mlflow/02-run-parameters-metrics.png);
+  - [the two runs compared, parameters side by side](../ml/figures/mlflow/03-compare-runs.png);
+  - [the model's RMSSE per origin for both runs](../ml/figures/mlflow/04-metric-chart.png), the stepped metric
+    `origin/rmsse/intermittent/fast_tree` (steps 1–8 are the origins; trial 21 is below trial 0 at every origin).
 - **When MLflow is down or refuses a value,** the training still succeeds. The job logs a warning, "Training not recorded in
   MLflow", with MLflow's error code. Nothing needs to be done: the next training records again. To fill a gap, run
   `--job forecasting.train` again; it adds a new version and never changes an old one.
