@@ -2,20 +2,20 @@
 
 How the forecasting pipeline runs in operation: its jobs, when they run, how to run them again, and what happens when they
 fail. The method and its results are in [ML_REPORT.md](../ml/ML_REPORT.md); the decisions in
-[ADR 0034](../adr/0034-forecasting-pipeline.md). Stage 8 adds the forecast run (8g2) to this page.
+[ADR 0034](../adr/0034-forecasting-pipeline.md).
 
 ## Jobs
 
 | Job | Schedule (single host, Quartz) | What it does | Services topology |
 |---|---|---|---|
-| `inventory.demand-publish` | every 15 minutes (`0 5/15 * * * ?`) | publishes the demand weeks, demand keys and routes that changed to Forecasting's copies (8c1, 8c2a, 8c2b) | `--job` from the Inventory image (Container Apps cron, #85) |
-| `procurement.lead-time-publish` | daily 02:45 | publishes every part's primary supplier, lead time and order terms, so a future price reaches Forecasting when it takes effect (8c2b) | `--job` from the Procurement image |
-| `forecasting.train` | weekly, Sunday 03:00 (`0 0 3 ? * SUN`) | trains and backtests the model with the chosen hyperparameters, registers a version per demand class, lets the gate decide per class on the served per-series policy (chosen on validation origins 1-4, judged on 5-6; ADR 0034 amendment 6), applies the retention of model files (8f1b) | `--job` from the Forecasting image; replica timeout ≥ 45 minutes |
-| `forecasting.forecast-run` | weekly, Monday 05:00 (`0 0 5 ? * MON`) | stores a scheduler run unless one is pending or running, then claims and executes runs until none is left (ADR 0035): the planning snapshot, then the forecast of every hub and part (`demand_forecast`, `series_plan`, 8g2b1) | `--job` from the Forecasting image (Container Apps cron, #85); it also resumes a run whose worker stopped |
+| `inventory.demand-publish` | every 15 minutes (`0 5/15 * * * ?`) | publishes the demand weeks, demand keys and routes that changed to Forecasting's copies | `--job` from the Inventory image (Container Apps cron, #85) |
+| `procurement.lead-time-publish` | daily 02:45 | publishes every part's primary supplier, lead time and order terms, so a future price reaches Forecasting when it takes effect | `--job` from the Procurement image |
+| `forecasting.train` | weekly, Sunday 03:00 (`0 0 3 ? * SUN`) | trains and backtests the model with the chosen hyperparameters, registers a version per demand class, lets the gate decide per class on the served per-series policy (chosen on validation origins 1-4, judged on 5-6; ADR 0034 amendment 6), applies the retention of model files | `--job` from the Forecasting image; replica timeout ≥ 45 minutes |
+| `forecasting.forecast-run` | weekly, Monday 05:00 (`0 0 5 ? * MON`) | stores a scheduler run unless one is pending or running, then claims and executes runs until none is left (ADR 0035): the planning snapshot, then the forecast of every hub and part (`demand_forecast`, `series_plan`) | `--job` from the Forecasting image (Container Apps cron, #85); it also resumes a run whose worker stopped |
 | `forecasting.run-pending` | not scheduled: run by the Forecasting module's trigger after `POST /api/v1/forecasting/runs` and once when the host starts | claims and executes the waiting runs (pending, or running with an expired lease); never creates a run | in the Forecasting service while it is awake |
-| `forecasting.planning-snapshot` | not scheduled: on demand | asks for a planning snapshot (`PlanningSnapshotRequested`) and waits until every active hub has answered with its stock positions (`StockPositionsCaptured`, 8g1a2) and its maintenance projection (`MaintenanceDemandCaptured`, 8g1b1); fails after 10 minutes naming the missing hubs (`forecast.planning_snapshot.missing`). The forecast run (8g2) takes its own snapshot; this job checks the path across the services | `--job` from the Forecasting image once after a deployment (#85); seconds when every service is up |
-| `forecasting.maintenance-backtest` | not scheduled: on demand | backtests the maintenance projection with and without the attach rate (8g1b2): a backtest snapshot at each of the 8 rolling origins (Fleet projects as of the origin), scored against the planned kits that followed (`forecast.maintenance_backtest`, per origin, hub and variant); fails like `forecasting.planning-snapshot` when Fleet does not answer | `--job` from the Forecasting image after the demand history and the fleet's service history are loaded; the figures feed ML_REPORT.md (8l) |
-| `forecasting.tune` | not scheduled: on demand | the hyperparameter search: 24 seeded trials scored on the validation origins, the chosen set and its learning curve, stored in `forecast.hyperparameter_*` and `forecast.learning_curve` (8f2b1); uses every core; the chosen set reaches the training job through the code (`FastTreeSettings.Chosen`) after review | `--job` from the Forecasting image when the data changed much; about 20–40 minutes at 2,000 SKUs |
+| `forecasting.planning-snapshot` | not scheduled: on demand | asks for a planning snapshot (`PlanningSnapshotRequested`) and waits until every active hub has answered with its stock positions (`StockPositionsCaptured`) and its maintenance projection (`MaintenanceDemandCaptured`); fails after 10 minutes naming the missing hubs (`forecast.planning_snapshot.missing`). The forecast run takes its own snapshot; this job checks the path across the services | `--job` from the Forecasting image once after a deployment (#85); seconds when every service is up |
+| `forecasting.maintenance-backtest` | not scheduled: on demand | backtests the maintenance projection with and without the attach rate: a backtest snapshot at each of the 8 rolling origins (Fleet projects as of the origin), scored against the planned kits that followed (`forecast.maintenance_backtest`, per origin, hub and variant); fails like `forecasting.planning-snapshot` when Fleet does not answer | `--job` from the Forecasting image after the demand history and the fleet's service history are loaded; its figures stay in the database: planned kits are 0.04 % of E1's units, so they are not part of the E1 evaluation (ML_REPORT.md section 6) |
+| `forecasting.tune` | not scheduled: on demand | the hyperparameter search: 24 seeded trials scored on the validation origins, the chosen set and its learning curve, stored in `forecast.hyperparameter_*` and `forecast.learning_curve`; uses every core; the chosen set reaches the training job through the code (`FastTreeSettings.Chosen`) after review | `--job` from the Forecasting image when the data changed much; about 20–40 minutes at 2,000 SKUs |
 
 Every job runs through `JobRunner` as the system user, so its writes are attributed to `job:<name>` (ADR 0024).
 
@@ -31,11 +31,11 @@ the asynchronous request-reply of ADR 0035:
   lease expires and the next trigger or the Monday job resumes the run from scratch; a run interrupted 3 times fails.
 - **Typical failures:** no training yet ("run the training first"); Inventory or Fleet not answering the snapshot within 10
   minutes; anything unexpected ("see the service's log"). Start the run again once the cause is fixed.
-- **Timing** (NFR02, 15.4): on E1 at 2,000 SKUs a run takes 2.05 s with no series served by the model (read 1.02 s, plan
+- **Timing** (NFR02): on E1 at 2,000 SKUs a run takes 2.05 s with no series served by the model (read 1.02 s, plan
   0.06 s, write 0.97 s; budget 6 s, the CI backtest asserts 15 s). With the model on every series, the features take 43 ms (115
   ms when built per horizon) and the batched inference 628 ms (1,209 ms with a `PredictionEngine` row by row). Figures from the
   CI job "Forecast backtest at 2,000 SKUs", run 47675588038; the method is in ML_REPORT section 4, "Inference".
-- **Run issues** (STAGE_8_PLAN 15.8): a series whose input is invalid or unknown to Forecasting's copies is skipped, never
+- **Run issues:** a series whose input is invalid or unknown to Forecasting's copies is skipped, never
   forecast, and listed in `forecast.run_issue` with a code; the run still succeeds with every other series. The codes:
 
   | Code | Found | What to do |
@@ -48,7 +48,7 @@ the asynchronous request-reply of ADR 0035:
   | `MODEL_UNAVAILABLE` | the model file is missing or fails its hash check | one row per class: its series that would use the model took their best baseline; run the training again |
 
   The checks run on the run's side only; the training reads the same copies unchecked, so the training data never change.
-- **Structured log records** (15.8): every training and every run writes one record of its inputs and one of its outputs, with
+- **Structured log records:** every training and every run writes one record of its inputs and one of its outputs, with
   their values as properties (Grafana, Loki: `EventId` 8001/8002 for the training, 8101/8102 for a run):
   - training inputs: window, series, hubs, weeks with demand, the demand-key revision, when the newest demand week was
     applied, the seed; outputs: the model and data hashes, training rows, trees, class versions, promotions, the series
@@ -57,18 +57,18 @@ the asynchronous request-reply of ADR 0035:
     outputs: series forecast, plans, weekly forecasts, series served by the model, skipped series, issues, whether the model
     was unavailable, and the timing of each phase (read, features, inference, plan, write). Each issue is also logged as a
     warning (8103), a missing or corrupt model file as an error (8104).
-  - "try a series" (`POST /api/v1/forecasting/predictions`, 8g2d): inputs (8201: the number of weeks and of weeks with
+  - "try a series" (`POST /api/v1/forecasting/predictions`): inputs (8201: the number of weeks and of weeks with
     demand, the hub, the category, the lead time; never the values), outputs (8202: the class, the method served, whether
     the gate promoted it, whether the model was compared, the 12-week total); a model file it cannot load is a warning
     (8204), and the series is served by its class's baseline without a comparison.
-- **Recommendations** (STAGE_8_PLAN 5.3, 8h): a run with a planning snapshot proposes, for every hub and part whose net
+- **Recommendations:** a run with a planning snapshot proposes, for every hub and part whose net
   position (available + in transit - (a + b + c + d)) is below zero, a transfer from another hub with surplus over a route of
   at most 24 hours, else a purchase from the primary supplier (at least the MOQ, whole packs); a part without a primary
   supplier is proposed as a purchase flagged "no supplier", to be given a supplier. The run expires the open proposals of
   earlier runs for the hubs and parts it planned, and a run computed again removes its own open proposals first. Logged as
   event 8105 (transfers, purchases, without a supplier, expired). `GET /api/v1/forecasting/recommendations/{id}/explanation`
   shows why. A run without a snapshot (tests) proposes nothing.
-- **Try-a-series records** (15.36): each call is recorded in `forecast.prediction_try` (who, when, weeks, class, method; never
+- **Try-a-series records:** each call is recorded in `forecast.prediction_try` (who, when, weeks, class, method; never
   the series). Every forecast run deletes the records older than 90 days (`forecast.purge_prediction_tries`, logged as
   "Try-a-series records older than 90 days deleted"), so with the weekly run a record lives at most 97 days.
 
@@ -78,11 +78,10 @@ the asynchronous request-reply of ADR 0035:
   one job through `JobRunner`, with the outbox dispatcher running and drained before the process exits, so its events are
   delivered in process (the forecast run's planning snapshot is answered). `-- --demo-pipeline` runs
   `inventory.demand-publish`, `forecasting.train` and `forecasting.forecast-run` in order, as "Load demo data" does after the
-  demo dataset ([DEMO_REFRESH.md](DEMO_REFRESH.md)). Until PR 8k2 this page documented the single host's `--job`, but only
-  the service images had it (STAGE_8_PLAN 12.1 F27).
+  demo dataset ([DEMO_REFRESH.md](DEMO_REFRESH.md)).
 - **Services topology:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
 - **Exit code:** a job ends with exit code 1 when it fails. `forecasting.forecast-run` and `forecasting.run-pending` also
-  fail when a run they executed ended Failed, with the run's id and error in the log (STAGE_8_PLAN 15.41 item 4). So a
+  fail when a run they executed ended Failed, with the run's id and error in the log. So a
   Container Apps job execution, `run-job.yml` and `--demo-pipeline` show the failure. Before, the job succeeded and only the
   run's status and the `ss-forecast-run-failed` alert did.
 - Each job is safe to run again: the publishers send full state with revisions, so a repeated event changes nothing; a new
@@ -90,9 +89,9 @@ the asynchronous request-reply of ADR 0035:
 
 ## Experiment tracking (MLflow)
 
-Every `forecasting.train` run is mirrored to **MLflow 3.18** (STAGE_8_PLAN 15.2, ADR 0034 amendment 3) where a tracking URL is
+Every `forecasting.train` run is mirrored to **MLflow 3.18** (ADR 0034 amendment 3) where a tracking URL is
 configured. The database record stays the source of truth (versions, benchmark rows, choices, importance and the
-reproducibility record of 15.7), so production on Azure runs without MLflow and records nothing outside the database.
+reproducibility record), so production on Azure runs without MLflow and records nothing outside the database.
 
 - **Locally:** the AppHost starts the container `mlflow` (`ghcr.io/mlflow/mlflow:v3.18.0`) in both topologies, with runs and
   artefacts in the volume `smartspare-mlflow-data`. Open its UI from the dashboard. The host (or the Forecasting service)
@@ -100,7 +99,7 @@ reproducibility record of 15.7), so production on Azure runs without MLflow and 
   `Forecasting:Tracking:Experiment` (default `smartspare-forecasting`).
 - **Security:** MLflow runs only in local development and is never deployed. Its server has no authentication, so it must be
   reachable only from localhost or an internal network, never from a public one; the AppHost exposes it on its localhost
-  endpoint only. The version is pinned at **3.18.0**, the current release (owner, 4 December 2026, STAGE_8_PLAN 15.22 D1):
+  endpoint only. The version is pinned at **3.18.0**, the current release (owner, 4 December 2026):
   CVE-2026-64849 (GHSA-7gwp-5pfp-969j, critical) is an unauthenticated full-read SSRF through the webhooks API of a default
   `mlflow server`, affecting 3.3.0 up to 3.14.x and fixed in 3.15.0. MLflow 3's server reads a request body only with a
   Content-Length (a chunked body arrives empty), so the client always sends one.
@@ -123,7 +122,7 @@ reproducibility record of 15.7), so production on Azure runs without MLflow and 
 | `forecasting.train` finds no demand in the training window | the job fails with "nothing to train on"; no version is written | check that `inventory.demand-publish` runs and Forecasting's demand copy has weeks (`forecast.demand_week_copy`) |
 | `forecasting.planning-snapshot` times out | the snapshot is `timed_out` with the hubs that did not answer in `missing`; a late answer is left out | check that the Inventory and Fleet services consume `inventory.planning-snapshot` and `fleet.planning-snapshot` (queue length, dead letters; `missing` names the source) and that the hub is active in Inventory, Fleet's and Forecasting's warehouse copies; run the job again |
 | `forecasting.train` fails part-way | the versions of a training are written in one transaction, so nothing partial is kept; the previous active models keep serving | read the job's log (Grafana, `job:forecasting.train`), fix, run again |
-| A stored model is missing or fails its hash check | it is never loaded (`ModelArtifactException`); each series the model would serve takes its best baseline, and the run records `MODEL_UNAVAILABLE` per class and still succeeds (8g2c) | retrain; investigate how the file changed |
+| A stored model is missing or fails its hash check | it is never loaded (`ModelArtifactException`); each series the model would serve takes its best baseline, and the run records `MODEL_UNAVAILABLE` per class and still succeeds | retrain; investigate how the file changed |
 | A publisher fails | the changes stay marked (dirty) and the next run publishes them | nothing, unless it keeps failing |
 
 ## Operating on real data
@@ -145,7 +144,7 @@ predecessors' history through the demand keys.
 
 ## Monitoring
 
-The pipeline's state is published as gauges on the `SmartSpare.Forecasting` meter (8m, `ForecastingMonitor`), read from
+The pipeline's state is published as gauges on the `SmartSpare.Forecasting` meter (`ForecastingMonitor`), read from
 `forecast.forecast_run` and `forecast.ml_model_version` every 5 minutes while the Forecasting service is awake, and by the
 `forecasting.train` and `forecasting.forecast-run` jobs before they exit, so a service that scales to zero still reports at
 least once a week. Grafana shows them on the dashboard **SmartSpare forecasting** with the run's duration per phase.
