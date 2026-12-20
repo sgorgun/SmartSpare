@@ -980,11 +980,15 @@ BEGIN
     RAISE NOTICE 'T001: % %% of the generated fleet is calendar-overdue', v_overdue_pct;
 END $$;
 
--- Exceptional demand: planner flags the strongest 3-sigma outliers (US08)
+-- Exceptional demand: planner flags the strongest 3-sigma outliers (US08). The 24 months are counted from this week's Monday,
+-- as go-live is, not from now: a look-back from now moved its start across a weekly history row between two days of one
+-- week (Monday 21 and Sunday 27 December 2026 differed by the row of 23 December 2024), so a different set of lines was
+-- flagged and the complete weeks the model trains on changed with the weekday (finding R30, the check of R10, #528).
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000009');
 SELECT inventory.flag_exceptional_demand(c.movement_id, c.occurred_at,
        format('One-off bulk order (z = %s), fleet overhaul of a farming group', c.z_score), 'auto_3sigma')
-FROM inventory.find_exceptional_demand_candidates(3, interval '24 months', 8) c
+FROM inventory.find_exceptional_demand_candidates(
+         3, now() - (date_trunc('week', current_date)::date - interval '24 months')::timestamptz, 8) c
 ORDER BY c.z_score DESC LIMIT 12;
 
 -- ---------------------------------------------------------------------------
