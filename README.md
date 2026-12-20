@@ -56,7 +56,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 - **State at the release:**
   - Stages 1–7 are released. Stage 7 ([plan](docs/stage-7/STAGE_7_PLAN.md), exit criteria with evidence in section 13.4): employee-derived rights, the master-data mechanism and its catalogues, suppliers and price history, purchase orders with four-eyes approval and the supplier's CSV, goods receipts, the Fleet master data.
   - Requirements of the BA document are traced in [TRACEABILITY.md](docs/requirements/TRACEABILITY.md): what is built, and the stage and issue of what is planned.
-  - Stage 8 (Forecasting) is next, 7–11 December.
+  - Stage 8 (Forecasting), 7–11 December, came next: it is built and released, see below.
 - **Since the release, on `main` (8 December 2026):**
   - Stage 8 is built ([plan](docs/stage-8/STAGE_8_PLAN.md), exit criteria with evidence in section 13.3):
     - the forecasting pipeline on event-fed copies;
@@ -154,13 +154,22 @@ Details in [docs/api](docs/api/README.md).
 A short overview for reviewers: [docs/ml/ML_SUMMARY.md](docs/ml/ML_SUMMARY.md); each ML assessment criterion with its status,
 where it is implemented and how to check it: [docs/ml/ML_CRITERIA.md](docs/ml/ML_CRITERIA.md).
 
-What the model does, how it is evaluated and the results: [docs/ml/ML_REPORT.md](docs/ml/ML_REPORT.md); the plan and the
-university's ML rubric mapped item by item: [STAGE_8_PLAN section 15](docs/stage-8/STAGE_8_PLAN.md).
+What the model does, how it is evaluated and the results: [docs/ml/ML_REPORT.md](docs/ml/ML_REPORT.md), with a glossary of
+the project's internal references in its section 11; the plan of the stage: [STAGE_8_PLAN](docs/stage-8/STAGE_8_PLAN.md).
 
 SmartSpare forecasts the weekly demand of every hub × spare part 12 weeks ahead with an 80 % interval, derives safety stock and
 reorder points from it, and recommends transfers and purchases. Eight statistical baselines (including Croston, SBA and TSB
 for intermittent demand) compete with one global ML.NET FastTree model per series in a rolling-origin backtest: methods are
 chosen on the validation origins and reported on held-out test origins, with RMSSE, MASE and bias.
+
+**The result** (frozen evaluation dataset E1: 190,284 weekly demand rows, 7,219 hub × part series; final configuration,
+trial 21 of a 24-trial search: 500 trees, 64 leaves, at least 40 examples per leaf, learning rate 0.0655, Tweedie power 1.86):
+the per-series policy lies between −1.8 % and +1.5 % of the strongest benchmark, far from the 10 % the pre-registered gate
+requires, so the statistical methods serve. The final test on the held-out origins (run once, 7 December 2026) supports
+per-series choice in the intermittent class and on the series the model serves, by less than 1 % of RMSSE; on the real Car
+Parts data the standalone model is the most accurate method on test in every class, and the gate still promotes none
+([ML_REPORT 1.1 and 7](docs/ml/ML_REPORT.md#7-results-and-comparison)). Every figure is reproduced exactly by CI. Unit
+coverage of business logic: 77.8 % against a gate of 77 %.
 
 **Where the demand comes from.** Counter sales reach SmartSpare in two ways:
 - the dealer's ERP or POS history, through the `demandHistory` CSV import (TR-01, `HISTORICAL_DEMAND` movements);
@@ -174,18 +183,18 @@ All of these feed the weekly demand copy that the forecast reads; a recorded sal
 
 | Part | State |
 |---|---|
-| Baselines, metrics, rolling-origin backtest, intervals, safety stock and pooling (pure C#, unit-tested) | done (8e) |
-| ML model: features, FastTree-Tweedie, reproducible single-threaded training, models stored in the database | done (8f1a) |
-| Training job (`forecasting.train`, weekly), backtest results per class and set, promotion on validation; the full 2,000-SKU backtest as its own CI job (`tools/ml_backtest.sh`, results in the job summary) | done (8f1b) |
-| Models API (list, details, pin with `Forecasting.Model.Manage`); the forecasting jobs in [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md) | done (8f1c) |
-| Category, calendar and peer-demand features with their ablation; the TSB + model combination | done (8f2a) |
-| Hyperparameter search and learning curve | done (8f2b1) |
-| Feature importance and the reproducibility record | done (8f2b2) |
-| Experiment tracking in MLflow (local container; [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)) | done (8f3) |
-| Forecast runs, recommendations with their explanation, prediction for a new series, decisions as events | done (8g2–8i) |
-| The forecasting screens with the model comparison, the demo story from the real pipeline, monitoring and alerts | done (8j, 8k, 8m) |
-| The pre-registered final test on E1, the real-data check on Car Parts, the full report | done (8l1, 8l2; [ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
-| NFR02 at 20,000 SKUs: one run 17.4 s against 60 s, peak 437 MB ([ML_REPORT 4](docs/ml/ML_REPORT.md#4-methods)) | done (9c, #488) |
+| Baselines, metrics, rolling-origin backtest, intervals, safety stock and pooling (pure C#, unit-tested) | done, v0.8.0 |
+| ML model: features, FastTree-Tweedie, reproducible single-threaded training, models stored in the database | done, v0.8.0 |
+| Training job (`forecasting.train`, weekly), backtest results per class and set, promotion on validation; the full 2,000-SKU backtest as its own CI job (`tools/ml_backtest.sh`, results in the job summary) | done, v0.8.0 |
+| Models API (list, details, pin with `Forecasting.Model.Manage`); the forecasting jobs in [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md) | done, v0.8.0 |
+| Category, calendar and peer-demand features with their ablation; the TSB + model combination | done, v0.8.0 |
+| Hyperparameter search and learning curve | done, v0.8.0 |
+| Feature importance and the reproducibility record | done, v0.8.0 |
+| Experiment tracking in MLflow (local container; [FORECASTING_JOBS.md](docs/operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)) | done, v0.8.0 |
+| Forecast runs, recommendations with their explanation, prediction for a new series, decisions as events | done, v0.8.0 |
+| The forecasting screens with the model comparison, the demo story from the real pipeline, monitoring and alerts | done, v0.8.0 |
+| The pre-registered final test on E1, the real-data check on Car Parts, the full report | done, v0.8.0 ([ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
+| NFR02 at 20,000 SKUs: one run 17.4 s against 60 s, peak 437 MB ([ML_REPORT 4](docs/ml/ML_REPORT.md#4-methods)) | done, v0.9.0 (#488) |
 
 ## Cloud (Azure)
 

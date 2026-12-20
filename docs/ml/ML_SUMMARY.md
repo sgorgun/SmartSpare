@@ -17,13 +17,15 @@ so it is never counted twice ([ADR 0034](../adr/0034-forecasting-pipeline.md), d
 
 - **The frozen evaluation dataset E1** ([`db/evaluation/E1/`](../../db/evaluation/E1/README.md)): what the training reads,
   exported once from the synthetic demo data at 2,000 SKUs and committed with a SHA-256 manifest: 190,284 weekly demand rows,
-  7,230 hub × part series, 7 hubs, 2,032 parts. Every figure of the report and the thesis comes from it, and CI fails when a
+  7,230 hub × part pairs, 7 hubs, 2,032 parts; the training reads 7,219 series from them, and what each count of series in
+  the report counts is in [ML_REPORT 2.1, "Series counts"](ML_REPORT.md#21-the-evaluation-dataset-e1). Every figure of the report and the thesis comes from it, and CI fails when a
   recorded figure does not reproduce ([ADR 0034](../adr/0034-forecasting-pipeline.md), amendment 5).
 - **Why synthetic:** a dealer's real ledger is confidential. The generator is described exactly as the code builds it, with
   what each feature can and cannot learn from it ([ML_REPORT 2 and 2.2](ML_REPORT.md#2-datasets)): one seasonal curve on demand
   occurrence is its only exogenous signal.
-- **Real data:** the public Car Parts dataset (Monash Forecasting Archive, doi:10.5281/zenodo.4656022) runs through the same
-  pipeline as a real-data check (STAGE_8_PLAN 15.10, PR 8l2).
+- **Real data:** the public Car Parts dataset (Monash Forecasting Archive, doi:10.5281/zenodo.4656022, 2,674 monthly series,
+  2,509 without a missing month) runs through the same pipeline as a real-data check
+  ([ML_REPORT 2.3](ML_REPORT.md#23-car-parts-real-data) and [7.2](ML_REPORT.md#72-car-parts-real-data-external-validity)).
 
 ## Methods
 
@@ -34,8 +36,10 @@ so it is never counted twice ([ADR 0034](../adr/0034-forecasting-pipeline.md), d
 | The mean of TSB and the model | A combination, competing as one more method |
 
 Each series uses the method that won its own backtest. **Hyperparameters** are chosen by a seeded random search of 24 trials
-on the validation origins only, with every trial stored and its learning curve recorded; the chosen set and the reasoning are in
-[ML_REPORT 4](ML_REPORT.md#4-methods) and the trial table in `db/evaluation/E1/results/HyperparameterSearch/trials.csv`.
+on the validation origins only, with every trial stored and its learning curve recorded. The final configuration is trial 21:
+500 trees, 64 leaves, at least 40 examples per leaf, learning rate 0.0655, Tweedie power 1.86, seed 2026 (validation RMSSE
+0.6390 against 0.6767 for ADR 0034's starting set); the reasoning is in [ML_REPORT 4](ML_REPORT.md#4-methods) and the trial
+table in `db/evaluation/E1/results/HyperparameterSearch/trials.csv`.
 
 ## How it is evaluated
 
@@ -51,15 +55,15 @@ on the validation origins only, with every trial stored and its learning curve r
   ([ML_REPORT 3.1](ML_REPORT.md#31-the-pre-registered-final-test)).
 - **No look-ahead and no censored weeks:** classes are computed only from the weeks before each origin, the censored go-live
   weeks of E1 are not scored, and the overlap of validation and test weeks gets its own clean-weeks check
-  (ML_REPORT 3.3,
+  ([ML_REPORT 3.3](ML_REPORT.md#33-test-period-data-in-the-choices-finding-f11-found-and-resolved-before-the-final-test),
   ADR 0034 amendment 7).
 
 ## Results
 
-The result is stated in [ML_REPORT 1.1](ML_REPORT.md)
+The result is stated in [ML_REPORT 1.1](ML_REPORT.md#11-the-result-in-one-paragraph-final-configuration-trial-21)
 with the per-class gate table in [ML_REPORT 3.2](ML_REPORT.md#32-the-gate-on-the-served-policy-adr-0034-amendment-6). In
-short: on E1 the per-series policy does not beat the strongest benchmark by the required 10 % in any class, so the gate keeps
-the statistical methods in service, and the report says how much the model would serve if promoted and what the combination
+short: on E1 the per-series policy lies between −1.8 % and +1.5 % of the strongest benchmark, far from the required 10 % in
+every class, so the gate keeps the statistical methods in service, and the report says how much the model would serve if promoted and what the combination
 gains in bias.
 
 **The pre-registered final test** on E1's held-out origins 7–8 was run once on 7 December 2026 (CI run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043); [ML_REPORT 7.1](ML_REPORT.md#71-the-final-test-on-e1-pre-registered-section-31)).
@@ -95,15 +99,17 @@ Verdicts by the pre-registered rules:
 - Models are stored in the database with their hash and never loaded if it does not match.
 - Every training is mirrored to **MLflow** where a tracking URL is configured
   ([FORECASTING_JOBS](../operations/FORECASTING_JOBS.md#experiment-tracking-mlflow)).
-- CI trains on E1 on every pull request that can change training ("Forecast backtest at 2,000 SKUs") and reruns the search
-  nightly and on demand ("Hyperparameter search at 2,000 SKUs"; a release needs a green run of it on the tagged commit).
-  Both fail if a recorded figure does not reproduce; the backtest also compares the model hash.
+- CI trains on E1 on every pull request that can change training, on every push to `main` and nightly ("Forecast backtest
+  at 2,000 SKUs"; the ablation and Car Parts on push and nightly), and reruns the search nightly and on demand
+  ("Hyperparameter search at 2,000 SKUs"; a release needs a green run of it on the tagged commit). Both fail if a recorded
+  figure does not reproduce; the backtest also compares the model hash. What runs when: [ML_CRITERIA, Max 4](ML_CRITERIA.md#maximum-requirements).
 
 ## How to run it
 
 - **The application:** `dotnet run --project src/SmartSpare.AppHost` ([README, Quick start](../../README.md#quick-start-application));
   the forecasting jobs and how to rerun them are in [FORECASTING_JOBS.md](../operations/FORECASTING_JOBS.md).
 - **The full backtest on E1:** `tools/ml_backtest.sh` (it runs in its own CI job; locally it needs Docker).
+- **Step by step:** [ML_REPORT 9.0](ML_REPORT.md#90-running-it).
 - **The API:** `GET /api/v1/forecasting/models`, `GET /api/v1/forecasting/models/{id}`, `POST /api/v1/forecasting/runs`,
   `GET /api/v1/forecasting/runs/{id}` ([API documentation](../api/README.md)).
 
