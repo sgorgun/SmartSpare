@@ -570,6 +570,17 @@ size). It is computed by every training and listed in the CI summary next to the
 (`importance-groups.csv`); a group whose features score low one by one but high together carries information the model can
 take from either of them.
 
+![Permutation feature importance per class](figures/importance.svg)
+
+![Permutation importance of the feature groups per class](figures/importance-groups.svg)
+
+- **The series' own past carries the model.** In every class the 52-week mean, the share of weeks with demand over 52
+  weeks and the weeks since the last demand are the three most important features, and the seasonal and recent history are
+  the two most important groups.
+- **Peer demand is the one added group that matters** (fourth in every class); the calendar and the category groups add
+  almost nothing once the series' own seasonal history is known, as the ablation in section 6 also shows.
+- The scale differs per class (RMSE in units: a smooth series sells more), so each panel has its own axis.
+
 **Inference** (`FeatureBuilder.ForecastRows`, `FastTreeModel.Predict`). A forecast run builds the model's
 rows for the series it serves and scores them in one batch. Two choices were measured before and after on E1 in the CI job
 "Forecast backtest at 2,000 SKUs" (`InferenceBenchmark`, run 47675588038), with the model forced on all 7,219 series
@@ -976,13 +987,54 @@ differences between the methods.
 
 ## 8. Explainability, data bias and ethical use
 
-**Explainability.** The model's decisions are explained at three levels, all from the pipeline:
-- **Per feature and per group:** permutation importance per class on the validation rows of origin 6, per feature and per
-  feature group (section 4), shown as a bar chart with its table on the model screen. The low-importance features and their
-  measured effect when dropped are in section 6.
+**Explainability.** The model's decisions are explained at four levels, all from the pipeline:
+- **Per feature and per group (global):** permutation importance per class on the validation rows of origin 6, per feature
+  and per feature group (section 4, [figure](figures/importance.svg)), also as a bar chart with its table on the model
+  screen. The low-importance features and their measured effect when dropped are in section 6.
+- **Per forecast (local):** every feature's contribution to one forecast of the model, below.
 - **Per method:** each series' chosen method, its validation scores and the gate's decision (section 3.2, the model screen).
 - **Per recommendation:** "Explain calculation" shows each proposal's forecast, stock position, lead time, safety stock and
   the four demand drivers (the recommendation cards; user story US09 of the business analysis).
+
+**The local explanation: ML.NET's feature contributions.** For a single forecast, ML.NET's `CalculateFeatureContribution`
+attributes the model's score to its features along the path the row takes through each tree: at every node that splits on a
+feature, the feature is credited with the change in the tree's output when the other branch is taken, summed over the 500
+trees (`FeatureContributions`, unit-tested in `FeatureContributionsTests`).
+- **What it is, and what it is not.** It is ML.NET's tree-path attribution, related to SHAP values (both explain a tree
+  ensemble's score along the decision path) but not the same: it does not average over the orders in which features could
+  enter, so the contributions do not add up to the score. They are in the model's raw score, which is the logarithm of the
+  forecast under the Tweedie loss (checked on the model itself to 1e-7), so a positive contribution raises the forecast.
+  Because they are not additive, read their **ranking and sign**, not their size as a share of the forecast.
+- **Why this method.** It is native to ML.NET, so it explains the exact model that is trained and stored, with no second
+  runtime (SHAP and LIME are Python libraries) and no export of the model; and it is deterministic, so the CI job reproduces
+  it exactly like every recorded figure. SHAP's TreeExplainer would give additive values, but it reads the trees of Python
+  libraries (XGBoost, LightGBM, scikit-learn); using it here would mean converting ML.NET's trees into one of those formats,
+  a second copy of the model to keep in step with the one that serves.
+- **Read-only.** It is computed on the trained models after training; nothing of the training changes. The CI job writes it
+  for the final model's 12-week forecasts of the busiest series of each class (`contributions.csv`; the busiest series by
+  total demand, a rule fixed before any contribution was computed) and summarised per class over every validation row of
+  origin 6, the rows of the permutation importance (`contributions-summary.csv`).
+
+![Why the model forecasts this: one forecast explained](figures/contributions.svg)
+
+*One forecast.* The busiest intermittent series of E1, engine oil RE500638 at the Šiauliai depot (78 of the 104 weeks with
+demand, 2,360 litres in all; its 20-litre packs make the sizes vary enough for the intermittent class), is forecast at 13.3
+litres for the first week after the window. Its recent selling raises the forecast most (weeks since demand, weeks with
+demand over 52 and over 13 weeks, the 52-week mean); the seasonal weight and the season position lower it, because that week
+(the end of November) has the winter weight of 0.5 (section 2).
+
+*Over the validation rows* (mean size of the contributions, `contributions-summary.csv`):
+
+| Class | Rows | 1st | 2nd | 3rd | 4th |
+|---|---:|---|---|---|---|
+| Intermittent | 62,832 | weeks since demand 9.05 | weeks with demand, 52: 6.31 | peer demand 3.47 | seasonal weight 2.62 |
+| Lumpy | 18,732 | weeks since demand 13.10 | weeks with demand, 52: 4.72 | peer demand 2.55 | demand class 1.48 |
+
+- **The local and the global explanations agree** on what drives the model: the weeks since the last demand, the share of
+  weeks with demand and the peer demand are among the four most important features in both, in the two large classes.
+- **They differ where they measure different things.** Permutation importance is the loss of accuracy in units, which the
+  52-week mean dominates; the contributions are in the log of the forecast, where the season's weight moves every forecast up
+  or down by a factor, so it ranks higher there (fourth in intermittent) than its small loss of accuracy suggests.
 
 **Data bias** (what the data can and cannot teach, section 2.2):
 - **Synthetic data.** Every figure comes from E1, a synthetic two-year history. One seasonal curve shapes every part's demand

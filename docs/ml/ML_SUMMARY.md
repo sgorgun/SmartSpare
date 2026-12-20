@@ -92,6 +92,15 @@ Verdicts by the pre-registered rules:
 - The combination's bias repeats E1's pattern: larger than TSB's and SES's in the intermittent class, smaller in the lumpy
   class.
 
+## Explainability
+
+- **Global:** permutation feature importance per class, per feature and per feature group
+  ([figure](figures/importance.svg)): the series' own past (52-week mean, share of weeks with demand, weeks since demand)
+  carries the model, peer demand is the one added group that matters.
+- **Local:** ML.NET's feature contributions explain each single forecast ([figure](figures/contributions.svg)); a tree-path
+  attribution related to SHAP values but not additive, chosen because it is native to ML.NET and deterministic
+  ([ML_REPORT 8](ML_REPORT.md#8-explainability-data-bias-and-ethical-use)).
+
 ## Reproducibility and tracking
 
 - Training is single-threaded and seeded; every model version records the git commit, the SHA-256 of its training data and

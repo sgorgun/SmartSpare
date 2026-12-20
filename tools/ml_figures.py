@@ -9,11 +9,14 @@ Every figure comes from a CSV the CI backtest reproduces exactly (db/evaluation/
 - residuals.svg            FullBacktest/residuals.csv: forecast minus actual per series and week, origins 5 and 6;
 - occurrence.svg           FullBacktest/occurrence.csv: the confusion matrix of demand occurrence, origins 5 and 6;
 - importance.svg           FullBacktest/importance.csv: permutation importance of the most important features, per class;
-- importance-groups.svg    FullBacktest/importance-groups.csv: permutation importance of the feature groups, per class.
+- importance-groups.svg    FullBacktest/importance-groups.csv: permutation importance of the feature groups, per class;
+- contributions.svg        FullBacktest/contributions.csv: the local explanation of one forecast (ML.NET's feature
+                           contributions), the busiest intermittent series one week after the window.
 Origins 5 and 6 are the last validation origins; the test origins were opened once, for the final test.
 Plain SVG, no plotting library: the same inputs always give the same bytes.
 """
 import csv
+import gzip
 import math
 import pathlib
 import sys
@@ -266,13 +269,18 @@ def contributions() -> str:
         body.append(f'<text x="{x + 18}" y="{legend_y + 1}" font-size="11">{escape(name)}</text>')
     body.append(f'<text x="{LEFT}" y="{legend_y + 24}" font-size="11">Forecast {float(first["forecast"]):.3f} units a week; '
                 f'contributions in the log of the forecast (Tweedie link), not additive: ML.NET tree-path attribution.</text>')
-    return svg(f"Why the model forecasts this: hub {first['warehouse_id']}, demand key {first['group_id']} (E1)", body,
+    with gzip.open(RESULTS.parent / "warehouse_copy.csv.gz", "rt", encoding="utf-8", newline="") as handle:
+        hub = next(r for r in csv.DictReader(handle) if r["warehouse_id"] == first["warehouse_id"])
+    with gzip.open(RESULTS.parent / "part_snapshot.csv.gz", "rt", encoding="utf-8", newline="") as handle:
+        part = next(r for r in csv.DictReader(handle) if r["part_id"] == first["group_id"])
+    return svg(f"Why the model forecasts this: {part['description']} {part['oem_part_number']}, {hub['code']} (E1)", body,
                "The final model's forecast one week after the window for the busiest intermittent series; FullBacktest/contributions.csv",
                height=legend_y + 44)
 
 
 FIGURES_BY_NAME = {"learning-curve.svg": learning_curve, "forecast-actual.svg": forecast_actual, "residuals.svg": residuals,
-                   "occurrence.svg": occurrence, "importance.svg": importance, "importance-groups.svg": importance_groups}
+                   "occurrence.svg": occurrence, "importance.svg": importance, "importance-groups.svg": importance_groups,
+                   "contributions.svg": contributions}
 
 
 def main() -> int:
