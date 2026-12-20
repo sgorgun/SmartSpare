@@ -980,16 +980,27 @@ BEGIN
     RAISE NOTICE 'T001: % %% of the generated fleet is calendar-overdue', v_overdue_pct;
 END $$;
 
--- Exceptional demand: planner flags the strongest 3-sigma outliers (US08). The 24 months are counted from this week's Monday,
--- as go-live is, not from now: a look-back from now moved its start across a weekly history row between two days of one
--- week (Monday 21 and Sunday 27 December 2026 differed by the row of 23 December 2024), so a different set of lines was
--- flagged and the complete weeks the model trains on changed with the weekday (finding R30, the check of R10, #528).
+-- Exceptional demand: the planner flags the strongest 3-sigma outliers of the imported ERP history (US08), by the rule of
+-- inventory.find_exceptional_demand_candidates (mean + 3 sigma of the part's lines, at least 8 lines). The candidates are
+-- taken from the history before go-live, over the 24 months before this week's Monday, not from every demand line up to now:
+-- the live sales of the current week and the service history's kits, whose dates move with the day, changed the part's
+-- mean and sigma between two days of one week, so a different line was flagged and the complete weeks the model trains on
+-- changed with the weekday (finding R30, the check of R10, #528).
 SELECT pg_temp.t001_act_as('00000000-0000-4000-8000-000000000009');
-SELECT inventory.flag_exceptional_demand(c.movement_id, c.occurred_at,
+SELECT inventory.flag_exceptional_demand(c.id, c.occurred_at,
        format('One-off bulk order (z = %s), fleet overhaul of a farming group', c.z_score), 'auto_3sigma')
-FROM inventory.find_exceptional_demand_candidates(
-         3, now() - (date_trunc('week', current_date)::date - interval '24 months')::timestamptz, 8) c
-ORDER BY c.z_score DESC LIMIT 12;
+FROM (
+    SELECT d.id, d.occurred_at, round((d.quantity - d.mean_qty) / d.sd, 2) AS z_score
+    FROM (SELECT m.id, m.occurred_at, m.quantity,
+                 avg(m.quantity) OVER w AS mean_qty, stddev_samp(m.quantity) OVER w AS sd, count(*) OVER w AS n
+          FROM inventory.stock_movement m
+          WHERE m.movement_type_code = 'HISTORICAL_DEMAND'
+            AND m.occurred_at >= (date_trunc('week', current_date)::date - interval '24 months')::timestamptz
+            AND m.occurred_at < (:'go_live'::date)::timestamptz
+          WINDOW w AS (PARTITION BY m.part_id)) d
+    WHERE d.n >= 8 AND d.sd > 0 AND d.quantity > d.mean_qty + 3 * d.sd
+) c
+ORDER BY c.z_score DESC, c.id LIMIT 12;
 
 -- ---------------------------------------------------------------------------
 -- 9. Purchase orders (US13, US14): four-eyes approval, export, partial receipt
