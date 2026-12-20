@@ -11,8 +11,8 @@ internal static class EvaluationRun
 {
     /// <summary>
     /// Whether the ablation runs (FULL_BACKTEST_ABLATION, set by tools/ml_backtest.sh from CI's changes job): on push to main,
-    /// weekly, on demand and on a PR that changes the features or the preprocessing; on other PRs the training, the baselines,
-    /// the gate and the exact reproduction of every other recorded figure still run (owner, 6 December 2026).
+    /// nightly and on demand, never on a pull request (STAGE_8_PLAN 15.43); on a pull request the training, the baselines, the
+    /// gate and the exact reproduction of every other recorded figure still run (owner, 6 December 2026).
     /// </summary>
     public static bool WithAblation => !string.Equals(Environment.GetEnvironmentVariable("FULL_BACKTEST_ABLATION"), "false", StringComparison.Ordinal);
 
