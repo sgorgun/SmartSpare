@@ -54,8 +54,8 @@ public sealed class ForecastingModuleInstaller : IModuleInstaller
     }
 
     /// <summary>
-    /// MLflow where <c>Forecasting:Tracking:MlflowUrl</c> is set (the AppHost, the evaluation CI job), otherwise the no-op tracker
-    /// (STAGE_8_PLAN 15.2; production keeps the database record only).
+    /// MLflow where <c>Forecasting:Tracking:MlflowUrl</c> is set (the AppHost, locally), otherwise the no-op tracker (CI and
+    /// production keep the database record only; STAGE_8_PLAN 15.2).
     /// </summary>
     private static void AddExperimentTracking(IServiceCollection services, IConfiguration configuration)
     {

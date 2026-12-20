@@ -10,9 +10,9 @@ using SmartSpare.Modules.Forecasting.Infrastructure.Tracking;
 namespace SmartSpare.Modules.Forecasting;
 
 /// <summary>
-/// The MLflow tracker against a real tracking server (STAGE_8_PLAN 15.2): runs where <c>MLFLOW_TRACKING_URL</c> is set (the
-/// evaluation job of 8l1 with an MLflow service container; locally against the AppHost's container), and reads the run back
-/// through MLflow's own API.
+/// The MLflow tracker against a real tracking server (STAGE_8_PLAN 15.2): runs where <c>MLFLOW_TRACKING_URL</c> is set (locally
+/// against the AppHost's MLflow container; no CI job runs an MLflow server, so CI skips it), and reads the run back through
+/// MLflow's own API.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class MlflowTrackingTests

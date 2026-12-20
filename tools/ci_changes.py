@@ -6,7 +6,7 @@
 Every tracked path must match at least one rule, so nothing escapes all checks; the "Forecasting changes" job runs the
 check on every pull request. A rule names the ci.yml jobs it triggers, or another workflow that checks those files
 (infra.yml, grafana.yml, shellcheck.yml). Shared files (this workflow, its actions, tools/check.sh, the build props,
-global.json, this script) trigger every job. A push to main, the weekly schedule and a manual run trigger every job.
+global.json, this script) trigger every job. A push to main, the nightly schedule and a manual run trigger every job.
 Images: only those of the services whose deploy path filters (tools/generate_deploy_workflows.py) match the change.
 The ablation never runs on a pull request (push, nightly and manual runs only); the hyperparameter search runs only nightly
 and on demand (ci.yml, STAGE_8_PLAN 15.43).
