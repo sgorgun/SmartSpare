@@ -35,7 +35,16 @@ internal sealed record TrainingOutcome(
 /// unscored weeks, so the final test (STAGE_8_PLAN 15.17, ADR 0034 amendment 9) can score the stored choices on the test origins
 /// without training again. Only the evaluation job reads it.
 /// </summary>
-internal sealed record BacktestEvidence(IReadOnlyList<SeriesResult> Series, IReadOnlyList<IReadOnlyList<double>> Values, BacktestDesign Design);
+internal sealed record BacktestEvidence(
+    IReadOnlyList<SeriesResult> Series, IReadOnlyList<IReadOnlyList<double>> Values, BacktestDesign Design, ExplanationInputs? Explanation = null);
+
+/// <summary>
+/// What the local explanation of the evaluation job reads (<see cref="FeatureContributions"/>), read-only: the model of the
+/// last validation origin with the rows the permutation importance scores, and the final model with each series' forecast rows
+/// from the end of the window. Nothing of it changes the training; only the evaluation job reads it.
+/// </summary>
+internal sealed record ExplanationInputs(
+    byte[] ValidationModel, IReadOnlyList<FeatureVector> ValidationRows, byte[] FinalModel, Func<int, IReadOnlyList<FeatureVector>> FinalRows);
 
 /// <summary>The reproducibility record stored with each version of a training (STAGE_8_PLAN 15.7).</summary>
 internal sealed record TrainingRecord(string? GitCommit, string DataSha256, int Seed);
@@ -191,7 +200,8 @@ internal sealed partial class ModelTrainer(
             BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance, groupImportance, startedAt, startedAt + duration)),
             cancellationToken).ConfigureAwait(false);
         return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance, policy, treesPerOrigin,
-            new BacktestEvidence(results, values, design));
+            new BacktestEvidence(results, values, design, new ExplanationInputs(validationModel!, importanceRows, final.Content,
+                i => FeatureBuilder.ForecastRows(i, values[i], contexts[i], window.Weeks, design.Horizon, design.SeasonalPeriod))));
     }
 
     /// <summary>The window's period indices of <paramref name="weeks"/>; every week must be a Monday inside the window.</summary>

@@ -82,6 +82,7 @@ public sealed class FullBacktestTests
         var choices = series.Select(s => new MethodChoice(DemandClassifier.Parse(s.DemandClassCode), Kinds[s.SelectedMethod], s.ByClassFallback)).ToList();
         await WriteAsync(output, outcome, rows, choices, ablation, ablationTime, ct);
         await WriteFiguresAsync(output, outcome.Backtest!, ct);
+        await WriteContributionsAsync(output, outcome.Backtest!, ct);
         await WriteVariantsAsync(output, variants, ablation, variantTime, ct);
         var gates = await context.Set<PolicyGateRow>().AsNoTracking().Where(g => ids.Contains(g.ModelVersionId)).ToListAsync(ct);
         await WritePolicyAsync(output, outcome, gates, ct);
@@ -231,7 +232,7 @@ public sealed class FullBacktestTests
         await File.WriteAllTextAsync(Path.Combine(output, "backtest.csv"), csv.ToString(), ct);
         if (ablation.Count == 0)
         {
-            md.Append("\n### Ablation\n\nNot run on this pull request: no feature or preprocessing change. It runs on every push to main, weekly and on demand.\n");
+            md.Append("\n### Ablation\n\nNot run on a pull request. It runs on every push to main, nightly and on demand.\n");
             await File.WriteAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
             return;
         }
@@ -291,6 +292,62 @@ public sealed class FullBacktestTests
         await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
 
         static string Bound(double value) => double.IsInfinity(value) ? (value < 0 ? "-inf" : "inf") : value.ToString("0", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The local explanation of the model (ML_REPORT 8), read-only on what this training built: ML.NET's feature contributions
+    /// for the forecasts of the final model of each showcase series from the end of the window (<c>contributions.csv</c>), and
+    /// summarised per class over every validation row of the last validation origin, the rows of the permutation importance
+    /// (<c>contributions-summary.csv</c>). Reproduced exactly like every recorded figure.
+    /// </summary>
+    private static async Task WriteContributionsAsync(string output, BacktestEvidence evidence, CancellationToken ct)
+    {
+        var inputs = evidence.Explanation.ShouldNotBeNull("the training hands the evaluation job its models and rows");
+        var md = new StringBuilder("\n### Feature contributions (ML.NET's tree-path attribution, in the log of the forecast)\n\n");
+        md.Append("A positive contribution raises the forecast. Showcase series: the busiest series of each class; the final model's forecast for the first week after the window.\n\n");
+        md.Append("| Class | Hub | Demand key | Forecast (week 1) | Largest contributions |\n|---|---:|---:|---:|---|\n");
+        var csv = new StringBuilder("demand_class,warehouse_id,group_id,horizon,forecast,raw_score,rank,feature,contribution\n");
+        foreach (var i in FeatureContributions.Showcase(evidence.Series, evidence.Values))
+        {
+            var s = evidence.Series[i];
+            var explained = FeatureContributions.Explain(inputs.FinalModel, inputs.FinalRows(i));
+            foreach (var e in explained)
+            {
+                for (var k = 0; k < e.Contributions.Count; k++)
+                {
+                    var c = e.Contributions[k];
+                    csv.Append(CultureInfo.InvariantCulture,
+                        $"{DemandClassifier.Code(s.Class)},{s.WarehouseId},{s.GroupId},{e.Horizon},{e.Forecast:0.0000},{e.RawScore:0.0000},{k + 1},{c.Feature},{c.Contribution:0.0000}\n");
+                }
+            }
+
+            var first = explained[0];
+            var top = string.Join(", ", first.Contributions.Take(4).Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Feature} {c.Contribution:+0.00;-0.00;0.00}")));
+            md.Append(CultureInfo.InvariantCulture, $"| {DemandClassifier.Code(s.Class)} | {s.WarehouseId} | {s.GroupId} | {first.Forecast:0.000} | {top} |\n");
+        }
+
+        var rows = FeatureContributions.Explain(inputs.ValidationModel, inputs.ValidationRows);
+        var summary = FeatureContributions.Summarise(rows, k => evidence.Series[inputs.ValidationRows[k].SeriesIndex].ClassAt(0)!.Value);
+        var summaryCsv = new StringBuilder("demand_class,rank,feature,mean_abs_contribution,mean_contribution,rows\n");
+        md.Append("\nMean size of the contributions over every validation row of origin 6, per class (classes as of origin 1); the five largest:\n\n");
+        md.Append("| Class | Rank | Feature | Mean size | Mean |\n|---|---:|---|---:|---:|\n");
+        foreach (var (demandClass, features) in summary.OrderBy(kv => kv.Key))
+        {
+            for (var k = 0; k < features.Count; k++)
+            {
+                var f = features[k];
+                summaryCsv.Append(CultureInfo.InvariantCulture,
+                    $"{DemandClassifier.Code(demandClass)},{k + 1},{f.Feature},{f.MeanAbsolute:0.0000},{f.Mean:0.0000},{f.Rows}\n");
+                if (k < 5)
+                {
+                    md.Append(CultureInfo.InvariantCulture, $"| {DemandClassifier.Code(demandClass)} | {k + 1} | {f.Feature} | {f.MeanAbsolute:0.000} | {f.Mean:+0.000;-0.000;0.000} |\n");
+                }
+            }
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(output, "contributions.csv"), csv.ToString(), ct);
+        await File.WriteAllTextAsync(Path.Combine(output, "contributions-summary.csv"), summaryCsv.ToString(), ct);
+        await File.AppendAllTextAsync(Path.Combine(output, "backtest.md"), md.ToString(), ct);
     }
 
     /// <summary>The preprocessing variants of 15.12 against the served model (the ablation's "All" row), when they ran.</summary>
