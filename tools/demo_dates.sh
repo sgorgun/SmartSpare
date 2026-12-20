@@ -285,18 +285,21 @@ for when in $DATES; do
       fi
     fi
     if [[ "$failed" == 0 ]]; then
-      # The complete weeks before this one, as the training reads them; the same on every day of a week.
-      read -r week print < <(psql_as postgres "$db" -tA -F ' ' -c "
-        SELECT to_char(current_date, 'IYYY-IW'),
-               md5(coalesce(string_agg(concat_ws(':', w.id, g.wk, l.part_id, l.sale_qty + l.repair_qty), ';'
-                                       ORDER BY w.id, g.wk, l.part_id), ''))
+      # The complete weeks before this one, as the training reads them; the same on every day of a week. Kept per date, so a
+      # difference prints the hub, week, part and quantity lines that moved (R30).
+      week="$(psql_as postgres "$db" -tA -c "SELECT to_char(current_date, 'IYYY-IW')")"
+      psql_as postgres "$db" -tA -F ':' -c "
+        SELECT w.id, g.wk, l.part_id, l.sale_qty + l.repair_qty
         FROM inventory.warehouse w
         CROSS JOIN LATERAL (SELECT (date_trunc('week', current_date)::date - 7 * k) AS wk FROM generate_series(1, 106) k) g
         CROSS JOIN LATERAL inventory.demand_week_lines(w.id, g.wk) l
-        WHERE l.sale_qty + l.repair_qty <> 0")
+        WHERE l.sale_qty + l.repair_qty <> 0
+        ORDER BY w.id, g.wk, l.part_id" > "/tmp/ss-demo-weeks-$today.txt"
+      print="$(md5sum < "/tmp/ss-demo-weeks-$today.txt" | cut -d' ' -f1)"
       if [[ -n "${week_print[$week]:-}" && "${week_print[$week]}" != "$print" ]]; then
         failures=$((failures + 1)); failed=weekday
         echo "   FAIL  $when (database date $today): the complete weeks the model trains on differ from ${week_date[$week]}, a day of the same week $week (R10, #528)"
+        { diff "/tmp/ss-demo-weeks-${week_date[$week]}.txt" "/tmp/ss-demo-weeks-$today.txt" | head -20 | sed 's/^/         /'; } || true
       fi
       week_print[$week]="$print"; week_date[$week]="$today"
     fi
