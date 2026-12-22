@@ -46,3 +46,4 @@ and [ML_CRITERIA_MAP.md](https://github.com/sgorgun/SmartSpare/blob/main/docs/ml
 | Finding | What changed | PR |
 |---|---|---|
 | On Sunday 20 December main's date check failed: the demo data's training weeks differed between two days of one week (finding R30) | The demo generator flags exceptional demand in the imported history only, over 24 months counted from the week's Monday; the date check prints the lines that differ when it fails | [#635](https://github.com/sgorgun/SmartSpare/pull/635) |
+| In the night of 20 December the demo's UC01 transfer came from Kaunas instead of Klaipėda (finding R31) | Demo stock levels only: the safety stock of the part at the five hubs outside the story equals their stock, so only Klaipėda can give. No demand series, training input, model, gate or E1 change | [#639](https://github.com/sgorgun/SmartSpare/pull/639) |
