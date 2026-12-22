@@ -111,11 +111,12 @@ verdict, and shows the model's seasonal forecast only in "Try a series", labelle
 comparison" (owner's decisions of 11 December 2026). What the demo claims there is descriptive, not a hypothesis test, and
 its rule was chosen after observing the data: for at least two thirds of the showcase series tried, the comparison forecast
 averages higher in the part's season than outside it (17 of 18 series at 2,000 SKUs on 3 January and 16 February 2027, by at
-most 1.42 times); the first wording, at least 1.5 times for one series, failed on those dates and is withdrawn. **One
-stock-only change to the demo generator after E1** (11 December 2026): Panevėžys' CP-4821 stock is 3 instead of 6, below its
+most 1.42 times); the first wording, at least 1.5 times for one series, failed on those dates and is withdrawn. **Two
+stock-only changes to the demo generator after E1.** 11 December 2026: Panevėžys' CP-4821 stock is 3 instead of 6, below its
 safety stock, so the transfer of use case UC01 is proposed on every date (from Klaipėda at 2,000 SKUs; at 200 SKUs on
-3 January from Šiauliai, the nearer hub with one unit over); it changes no demand series, no training input and no figure of
-this report.
+3 January from Šiauliai, the nearer hub with one unit over). 22 December 2026: the safety stock of CP-4821 at the five hubs
+outside the story is set by the planner to their whole stock of 3, so none of them has a unit to give in Klaipėda's place.
+Neither changes a demand series, a training input, the gate or a figure of this report.
 
 ### 2.1 The evaluation dataset E1
 
