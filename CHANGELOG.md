@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `/health/ready`, and the smoke tests now reach a real endpoint of each module. `/health/live` and `/health/ready` stay.
   The OpenAPI documents never listed them, so `docs/api/schemas` is unchanged.
 
+### Security
+
+- YamlDotNet 18.1.2 instead of 18.1.0 in the local AppHost (GHSA-r5w3-c3gf-w53h, transitive through Aspire); no deployed
+  image contains the package (STAGE_10_PLAN R32).
+
 ### Changed
 
 - **The spanned Surface Duo is hinge-aware** (Adaptive UI, #604's remaining maximum item): when the browser reports two
