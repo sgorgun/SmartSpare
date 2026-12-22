@@ -476,7 +476,12 @@ ORDER BY s.warehouse_id, s.part_id;
 -- 3 January 2027 its series chose a 3-week moving average over three weeks without CP-4821 demand, forecast 0, and 6
 -- covered the safety floor, so no transfer was proposed. Below the floor it is short whatever method its series
 -- chooses. Stock only again: no series, no training input and no gate figure changes.
-UPDATE inventory.warehouse_part wp SET safety_stock_qty = CASE w.code WHEN 'KLP' THEN 8 WHEN 'PNV' THEN 4 ELSE 2 END,
+-- The five display hubs' safety stock is their whole stock, 3, set by the planner like the two above: their surplus,
+-- available - (demand + safety), is then never above zero. With the computed safety stock (1.74) Kaunas had 1 to
+-- spare; when Panevėžys' own forecast was about zero its shortage was 1 as well, and Kaunas, nearer than Klaipėda, gave it
+-- (main's nightly run of 20 December 2026, loaded on Sunday and forecast on Monday; finding R31). Stock levels only: no
+-- series, no training input and no gate figure changes.
+UPDATE inventory.warehouse_part wp SET safety_stock_qty = CASE w.code WHEN 'KLP' THEN 8 WHEN 'PNV' THEN 4 ELSE 3 END,
        max_stock_qty = CASE WHEN w.code IN ('KLP', 'PNV') THEN wp.max_stock_qty ELSE 3 END
 FROM inventory.warehouse w, catalog.part p
 WHERE w.id = wp.warehouse_id AND p.id = wp.part_id AND p.oem_part_number = 'CP-4821';
@@ -497,7 +502,7 @@ JOIN inventory.stock_balance b ON b.warehouse_id = w.id AND b.part_id = p.id
 WHERE p.oem_part_number = 'CP-4821'
   AND CASE w.code WHEN 'KLP' THEN 38 ELSE 3 END < b.on_hand_qty ORDER BY 1, 2, 3, 5, 6, 8;
 
--- The planner's own levels (STAGE_8_PLAN 14.2): the UC01 safety stocks of CP-4821 at Klaipėda and Panevėžys and those of a
+-- The planner's own levels (STAGE_8_PLAN 14.2): the UC01 safety stocks of CP-4821 at every hub and those of a
 -- few showcase series at Vilnius are marked "set by planner" (Ignas, at go-live), so the forecast keeps them and the
 -- explanation names who set them; every other level is computed by the forecast.
 UPDATE inventory.warehouse_part wp
@@ -505,7 +510,7 @@ UPDATE inventory.warehouse_part wp
        levels_set_at = (:'go_live'::date + time '08:00') AT TIME ZONE 'Europe/Vilnius'
   FROM tmp_series s, inventory.warehouse w
  WHERE s.warehouse_id = wp.warehouse_id AND s.part_id = wp.part_id AND w.id = wp.warehouse_id
-   AND ((s.part_id = :uc01_part AND w.code IN ('KLP', 'PNV')) OR (s.peak_from IS NOT NULL AND w.code = 'VLN' AND s.part_id % 16 = 0));
+   AND (s.part_id = :uc01_part OR (s.peak_from IS NOT NULL AND w.code = 'VLN' AND s.part_id % 16 = 0));
 
 -- Service-kit parts are well stocked at every hub.
 INSERT INTO inventory.stock_movement (occurred_at, warehouse_id, part_id, movement_type_code, quantity, unit_cost, note, adjustment_reason_id)

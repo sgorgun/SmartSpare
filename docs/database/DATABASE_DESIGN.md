@@ -424,8 +424,10 @@ Seed parts of the migrations (`db/sql/platform/seed_ref.sql`, `db/sql/identity/s
   dispatched by Eglė, received by Lukas (`DemoStoryTests`). T001 counts CP-4821 at Klaipėda 38 and 3 everywhere else,
   Panevėžys included (3 since 11 December 2026, owner's decision 31 in STAGE_10_PLAN, #558; 6 before): below
   Panevėžys' safety stock of 4, so the transfer is proposed whatever method its series chooses on the day of the load
-  (on 3 January 2027 a 3-week moving average over weeks without demand had forecast 0). Stock only: the demand history,
-  the training and E1 are unchanged. `tools/demo_dates.sh` proves it on today, 3 January and 16 February 2027 at 200 and
+  (on 3 January 2027 a 3-week moving average over weeks without demand had forecast 0). The five hubs other than Klaipėda
+  and Panevėžys have a safety stock of 3 "set by planner", equal to their stock and their maximum (2, replaced by the
+  computed one, before 22 December 2026; finding R31 in STAGE_10_PLAN), so none of them ever has a surplus and only
+  Klaipėda can give. Stock and levels only: the demand history, the training and E1 are unchanged. `tools/demo_dates.sh` proves it on today, 3 January and 16 February 2027 at 200 and
   2,000 SKUs: from Klaipėda at 2,000, the size production loads; below it from whichever hub the engine finds with the
   surplus (on 3 January at 200 SKUs, one unit from Šiauliai; decision 33).
 
