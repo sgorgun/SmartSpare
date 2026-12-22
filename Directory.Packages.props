@@ -21,6 +21,10 @@
     <PackageVersion Include="Aspire.Hosting.Redis" Version="17.0.1" />
     <!-- Local observability stack (STAGE_4_PLAN 6.3): the collector in front of Prometheus, Loki and Tempo. -->
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.OpenTelemetryCollector" Version="17.0.0" />
+    <!-- Transitive only: Aspire.Hosting (17.0.1 and 17.0.2) asks for 18.1.0, which carries a high advisory
+         (https://github.com/advisories/GHSA-r5w3-c3gf-w53h, uncontrolled recursion, fixed in 18.1.2). The AppHost turns
+         transitive pinning on to take this version; drop both when Aspire requires 18.1.2 or later. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup Label="Service defaults">

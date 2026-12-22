@@ -11,6 +11,9 @@
          (win-x64 locally, linux-x64 in CI), so one lock file cannot fit both. Acceptable because the
          AppHost is local-only and never deployed. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <!-- Lifts the transitive YamlDotNet to the patched version in Directory.Packages.props (GHSA-r5w3-c3gf-w53h). Only
+         here: no other project resolves it, and solution-wide pinning would change every lock file. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
   <ItemGroup>
