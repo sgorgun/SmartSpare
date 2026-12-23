@@ -2,7 +2,8 @@
 
 - Status: Accepted, amended by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25)
 - Date: 2026-11-24
-- Amends: [ADR 0002](0002-modular-monolith.md), [ADR 0006](0006-frontend-blazor-wasm-mudblazor-bff.md), [ADR 0009](0009-azure-hosting-and-delivery.md)
+- Supersedes: [ADR 0002](0002-modular-monolith.md) (its module boundaries and a schema per module remain valid)
+- Amends: [ADR 0006](0006-frontend-blazor-wasm-mudblazor-bff.md), [ADR 0009](0009-azure-hosting-and-delivery.md)
 
 ## Context
 

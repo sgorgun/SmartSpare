@@ -21,7 +21,7 @@ beside the example each endpoint declares in the code (`declared`).
 No example here is typed by hand. They are real exchanges with the API:
 
 1. While CI runs the tests, `ExchangeRecorder` (in the host's integration tests, switched on by
-   `SMARTSPARE_CAPTURE_EXAMPLES`) records every request the single host answers. It keeps the method, the path, the route
+   `SMARTSPARE_CAPTURE_EXAMPLES`) records every request the local `SmartSpare.Host` answers. It keeps the method, the path, the route
    pattern, the request body and `If-Match`, the status, the response body, and `Location`, `ETag` and `Retry-After`. The
    records go up with the test results (artifacts `test-results` and `integration-test-results-N`, folder
    `api-exchanges`).

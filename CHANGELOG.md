@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The documents describe the system as it is, a microservice architecture** (#641): a gateway and six services, each
+  service with its own schema, database login, image and deploy workflow, communicating by events through RabbitMQ and by
+  internal HTTP. `SmartSpare.Host` is described as the local development and test process it is, the quick start shows
+  `--topology services` first, ADR 0002 is marked as superseded by ADR 0015, and the solution diagram shows production.
+  `tools/check_docs.py` keeps the wording. No code changed.
 - **The spanned Surface Duo is hinge-aware** (Adaptive UI, #604's remaining maximum item): when the browser reports two
   viewport segments side by side (CSS Viewport Segments), the navigation fills the left screen and the page the right
   one, so nothing sits on the 34 px hinge; dialogs centre on the right screen. `AdaptiveUiTest` emulates the hinge and

@@ -48,8 +48,8 @@ catalogue mechanism (ADR 0025: one `CatalogDefinition` per catalogue, one `Catal
 [`ValidationError`](../../src/BuildingBlocks/SmartSpare.SharedKernel/ValidationError.cs) is an `Error` with its fields
 listed, and [`ResultHttpExtensions`](../../src/BuildingBlocks/SmartSpare.Infrastructure/Http/ResultHttpExtensions.cs) turns
 any of them into a ProblemDetails, adding the field list when it has one. On a larger scale, `IRolePermissions` has two
-implementations, the in-process `RolePermissionReader` (single host) and `HttpRolePermissions` (gateway over HTTP), and the
-BFF works the same with either: one principal in both topologies (ADR 0016).
+implementations, the in-process `RolePermissionReader` (local `SmartSpare.Host`) and `HttpRolePermissions` (gateway over HTTP), and the
+BFF works the same with either: one principal everywhere (ADR 0016).
 
 **Interface segregation.** The interfaces are small and specific:
 [`ICommandHandler`, `IQueryHandler`](../../src/BuildingBlocks/SmartSpare.Infrastructure/Messaging/Abstractions.cs) have
@@ -59,5 +59,5 @@ one method each; [`IModuleInstaller`](../../src/BuildingBlocks/SmartSpare.Infras
 
 **Dependency inversion.** Modules depend on abstractions, and the hosts compose the implementations: a module talks to
 another through its `*.Contracts` (integration events, narrow query interfaces), and the host chooses the implementation
-(in process in the single host, HTTP or RabbitMQ in the services, ADR 0015). `ModuleComposition.AddModules` installs every
+(HTTP or RabbitMQ in the services, in process in the local `SmartSpare.Host`, ADR 0015). `ModuleComposition.AddModules` installs every
 module the same way in every host; time comes from `TimeProvider`, so tests replace the clock.

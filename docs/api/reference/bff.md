@@ -5,7 +5,7 @@ itself is [`schemas/bff.json`](../schemas/bff.json) (OpenAPI 3.1, exported from 
 the same document is served at `/openapi/bff.json` and rendered by Scalar at `/scalar` (entry "Session (BFF)"). How to
 read this table, and the conventions every row relies on, are in the [API documentation's entry page](../README.md#how-to-read-the-reference).
 
-Base path: `/bff`. These are the BFF's own endpoints, not a module's: they exist in the gateway and in the single host.
+Base path: `/bff`. These are the BFF's own endpoints, not a module's: they exist in the gateway and in the local `SmartSpare.Host`.
 
 | Operation | Permission (ADR 0028) | Responses |
 |---|---|---|

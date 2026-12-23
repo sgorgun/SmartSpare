@@ -3,7 +3,7 @@
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](0002-modular-monolith.md) | Microservice-ready modular monolith | Accepted, amended by 0015 |
+| [0002](0002-modular-monolith.md) | Microservice-ready modular monolith | Superseded by 0015 (24 November 2026); the module boundaries and a schema per module remain valid |
 | [0003](0003-module-boundaries-and-integration-events.md) | Module boundaries and integration events | Accepted, amended by 0017, 0024 |
 | [0004](0004-hybrid-ef-core-code-first.md) | Hybrid EF Core code-first | Accepted, amended by 0020 |
 | [0005](0005-own-handlers-instead-of-mediatr.md) | Own handlers instead of MediatR | Accepted |

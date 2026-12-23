@@ -7,7 +7,7 @@
 Project SmartSpare {
   database_type: 'PostgreSQL'
   Note: '''Agricultural machinery maintenance planning and spare-parts demand forecasting.
-  One schema per module of the modular monolith. Business rules (CHECK, triggers, functions),
+  Microservices: schemas owned by the module of each service. Business rules (CHECK, triggers, functions),
   partitions, views and roles are documented in docs/database/DATABASE_DESIGN.md.'''
 }
 

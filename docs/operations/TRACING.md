@@ -12,7 +12,7 @@ Every error the web client shows ends with **"Reference: &lt;trace id&gt;"**. Th
 
 The reference is 32 lower-case hexadecimal digits, here `411556468ccd9166e15321c1114e3889`. The message itself stays generic on purpose (SS-AUTH-001: the same response for a wrong password, an unknown user and a deactivated or anonymised user). The details are in the trace, which only operators can see.
 
-## 2. Open the trace in the Aspire dashboard (development, single host)
+## 2. Open the trace in the Aspire dashboard (local development)
 
 1. Start the application with `dotnet run --project src/SmartSpare.AppHost`. The console prints the dashboard's sign-in link (`https://localhost:<port>/login?t=…`); open it.
 2. Open **Traces** in the dashboard's side menu.

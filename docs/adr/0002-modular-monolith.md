@@ -1,6 +1,7 @@
 # ADR 0002: Microservice-ready modular monolith
 
-- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md) (2026-11-24)
+- Status: Superseded by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md) (24 November 2026)
+- Still valid: the module boundaries and a schema per module; each module now runs as its own service
 - Date: 2026-11-16
 
 ## Context

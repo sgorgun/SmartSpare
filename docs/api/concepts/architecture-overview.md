@@ -1,5 +1,8 @@
 # Architecture overview for API clients
 
+SmartSpare is a microservice system: a gateway and six services, each service with its own schema, database login, image and
+deploy workflow, communicating by events through RabbitMQ and by internal HTTP.
+
 How the API fits into SmartSpare: who uses it, what stands behind it, what a request goes through, and which module owns
 which resources. The full architecture is in [ARCHITECTURE_DECISIONS.md](../../architecture/ARCHITECTURE_DECISIONS.md);
 this page is the part a client needs, and links the rest.
@@ -36,8 +39,8 @@ flowchart LR
 
 - **One public entry:** the gateway, which is also the BFF: it serves the web app, signs users in, and forwards `/api`
   calls to the services. Nothing else is reachable from outside ([ADR 0015](../../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)).
-- **In development** the same modules run in one process, the single host, which plays the gateway's part; the API is
-  identical ([ADR 0002](../../adr/0002-modular-monolith.md)).
+- **Locally** the full system starts with `--topology services`. For fast development and tests the services' modules can
+  also run in one process (`SmartSpare.Host`) with the same API; it is never deployed.
 - **Component diagram** of the deployment: [architecture.svg](../../architecture/diagrams/architecture.svg) (editable as
   [architecture.drawio](../../architecture/diagrams/architecture.drawio)); the Azure resources are in
   [ARCHITECTURE_DECISIONS.md, section 8](../../architecture/ARCHITECTURE_DECISIONS.md#8-azure-and-delivery).
@@ -92,7 +95,7 @@ sequenceDiagram
 ```
 
 - A **read** takes the same path without antiforgery, validation of a body, or the outbox.
-- In the **single host** the steps are the same, in one process: the cookie authenticates the module endpoint directly,
+- In the local `SmartSpare.Host` the steps are the same, in one process: the cookie authenticates the module endpoint directly,
   and the antiforgery check is an endpoint filter.
 - The **trace id** of the request runs through every step, the database commands included, and comes back in every
   error as `traceId` ([TRACING.md](../../operations/TRACING.md)).

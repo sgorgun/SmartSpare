@@ -33,7 +33,7 @@ The services should be idle while it runs. A service holding a lock on a table m
 
 ### Locally (Aspire)
 
-In the Aspire dashboard, open the **postgres** resource's menu and choose **Refresh demo data**. The command sets the demo mark itself, since a local stack is always a demo environment. In the services topology (`--topology services`) it also purges the local RabbitMQ, or CloudAMQP when `ConnectionStrings:messaging` is set for the AppHost. It ends with the pipeline and the decisions (steps 6 and 7), run as `SmartSpare.Host --demo-pipeline` and `MigrationRunner demo-decisions`; the single host must be built (`dotnet build SmartSpare.slnx`). **Load demo data** ends the same way.
+In the Aspire dashboard, open the **postgres** resource's menu and choose **Refresh demo data**. The command sets the demo mark itself, since a local stack is always a demo environment. In the services topology (`--topology services`) it also purges the local RabbitMQ, or CloudAMQP when `ConnectionStrings:messaging` is set for the AppHost. It ends with the pipeline and the decisions (steps 6 and 7), run as `SmartSpare.Host --demo-pipeline` and `MigrationRunner demo-decisions`; the local `SmartSpare.Host` must be built (`dotnet build SmartSpare.slnx`). **Load demo data** ends the same way.
 
 ### From a terminal
 
@@ -50,7 +50,7 @@ Migrations__ConnectionString='Host=<host>;Port=<port>;Database=smartspare;Userna
 - `ConnectionStrings__messaging='<AMQP URL>'` adds the broker purge. `RabbitMq__ManagementUrl` is needed only when the management API is not at the URL's host (a local RabbitMQ on another port).
 - `--parts` is the number of SKUs (default 2,000).
 
-Then the pipeline and the decisions (build the single host first):
+Then the pipeline and the decisions (build the local `SmartSpare.Host` first):
 
 ```bash
 env 'ConnectionStrings__smartspare=Host=<host>;Port=<port>;Database=smartspare;Username=smartspare_api;Password=<api password>'     'ConnectionStrings__smartspare-jobs=Host=<host>;Port=<port>;Database=smartspare;Username=smartspare_jobs;Password=<jobs password>'   dotnet run --project src/Bootstrapper/SmartSpare.Host --no-build -- --demo-pipeline

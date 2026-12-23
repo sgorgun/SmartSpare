@@ -19,7 +19,7 @@ every operation that needs a signed-in user, and `antiforgery` (the header) on e
 sequenceDiagram
   autonumber
   participant C as Client (browser or curl)
-  participant B as BFF (gateway, or the single host)
+  participant B as BFF (gateway, or the local SmartSpare.Host)
   participant I as Identity
   C->>B: GET /bff/antiforgery
   B-->>C: 200 {requestToken, headerName} + cookie __Host-SmartSpare-AF
@@ -51,7 +51,7 @@ sequenceDiagram
 - **The cookie** goes with every request. `/api` and `/bff` answer 401 (`SS-AUTH-003`) without a valid session and 403
   (`SS-AUTH-004`) without the permission; they never redirect to a sign-in page.
 - **The antiforgery header** `X-XSRF-TOKEN` goes with every POST, PUT, PATCH and DELETE, sign-in and sign-out included.
-  Without it, or with a stale one: 400 `SS-AUTH-002`. The check runs in the single host on every module endpoint and in
+  Without it, or with a stale one: 400 `SS-AUTH-002`. The check runs in the local `SmartSpare.Host` on every module endpoint and in
   the gateway in front of its proxy.
 - **The session is checked again every 30 seconds** against Identity. A rotated security stamp (password change,
   deactivation, anonymisation) ends the session at the next check (401). Changed roles, positions or assignments replace
@@ -79,7 +79,7 @@ sequenceDiagram
 - Only the gateway holds the private key; services hold the public key and accept nothing else. Services have internal
   ingress only, so a client cannot reach them directly.
 - Before forwarding, the gateway removes the `Cookie`, `Authorization` and `X-XSRF-TOKEN` headers.
-- The single host (development and tests) takes the principal straight from the cookie, and also accepts an internal
+- The local `SmartSpare.Host` (development and tests) takes the principal straight from the cookie, and also accepts an internal
   token (`Authorization: Bearer`), which the tests use. A module cannot tell which topology it runs in.
 
 ## Permissions

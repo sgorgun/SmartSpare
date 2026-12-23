@@ -397,7 +397,7 @@ Every module role gets `USAGE` on `util`/`ref`, `SELECT` on `ref.*` and `EXECUTE
 Schema ownership: per-module owner roles (`ss_inventory_owner`, …) would make `SECURITY DEFINER` functions run with module-only rights. They are introduced together with the module roles; until then `smartspare_owner` owns everything.
 
 How `SET ROLE` is applied: each module's DbContext registers a `DbConnectionInterceptor` that runs `SET ROLE ss_<module>` when a connection is opened. Npgsql resets the session (`DISCARD ALL`) when a connection returns to the pool, so a pooled connection never leaks a module role. How logins map to roles depends on the topology ([ADR 0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md) §5):
-- **Single host:** one application login (`smartspare_api`) is a member of all module roles and switches with `SET ROLE` per DbContext.
+- **`SmartSpare.Host` (local):** one application login (`smartspare_api`) is a member of all module roles and switches with `SET ROLE` per DbContext.
 - **Services:** each service has its own login (`smartspare_identity` … `smartspare_reporting`; a Managed Identity via Entra in Azure), which is a member of exactly its module role.
 
 ### 4.3 Stage 2 or stage 10?
@@ -569,7 +569,7 @@ The scope of 2e is as planned. Results and details:
 
 | # | Question | Proposed answer |
 |---|---|---|
-| Q1 | Keep FKs to `ref` (D3), or move module-specific reference tables (`movement_type`, `operating_condition`, `demand_class`, …) into their modules? | Keep in `ref` for the monolith (fewer changes, one seed); the per-table consumer list above makes a later copy into each service mechanical. |
+| Q1 | Keep FKs to `ref` (D3), or move module-specific reference tables (`movement_type`, `operating_condition`, `demand_class`, …) into their modules? | Keep in `ref` (fewer changes, one seed); the per-table consumer list above makes a later copy into each service mechanical. |
 | Q2 | Completing a service order when part of the kit was never reserved and stock is now short. | Issue what is available, report the shortfall in `ServiceKitIssued`, and keep the order completed (parts were physically used); a keeper resolves it with an adjustment. Alternative: Inventory-first "issue kit" command before completion. Decide in stage 6. |
 | Q3 | Is "accepted, awaiting `TransferApproved`" visible enough without a new status? | Yes for now (`status = 'accepted' AND transfer_order_id IS NULL`); add a status only if the UI needs it (stage 8). |
 | Q4 | `Options=-c role=…` on Azure Database for PostgreSQL Flexible Server. | Works on PostgreSQL 17 (verified in PR 2b). Still to verify on Azure with the first deployment (stage 4); the interceptor fallback (5.5) needs no server support. |

@@ -35,7 +35,7 @@ curl -s http://127.0.0.1:4010/api/v1/inventory/warehouses/lookup -H "Cookie: __H
 
 The mock knows the contract, not the rules behind it: it does not store anything, does not check stock, permissions,
 versions or status transitions, and always answers the same example. Use the
-[sandbox](sandbox.md) or the local single host for behaviour.
+[sandbox](sandbox.md) or the local `SmartSpare.Host` for behaviour.
 
 ## How it is kept working
 
