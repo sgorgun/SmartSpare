@@ -10,6 +10,7 @@ namespace SmartSpare.ArchitectureTests;
 /// <item>A built or partial requirement names code and tests; a partial or planned one names its issue; a documented one
 /// (a statement checked by inspection, not by a test) names where it is shown.</item>
 /// <item>Every code path, literal and test the matrix names still exists.</item>
+/// <item>The summary table counts the rows.</item>
 /// </list>
 /// Tokens in the Code and Tests columns are written in backticks. A path from the repository root may carry
 /// <c>#literal</c>, a text that must occur in the file (an SQL assertion's label, a function name). A test is written
@@ -88,6 +89,21 @@ public sealed partial class TraceabilityTests
             .ToList();
 
         problems.ShouldBeEmpty("update TRACEABILITY.md when code or a test moves or is renamed");
+    }
+
+    [Fact]
+    public void The_summary_counts_the_rows()
+    {
+        string[] statuses = ["built", "partial", "planned", "documented", "won't"];
+        var stage7 = Matrix().ToLookup(r => r.Id.StartsWith("S7-", StringComparison.Ordinal));
+        var text = Read("TRACEABILITY.md");
+
+        text.ShouldContain("| | Built | Partial | Planned | Documented | Won't | Total |");
+        foreach (var (name, rows) in new[] { ("BA requirements", stage7[false].ToList()), ("Stage 7 requirements", stage7[true].ToList()) })
+        {
+            var counts = statuses.Select(s => rows.Count(r => r.Status == s)).Append(rows.Count);
+            text.ShouldContain($"\n| {name} | {string.Join(" | ", counts)} |\n", customMessage: $"the summary of {name} in TRACEABILITY.md is not that of its rows");
+        }
     }
 
     [Fact]
