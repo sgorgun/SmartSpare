@@ -88,6 +88,7 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/SmartSpare\.BrokerCheck/", {"build"}),
     (r"^tools/integration_shards\.py$", {"integration"}),
     (r"^tools/ml_figures\.py$", {"docs"}),
+    (r"^tools/database_statistics\.py$", {"docs", "database"}),   # check_docs.py and verify_database.sh
     (r"^tools/ui_(screenshots|spec)\.py$", {"docs"}),   # ui-screenshots.yml against production; the spec PDF from docs/ui
     (r"^tools/wait-for-ci\.sh$|^tools/release-gate\.sh$", {"build"}),   # tools/check.sh deploy-paths; shellcheck
 

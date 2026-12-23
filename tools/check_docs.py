@@ -14,11 +14,14 @@
 - The system is described as what it is, a gateway and six services (ADR 0015, #641): the word "monolith" appears only in
   the decision history (ADR 0002, 0011, 0015 and the ADR index), in the quoted BA text of REQUIREMENTS.md and in the dated
   stage plans. The file name of ADR 0002 in a link does not count.
+- The database figures the current documents quote are those of the reference DDL (tools/database_statistics.py).
 """
 import pathlib
 import re
 import subprocess
 import sys
+
+import database_statistics
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
@@ -234,6 +237,7 @@ def main() -> int:
     yamls = bad_yaml()
     production = production_rules()
     ml = ml_drift()
+    figures = database_statistics.drift()
     windows = subprocess.run(["bash", "tools/always-on.sh", "2026-12-01"], cwd=ROOT, capture_output=True, text=True)
     for problem in links:
         print("broken link: " + problem)
@@ -245,11 +249,13 @@ def main() -> int:
         print("ML documents: " + problem)
     for problem in wording:
         print("architecture wording: " + problem)
+    for problem in figures:
+        print("database figures: " + problem)
     if windows.returncode != 0:
         print("infra/always-on-windows.txt: " + windows.stderr.strip())
-    if links or yamls or production or ml or wording or windows.returncode != 0:
+    if links or yamls or production or ml or wording or figures or windows.returncode != 0:
         return 1
-    print(f"Links of {len(tracked('.md'))} Markdown files, the ML documents, the architecture wording, the YAML files, the production workflows and the "
+    print(f"Links of {len(tracked('.md'))} Markdown files, the ML documents, the architecture wording, the database figures, the YAML files, the production workflows and the "
           "always-on windows are valid.")
     return 0
 

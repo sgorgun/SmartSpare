@@ -8,10 +8,12 @@
 #   1. builds the database with SmartSpare.MigrationRunner (bootstrap + every EF context);
 #   2. loads the demo dataset db/testdata/T001 and the SQL suite's forecasting fixture db/tests/fixtures/F01 (psql in
 #      the container) and gives the demo users a throw-away password with `MigrationRunner set-demo-passwords` (from the host, it needs .NET);
-#   3. runs the SQL suite db/tests/run_tests.sh and requires all 244 assertions to pass;
+#   3. runs the SQL suite db/tests/run_tests.sh and requires EXPECTED_ASSERTIONS to pass, per file as documented;
 #   4. runs db/tests/concurrency_test.sh (row lock wait, SS200, no negative stock);
 #   5. requires mart.v_data_quality to report 0 failed rows in every check and
-#      util.v_privilege_findings to return no rows.
+#      util.v_privilege_findings to return no rows;
+#   6. compares the built database's figures with the reference DDL the documents are checked against
+#      (tools/database_statistics.py).
 # psql runs inside the container (PostgreSQL 17 client, nothing to install on the host).
 #
 # Needs Docker, python3 and the .NET SDK. Used locally and by the CI integration job.
@@ -43,7 +45,8 @@ trap cleanup EXIT
 export MSYS_NO_PATHCONV=1
 DB_DIR="$ROOT/db"
 RUNNER="$ROOT/src/Bootstrapper/SmartSpare.MigrationRunner"
-if command -v cygpath >/dev/null; then DB_DIR="$(cygpath -w "$DB_DIR")"; RUNNER="$(cygpath -w "$RUNNER")"; fi
+STATISTICS="$ROOT/tools/database_statistics.py"
+if command -v cygpath >/dev/null; then DB_DIR="$(cygpath -w "$DB_DIR")"; RUNNER="$(cygpath -w "$RUNNER")"; STATISTICS="$(cygpath -w "$STATISTICS")"; fi
 
 # Throw-away credentials, generated per run and handed over through the environment (never stored).
 secret() { "$PY" -c 'import secrets; print(secrets.token_hex(16))'; }
@@ -91,6 +94,8 @@ if [[ "$passed" != "$EXPECTED_ASSERTIONS" ]]; then
   exit 1
 fi
 
+"$PY" "$STATISTICS" --suite <<<"$suite" || { echo "== FAILED: assertions per file"; exit 1; }
+
 echo "== 4. concurrency test"
 concurrency="$(in_db /db/tests/concurrency_test.sh 2>&1)" || { echo "$concurrency"; echo "== FAILED: concurrency test"; exit 1; }
 echo "$concurrency" | sed 's/^/   /'
@@ -109,4 +114,8 @@ if [[ "$findings" != 0 ]]; then
 fi
 echo "   util.v_privilege_findings: no rows"
 
-echo "== OK: $passed assertions, concurrency test, T001, data quality and privileges green on the EF-built database"
+echo "== 6. database figures"
+figures="$(psql_scalar "$("$PY" "$STATISTICS" --sql)")"
+"$PY" "$STATISTICS" --database <<<"$figures" || { echo "== FAILED: the reference DDL is not the built database"; exit 1; }
+
+echo "== OK: $passed assertions, concurrency test, T001, data quality, privileges and figures green on the EF-built database"
