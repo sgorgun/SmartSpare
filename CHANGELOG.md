@@ -27,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Three documents in line with the code** (646): DATABASE_DESIGN gives the figures, tables and relationships of the present
+  schema (123 business tables, 102 foreign keys, 170 triggers, 209 routines, 414 assertions) instead of stage 2's, the
+  traceability matrix is rechecked (35 BA requirements built, 14 partial with their open issues), and ADR 0015 records the
+  technical grounds of the decision, its price and its limits. `tools/database_statistics.py` compares the quoted figures
+  with the reference DDL and, in CI, with the built database; `TraceabilityTests` compares the summary with the rows.
+  No application code changed.
 - **The documents describe the system as it is, a microservice architecture** (#641): a gateway and six services, each
   service with its own schema, database login, image and deploy workflow, communicating by events through RabbitMQ and by
   internal HTTP. `SmartSpare.Host` is described as the local development and test process it is, the quick start shows

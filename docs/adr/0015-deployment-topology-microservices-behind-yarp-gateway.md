@@ -139,3 +139,30 @@ The HTTP client uses the standard resilience handler of ServiceDefaults and prop
 ## Amendment (2026-11-25)
 
 [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md): §5 said each service applies "its own module's EF migration bundle". Each service still applies only its own module's migrations before its revision starts, but through the MigrationRunner image as a Container Apps job (`migrate --module <name>`), not an EF bundle.
+
+## Amendment (2026-12-23): technical grounds of the decision
+
+The text above gives the grading rubric as the reason for D1. This amendment adds the product owner's technical grounds, which were not recorded in full before. It changes nothing in the decision or in the original text.
+
+**Grounds.**
+
+1. **Independent release.** Each of the six services has its own image, its own migrations and its own deploy workflow (`deploy-<service>.yml`): it builds that service's image, runs the MigrationRunner job for that module (with the shared Platform schema, ADR 0020) and then starts a new revision of that service only. A fix in Fleet does not redeploy Inventory. The quality gate stays common: a commit is deployed only after its whole CI run is green.
+2. **Fault isolation.** Each service is a separate process. When one crashes or restarts, the others keep running, and the platform restarts it. Events for it wait in its durable queue in the broker; when the broker itself is away, they wait in the publisher's outbox. The fault-tolerance test on the deployed system (`tools/fault-tolerance.sh`, results in the README) covers a failed container, a restart and a three-minute broker outage. The isolation has limits: a synchronous query to a stopped service fails until it is back, sign-in needs Identity, and all services share one PostgreSQL server.
+3. **Different workloads.** Five services answer short requests on 0.25 vCPU and 0.5 GiB. Forecasting is also a batch workload with ML.NET: the weekly training runs as its own job with 2 vCPU and 4 GiB for up to two hours, the weekly forecast run with 1 vCPU and 2 GiB. Its image alone carries ML.NET, and its load does not take CPU or memory from the services that answer users. The database server is shared, so its queries still count there.
+
+**Why the BA's cost objection no longer applied.** The BA (section 2.4) rejected microservices for cost and DevOps overhead (ADR 0002). Both assumed that every service costs money and work of its own:
+
+- On the Container Apps consumption plan every app scales to zero, and the apps and jobs are expected to stay within the monthly free grant. The broker and the telemetry use free plans. The fixed cost is the database server and the image registry, which one process would need too. The estimate is about €22–23 for a month without an always-on window, within NFR07's €35 (ADR 0009); the bill of a full month has not been recorded yet.
+- The deploy workflows are generated from the project references by one script, the infrastructure is one set of Bicep modules, and development keeps a single local process.
+
+**The price.**
+
+- A broker to run and to watch, with eventual consistency between services.
+- Network calls: one more hop through the gateway, and HTTP between services for the read-only queries.
+- Cold starts: 24.8 s for the first page and 22.9 s for the sign-in, measured from zero (README). On review days the gateway and Identity stay up.
+
+**Limits today.**
+
+- One replica per service; only the gateway scales, to three. The database server allows 35 user connections, and each service pools at most four (#83).
+- The database logins are separate but share group roles: Identity, Inventory, Fleet, Procurement and Forecasting are all members of `app_write`, so PostgreSQL does not yet stop one service from reading another's schema. The module boundary is kept by code and architecture tests (#16).
+- Each app has its own managed identity and is configured with only its own secrets, but the Key Vault role is granted on the whole vault, so the vault does not separate the apps (#16).
