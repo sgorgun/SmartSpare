@@ -143,7 +143,7 @@ We move to **EF Core code-first** and port the already-tested schema into it. C#
 | What | Where it is defined |
 |---|---|
 | Tables, keys, intra-module FKs, indexes, CHECKs, enum types | Fluent API (`IEntityTypeConfiguration<T>`) |
-| Triggers, functions, views and marts, roles and grants, EXCLUDE constraints | `migrationBuilder.Sql(...)` with embedded .sql files |
+| Triggers, functions, views and marts, roles and grants | `migrationBuilder.Sql(...)` with embedded .sql files |
 | Partitioned tables (`stock_movement`, `audit_log`) | DDL in SQL, `ExcludeFromMigrations()` in the EF model |
 | snake_case names | `EFCore.NamingConventions` package |
 | Reference data | Idempotent seed during migration |
@@ -194,7 +194,7 @@ Security is layered: browser → BFF → services → database, and each layer c
 - **Authorisation** — ASP.NET Core policies by role, plus a brand check on approval actions, on every endpoint. They are claims-based, so every service checks them the same way. The same role rules are duplicated in the database (`util.require_role`, SECURITY DEFINER functions).
 - **Database login per service** — each service connects with its own login. Per-module roles, which would limit each login to its own schema at the PostgreSQL level, are future work (#16).
 - **Secrets** — no passwords in code or configuration:
-  - in Azure, every secret (database passwords, token signing key, CloudAMQP URL, Grafana Cloud token) in Key Vault, each service reading only its own through its Managed Identity;
+  - in Azure, every secret (database passwords, token signing key, CloudAMQP URL, Grafana Cloud token) in Key Vault, each service configured with only its own through its Managed Identity (the role covers the whole vault, #16);
   - locally, user-secrets.
 - **Personal data** — in the database: pseudonymised ERP customer ids, masking (the reporting role reads personal data only through masked views; customers' names are masked in the API and `fleet.v_customer` without `Fleet.Customer.ViewPersonalData`, STAGE_7_PLAN 14.5), GDPR anonymisation of employees, supplier contacts and customers, personal columns kept out of the audit trail and of events, immutable audit with 180-day retention. Telemetry is filtered so it carries no personal data (ADR 0018).
 - **Web protection** — in the BFF: HTTPS and HSTS, CSP headers, antiforgery, rate limiting on sign-in and import, forwarded headers from the platform's proxy only (#48), upload size limits.

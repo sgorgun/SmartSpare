@@ -110,7 +110,7 @@ The database criteria are in [DATABASE_DESIGN.md §0](docs/database/DATABASE_DES
 | Security | Cookie BFF, ES256 internal tokens, policies, antiforgery, rate limit, CSP ([ADR 0014](docs/adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](docs/adr/0016-authentication-behind-the-gateway.md)); `tests/SmartSpare.Host.IntegrationTests` | done |
 | Error handling, logging, tracing | ProblemDetails with a trace id; OpenTelemetry → Grafana stack ([TRACING.md](docs/operations/TRACING.md), [ADR 0018](docs/adr/0018-observability-with-the-grafana-stack.md)) | done |
 | Monitoring and alerting | Dashboards and 11 alert rules in [`infra/observability`](infra/observability) (local Grafana), provisioned to Grafana Cloud by Terraform in [`infra/grafana`](infra/grafana); test alert delivered by e-mail | done; production traffic from stage 10 (#85) |
-| Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 71 % of business logic (72.0 % on 29 November 2026; plan ≥ 78 % by the 15 December freeze, the gate rising behind it). Database rules: 244 SQL assertions + concurrency test, not in the .NET figure | done |
+| Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 77 % of business logic (77.8 % on 22 December 2026). Database rules: 414 SQL assertions + concurrency test, not in the .NET figure | done |
 | Static analysis | SonarQube C# rules (`SonarAnalyzer.CSharp`) fail the build like the .NET analyzers; `tools/check.sh duplication` (jscpd) fails above 3 % duplicated lines. Results: the build log and the "Check duplication" step of the CI job "Build and test" (JSON report in `TestResults/duplication`) | done |
 | CI/CD | `.github/workflows/ci.yml` (gates, integration, E2E, topology, images), `deploy-<service>.yml`, Bicep in [`infra/`](infra) | done; first deployed in stage 10 (#85) |
 | No secrets in the repository | user-secrets, Key Vault references; gitleaks scan of the whole history ([`.gitleaksignore`](.gitleaksignore)) | done |
@@ -267,8 +267,9 @@ Vault.
 
 No secret is in the repository, an image or a workflow file. Every secret is a Key Vault secret, written once by the owner
 with [`tools/azure-secrets.sh`](tools/azure-secrets.sh): generated values (database passwords, the internal-token key) never
-leave the script, typed values are read without echo, nothing is printed or passed on a command line. Each app reads only
-its own secrets as Key Vault references through its managed identity (Key Vault Secrets User). The pipeline signs in to
+leave the script, typed values are read without echo, nothing is printed or passed on a command line. Each app is configured
+with only its own secrets, as Key Vault references through its managed identity; the role behind them (Key Vault Secrets User)
+is granted on the whole vault, so the vault itself does not separate the apps (#16). The pipeline signs in to
 Azure with OIDC (a federated credential for the GitHub environment `production`): no client secret exists. The only GitHub
 secret is the PostgreSQL admin password, used by the deployment that creates the server. The list of secrets and who reads
 each: [infra/README.md, Secrets](infra/README.md#secrets).
@@ -781,7 +782,7 @@ On Windows run the `.sh` scripts in Git Bash or WSL. Demo users (synthetic) such
 * **All five diagrams in one file (one page each):** `docs/SmartSpare_diagrams.drawio`.
   Open with [app.diagrams.net](https://app.diagrams.net) (File → Open from → Device), the draw.io desktop app,
   or VS Code with the *Draw.io Integration* extension. Export to PNG/SVG/PDF/VSDX from File → Export as.
-* **Schema as code (DBML):** `docs/database/diagrams/smartspare_core.dbml` — 84 tables, 12 enums, 78 relationships,
+* **Schema as code (DBML):** `docs/database/diagrams/smartspare_core.dbml` — 114 tables, 12 enums, 94 relationships,
   8 colour-coded table groups (schemas). References between modules are plain ids, so they have no relationship line
   (ADR 0011). Open [dbdiagram.io](https://dbdiagram.io), create a diagram and paste the file
   (or Import → DBML). Free dbdiagram diagrams are public — do not upload anything confidential.
