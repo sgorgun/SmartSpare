@@ -40,7 +40,7 @@ The statement needs UPDATE on the outbox table, which the capability roles `app_
 
 ## Retention
 
-Delivered outbox rows and handled inbox rows are deleted by the job `outbox-retention` (#30). It runs daily at 03:30 from the Quartz scheduler of the single host (`Jobs:Schedules`), and as `--job outbox-retention` of each service image in production, where every service purges only its own module's tables. Settings, section `Messaging:Retention`:
+Delivered outbox rows and handled inbox rows are deleted by the job `outbox-retention` (#30). It runs daily at 03:30 from the Quartz scheduler of the local `SmartSpare.Host` (`Jobs:Schedules`), and as `--job outbox-retention` of each service image in production, where every service purges only its own module's tables. Settings, section `Messaging:Retention`:
 
 | Setting | Default | Meaning |
 |---|---|---|

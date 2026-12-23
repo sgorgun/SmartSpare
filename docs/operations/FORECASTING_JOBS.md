@@ -6,7 +6,7 @@ fail. The method and its results are in [ML_REPORT.md](../ml/ML_REPORT.md); the 
 
 ## Jobs
 
-| Job | Schedule (single host, Quartz) | What it does | Services topology |
+| Job | Schedule (local `SmartSpare.Host`, Quartz) | What it does | The services |
 |---|---|---|---|
 | `inventory.demand-publish` | every 15 minutes (`0 5/15 * * * ?`) | publishes the demand weeks, demand keys and routes that changed to Forecasting's copies | `--job` from the Inventory image (Container Apps cron, #85) |
 | `procurement.lead-time-publish` | daily 02:45 | publishes every part's primary supplier, lead time and order terms, so a future price reaches Forecasting when it takes effect | `--job` from the Procurement image |
@@ -74,12 +74,12 @@ the asynchronous request-reply of ADR 0035:
 
 ## Running a job again
 
-- **Single host:** `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train` (any job name above):
+- **Local `SmartSpare.Host`:** `dotnet run --project src/Bootstrapper/SmartSpare.Host -- --job forecasting.train` (any job name above):
   one job through `JobRunner`, with the outbox dispatcher running and drained before the process exits, so its events are
   delivered in process (the forecast run's planning snapshot is answered). `-- --demo-pipeline` runs
   `inventory.demand-publish`, `forecasting.train` and `forecasting.forecast-run` in order, as "Load demo data" does after the
   demo dataset ([DEMO_REFRESH.md](DEMO_REFRESH.md)).
-- **Services topology:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
+- **The services in Azure:** start the Container Apps job of the service once (`az containerapp job start`, owner only).
 - **Exit code:** a job ends with exit code 1 when it fails. `forecasting.forecast-run` and `forecasting.run-pending` also
   fail when a run they executed ended Failed, with the run's id and error in the log. So a
   Container Apps job execution, `run-job.yml` and `--demo-pipeline` show the failure. Before, the job succeeded and only the
@@ -93,7 +93,7 @@ Every `forecasting.train` run is mirrored to **MLflow 3.18** (ADR 0034 amendment
 configured. The database record stays the source of truth (versions, benchmark rows, choices, importance and the
 reproducibility record), so production on Azure runs without MLflow and records nothing outside the database.
 
-- **Locally:** the AppHost starts the container `mlflow` (`ghcr.io/mlflow/mlflow:v3.18.0`) in both topologies, with runs and
+- **Locally:** the AppHost starts the container `mlflow` (`ghcr.io/mlflow/mlflow:v3.18.0`) with or without `--topology services`, with runs and
   artefacts in the volume `smartspare-mlflow-data`. Open its UI from the dashboard. The host (or the Forecasting service)
   gets `Forecasting__Tracking__MlflowUrl`. To use another server, set `Forecasting:Tracking:MlflowUrl`, and optionally
   `Forecasting:Tracking:Experiment` (default `smartspare-forecasting`).

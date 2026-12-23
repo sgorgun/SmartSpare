@@ -45,12 +45,12 @@ it true. The entry page is [docs/api/README.md](../README.md).
 
 ```mermaid
 flowchart LR
-  subgraph service["Each service (and the single host, once per module)"]
+  subgraph service["Each service (and the local SmartSpare.Host, once per module)"]
     E["Minimal API endpoints<br/>/api/v1/{module}/..."] --> G["Microsoft.AspNetCore.OpenApi<br/>AddOpenApi(module)"]
     G --> F["ShouldInclude: only /api/v1/{module}/<br/>transformers: title, v1, no servers,<br/>examples, ProblemDetails code + traceId,<br/>security schemes, tag descriptions"]
     F --> D["/openapi/{module}.json<br/>OpenAPI 3.1, anonymous"]
   end
-  subgraph gateway["Gateway (or the single host)"]
+  subgraph gateway["Gateway (or the local SmartSpare.Host)"]
     BE["/bff endpoints"] --> BD["/openapi/bff.json<br/>generated in place"]
     W["/openapi/{module}.json"]
   end
@@ -59,7 +59,7 @@ flowchart LR
   BD --> S
 ```
 
-- **Generation:** ASP.NET Core 10's built-in `Microsoft.AspNetCore.OpenApi`, no Swashbuckle. [`ApiDocumentation.AddModuleDocuments`](../../../src/BuildingBlocks/SmartSpare.Infrastructure/Http/ApiDocumentation.cs) registers one document per module, named after it. The single host registers all six, and a service only its own. [`BffEndpoints.AddBffDocument`](../../../src/BuildingBlocks/SmartSpare.Bff/BffEndpoints.cs) registers the `bff` document in the gateway and the single host, the two hosts that serve `/bff`.
+- **Generation:** ASP.NET Core 10's built-in `Microsoft.AspNetCore.OpenApi`, no Swashbuckle. [`ApiDocumentation.AddModuleDocuments`](../../../src/BuildingBlocks/SmartSpare.Infrastructure/Http/ApiDocumentation.cs) registers one document per module, named after it. The local `SmartSpare.Host` registers all six, and a service only its own. [`BffEndpoints.AddBffDocument`](../../../src/BuildingBlocks/SmartSpare.Bff/BffEndpoints.cs) registers the `bff` document in the gateway and the local `SmartSpare.Host`, the two hosts that serve `/bff`.
 - **What a document contains:** only the module's versioned business endpoints, `/api/v1/{module}/...` (`ShouldInclude`). Left out on purpose (ADR 0019 §3):
   - `/internal/*`, the service-to-service endpoints;
   - operational endpoints: module pings and the diagnostics probe, marked with `.AsOperational()`;
@@ -86,7 +86,7 @@ flowchart LR
 - **Publication:**
   - Each service maps `/openapi/{module}.json` anonymously.
   - The gateway proxies it through the `openapi-{module}` route: GET only, without the user's token, cached for 10 minutes and rate-limited per client IP ([`GatewayRoutes.cs`](../../../src/Bootstrapper/SmartSpare.Gateway/GatewayRoutes.cs)).
-  - The single host serves the same paths with the same cache and limit.
+  - The local `SmartSpare.Host` serves the same paths with the same cache and limit.
 - **Scalar:** [`ApiReference.MapApiReference`](../../../src/BuildingBlocks/SmartSpare.Bff/ApiReference.cs) in both BFF hosts (`Scalar.AspNetCore` 3.2, MIT).
   - Its assets are served locally and its fonts aren't loaded from a CDN.
   - Telemetry, the AI agent, MCP and the hosted developer tools are switched off, so nothing is sent to Scalar's services.
@@ -97,7 +97,7 @@ flowchart LR
 The documents served at `/openapi/{name}.json` are also committed in [`docs/api/schemas/`](../schemas/), so a version of
 the API can be read, diffed and loaded into a tool without running anything:
 
-1. `tools/export-openapi.sh` runs `ApiSpecificationFileTests` with `SMARTSPARE_EXPORT_OPENAPI=1`: the single host starts
+1. `tools/export-openapi.sh` runs `ApiSpecificationFileTests` with `SMARTSPARE_EXPORT_OPENAPI=1`: the local `SmartSpare.Host` starts
    in memory without a database and writes each document as JSON with two-space indents.
 2. The same test without the variable is the drift check in CI's "Build and test": it fails on the first line that differs
    and names the command to run. A change to `docs/api/schemas/` alone also starts that job (`tools/ci_changes.py`).

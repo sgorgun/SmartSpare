@@ -2,7 +2,7 @@
 
 How the six modules depend on each other as built at the end of stage 7. Modules change each other's state only through integration events (Outbox → transport → Inbox, ADR 0003, ADR 0017); cross-module reads use event-fed, read-only copies (ADR 0029 amendment 2). The tables behind every arrow are listed in [MODULE_MAPPING.md](../database/MODULE_MAPPING.md) section 3.5; the deployment view is [diagrams/architecture.svg](diagrams/architecture.svg).
 
-The same events travel in process in the single host and over RabbitMQ between the services (one topic exchange per publishing module, one quorum queue per consumer). Publisher and consumer code is identical in both topologies.
+Each module runs as its own service, and the events travel between the services over RabbitMQ (one topic exchange per publishing module, one quorum queue per consumer). The local `SmartSpare.Host` delivers the same events in process.
 
 ## 1. Module context
 

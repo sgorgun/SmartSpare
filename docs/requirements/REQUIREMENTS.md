@@ -127,8 +127,8 @@ BA sections 2.3 (assumptions and constraints) and 2.4 (architecture concept).
 | Id | BA text | Changed by |
 |---|---|---|
 | CON-1 | Technology stack: "Bounded to: ASP.NET Core 10, C#, Blazor WebAssembly, MudBlazor, EF Core, PostgreSQL, ML.NET, and Quartz.NET." | RabbitMQ (ADR 0017), YARP (ADR 0015) and the Grafana stack (ADR 0018) added for the production topology |
-| CON-2 | Cloud (replaced, see Changed by): "Microsoft Azure provides standard App Services, Azure Database for PostgreSQL Flexible Server, and Blob Storage." Constraint: "no dedicated enterprise Kubernetes or premium GPU clusters; monolithic deployment tier." | Container Apps, one service per module behind a gateway in production; a single host in development (ADR 0009 amendment, ADR 0015) |
-| CON-3 | Architecture: "a Modular Monolith following Clean Architecture and Domain-Driven Design principles" … "Business operations are structured using Command Query Responsibility Segregation (CQRS) mediated through MediatR." | Own handler abstractions instead of MediatR (ADR 0005); the modular code runs as services in production (ADR 0015) |
+| CON-2 | Cloud (replaced, see Changed by): "Microsoft Azure provides standard App Services, Azure Database for PostgreSQL Flexible Server, and Blob Storage." Constraint: "no dedicated enterprise Kubernetes or premium GPU clusters; monolithic deployment tier." | Container Apps, one service per module behind a gateway (ADR 0009 amendment, ADR 0015) |
+| CON-3 | Architecture: "a Modular Monolith following Clean Architecture and Domain-Driven Design principles" … "Business operations are structured using Command Query Responsibility Segregation (CQRS) mediated through MediatR." | The architecture decision was superseded by **ADR 0015** (24 November 2026): a gateway and six independently deployed services. Own handler abstractions instead of MediatR (ADR 0005) |
 | CON-4 | Scale: "The system design reliably supports 7 regional warehouses, 20,000 spare part SKUs, and 50 concurrent internal users in Lithuania." | — |
 
 ## 9. Stage 7 requirements

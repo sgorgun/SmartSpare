@@ -13,7 +13,7 @@ modules in stages 7–9.
 |---|---|---|
 | **Blazor WebAssembly** (.NET 10, Blazor Web App template with global InteractiveWebAssembly and prerendering) | One language and one toolchain with the back-end. DTOs and validators are shared with the server through `SmartSpare.ApiContracts`. The UI runs in the browser, so no server state and no SignalR circuit, which keeps the services stateless and scalable to zero | [ADR 0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
 | **MudBlazor 9** | Material components for a data-heavy admin UI (tables, forms, dialogs, snackbars), MIT, supports .NET 10 | [ADR 0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
-| **BFF with an HttpOnly cookie** | No token ever reaches the browser, so an XSS can't steal one. The gateway (production) or the single host (development) owns the cookie and calls the services | [ADR 0014](../adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](../adr/0016-authentication-behind-the-gateway.md) |
+| **BFF with an HttpOnly cookie** | No token ever reaches the browser, so an XSS can't steal one. The gateway (production) or the local `SmartSpare.Host` (development) owns the cookie and calls the services | [ADR 0014](../adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](../adr/0016-authentication-behind-the-gateway.md) |
 | **Strict CSP** | `script-src 'self' 'wasm-unsafe-eval'` plus the hash of the inline import map; no `unsafe-inline` scripts. `style-src` allows inline styles because MudBlazor computes them (accepted in ADR 0014) | `SecurityHeaders` in [`WebClientHosting.cs`](../../src/BuildingBlocks/SmartSpare.Bff/WebClientHosting.cs) |
 
 Rejected, with reasons in ADR 0006: Fluent UI Blazor (fewer data components), Telerik, DevExpress and Syncfusion (paid),
@@ -117,7 +117,7 @@ flowchart LR
   C["IdentityClient, InventoryClient<br/>(one client per module)"] --> A["AntiforgeryHandler<br/>adds X-XSRF-TOKEN to POST/PUT/PATCH/DELETE"]
   A --> U["UnauthorizedHandler<br/>401 → reload to sign-in<br/>403 → snackbar with reference"]
   U --> H["HttpClientHandler<br/>same origin, the cookie goes along"]
-  H --> B["BFF: gateway or single host"]
+  H --> B["BFF: gateway or local SmartSpare.Host"]
 ```
 
 **State.** Plain scoped services and the cascading `AuthenticationState`; no Fluxor or Redux (ARCHITECTURE_DECISIONS §6).
@@ -554,7 +554,7 @@ accounts' passwords are the owner's.
 The area projects of section 2 are marked `BlazorWebAssemblyLazyLoad` in the client. `Routes.razor` looks the route up in
 `LazyAreas` and loads its assembly in `OnNavigateAsync` with `LazyAssemblyLoader`, adding it to the router's
 `AdditionalAssemblies`; while it loads, `<Navigating>` shows a progress bar and "Loading this part of SmartSpare…". The
-gateway and the single host register every area (`AddAdditionalAssemblies`) and the router adds them all on the server,
+gateway and the local `SmartSpare.Host` register every area (`AddAdditionalAssemblies`) and the router adds them all on the server,
 so a deep link or a refresh is prerendered and routed at once, and the browser loads only that area to continue. The
 trimmer keeps each area whole (`TrimmerRootAssembly`), with what it uses from the shared libraries, since no code loaded
 at start references an area's types.

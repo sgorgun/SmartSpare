@@ -45,7 +45,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 - **Walk it:** the 10–15 minute [demo script](docs/demo/DEMO_SCRIPT.md) on production, step by step with the demo user of each
   step; `demo-walk.yml` reads every step on production without changing anything. Where each thesis claim has its
   evidence: [EVIDENCE_INDEX.md](docs/thesis/EVIDENCE_INDEX.md).
-- **Run it:** follow [Quick start (application)](#quick-start-application): start `dotnet run --project src/SmartSpare.AppHost`, then run **Load demo data** on the `postgres` resource. The demo users and their roles are in [Sign in as a demo user](#sign-in-as-a-demo-user).
+- **Run it:** follow [Quick start (application)](#quick-start-application): start the gateway and the six services with `dotnet run --project src/SmartSpare.AppHost -- --topology services`, then run **Load demo data** on the `postgres` resource. The demo users and their roles are in [Sign in as a demo user](#sign-in-as-a-demo-user).
 - **What to read first:**
   - [Diploma criteria](#diploma-criteria);
   - [architecture decisions](docs/architecture/ARCHITECTURE_DECISIONS.md) and the [ADRs](docs/adr/README.md);
@@ -83,8 +83,11 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 Stack: ASP.NET Core 10 · Blazor WebAssembly + MudBlazor · EF Core 10 + Npgsql · **PostgreSQL 17** · ML.NET · Quartz.NET ·
 YARP · RabbitMQ · OpenTelemetry + Grafana stack · Azure Container Apps.
 
-Architecture: **one codebase, two topologies**. Development and tests run a modular monolith (one host). Production runs
-every module as its own service behind a YARP gateway (ADR 0015, from stage 4). Start with
+Architecture: **microservices**: a YARP gateway and six services (Identity, Inventory, Fleet, Procurement, Forecasting,
+Reporting), each service with its own schema, database login, image and deploy workflow, communicating by events through
+RabbitMQ and by internal HTTP ([ADR 0015](docs/adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)).
+For fast local development and tests the services' modules can also run in one process (`SmartSpare.Host`); it is never
+deployed. The full system starts locally with `--topology services`. Start with
 [ARCHITECTURE_DECISIONS.md](docs/architecture/ARCHITECTURE_DECISIONS.md) and the [ADRs](docs/adr/README.md).
 Compliance with the backend grading rubric: [BACKEND_REQUIREMENTS.md](docs/architecture/BACKEND_REQUIREMENTS.md).
 
@@ -102,14 +105,14 @@ The database criteria are in [DATABASE_DESIGN.md §0](docs/database/DATABASE_DES
 |---|---|---|
 | Modern framework, ORM, database | .NET 10 LTS, EF Core 10, PostgreSQL 17 ([ADR 0007](docs/adr/0007-dotnet-10-lts.md), [ADR 0004](docs/adr/0004-hybrid-ef-core-code-first.md)) | done |
 | Layered, modular architecture | `src/Modules/<Module>/` (Domain, Features, Infrastructure, Contracts); `tests/SmartSpare.ArchitectureTests` | done |
-| Microservices, independently deployable | Gateway + six services in `src/Bootstrapper`; CI job "Topology test"; `deploy-<service>.yml` ([ADR 0015](docs/adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)) | done locally and in CI; deployment in stage 10 |
+| Microservices, independently deployable | Gateway + six services in `src/Bootstrapper`; CI job "Topology test"; `deploy-<service>.yml` ([ADR 0015](docs/adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)) | done; in production on Azure since 5 December 2026 |
 | Asynchronous messaging | Outbox/Inbox + RabbitMQ transport (`SmartSpare.Infrastructure.RabbitMq`, [ADR 0017](docs/adr/0017-rabbitmq-integration-event-transport.md)); `RabbitMqTransportTests`, CI job "Topology test" | done |
 | Security | Cookie BFF, ES256 internal tokens, policies, antiforgery, rate limit, CSP ([ADR 0014](docs/adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](docs/adr/0016-authentication-behind-the-gateway.md)); `tests/SmartSpare.Host.IntegrationTests` | done |
 | Error handling, logging, tracing | ProblemDetails with a trace id; OpenTelemetry → Grafana stack ([TRACING.md](docs/operations/TRACING.md), [ADR 0018](docs/adr/0018-observability-with-the-grafana-stack.md)) | done |
 | Monitoring and alerting | Dashboards and 11 alert rules in [`infra/observability`](infra/observability) (local Grafana), provisioned to Grafana Cloud by Terraform in [`infra/grafana`](infra/grafana); test alert delivered by e-mail | done; production traffic from stage 10 (#85) |
 | Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 71 % of business logic (72.0 % on 29 November 2026; plan ≥ 78 % by the 15 December freeze, the gate rising behind it). Database rules: 244 SQL assertions + concurrency test, not in the .NET figure | done |
 | Static analysis | SonarQube C# rules (`SonarAnalyzer.CSharp`) fail the build like the .NET analyzers; `tools/check.sh duplication` (jscpd) fails above 3 % duplicated lines. Results: the build log and the "Check duplication" step of the CI job "Build and test" (JSON report in `TestResults/duplication`) | done |
-| CI/CD | `.github/workflows/ci.yml` (gates, integration, E2E, topology, images), `deploy-<service>.yml`, Bicep in [`infra/`](infra) | CI done; first deployment in stage 10 (#85) |
+| CI/CD | `.github/workflows/ci.yml` (gates, integration, E2E, topology, images), `deploy-<service>.yml`, Bicep in [`infra/`](infra) | done; first deployed in stage 10 (#85) |
 | No secrets in the repository | user-secrets, Key Vault references; gitleaks scan of the whole history ([`.gitleaksignore`](.gitleaksignore)) | done |
 | Caching | HybridCache in every service: catalogue lookups, reference data, KPI figures and model series choices, invalidated by tag on writes and through integration events; Redis as L2 locally, L1 only in production; 304 revalidation of versioned records ([ADR 0036](docs/adr/0036-caching-strategy.md), [caching and freshness](docs/api/concepts/caching.md)) | done |
 
@@ -495,14 +498,21 @@ Prerequisites: .NET 10 SDK (version pinned in `global.json`), Docker Desktop (ru
 (`~/.aspire`): since Aspire 17 the AppHost is a plain .NET project, and `dotnet run` starts the dashboard and the
 orchestrator from that bundle ([migration guide](https://aspire.dev/integrations/dotnet/migrate-dotnet-project-resource/)).
 
+**The real system**, as in production: the gateway, the six services, RabbitMQ and the Grafana stack:
+
 ```bash
-dotnet run --project src/SmartSpare.AppHost      # PostgreSQL 17 + migrations + host + Aspire dashboard
-# or: -- --topology services                      # gateway + six services + RabbitMQ + Grafana stack (below)
+dotnet run --project src/SmartSpare.AppHost -- --topology services   # the gateway answers at https://localhost:7090
 ```
 
-The AppHost starts PostgreSQL 17, runs `SmartSpare.MigrationRunner` (cluster bootstrap and the EF Core migrations of
-every module) and starts the host once the migrations have finished. The Aspire dashboard opens in the browser and
-lists the `host` resource with its URL. Every module's API is under `/api/v1/<module>/` (`identity`, `inventory`,
+**The fast development start**, the default: all modules in one process, `SmartSpare.Host`:
+
+```bash
+dotnet run --project src/SmartSpare.AppHost                          # the host answers at https://localhost:7080
+```
+
+Either way the AppHost starts PostgreSQL 17, runs `SmartSpare.MigrationRunner` (cluster bootstrap and the EF Core migrations
+of every module) and starts the gateway and the services, or the host, once the migrations have finished. The Aspire
+dashboard opens in the browser and lists the `gateway` or the `host` resource with its URL. Every module's API is under `/api/v1/<module>/` (`identity`, `inventory`,
 `fleet`, `procurement`, `forecasting`, `reporting`) and needs a signed-in user; health probes `/health/live` and `/health/ready`, the OpenAPI documents `/openapi/<module>.json` and the API
 reference `/scalar` need no sign-in, in every environment (ADR 0019).
 
@@ -517,13 +527,8 @@ session cookies are `Secure`, so the default launch profile is HTTPS).
 
 ### The services topology
 
-Production runs every module as its own service behind the gateway (ADR 0015). Locally:
-
-```bash
-dotnet run --project src/SmartSpare.AppHost -- --topology services
-```
-
-This starts, instead of the single host:
+Production runs every module as its own service behind the gateway (ADR 0015). `--topology services` (the first command
+above) starts the same system locally:
 - `gateway` at https://localhost:7090: sign-in, the web app, `/scalar`, `/warmup`;
 - the six services `identity` … `reporting`, each on its own database login and only reachable through the gateway;
 - `messaging`: RabbitMQ 4.4 with the management UI;
@@ -564,13 +569,15 @@ The data stays in the `smartspare-*` volumes.
 
 ### Sign in as a demo user
 
-1. Start everything: `dotnet run --project src/SmartSpare.AppHost` (Docker running). The Aspire dashboard opens.
+1. Start everything: `dotnet run --project src/SmartSpare.AppHost -- --topology services`, or without the option for the
+   fast development start (Docker running). The Aspire dashboard opens.
 2. Load the demo data once: on the `postgres` resource, open the menu "..." and run **Load demo data** (details in the
    database quick start below).
 3. Look up the demo users' password: the AppHost parameter `demo-user-password`, under **Parameters** in the dashboard.
    To choose your own, run `dotnet user-secrets set Parameters:demo-user-password <value> --project src/SmartSpare.AppHost`
    before loading the demo data.
-4. Open https://localhost:7080 (or the `host` link in the dashboard). You are sent to the sign-in page.
+4. Open https://localhost:7090 (the `gateway` link in the dashboard), or https://localhost:7080 (the `host` link) after the
+   fast development start. You are sent to the sign-in page.
 5. Sign in, for example as `tomas.radzevicius` (brand manager: every area) or `lukas.vaitkus` (warehouse keeper:
    inventory, procurement, reporting). The menu follows the user's roles; every endpoint checks its own policy on the
    server. Sign out from the account menu at the top right.
@@ -608,7 +615,7 @@ to find that request's trace. The same flow runs in CI as a Playwright test in C
 
 ### Sign-in endpoints (BFF)
 
-The browser signs in through the BFF endpoints of the host ([ADR 0014](docs/adr/0014-browser-sign-in-through-bff-endpoints.md),
+The browser signs in through the BFF endpoints of the gateway ([ADR 0014](docs/adr/0014-browser-sign-in-through-bff-endpoints.md),
 [ADR 0016](docs/adr/0016-authentication-behind-the-gateway.md)): `GET /bff/antiforgery` returns a request token,
 `POST /bff/login` with `{ "userName", "password", "rememberMe" }` and the token in the `X-XSRF-TOKEN` header sets the
 HttpOnly cookie `__Host-SmartSpare`, `GET /bff/me` shows the session, and `POST /bff/logout` ends it. The cookie and
@@ -617,7 +624,7 @@ The OpenAPI document `/openapi/bff.json` describes these endpoints with examples
 first.
 
 Module endpoints also accept an **internal token** (`Authorization: Bearer`), the 2-minute ES256 token the gateway
-mints. The single host validates it with a key that never lives in a file of the repository. Without a
+mints. `SmartSpare.Host` validates it with a key that never lives in a file of the repository. Without a
 key, every bearer token is rejected, which is the safe default. To try the token path locally, put a P-256 key into the
 host's user secrets:
 
@@ -663,13 +670,13 @@ runs `e2e` and uploads screenshots and the Playwright trace when it fails.
 
 ```
 src/
-  Bootstrapper/SmartSpare.Host          single host (development, tests): all modules, BFF sign-in, the web app with a
-                                        strict CSP, health, OpenAPI
   Bootstrapper/SmartSpare.Gateway       production BFF (ADR 0015, 0016): YARP routes to the services, cookie sign-in, internal
                                         tokens per session, the web app, /warmup; references no module
   Bootstrapper/Services/SmartSpare.Services.<Module>
                                         one host per module service (ADR 0015): its module only, RabbitMQ, internal
                                         tokens only; --job <name> runs one job; ServiceHost.cs is shared by all six
+  Bootstrapper/SmartSpare.Host          local development and tests only, never deployed: the services' modules in one
+                                        process with the BFF sign-in and the web app
   Bootstrapper/SmartSpare.ModuleCatalog the modules and their databases in migration order (shared by host and runner)
   Bootstrapper/SmartSpare.MigrationRunner  bootstrap + EF migrations of every context, or --module <name> for one
                                         service (ADR 0020); check-model
@@ -769,8 +776,8 @@ On Windows run the `.sh` scripts in Git Bash or WSL. Demo users (synthetic) such
 | Data flow through the layers | `docs/database/diagrams/data_flow.svg` | `data_flow.drawio` |
 | Solution architecture | `docs/architecture/diagrams/architecture.svg` | `architecture.drawio` |
 
-* **Solution architecture legend:** solid border = implemented, dashed border + "(stage N)" = planned (work plan stages),
-  grey = external system; the status is taken from the code and updated when a stage lands.
+* **Solution architecture legend:** grey = external system; dashed border = local development and tests only, never
+  deployed.
 * **All five diagrams in one file (one page each):** `docs/SmartSpare_diagrams.drawio`.
   Open with [app.diagrams.net](https://app.diagrams.net) (File → Open from → Device), the draw.io desktop app,
   or VS Code with the *Draw.io Integration* extension. Export to PNG/SVG/PDF/VSDX from File → Export as.

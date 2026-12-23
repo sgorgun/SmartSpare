@@ -15,6 +15,9 @@ You need the .NET 10 SDK and Docker. From the repository root:
 dotnet run --project src/SmartSpare.AppHost
 ```
 
+This is the fast development start: one local process with the same API. To run the gateway and the six services instead, add
+`-- --topology services` and use `https://localhost:7090` below.
+
 The Aspire dashboard opens. Then, once:
 
 1. On the `postgres` resource, open the menu "..." and run **Load demo data**.
@@ -23,7 +26,7 @@ The Aspire dashboard opens. Then, once:
    `dotnet user-secrets set Parameters:demo-user-password <value> --project src/SmartSpare.AppHost` before loading the
    demo data.
 
-The single host answers at `https://localhost:7080` (the `host` link in the dashboard). Its documentation is public:
+`SmartSpare.Host` answers at `https://localhost:7080` (the `host` link in the dashboard). Its documentation is public:
 `https://localhost:7080/scalar` and `https://localhost:7080/openapi/inventory.json`.
 
 ## 2. Get a session

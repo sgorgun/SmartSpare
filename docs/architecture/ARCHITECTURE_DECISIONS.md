@@ -1,27 +1,27 @@
 # SmartSpare — Architecture Decisions
 
-Status: **approved** (16 November 2026). **Amended** 24 November 2026 by the topology decisions D1–D4 of the product owner (ADRs 0015–0019). Stages 1–7 are implemented (release v0.7.0, 1 December 2026; see the [CHANGELOG](../../CHANGELOG.md)); stage 4 built and tested the services topology locally and in CI, and its first Azure deployment is stage 10 (#85).
+Status: **approved** (16 November 2026). **Amended** 24 November 2026 by the topology decisions D1–D4 of the product owner (ADRs 0015–0019). The gateway and the six services run in production on Azure since 5 December 2026 (#85); the releases are in the [CHANGELOG](../../CHANGELOG.md).
 
 This is the architecture of SmartSpare. It superseded the database-stage architecture note, which was removed (it remains in the Git history). Individual decisions are recorded as ADRs in [`docs/adr/`](../adr/README.md).
 
 ## Summary
 
-SmartSpare is **one codebase with two topologies**:
-- **Development and tests:** a modular monolith, with all six modules in one host.
-- **Production:** every module runs as its own independently deployable service behind a YARP gateway that is the BFF.
+SmartSpare is a **microservice architecture: a gateway and six services**, each service with its own schema, database login, image and deploy workflow, communicating by events through RabbitMQ and by internal HTTP.
+- **Gateway:** YARP, the only public entry and the BFF (sign-in, cookie, web client).
+- **Services:** Identity, Inventory, Fleet, Procurement, Forecasting, Reporting. Each runs one module and is deployed on its own.
 
-Business code is identical in both. Only the composition roots differ.
+For fast local development and tests the services' modules can also run in one process (`SmartSpare.Host`); it is never deployed. The full system starts locally with `--topology services`.
 
 | # | Decision | In short | ADR |
 |---|---|---|---|
-| 1 | Style | Modular codebase: each module has its own projects, PostgreSQL schema and DbContext | [0002](../adr/0002-modular-monolith.md) |
-| 2 | Deployment topology | Production: gateway + six services on Azure Container Apps. Development and tests: single host | [0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md) |
+| 1 | Style | Microservices: a gateway and six services, one module per service; each module has its own projects, PostgreSQL schema and DbContext | [0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md), [0011](../adr/0011-database-ownership-per-module.md) |
+| 2 | Deployment topology | Gateway + six services on Azure Container Apps, each with its own image and deploy workflow | [0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md) |
 | 3 | Module boundaries | No cross-module FKs, JOINs or shared transactions; modules talk only through Contracts and events | [0003](../adr/0003-module-boundaries-and-integration-events.md) |
-| 4 | Integration | Integration events via Outbox/Inbox; RabbitMQ between services, in-process in the single host; events carry the acting user for attribution only, jobs act as a named system user | [0003](../adr/0003-module-boundaries-and-integration-events.md), [0017](../adr/0017-rabbitmq-integration-event-transport.md), [0024](../adr/0024-acting-user-of-integration-events-and-jobs.md) |
+| 4 | Integration | Integration events via Outbox/Inbox; RabbitMQ between services; events carry the acting user for attribution only, jobs act as a named system user | [0003](../adr/0003-module-boundaries-and-integration-events.md), [0017](../adr/0017-rabbitmq-integration-event-transport.md), [0024](../adr/0024-acting-user-of-integration-events-and-jobs.md) |
 | 5 | Inside a module | Vertical slices, DDD tactical patterns, CQRS-lite, Result pattern | [0002](../adr/0002-modular-monolith.md) |
 | 6 | Handlers | Own lightweight interfaces and decorators instead of MediatR | [0005](../adr/0005-own-handlers-instead-of-mediatr.md) |
 | 7 | Data | Hybrid EF Core code-first: tables in Fluent API, triggers and functions via `migrationBuilder.Sql`; in Azure, migrations run as a MigrationRunner job per service | [0004](../adr/0004-hybrid-ef-core-code-first.md), [0020](../adr/0020-database-migrations-through-the-migration-runner-job.md) |
-| 8 | Frontend | Blazor Web App (global InteractiveWebAssembly) + MudBlazor 9.x; the BFF with the HttpOnly cookie is the YARP gateway in production and the host in development | [0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
+| 8 | Frontend | Blazor Web App (global InteractiveWebAssembly) + MudBlazor 9.x; the BFF with the HttpOnly cookie is the YARP gateway | [0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
 | 9 | API contracts | Shared `SmartSpare.ApiContracts` project with DTOs and FluentValidation validators | [0006](../adr/0006-frontend-blazor-wasm-mudblazor-bff.md) |
 | 10 | Platform | .NET 10 LTS | [0007](../adr/0007-dotnet-10-lts.md) |
 | 11 | Machine learning | ML.NET: one global gradient-boosted model + statistical baselines, the method per series by rolling-origin backtest; inputs as event-fed copies | [0008](../adr/0008-mlnet-demand-forecasting.md), [0034](../adr/0034-forecasting-pipeline.md) |
@@ -32,20 +32,18 @@ Business code is identical in both. Only the composition roots differ.
 | 16 | Evolvability | Abstractions only at seams to volatile technology; stable contracts (Contracts, versioned HTTP API, events); claims-based authorization | [0012](../adr/0012-evolvability-principles.md) |
 | 17 | Domain model and persistence | Aggregates in `Domain/` mapped directly by EF Core; stage 2 table mirrors removed per module stage; no generic repository | [0013](../adr/0013-domain-model-and-persistence.md) |
 | 18 | Browser sign-in | WASM sign-in page posts to `/bff` endpoints; ASP.NET Core Identity with custom stores over `iam`; antiforgery on every unsafe request. **Implemented** in stage 3, v0.3.0 (server side PR 3b, WASM client and sign-in page PR 3d, browser smoke test PR 3e) | [0014](../adr/0014-browser-sign-in-through-bff-endpoints.md) |
-| 19 | Authentication behind the gateway | The BFF issues the cookie after the Identity module checks credentials; services receive a 2-minute ES256 internal token; one principal in both topologies. Single-host part **implemented** in stage 3, v0.3.0 (PRs 3b–3c: internal tokens, policy scheme, session context, shared key ring in `iam.data_protection_keys`); gateway and services **implemented** in stage 4, v0.4.0 (PRs 4d–4e, topology test 4g) | [0016](../adr/0016-authentication-behind-the-gateway.md) |
+| 19 | Authentication behind the gateway | The BFF issues the cookie after the Identity module checks credentials; services receive a 2-minute ES256 internal token; module code sees one principal wherever it runs. **Implemented** in stage 3, v0.3.0 (PRs 3b–3c: internal tokens, policy scheme, session context, shared key ring in `iam.data_protection_keys`) and stage 4, v0.4.0 (PRs 4d–4e: gateway and services, topology test 4g) | [0016](../adr/0016-authentication-behind-the-gateway.md) |
 | 20 | API documentation | OpenAPI per service + Scalar UI, published without sign-in; endpoints still require authorization | [0019](../adr/0019-public-api-documentation.md) |
 | 21 | Caching | HybridCache in every service (L1 in memory; Redis as L2 only when configured, locally); invalidation by tag on writes and through integration events; 304 revalidation of versioned records; stock never cached | [0036](../adr/0036-caching-strategy.md) |
 
 ## 1. Architectural style
 
-The code is a **modular monolith**:
-- six modules with strict boundaries, in one repository and one solution;
-- they run in one process during development and tests;
-- they run as **six services behind a gateway** in production ([ADR 0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)).
+SmartSpare is a **microservice system** ([ADR 0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md)):
+- a YARP gateway and **six services**, one module per service, in one repository and one solution;
+- each service has its own schema, database login, image and deploy workflow, so it is deployed and scaled on its own;
+- the services communicate by events through RabbitMQ, and by internal HTTP for reads during a request.
 
-One process keeps debugging and testing cheap. The deployed services give independent deployment and scaling, plus a real broker. The boundaries make both possible from the same code.
-
-Rules that keep the modules independent:
+Rules that keep the modules, and so the services, independent:
 
 1. **A module owns its data.** Each module has its own PostgreSQL schema, DbContext and migrations history table. Nobody reads another module's schema.
 2. **No cross-module FKs, JOINs or transactions.** A reference to another module's entity is just an identifier; integrity is enforced by code and events. All FKs inside a module stay.
@@ -53,15 +51,17 @@ Rules that keep the modules independent:
 4. **Modules communicate asynchronously.** State in another module changes only through events. A synchronous call is allowed only for reads, through an interface from Contracts.
 5. **Boundaries are checked automatically.** Architecture tests fail if a module references another module's implementation, or if it references a topology concern (YARP, RabbitMQ.Client, a host project).
 
-**Two topologies.**
+**The running system.**
 
-| | Single host | Services |
-|---|---|---|
-| Processes | `SmartSpare.Host` | `SmartSpare.Gateway` + `SmartSpare.Services.<Module>` × 6 |
-| Events | In-process transport | RabbitMQ |
-| Contracts queries | In-process | HTTP to `/internal/v1/...` of the owning service |
-| User identity | Cookie | Cookie in the gateway, internal token to services |
-| Used for | Development, unit and integration tests, CI | Production; locally on demand (`--topology services`) and one CI topology test |
+| Aspect | How it works |
+|---|---|
+| Processes | `SmartSpare.Gateway` + `SmartSpare.Services.<Module>` × 6 |
+| Events | RabbitMQ |
+| Contracts queries | HTTP to `/internal/v1/...` of the owning service |
+| User identity | Cookie in the gateway, internal token to services |
+| Where it runs | Production; locally with `--topology services`; the CI topology test |
+
+`SmartSpare.Host` composes the same modules with in-process events and Contracts queries and takes the user from the cookie; module code does not know which process it runs in.
 
 ## 2. Modules
 
@@ -103,7 +103,7 @@ Every module has the same shape and consists of two projects: the implementation
 
 ## 4. Module integration
 
-Modules change each other only through **integration events** with guaranteed delivery via Outbox/Inbox. The single host delivers them in process. Between services they travel through **RabbitMQ** ([ADR 0017](../adr/0017-rabbitmq-integration-event-transport.md)). Publisher and subscriber code is the same in both. The events, consumers and copies as built, with the module context and the flows for rights, purchase order to receipt and catalogue changes, are drawn in [MODULE_INTEGRATION.md](MODULE_INTEGRATION.md).
+Modules change each other only through **integration events** with guaranteed delivery via Outbox/Inbox. They travel between the services through **RabbitMQ** ([ADR 0017](../adr/0017-rabbitmq-integration-event-transport.md)). The events, consumers and copies as built, with the module context and the flows for rights, purchase order to receipt and catalogue changes, are drawn in [MODULE_INTEGRATION.md](MODULE_INTEGRATION.md).
 
 - **Outbox.** An event is written to the module's `outbox_message` table in the same transaction as the data change. A background dispatcher picks up batches with `FOR UPDATE SKIP LOCKED` and publishes them. With RabbitMQ, `processed_at` is set only after the publisher confirm.
 - **Inbox.** The receiver records the id of each processed event in `inbox_message`, so redelivery is safe (idempotency).
@@ -112,9 +112,7 @@ Modules change each other only through **integration events** with guaranteed de
   - One quorum queue per consumer, using native delayed retry.
   - One dead-letter queue per consuming module, with an alert on dead letters.
   - Designed within the free CloudAMQP plan's limits: one connection per service, ≤ 100 queues, 1 M messages a month (ADR 0017 §5).
-- **Synchronous queries** are read-only and go only through an interface in `Contracts` (for example, `IStockQueries`):
-  - in-process in the single host;
-  - between services, an HTTP client to the owning service's `/internal/v1/...` endpoint, carrying the caller's internal token.
+- **Synchronous queries** are read-only and go only through an interface in `Contracts` (for example, `IStockQueries`): an HTTP client to the owning service's `/internal/v1/...` endpoint, carrying the caller's internal token.
 
   They are used only while handling a user request. Consumers and jobs use their own data.
 - **Deliberate duplication.** A module keeps a copy of the foreign data it needs (for example, Fleet keeps part number and name for maintenance kits), updated by events.
@@ -158,9 +156,9 @@ Rules:
 - **Resilience.** `EnableRetryOnFailure` for Azure, optimistic concurrency via `xmin`, `AsNoTracking` for queries.
 - **Production rollout** runs the MigrationRunner image as a one-shot Container Apps job under the dedicated `smartspare_migrator` login ([ADR 0020](../adr/0020-database-migrations-through-the-migration-runner-job.md)). The application never migrates on startup.
 - **Database logins.**
-  - The single host uses `smartspare_api`, `smartspare_jobs` and `smartspare_reporting`.
-  - The services topology uses one login per service (`smartspare_identity` … `smartspare_reporting`); in Azure these are Managed Identities via Entra.
-  - Per-module roles follow in stage 10 (MODULE_MAPPING §4.2, #16).
+  - One login per service (`smartspare_identity` … `smartspare_reporting`), in Azure each with its own generated password in Key Vault.
+  - `SmartSpare.Host` uses `smartspare_api`, `smartspare_jobs` and `smartspare_reporting` locally.
+  - Entra logins and per-module roles are future work (MODULE_MAPPING §4.2, #16).
 - **Port verification.** The schema produced by EF migrations is diffed against the frozen V016 schema (`db/baseline/v016_schema.sql`, `tools/schema_diff.sh`), and all 97 existing SQL tests, the concurrency test and the demo dataset run on the EF-built database in CI (`tools/verify_database.sh`).
 
 Consequence for the existing database: cross-module FKs are removed, and the custom `SmartSpare.DbMigrator` runner and the V-scripts are replaced by EF migrations (done in stage 2).
@@ -171,11 +169,7 @@ The frontend is **Blazor WebAssembly with MudBlazor**, as stated in the topic ap
 
 - **Template** — .NET 10 Blazor Web App with global InteractiveWebAssembly render mode. The whole UI runs in the browser; global interactivity is required because MudBlazor does not support static rendering.
 - **MudBlazor 9.x** — fully supports .NET 10 and is actively maintained.
-- **BFF** — the host that serves the client and owns the cookie:
-  - in production, the **YARP gateway** (`SmartSpare.Gateway`), which proxies `/api/*` to the services;
-  - in development, `SmartSpare.Host`.
-
-  Both use the same `SmartSpare.Bff` building block ([ADR 0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0016](../adr/0016-authentication-behind-the-gateway.md)). The frontend is the same in both topologies.
+- **BFF** — the **YARP gateway** (`SmartSpare.Gateway`) serves the client, owns the cookie and proxies `/api/*` to the services, with the `SmartSpare.Bff` building block ([ADR 0015](../adr/0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0016](../adr/0016-authentication-behind-the-gateway.md)).
 - **Sign-in flow** — the MudBlazor sign-in page posts JSON to `/bff/login`. The BFF asks the Identity module (`ICredentialVerifier`, custom Identity stores over `iam`) to check the credentials, then issues the cookie ([ADR 0014](../adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](../adr/0016-authentication-behind-the-gateway.md); plan in [STAGE_3_PLAN.md](../stage-3/STAGE_3_PLAN.md)). Implemented in stage 3 and covered end to end by a Playwright test in Chromium (`tests/SmartSpare.E2E`).
 - **Structure per module** — `Features/Fleet`, `Features/Inventory`, `Features/Procurement`, `Features/Forecasting`, `Features/Identity`: pages, components and a typed HTTP client per module.
 - **`SmartSpare.ApiContracts`** — shared DTOs of the public HTTP API and FluentValidation validators, the same for the form and the server. The frontend never references the modules' internal `*.Contracts`.
@@ -193,15 +187,14 @@ The frontend is **Blazor WebAssembly with MudBlazor**, as stated in the topic ap
 
 Security is layered: browser → BFF → services → database, and each layer checks permissions on its own.
 
-- **Authentication** ([ADR 0016](../adr/0016-authentication-behind-the-gateway.md); the single-host part is implemented since stage 3, the gateway part since stage 4):
+- **Authentication** ([ADR 0016](../adr/0016-authentication-behind-the-gateway.md)):
   - an HttpOnly, SameSite=Strict cookie between the browser and the BFF;
   - between the gateway and the services, a 2-minute ES256 internal token. Only the gateway holds the private key; services hold only the public key.
   - The browser never holds a token. Services are reachable only through internal ingress.
-- **Authorisation** — ASP.NET Core policies by role, plus a brand check on approval actions, on every endpoint. They are claims-based, so they are identical in both topologies. The same role rules are duplicated in the database (`util.require_role`, SECURITY DEFINER functions).
-- **Database login per service and role per module** — each service connects with its own login. The per-module roles (stage 10) then let each module see only its own schema. This is both protection and an enforcement of module boundaries at the PostgreSQL level.
+- **Authorisation** — ASP.NET Core policies by role, plus a brand check on approval actions, on every endpoint. They are claims-based, so every service checks them the same way. The same role rules are duplicated in the database (`util.require_role`, SECURITY DEFINER functions).
+- **Database login per service** — each service connects with its own login. Per-module roles, which would limit each login to its own schema at the PostgreSQL level, are future work (#16).
 - **Secrets** — no passwords in code or configuration:
-  - in Azure, Managed Identity per service and Microsoft Entra authentication to PostgreSQL;
-  - everything else (token signing key, CloudAMQP URL, Grafana Cloud token, alerting tokens) in Key Vault;
+  - in Azure, every secret (database passwords, token signing key, CloudAMQP URL, Grafana Cloud token) in Key Vault, each service reading only its own through its Managed Identity;
   - locally, user-secrets.
 - **Personal data** — in the database: pseudonymised ERP customer ids, masking (the reporting role reads personal data only through masked views; customers' names are masked in the API and `fleet.v_customer` without `Fleet.Customer.ViewPersonalData`, STAGE_7_PLAN 14.5), GDPR anonymisation of employees, supplier contacts and customers, personal columns kept out of the audit trail and of events, immutable audit with 180-day retention. Telemetry is filtered so it carries no personal data (ADR 0018).
 - **Web protection** — in the BFF: HTTPS and HSTS, CSP headers, antiforgery, rate limiting on sign-in and import, forwarded headers from the platform's proxy only (#48), upload size limits.
@@ -229,8 +222,8 @@ Production runs on **Azure Container Apps** ([ADR 0009](../adr/0009-azure-hostin
   - then, per changed service: image to ACR → the MigrationRunner job for that module (ADR 0020) → new Container Apps revision.
 
   Azure sign-in via OIDC (federated credentials), no long-lived secrets. Each service deploys independently.
-- **Background jobs** — Quartz in the single host; in production, Container Apps jobs with cron triggers, because apps scale to zero. The job code is the same. The outbox is dispatched by the publishing service while it is awake (`SKIP LOCKED`, safe with several replicas).
-- **Local development** — .NET Aspire. By default it starts PostgreSQL, the Blob emulator, the single host and the dashboard. `--topology services` additionally starts the gateway, the six services, RabbitMQ and the Grafana stack. Aspire is not used to deploy to Azure — Bicep is.
+- **Background jobs** — Container Apps jobs with cron triggers, because apps scale to zero (`SmartSpare.Host` runs the same jobs with Quartz). The outbox is dispatched by the publishing service while it is awake (`SKIP LOCKED`, safe with several replicas).
+- **Local development** — .NET Aspire. `--topology services` starts the full system: PostgreSQL, Redis, the gateway, the six services, RabbitMQ, the Grafana stack and the dashboard. Without the option `SmartSpare.Host` takes the place of the gateway, the services, RabbitMQ and the Grafana stack. Aspire is not used to deploy to Azure — Bicep is.
 - **Health** — `/health/live` and `/health/ready` on every service for Container Apps probes. They are not routed by the gateway.
 - **Cost** — about €22–23/month (PostgreSQL B1ms and ACR Basic; Container Apps within the free grant; CloudAMQP and Grafana Cloud free), within NFR07 (≤ €35/month). The table, the cold-start trade-off and the rejected self-hosted VM are in the ADR 0009 amendment (#66, closed).
 
@@ -248,7 +241,7 @@ ML is built with **ML.NET 6** (the current stable release) inside the Forecastin
 - **Inputs** — event-fed copies in `forecast` (weekly demand per hub, demand keys of analogue groups, parts, warehouses and routes, supplier terms) and a planning snapshot per run (stock positions, maintenance demand); no read of another module.
 - **Maintenance demand** — an additive, deterministic component projected from the maintenance plans; the base is trained on non-service demand.
 - **Model lifecycle** — the model in the database (`ml_model_artifact`, ADR 0034 amendment 4), version and metrics in `ml_model_version`, promotion via `promote_policy` (the standalone model's `promote_model` verdict is recorded for information).
-- **Training** — a background job (`forecasting.train`) in the single host; a Container Apps job in production. Inference in the forecast run, timed per phase (NFR02).
+- **Training** — the job `forecasting.train`, a Container Apps job from the Forecasting service's image. Inference in the forecast run, timed per phase (NFR02).
 - **Image** — SSA is not used (ADR 0008 amendment), so no Intel MKL; the image is built for linux-x64.
 
 ## 10. Observability
@@ -267,7 +260,7 @@ Tests follow the pyramid and run in CI on every pull request.
 | Level | Tooling | What it checks |
 |---|---|---|
 | Unit | xUnit + Shouldly/AwesomeAssertions | Domain: states, invariants, calculations |
-| Integration | Testcontainers (real PostgreSQL 17) + WebApplicationFactory on the single host | Endpoints, migrations, triggers, Outbox, cookie and internal-token authentication |
+| Integration | Testcontainers (real PostgreSQL 17) + WebApplicationFactory on `SmartSpare.Host` | Endpoints, migrations, triggers, Outbox, cookie and internal-token authentication |
 | Topology | Testcontainers (PostgreSQL, RabbitMQ) + gateway and two services | Routing through the gateway, `/internal` never routed (route-table test), internal token, an event round trip over RabbitMQ |
 | Database | 414 SQL assertions + concurrency test | Stock, locking, permissions, audit, session context, schema boundaries, service-kit reservation |
 | Architecture | NetArchTest | Module and layer boundaries, no topology concerns in modules |
@@ -284,15 +277,15 @@ Decisions are recorded as ADRs in `docs/adr/`. How the backend grading rubric is
 
 ## 12. Solution structure
 
-One repository, one `.slnx` solution. Each module is two projects. One host project per topology composes them.
+One repository, one `.slnx` solution. Each module is two projects. Each service host composes one of them.
 
 ```
 SmartSpare/
 ├─ src/
 │  ├─ Bootstrapper/
-│  │  ├─ SmartSpare.Host/              # single host: BFF + all modules, WASM hosting (development, tests)
-│  │  ├─ SmartSpare.Gateway/           # production BFF: YARP, WASM hosting, cookie, internal tokens
+│  │  ├─ SmartSpare.Gateway/           # the BFF: YARP, WASM hosting, cookie, internal tokens
 │  │  ├─ Services/SmartSpare.Services.<Module>/  # one host per module service
+│  │  ├─ SmartSpare.Host/              # local development and tests only: the modules in one process
 │  │  ├─ SmartSpare.MigrationRunner/, SmartSpare.ModuleCatalog/
 │  ├─ BuildingBlocks/
 │  │  ├─ SmartSpare.SharedKernel/      # Entity, ValueObject, Result, domain events
@@ -310,7 +303,7 @@ SmartSpare/
 │  ├─ Web/
 │  │  ├─ SmartSpare.Web.Client/        # Blazor WASM + MudBlazor, Features/<Module>
 │  │  └─ SmartSpare.ApiContracts/      # DTOs + FluentValidation validators, role/claim/policy names
-│  └─ SmartSpare.AppHost/               # Aspire, local development only (both topologies)
+│  └─ SmartSpare.AppHost/               # Aspire, local development only
 ├─ tests/
 │  ├─ <Module>.UnitTests, <Module>.IntegrationTests
 │  ├─ SmartSpare.ArchitectureTests
@@ -364,7 +357,7 @@ Stages 5–9 follow the same pattern: domain → use cases → endpoints → tes
 16 November 2026:
 
 - [x] Hybrid EF Core code-first instead of SQL migrations and `SmartSpare.DbMigrator`
-- [x] Modular monolith with six modules (section 2) — since 24 November the code organisation and development topology; production runs services
+- [x] Six modules with strict boundaries (section 2, [ADR 0002](../adr/0002-modular-monolith.md)); superseded on 24 November by D1 below: every module is a service, and the boundaries and a schema per module remain
 - [x] No cross-module FKs; eventual consistency between modules
 - [x] Own handlers instead of MediatR
 - [x] NFR04 in the BA: "cookie in the browser, tokens between services" instead of JWT in the browser
