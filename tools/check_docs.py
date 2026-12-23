@@ -11,6 +11,9 @@
 - Every workflow with a job in the `production` environment (the Azure OIDC login and the production secrets) queues its
   runs (`cancel-in-progress: false`, so a deploy is never cancelled mid-migration), and no such job runs for a pull request
   (the environment accepts only `main`, STAGE_8_PLAN 15.36).
+- The system is described as what it is, a gateway and six services (ADR 0015, #641): the word "monolith" appears only in
+  the decision history (ADR 0002, 0011, 0015 and the ADR index), in the quoted BA text of REQUIREMENTS.md and in the dated
+  stage plans. The file name of ADR 0002 in a link does not count.
 """
 import pathlib
 import re
@@ -21,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 
 
-def tracked(suffix: str) -> list[str]:
+def tracked(suffix: str | tuple[str, ...]) -> list[str]:
     files = subprocess.run(["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
     return [f for f in files if f.endswith(suffix)]
 
@@ -204,8 +207,30 @@ def production_rules() -> list[str]:
     return problems
 
 
+STYLE_WORD = re.compile(r"monolith", re.IGNORECASE)
+STYLE_ADR_FILE = "0002-modular-monolith.md"
+STYLE_HISTORY = re.compile(r"^docs/adr/(README|0002-[^/]*|0011-[^/]*|0015-[^/]*)\.md$|^docs/stage-\d+/[^/]*PLAN[^/]*\.md$|^tools/check_docs\.py$")
+STYLE_QUOTED = "docs/requirements/REQUIREMENTS.md"
+STYLE_SUFFIXES = (".md", ".py", ".sh", ".yml", ".cs", ".razor", ".bicep", ".sql", ".dot", ".dbml", ".svg", ".drawio", ".json", ".txt", ".html")
+
+
+def architecture_wording() -> list[str]:
+    problems = []
+    for name in tracked(STYLE_SUFFIXES):
+        if STYLE_HISTORY.match(name):
+            continue
+        for number, line in enumerate((ROOT / name).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = line.replace(STYLE_ADR_FILE, "")
+            if name == STYLE_QUOTED:
+                line = re.sub(r'"[^"]*"', "", line)   # the BA's own words
+            if STYLE_WORD.search(line):
+                problems.append(f"{name}:{number}: the system is a gateway and six services (ADR 0015), not a monolith")
+    return problems
+
+
 def main() -> int:
     links = broken_links()
+    wording = architecture_wording()
     yamls = bad_yaml()
     production = production_rules()
     ml = ml_drift()
@@ -218,11 +243,13 @@ def main() -> int:
         print("production environment: " + problem)
     for problem in ml:
         print("ML documents: " + problem)
+    for problem in wording:
+        print("architecture wording: " + problem)
     if windows.returncode != 0:
         print("infra/always-on-windows.txt: " + windows.stderr.strip())
-    if links or yamls or production or ml or windows.returncode != 0:
+    if links or yamls or production or ml or wording or windows.returncode != 0:
         return 1
-    print(f"Links of {len(tracked('.md'))} Markdown files, the ML documents, the YAML files, the production workflows and the "
+    print(f"Links of {len(tracked('.md'))} Markdown files, the ML documents, the architecture wording, the YAML files, the production workflows and the "
           "always-on windows are valid.")
     return 0
 
