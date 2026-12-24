@@ -2357,5 +2357,12 @@
       "hinge": "540-574"
     }
   ],
-  "failures": []
+  "failures": [],
+  "retaken": [
+    {
+      "screen": "kpi-dashboard",
+      "taken": "2026-12-24 00:59 UTC",
+      "source": "a local build of the change of issue 649 with the demo dataset (2,000 SKUs)"
+    }
+  ]
 }

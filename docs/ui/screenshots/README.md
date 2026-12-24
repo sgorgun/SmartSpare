@@ -111,6 +111,8 @@ Signed in as: tomas.radzevicius. Path: `/procurement/orders/45`.
 
 Signed in as: tomas.radzevicius. Path: `/reporting`.
 
+Not production: taken 2026-12-24 00:59 UTC on a local build of the change of issue 649 with the demo dataset (2,000 SKUs).
+
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
 | phone | portrait | [light](phone/06-kpi-dashboard-portrait-light.png) | [dark](phone/06-kpi-dashboard-portrait-dark.png) | 1170x2532 |
