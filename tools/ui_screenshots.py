@@ -1,6 +1,6 @@
 """High-resolution screenshots of the main screens on phone, tablet and desktop (the Adaptive UI criterion, docs/ui).
 
-    DEMO_USER_PASSWORD=... python tools/ui_screenshots.py <base-url> [--out DIR]
+    DEMO_USER_PASSWORD=... python tools/ui_screenshots.py <base-url> [--out DIR] [--only SCREEN --source TEXT]
 
 Run by ui-screenshots.yml against production. It signs in through POST /bff/login, once per demo user, and keeps the
 session cookie in memory only: the password comes from the environment and never reaches the output, the PNGs or the
@@ -12,6 +12,10 @@ Devices are Playwright browser contexts with the real CSS viewport and device sc
 physical resolution: a 390 x 844 phone at x3 gives 1170 x 2532 pixels. Browser zoom 200 % on the 1440 x 900 desktop is
 what Chrome does when zooming: half the CSS viewport (720 x 450) at twice the device scale factor (x4). Each theme is the
 system preference (prefers-color-scheme) with no stored choice, which is what the app follows until the user picks one.
+
+--only takes one screen again (by name, e.g. kpi-dashboard) and replaces its shots in the set already in <out>, for a pull
+request that changes that screen before it is deployed; --source says in words which build was shown, and the manifest and
+the index repeat it. The next full run on production replaces them.
 
 Writes <out>/<device>/<NN-screen>-<orientation>-<theme>.png, <out>/manifest.json and <out>/README.md (the index).
 Needs: pip install playwright==1.65.2 && python -m playwright install --with-deps chromium
@@ -281,9 +285,15 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("base")
     parser.add_argument("--out", default="TestResults/ui-screenshots")
+    parser.add_argument("--only", choices=[s.name for s in SCREENS])
+    parser.add_argument("--source", help="with --only: which build the shots show, in words")
     args = parser.parse_args()
+    if bool(args.only) != bool(args.source):
+        parser.error("--only and --source go together")
     base = args.base.rstrip("/")
     out = Path(args.out)
+    if args.only:
+        SCREENS[:] = [s for s in SCREENS if s.name == args.only]
     password = os.environ.get("DEMO_USER_PASSWORD", "")
     if not password:
         raise SystemExit("DEMO_USER_PASSWORD is not set")
@@ -356,6 +366,8 @@ def main() -> int:
         "shots": shots,
         "failures": failures,
     }
+    if args.only:
+        manifest = merged(json.loads((out / "manifest.json").read_text(encoding="utf-8")), manifest, args.only, args.source)
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     (out / "README.md").write_text(index(manifest), encoding="utf-8", newline="\n")
@@ -363,6 +375,16 @@ def main() -> int:
     for failure in failures:
         log(f"  {failure}")
     return 1 if failures else 0
+
+
+def merged(existing: dict, taken: dict, screen: str, source: str) -> dict:
+    """The existing set with one screen's shots replaced in place, and a record of where the new ones come from."""
+    new = {s["file"]: s for s in taken["shots"]}
+    existing["shots"] = [new.get(s["file"], s) for s in existing["shots"]]
+    existing["retaken"] = [r for r in existing.get("retaken", []) if r["screen"] != screen] + [
+        {"screen": screen, "taken": taken["taken"], "source": source}]
+    existing["failures"] = taken["failures"]
+    return existing
 
 
 def index(manifest: dict) -> str:
@@ -383,9 +405,11 @@ def index(manifest: dict) -> str:
     screens: dict[str, list[dict]] = {}
     for shot in manifest["shots"]:
         screens.setdefault(f"{shot['screen']} {shot['title']}", []).append(shot)
+    retaken = {r["screen"]: r for r in manifest.get("retaken", [])}
     for title, shots in screens.items():
         users = sorted({s["user"] for s in shots})
         lines += ["", f"## {title}", "", f"Signed in as: {', '.join(users)}. Path: `{shots[0]['path']}`.", "",
+                  *([f"Not production: taken {again['taken']} on {again['source']}.", ""] if (again := retaken.get(shots[0]["name"])) else []),
                   "| Device | Orientation | Light | Dark | Pixels |", "|---|---|---|---|---|"]
         keyed: dict[tuple[str, str], dict[str, dict]] = {}
         for shot in shots:
