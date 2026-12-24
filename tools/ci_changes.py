@@ -87,6 +87,8 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/build-images\.sh$", {"images"}),
     (r"^tools/SmartSpare\.BrokerCheck/", {"build"}),
     (r"^tools/SmartSpare\.Simulation/", {"build"}),   # its unit tests; the simulation itself: inventory-simulation.yml, manual
+    # The committed results of the full run: the unit tests compare the KPI cards and the document with them (#645).
+    (r"^docs/ml/simulation/|^docs/ml/SIMULATION_RESULTS\.md$", {"build", "docs"}),
     (r"^tools/integration_shards\.py$", {"integration"}),
     (r"^tools/ml_figures\.py$", {"docs"}),
     (r"^tools/database_statistics\.py$", {"docs", "database"}),   # check_docs.py and verify_database.sh
