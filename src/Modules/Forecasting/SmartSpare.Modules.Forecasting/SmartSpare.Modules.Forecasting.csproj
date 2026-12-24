@@ -17,6 +17,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The inventory simulation runs this module's planning code (docs/ml/SIMULATION_PROTOCOL.md, section 11). -->
+    <InternalsVisibleTo Include="SmartSpare.Simulation" />
+    <InternalsVisibleTo Include="SmartSpare.Simulation.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- ADR 0008 and 0034: ML.NET 6 (FastTree with the Tweedie loss); only the Forecasting module may reference it (EvolvabilityTests). -->
     <PackageReference Include="Microsoft.ML" />
     <PackageReference Include="Microsoft.ML.FastTree" />

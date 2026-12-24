@@ -81,11 +81,13 @@ internal sealed class RunServing
     /// The serving decisions of a training that was not stored (the inventory simulation, SIMULATION_PROTOCOL.md): the rows and the
     /// gate's verdict exactly as the training would have stored them, so it serves what <see cref="LoadAsync"/> would read back.
     /// </summary>
-    public static RunServing FromTraining(PolicyBacktest backtest)
+    /// <param name="backtest">The training.</param>
+    /// <param name="passes">Replaces the gate's verdict per class (a comparison without the gate); null applies the gate.</param>
+    public static RunServing FromTraining(PolicyBacktest backtest, Func<DemandClass, bool>? passes = null)
     {
         ArgumentNullException.ThrowIfNull(backtest);
         var versions = backtest.Results.Select(r => r.Class).Distinct().Order()
-            .Select((c, k) => (Class: c, Row: new VersionRow(k + 1, DemandClassifier.Code(c), ServingRows.Passes(c, backtest)))).ToList();
+            .Select((c, k) => (Class: c, Row: new VersionRow(k + 1, DemandClassifier.Code(c), passes?.Invoke(c) ?? ServingRows.Passes(c, backtest)))).ToList();
         return Build(
             [.. versions.Select(v => v.Row)],
             [.. versions.SelectMany(v => ServingRows.Series(v.Row.Id, v.Class, backtest))],

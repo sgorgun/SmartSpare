@@ -100,7 +100,7 @@ quantity. About 10 % of the series stop selling one year before the start.
 ## 5. S1 against the BA
 
 The figures below come from a calculation of the generator's rules only: 20 draws with seeds that are used nowhere else, no
-stock simulation, no fill rate. The simulator's pull request records the exact values of the ten datasets.
+stock simulation, no fill rate. The exact values of the ten datasets: [SIMULATION_DATASETS.md](SIMULATION_DATASETS.md).
 
 | Property | BA | S1 (mean; lowest and highest draw) | Difference |
 |---|---|---|---|

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The inventory simulation of docs/ml/SIMULATION_PROTOCOL.md (#645): generates the dataset S1, runs one variant with one
+    seed and summarises the results. It calls the Forecasting module's own training, serving, planning and recommendation
+    code (its internals are visible to this project), never a copy. Not part of any deployed image.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Forecasting\SmartSpare.Modules.Forecasting\SmartSpare.Modules.Forecasting.csproj" />
+  </ItemGroup>
+
+</Project>

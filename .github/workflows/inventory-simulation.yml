@@ -1,0 +1,174 @@
+# The inventory simulation of docs/ml/SIMULATION_PROTOCOL.md (#645). Manual only; it needs no secret, no database and no cloud.
+#   pilot: seed 2699, every variant once: correctness and run time. Its fill rates and non-moving shares are never stored.
+#   full:  seeds 2601 to 2610, 280 runs in 140 jobs, only after the product owner's approval. Stage 1 (the primary runs) first,
+#          then stage 2 whatever stage 1 shows, both from the same build of the same commit.
+# At most 10 jobs run at the same time, half of the plan's 20, so CI is not blocked. A failed job is repeated with "Re-run failed
+# jobs": the same commit, seed and settings.
+name: Inventory simulation
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Pilot (seed 2699) or the full run (seeds 2601 to 2610, about 14 hours, needs approval)
+        type: choice
+        options: [pilot, full]
+        default: pilot
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventory-simulation
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and list the jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      primary: ${{ steps.matrix.outputs.primary }}
+      secondary: ${{ steps.matrix.outputs.secondary }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Build
+        run: dotnet publish tools/SmartSpare.Simulation -c Release -o simulation
+
+      - name: List the jobs
+        id: matrix
+        env:
+          RUN: ${{ inputs.run }}
+        run: |
+          seed=()
+          if [ "$RUN" = "pilot" ]; then seed=(--seed 2699); fi
+          primary=$(dotnet simulation/SmartSpare.Simulation.dll matrix --stage 1 "${seed[@]}")
+          secondary=$(dotnet simulation/SmartSpare.Simulation.dll matrix --stage 2 "${seed[@]}")
+          { echo "primary=$primary"; echo "secondary=$secondary"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: simulation-build
+          path: simulation
+          if-no-files-found: error
+
+  primary:
+    name: 1 - ${{ matrix.job.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        job: ${{ fromJSON(needs.build.outputs.primary) }}
+    steps: &simulate
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: global.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: simulation-build
+          path: simulation
+
+      # A re-run of a failed job also repeats the jobs that depend on it, all of stage 2 after a failure in stage 1. A result
+      # that an earlier attempt of this run finished (same build, seed and settings) is kept instead of calculated again.
+      - uses: actions/download-artifact@v8
+        if: github.run_attempt > 1
+        continue-on-error: true
+        with:
+          name: result-${{ matrix.job.name }}
+          path: results
+
+      - name: Simulate
+        if: hashFiles('results/*.json') == ''
+        env:
+          SEED: ${{ matrix.job.seed }}
+          VARIANTS: ${{ matrix.job.variants }}
+        run: dotnet simulation/SmartSpare.Simulation.dll run --seed "$SEED" --variant "$VARIANTS" --output results
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.job.name }}
+          path: results
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  secondary:
+    name: 2 - ${{ matrix.job.name }}
+    needs: [build, primary]
+    # Also after a failed job of stage 1: both stages run and are reported whatever stage 1 shows.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        job: ${{ fromJSON(needs.build.outputs.secondary) }}
+    steps: *simulate
+
+  report:
+    name: Checks, run times and results
+    needs: [build, primary, secondary]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: global.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: simulation-build
+          path: simulation
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: result-*
+          path: results
+
+      - name: Checks and run times
+        run: |
+          status=0
+          dotnet simulation/SmartSpare.Simulation.dll checks --input results --output checks.md || status=$?
+          cat checks.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # Refuses an incomplete set, a mix of commits and the pilot seed.
+      - name: Results of the full run
+        if: inputs.run == 'full'
+        run: |
+          dotnet simulation/SmartSpare.Simulation.dll summary --input results --output summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: simulation-report
+          path: |
+            checks.md
+            summary.md
+            results
+          overwrite: true
+          retention-days: 90
