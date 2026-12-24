@@ -1,6 +1,6 @@
 # Protocol of the inventory simulation (KPI-01, KPI-02, KPI-05)
 
-Status: **draft for the product owner's approval**, 24 December 2026. No simulation has been run and no fill rate is known.
+Status: **approved by the product owner on 24 December 2026**. At approval no simulation had been run and no fill rate was known.
 
 This protocol fixes what the inventory simulation (#645) compares, measures and decides, **before** its first full run. After
 approval it does not change. A later change is a dated entry in [section 13](#13-amendments) that says what changed, why, and
@@ -55,6 +55,17 @@ the same lead times.
 the whole year is 1.06 in January–March, 0.83 in April–June, 1.51 in July–September and 0.60 in October–December. A
 recalculation on 1 January would give AS-IS 60 % of the average year just before the spring peak and make it look worse because
 of the date alone. April's levels are the closest to the average year.
+
+**Levels at the start.** The levels that apply from 2 October 2023 follow the same rule. They come from the last recalculation
+date before the start, or on it, and use the 13 weeks before that date:
+
+| Recalculation | Levels at the start: date | From the weeks | Next dates |
+|---|---|---|---|
+| Yearly, April (primary) | 3 April 2023 | 2 January – 2 April 2023 | 1 April 2024, 7 April 2025 |
+| Yearly, January | 2 January 2023 | 3 October 2022 – 1 January 2023 | 1 January 2024, 6 January 2025 |
+| Every 13 weeks | 2 October 2023, the start itself | 3 July – 1 October 2023 | 1 January 2024, then every 13 weeks |
+
+Weeks before the start are the dataset's history; weeks after it are what the scenario itself served.
 
 **Fixed grid (secondary).** All 12 combinations of these values are run and reported in full, whatever they show:
 
@@ -118,7 +129,7 @@ it uses the same demand model as the demo and E1. **S1 is not tuned after any fi
 **KPI-05 depends strongly on this stock.** Stock that no customer wants cannot be sold by any rule, and the simulation scraps
 nothing. In S1 a series stops at one hub, not in the whole network, so about 96 % of the non-moving stock value belongs to a
 part that another hub still sells. This **favours transfers**. Section 9 therefore has a run in which whole parts stop
-everywhere.
+everywhere, and section 8 requires its result to be shown next to the primary one.
 
 ## 7. Course of a simulated day
 
@@ -163,6 +174,9 @@ There is exactly **one primary result per KPI**. Everything else is secondary an
 | KPI-05 | scenarios (b) and (c), average over **year 2**, stock already non-moving at the start **included**, because the BA asks for 24 months with and without rebalancing (2.10); the verdict uses (c) | the **upper** end of the 95 % interval is at most 10.0 % |
 | KPI-02, second condition | fill rate of KPI-01 under the served forecast **minus** the same under the benchmark forecast, scenario (c) | the **lower** end of the 95 % interval of the difference is at least −0.5 points |
 
+- **KPI-05 is never shown alone.** Wherever its result appears (report, KPI card, documents), the result of the run "whole parts
+  stop" for (c) stands next to it, judged by the same rule. The primary result and its verdict stay. If the two verdicts differ,
+  the text says that the target is met only when the parts still sell at another hub.
 - **The margin of 0.5 points is our choice.** The BA says "without lower fill rate" and sets no margin. The point estimate and
   the interval are always printed.
 - **Forecasts compared for KPI-02:** the served production policy, against the best of the BA's five benchmarks (zero, MA(3),
@@ -212,13 +226,43 @@ in behaviour, and E1's recorded figures must stay identical.
 **Recorded with every result:** commit, seed, SHA-256 of each dataset, settings, and the results of every seed. The hashes and
 properties of the ten datasets are committed with the simulator, before the full run.
 
-**Run time.** A job on a GitHub-hosted runner may take
-[at most 6 hours](https://docs.github.com/en/actions/reference/limits). Therefore each job runs **one seed and one scenario**,
-never a whole seed. One training at 2,000 parts takes about 7 minutes, derived from the 66 minutes measured at 20,000 parts, so
-nine take about one hour. The pilot measures the real time. If a job could exceed 3 hours, it is split further at a training
-date before the full run. The number of seeds is not reduced without the product owner's approval.
+**Number of runs.** One run is one variant with one seed.
 
-**Order:** this protocol → separation of the planning code → simulator, dataset hashes and pilot → the product owner's approval
+| Group | Variants | Runs with ten seeds | With training |
+|---|---:|---:|---:|
+| Primary: (a), (b), (c) and (c) with the benchmark forecast | 4 | 40 | 30 |
+| AS-IS grid without the primary combination | 11 | 110 | 0 |
+| Sensitivity runs: 4 of AS-IS, 9 of SmartSpare | 13 | 130 | 90 |
+| **Total** | **28** | **280** | **120** |
+
+The ten benchmark runs train no ML model; they only backtest the statistical methods at each training date.
+
+**Jobs.** Every run with training is a job of its own. The AS-IS runs train nothing and take little time, so all secondary
+AS-IS runs of a seed share one job:
+
+| Stage | Jobs |
+|---|---:|
+| 1. Primary | 40 |
+| 2. Secondary: 90 with training, 10 with the 15 other AS-IS runs of a seed | 100 |
+| **Total** | **140** |
+
+**Limits of GitHub Actions** ([documentation](https://docs.github.com/en/actions/reference/limits)): a job may take at most 6
+hours, a matrix may hold at most 256 jobs, and an account on the Free plan runs at most 20 jobs at the same time. Each stage is
+one matrix and stays below 256.
+
+**Expected time.** One training at 2,000 parts takes about 7 minutes, derived from the 66 minutes measured at 20,000 parts, so
+the nine trainings of a run take about one hour. At most **10 jobs run in parallel**, half of the Free plan's limit, so that
+normal CI is not blocked. Stage 1 then takes about 3 to 4 hours, stage 2 about 10, together **about 13 to 14 hours**, started in
+the evening. The pilot measures the real time. If a job could exceed 3 hours, it is split at a training date before the full
+run. The number of seeds is not reduced without the product owner's approval.
+
+**Order of the full run.** Stage 1 runs the four primary runs of every seed; stage 2 runs all the others. Both are run and
+reported whatever stage 1 shows, and nothing changes in between.
+
+**Failures and changes.** A failed job is repeated with the same seed, commit and settings. A change of code after the full run
+has started means that all affected runs are repeated, with an entry in section 13.
+
+**Order of the work:** this protocol → separation of the planning code → simulator, dataset hashes and pilot → the product owner's approval
 → full run → results on the KPI cards, labelled "Simulated".
 
 ## 12. Limits
