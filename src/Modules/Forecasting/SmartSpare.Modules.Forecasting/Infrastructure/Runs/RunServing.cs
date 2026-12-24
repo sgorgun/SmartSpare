@@ -71,14 +71,35 @@ internal sealed class RunServing
 
         var ids = versions.Select(v => v.Id).ToList();
         var series = await db.Set<BacktestSeries>().AsNoTracking().Where(s => ids.Contains(s.ModelVersionId))
-            .ToDictionaryAsync(s => (s.WarehouseId, s.GroupId), cancellationToken).ConfigureAwait(false);
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
         var calibration = await db.Set<IntervalCalibrationRow>().AsNoTracking().Where(c => ids.Contains(c.ModelVersionId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return Build(versions, series, calibration);
+    }
+
+    /// <summary>
+    /// The serving decisions of a training that was not stored (the inventory simulation, SIMULATION_PROTOCOL.md): the rows and the
+    /// gate's verdict exactly as the training would have stored them, so it serves what <see cref="LoadAsync"/> would read back.
+    /// </summary>
+    public static RunServing FromTraining(PolicyBacktest backtest)
+    {
+        ArgumentNullException.ThrowIfNull(backtest);
+        var versions = backtest.Results.Select(r => r.Class).Distinct().Order()
+            .Select((c, k) => (Class: c, Row: new VersionRow(k + 1, DemandClassifier.Code(c), ServingRows.Passes(c, backtest)))).ToList();
+        return Build(
+            [.. versions.Select(v => v.Row)],
+            [.. versions.SelectMany(v => ServingRows.Series(v.Row.Id, v.Class, backtest))],
+            [.. versions.SelectMany(v => ServingRows.Calibration(v.Row.Id, v.Class, backtest))]);
+    }
+
+    private static RunServing Build(List<VersionRow> versions, List<BacktestSeries> series, List<IntervalCalibrationRow> calibration)
+    {
         var classOf = versions.ToDictionary(v => v.Id, v => DemandClassifier.Parse(v.DemandClassCode));
         var quantiles = calibration.GroupBy(c => c.Policy).ToDictionary(
             g => g.Key,
             g => g.ToDictionary(c => (classOf[c.ModelVersionId], (HorizonBand)(c.Band - 1)), c => new ErrorQuantiles((double)c.LowerError, (double)c.UpperError)));
-        return new RunServing(versions[0].Id, versions.ToDictionary(v => DemandClassifier.Parse(v.DemandClassCode), v => v.Passed), series, quantiles);
+        return new RunServing(versions[0].Id, versions.ToDictionary(v => DemandClassifier.Parse(v.DemandClassCode), v => v.Passed),
+            series.ToDictionary(s => (s.WarehouseId, s.GroupId)), quantiles);
     }
 
     /// <summary>Whether a class serves each series' own choice (its policy passed the gate).</summary>

@@ -8,6 +8,7 @@ using NpgsqlTypes;
 using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Domain.LeadTimes;
 using SmartSpare.Modules.Forecasting.Domain.Planning;
+using SmartSpare.Modules.Forecasting.Domain.Recommendations;
 using SmartSpare.Modules.Forecasting.Infrastructure.Ml;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
@@ -49,9 +50,6 @@ internal sealed record ComputationResult(
 internal sealed partial class ForecastComputation(
     ForecastingDbContext db, IModelStore store, ILeadTimes leadTimes, ForecastingMetrics metrics, ILogger<ForecastComputation> logger)
 {
-    /// <summary>The training's direct horizon: the model forecasts weeks 1-12 from the last week of history.</summary>
-    private const int ModelHorizon = 12;
-
     public async Task<ComputationResult> ComputeAsync(long runId, long? snapshotId, DateTimeOffset asOf, CancellationToken cancellationToken)
     {
         var phase = Stopwatch.StartNew();
@@ -92,16 +90,11 @@ internal sealed partial class ForecastComputation(
         {
             var settings = await ModelSettingsAsync(db, serving.TrainingVersionId, cancellationToken).ConfigureAwait(false);
             var calendar = await TrainingData.LoadCalendarAsync(db, cancellationToken).ConfigureAwait(false);
-            var contexts = ModelTrainer.Contexts(data, values, [.. classes.Select(c => (DemandClass?)c)], window, calendar, settings.Features);
-            var rows = modelIndexes.SelectMany(i => FeatureBuilder.ForecastRows(i, values[i], contexts[i], window.Weeks, ModelHorizon, BacktestDesign.Weekly.SeasonalPeriod)).ToList();
+            var rows = ModelInference.Rows(data, values, classes, modelIndexes, window, calendar, settings.Features);
             featuresMs = Lap(phase);
             if (await LoadModelAsync(serving.TrainingVersionId, cancellationToken).ConfigureAwait(false) is { } content)
             {
-                var predictions = FastTreeModel.Predict(content, rows);
-                for (var k = 0; k < modelIndexes.Count; k++)
-                {
-                    model[modelIndexes[k]] = [.. predictions.Skip(k * ModelHorizon).Take(ModelHorizon).Select(p => Math.Max(0, (double)p))];
-                }
+                model = ModelInference.Predict(content, rows, modelIndexes);
             }
             else
             {
@@ -120,32 +113,13 @@ internal sealed partial class ForecastComputation(
             inferenceMs = Lap(phase);
         }
 
-        var planned = new List<(short WarehouseId, PlannedPart Part)>();
-        var covered = new HashSet<(short, long)>();
-        for (var i = 0; i < data.Count; i++)
-        {
-            if (findings.Skipped.Contains(i))
-            {
-                continue;
-            }
-
-            var forecast = ForecastMethods.Served(served[i].Method, values[i], horizon, model.GetValueOrDefault(i));
-            var parts = members.GetValueOrDefault((data[i].WarehouseId, data[i].GroupId)) ?? [];
-            var inputs = parts.Select(p => Inputs(data[i].WarehouseId, p.PartId, p.Share, maintenance, plannerLevels, leads, horizon)).ToList();
-            var series = new ServedSeries(data[i].WarehouseId, data[i].GroupId, classes[i], served[i].Method, parts.Count > 1 || parts.Any(p => p.PartId != data[i].GroupId),
-                forecast, served[i].Sigma, served[i].Quantiles);
-            foreach (var part in RunPlanner.Plan(series, inputs, (double)policy.ServiceLevel, policy.ReviewWeeks))
-            {
-                planned.Add((data[i].WarehouseId, part));
-                covered.Add((data[i].WarehouseId, part.Plan.PartId));
-            }
-        }
-
-        foreach (var key in maintenance.Keys.Where(k => !covered.Contains((k.WarehouseId, k.PartId))))
-        {
-            var inputs = Inputs(key.WarehouseId, key.PartId, 1, maintenance, plannerLevels, leads, horizon);
-            planned.Add((key.WarehouseId, RunPlanner.MaintenanceOnly(inputs, horizon, (double)policy.ServiceLevel, policy.ReviewWeeks)));
-        }
+        var planningInputs = new RunPlanningInputs(maintenance, plannerLevels, leads, horizon, (double)policy.ServiceLevel, policy.ReviewWeeks);
+        var planned = RunPlanner.PlanRun(
+            Enumerable.Range(0, data.Count).Where(i => !findings.Skipped.Contains(i)).Select(i => new RunSeries(
+                data[i].WarehouseId, data[i].GroupId, classes[i], served[i].Method,
+                ForecastMethods.Served(served[i].Method, values[i], horizon, model.GetValueOrDefault(i)),
+                served[i].Sigma, served[i].Quantiles, members.GetValueOrDefault((data[i].WarehouseId, data[i].GroupId)) ?? [])),
+            planningInputs);
 
         var planMs = Lap(phase);
         await WriteAsync(runId, firstWeek, planned, policy, cancellationToken).ConfigureAwait(false);
@@ -215,26 +189,6 @@ internal sealed partial class ForecastComputation(
             Detail = issue.Detail.Length <= 500 ? issue.Detail : issue.Detail[..500],
         }));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static PartInputs Inputs(
-        short warehouseId, long partId, double share, Dictionary<(short WarehouseId, long PartId), double[]> maintenance,
-        Dictionary<(short, long), double> plannerLevels, IReadOnlyDictionary<long, LeadTime> leads, int horizon)
-    {
-        var lead = leads.GetValueOrDefault(partId);
-        return new PartInputs(partId, share, maintenance.GetValueOrDefault((warehouseId, partId)) ?? new double[horizon],
-            lead is null ? 0 : lead.Days / 7.0, SourceOf(lead), plannerLevels.TryGetValue((warehouseId, partId), out var level) ? level : null);
-    }
-
-    /// <summary>Where a lead time came from, as series_plan stores it.</summary>
-    private static string SourceOf(LeadTime? lead)
-    {
-        if (lead is null)
-        {
-            return "none";
-        }
-
-        return lead.Source == LeadTimeSource.PrimarySupplier ? "supplier" : "default";
     }
 
     /// <summary>The parts of each hub x demand key with demand in the window, and their shares of its last 52 weeks (ADR 0027).</summary>
@@ -383,7 +337,7 @@ internal sealed partial class ForecastComputation(
         }
     }
 
-    private static decimal Qty(double value) => Math.Round((decimal)Math.Max(0, value), 3);
+    private static decimal Qty(double value) => Drivers.Qty(value);
 
     /// <summary>The stored name of a method (<c>forecast.forecast_method</c>).</summary>
     internal static string Name(ForecastMethod method) => method == ForecastMethod.TsbFasttree ? "tsb_fasttree" : method.ToString().ToLowerInvariant();

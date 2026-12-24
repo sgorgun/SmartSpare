@@ -134,58 +134,23 @@ internal sealed partial class ModelTrainer(
             throw new InvalidOperationException("No demand in Forecasting's copy for the training window: nothing to train on.");
         }
 
-        IReadOnlyList<IReadOnlyList<double>> values = [.. data.Select(s => (IReadOnlyList<double>)s.Weekly)];
-        // The serving class from the whole window (R3) for the final model and what is stored per series; the class as of each
-        // origin, from the weeks before it, for the features at that origin and the grouping of what is scored (ADR 0034
-        // amendment 7 R1, R2).
-        var classes = values.Select(v => DemandClassifier.Classify(v).Class ?? DemandClass.Intermittent).ToList();
-        var classesByOrigin = values.Select(v => DemandClassifier.ClassesAt(v, design.Origins)).ToList();
-        var originNumber = design.Origins.Select((o, n) => (o, n)).ToDictionary(x => x.o, x => x.n);
-        var contexts = Contexts(data, values, [.. classes.Select(c => (DemandClass?)c)], window, calendar, settings.Features);
-        List<SeriesContext> ContextsAt(int origin) =>
-            Contexts(data, values, [.. classesByOrigin.Select(c => c[originNumber[origin]])], window, calendar, settings.Features);
-
         var keyRevision = await db.Set<DemandKeyRevision>().AsNoTracking().Select(r => r.Revision).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var dataSha256 = Reproducibility.DataHash(data, window, keyRevision);
-        var lastValidation = design.Origins[design.ValidationOrigins - 1];
-        var (predictions, validationModel, treesPerOrigin) = BacktestPredictions(values, ContextsAt, design.Origins, design, settings, keep: lastValidation);
-        var results = values.Select((v, i) => new SeriesResult(data[i].WarehouseId, data[i].GroupId, classes[i],
-            RollingOrigin.Run(v, design, Methods, extra: ModelForecasters(predictions, i, design)), classesByOrigin[i])).ToList();
-        results = BacktestSummary.WithClassFallback(results, values, design, Methods);
-        var scores = BacktestSummary.ByClass(results, Methods);
-
-        // The gate on the served policy (ADR 0034 amendment 6): chosen on validation origins 1-4, judged on 5-6.
-        var policy = PolicyGate.Evaluate(results, values, design, Methods);
-
-        // What a forecast run needs for each serving policy: σ per series and the interval's error quantiles (STAGE_8_PLAN 5.1).
-        var uncertainty = new Uncertainty(
-            ServingUncertainty.Compute(results, i => results[i].Backtest.Selected ?? policy.Fallbacks[i]),
-            ServingUncertainty.Compute(results, i => policy.Fallbacks[i]));
-
-        // Permutation importance on the validation rows of the last validation origin, per demand class (15.3), with that
-        // origin's features; grouped like every validation table by the class at the first validation origin (R2), so a series
-        // without demand before it is left out.
-        var validationContexts = ContextsAt(lastValidation);
-        var importanceRows = values.SelectMany((v, i) => results[i].ClassAt(0) is null
-            ? []
-            : FeatureBuilder.ForecastRows(i, v, validationContexts[i], lastValidation, design.Horizon, design.SeasonalPeriod)).ToList();
-        var importance = FeatureImportance.Compute(validationModel!, importanceRows,
-            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => results[importanceRows[k].SeriesIndex].ClassAt(0)!.Value, settings.Seed);
-        var groupImportance = FeatureImportance.ComputeGroups(validationModel!, importanceRows,
-            [.. importanceRows.Select(r => values[r.SeriesIndex][r.Time + r.Horizon - 1])], k => results[importanceRows[k].SeriesIndex].ClassAt(0)!.Value, settings.Seed);
-
-        var final = FastTreeModel.Train(FeatureBuilder.TrainingRows(values, contexts, window.Weeks, design.Horizon, design.SeasonalPeriod, settings.Seed), settings);
+        var backtest = TrainingComputation.Backtest(data, window, calendar, settings, design);
+        var (results, scores, policy, treesPerOrigin) = (backtest.Results, backtest.Scores, backtest.Policy, backtest.TreesPerOrigin);
+        var importance = TrainingComputation.Importance(backtest);
+        var final = TrainingComputation.FinalModel(backtest);
         treesPerOrigin[window.Weeks] = final.Ensemble;
         var record = new TrainingRecord(Reproducibility.GitCommit, dataSha256, settings.Seed);
         var versions = await unitOfWork.ExecuteInTransactionAsync(
-            ct => StoreAsync(results, scores, policy, uncertainty, importance, record, final, window, design, ct), _ => true, cancellationToken).ConfigureAwait(false);
+            ct => StoreAsync(backtest, importance.Features, record, final, ct), _ => true, cancellationToken).ConfigureAwait(false);
 
         var outcome = new List<ClassTraining>();
         foreach (var (demandClass, versionId) in versions)
         {
             var promoted = await PromoteAsync(versionId, cancellationToken).ConfigureAwait(false);
             outcome.Add(new ClassTraining(demandClass, versionId, results.Count(r => r.Class == demandClass),
-                scores.FirstOrDefault(s => s.Class == demandClass && s.Method == ForecastMethodKind.FastTree && s.Set == OriginSet.Validation)?.Rmsse, promoted));
+                ServingRows.ValidationOfModel(demandClass, scores)?.Rmsse, promoted));
         }
 
         var removed = await ApplyRetentionAsync(cancellationToken).ConfigureAwait(false);
@@ -197,11 +162,11 @@ internal sealed partial class ModelTrainer(
         var choices = results.Where(r => r.Backtest.Selected is not null)
             .Select(r => new MethodChoice(r.Class, r.Backtest.Selected!.Value, r.Backtest.SelectedByClassFallback)).ToList();
         await tracker.TrackAsync(TrainingRun.Build(new TrainingRunInput(settings, window, design, record, final.Sha256, data.Count, outcome, scores,
-            BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance, groupImportance, startedAt, startedAt + duration)),
+            BacktestSummary.ByOrigin(results, Methods), MethodChoices.Shares(choices), importance.Features, importance.Groups, startedAt, startedAt + duration)),
             cancellationToken).ConfigureAwait(false);
-        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance, groupImportance, policy, treesPerOrigin,
-            new BacktestEvidence(results, values, design, new ExplanationInputs(validationModel!, importanceRows, final.Content,
-                i => FeatureBuilder.ForecastRows(i, values[i], contexts[i], window.Weeks, design.Horizon, design.SeasonalPeriod))));
+        return new TrainingOutcome(outcome, final.Sha256, data.Count, duration, dataSha256, importance.Features, importance.Groups, policy, treesPerOrigin,
+            new BacktestEvidence(results, backtest.Values, design, new ExplanationInputs(backtest.ValidationModel, importance.Rows, final.Content,
+                i => FeatureBuilder.ForecastRows(i, backtest.Values[i], backtest.Contexts[i], window.Weeks, design.Horizon, design.SeasonalPeriod))));
     }
 
     /// <summary>The window's period indices of <paramref name="weeks"/>; every week must be a Monday inside the window.</summary>
@@ -333,10 +298,10 @@ internal sealed partial class ModelTrainer(
     }
 
     private async Task<List<(DemandClass Class, int VersionId)>> StoreAsync(
-        IReadOnlyList<SeriesResult> results, IReadOnlyList<MethodScore> scores, PolicyEvaluation policy, Uncertainty uncertainty,
-        Dictionary<DemandClass, List<FeatureScore>> importance,
-        TrainingRecord record, TrainedModel final, TrainingWindow window, BacktestDesign design, CancellationToken cancellationToken)
+        PolicyBacktest backtest, Dictionary<DemandClass, List<FeatureScore>> importance, TrainingRecord record, TrainedModel final,
+        CancellationToken cancellationToken)
     {
+        var (results, scores, policy, window, design) = (backtest.Results, backtest.Scores, backtest.Policy, backtest.Window, backtest.Design);
         var now = clock.GetUtcNow();
 
         // (algorithm, version_label) is unique: one label per class of a training, "v{training}.{class}", the training one
@@ -371,13 +336,13 @@ internal sealed partial class ModelTrainer(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         foreach (var (demandClass, version) in versions)
         {
-            var validation = scores.FirstOrDefault(s => s.Class == demandClass && s.Method == ForecastMethodKind.FastTree && s.Set == OriginSet.Validation);
+            var validation = ServingRows.ValidationOfModel(demandClass, scores);
             store.Add(version.Id, final);
             version.ArtifactUri = string.Create(CultureInfo.InvariantCulture, $"db:forecast.ml_model_artifact/{version.Id}");
             version.ArtifactSha256 = final.Sha256;
             version.TrainedAt = now;
-            version.Rmsse = validation is null ? null : Round(validation.Rmsse);
-            version.Mase = validation is null ? null : Round(validation.Mase);
+            version.Rmsse = validation is null ? null : ServingRows.Round(validation.Rmsse);
+            version.Mase = validation is null ? null : ServingRows.Round(validation.Mase);
             version.Status = validation is null ? ModelStatus.Rejected : ModelStatus.Candidate;
             db.AddRange(scores.Where(s => s.Class == demandClass).Select(s => new BenchmarkResult
             {
@@ -385,9 +350,9 @@ internal sealed partial class ModelTrainer(
                 Method = ToStored(s.Method),
                 DemandClassCode = DemandClassifier.Code(demandClass),
                 SeriesCount = s.SeriesCount,
-                Rmsse = Round(s.Rmsse),
-                Mase = Round(s.Mase),
-                Bias = s.Bias is { } bias ? Round(bias) : null,
+                Rmsse = ServingRows.Round(s.Rmsse),
+                Mase = ServingRows.Round(s.Mase),
+                Bias = s.Bias is { } bias ? ServingRows.Round(bias) : null,
                 OriginSet = s.Set == OriginSet.Validation ? "validation" : "test",
             }));
             db.AddRange(policy.Nested.Where(n => n.Class == demandClass).Select(n => new BenchmarkResult
@@ -396,9 +361,9 @@ internal sealed partial class ModelTrainer(
                 Method = ToStored(n.Method),
                 DemandClassCode = DemandClassifier.Code(demandClass),
                 SeriesCount = n.SeriesCount,
-                Rmsse = Round(n.Rmsse),
-                Mase = Round(n.Mase),
-                Bias = Round(n.Bias),
+                Rmsse = ServingRows.Round(n.Rmsse),
+                Mase = ServingRows.Round(n.Mase),
+                Bias = ServingRows.Round(n.Bias),
                 OriginSet = "nested",
             }));
             if (policy.Classes.FirstOrDefault(c => c.Class == demandClass) is { } gate)
@@ -407,38 +372,21 @@ internal sealed partial class ModelTrainer(
                 {
                     ModelVersionId = version.Id,
                     SeriesCount = gate.SeriesCount,
-                    PolicyRmsse = Round(gate.Rmsse),
+                    PolicyRmsse = ServingRows.Round(gate.Rmsse),
                     ServedShare = Math.Round((decimal)gate.ServedShare, 4),
                 });
             }
 
-            db.AddRange(CalibrationRows(version.Id, demandClass, IntervalCalibrationRow.Choice, uncertainty.Choice));
-            db.AddRange(CalibrationRows(version.Id, demandClass, IntervalCalibrationRow.Fallback, uncertainty.Fallback));
+            db.AddRange(ServingRows.Calibration(version.Id, demandClass, backtest));
             db.AddRange((importance.GetValueOrDefault(demandClass) ?? []).Select((f, k) => new FeatureImportanceRow
             {
                 ModelVersionId = version.Id,
                 Feature = f.Feature,
                 Rank = k + 1,
-                RmseIncrease = Round(f.RmseIncrease),
-                RmseIncreaseStd = Round(f.RmseIncreaseStd),
+                RmseIncrease = ServingRows.Round(f.RmseIncrease),
+                RmseIncreaseStd = ServingRows.Round(f.RmseIncreaseStd),
             }));
-            db.AddRange(results.Select((r, i) => (r, Fallback: policy.Fallbacks[i], SigmaChoice: uncertainty.Choice.Sigma[i], SigmaFallback: uncertainty.Fallback.Sigma[i]))
-                .Where(x => x.r.Class == demandClass && x.r.Backtest.Selected is not null).Select(x => new BacktestSeries
-                {
-                    ModelVersionId = version.Id,
-                    WarehouseId = x.r.WarehouseId,
-                    GroupId = x.r.GroupId,
-                    DemandClassCode = DemandClassifier.Code(demandClass),
-                    SelectedMethod = ToStored(x.r.Backtest.Selected!.Value),
-                    ByClassFallback = x.r.Backtest.SelectedByClassFallback,
-                    ValidationRmsse = Round(x.r.Backtest.ValidationRmsse),
-                    TestRmsse = Round(x.r.Backtest.TestRmsse),
-                    TestMase = Round(x.r.Backtest.TestMase),
-                    TestBias = Round(x.r.Backtest.TestBias),
-                    FallbackMethod = ToStored(x.Fallback),
-                    SigmaChoice = Round(x.SigmaChoice),
-                    SigmaFallback = Round(x.SigmaFallback),
-                }));
+            db.AddRange(ServingRows.Series(version.Id, demandClass, backtest));
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -463,25 +411,11 @@ internal sealed partial class ModelTrainer(
             [new NpgsqlParameter<int>("keep", RetainedPerClass)],
             cancellationToken);
 
-    /// <summary>The stored method of a domain method (<c>forecast.forecast_method</c>).</summary>
-    /// <summary>The interval calibration of one class and policy: one row per horizon band the backtest scored.</summary>
-    private static IEnumerable<IntervalCalibrationRow> CalibrationRows(int versionId, DemandClass demandClass, string policy, ServingUncertaintyResult result) =>
-        result.Quantiles.Where(q => q.Key.Class == demandClass).OrderBy(q => q.Key.Band).Select(q => new IntervalCalibrationRow
-        {
-            ModelVersionId = versionId,
-            Policy = policy,
-            Band = (short)((int)q.Key.Band + 1),
-            LowerError = Round(q.Value.Lower),
-            UpperError = Round(q.Value.Upper),
-        });
-
-    /// <summary>σ and interval calibration of both serving policies: each series' choice, and each series' fallback baseline.</summary>
-    private sealed record Uncertainty(ServingUncertaintyResult Choice, ServingUncertaintyResult Fallback);
-
     /// <summary>The domain method of a stored one (the inverse of <see cref="ToStored"/>).</summary>
     public static ForecastMethodKind Kind(ForecastMethod stored) =>
         Enum.GetValues<ForecastMethodKind>().First(m => ToStored(m) == stored);
 
+    /// <summary>The stored method of a domain method (<c>forecast.forecast_method</c>).</summary>
     public static ForecastMethod ToStored(ForecastMethodKind method) => method switch
     {
         ForecastMethodKind.Zero => ForecastMethod.Zero,
@@ -496,10 +430,6 @@ internal sealed partial class ModelTrainer(
         ForecastMethodKind.TsbFastTree => ForecastMethod.TsbFasttree,
         _ => throw new ArgumentOutOfRangeException(nameof(method), method, null),
     };
-
-    private static decimal Round(double value) => Math.Round((decimal)Math.Clamp(value, -9999, 9999), 4);
-
-    private static decimal? Round(double? value) => value is { } v ? Round(v) : null;
 
     // The structured records of STAGE_8_PLAN 15.8: one for the training's inputs and one for its outputs.
     [LoggerMessage(EventId = 8001, Level = LogLevel.Information,

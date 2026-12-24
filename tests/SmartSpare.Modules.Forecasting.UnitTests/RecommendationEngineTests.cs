@@ -105,4 +105,25 @@ public sealed class RecommendationEngineTests
         fine.Drivers.ShouldBe(new Drivers(3.333m, 1.111m, 2.222m, 4.444m), "rounded to the stored three decimals");
         proposals.Sum(p => p.Quantity).ShouldBeGreaterThanOrEqualTo(11m, "the shortage is covered");
     }
+
+    [Fact]
+    public void Positions_cover_every_hub_of_a_planned_part_and_leave_out_parts_nobody_plans_for()
+    {
+        var needs = new Drivers(1, 2, 3, 4);
+        var positions = RecommendationEngine.Positions(
+            new Dictionary<(short WarehouseId, long PartId), Drivers> { [(Pnv, Part)] = needs, [(Vno, Part)] = needs },
+            new Dictionary<(short WarehouseId, long PartId), HubStock>
+            {
+                [(Vno, Part)] = new(-1, 2, 40),
+                [(Klp, Part)] = new(38, 0),
+                [(Klp, Part + 1)] = new(99, 0),
+            });
+
+        positions.ShouldBe(
+        [
+            new HubPosition(Klp, Part, 38, 0, Drivers.None),       // stock and no plan: no requirement, so all of it is surplus
+            new HubPosition(Pnv, Part, 0, 0, needs),               // a plan and no stock row: nothing available
+            new HubPosition(Vno, Part, 0, 2, needs, 40),           // never below zero
+        ]);
+    }
 }

@@ -30,20 +30,10 @@ internal sealed class RecommendationWriter(ForecastingDbContext db)
             .Select(s => new { s.WarehouseId, s.PartId, s.AvailableQty, s.InTransitQty, s.MaxStockQty })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var drivers = plans.ToDictionary(p => (p.WarehouseId, p.PartId), p => new Drivers(p.BaseOverReview, p.MaintenanceOverCover, p.LeadTimeBuffer, p.SafetyStockQty));
-        var stocks = stock.ToDictionary(s => (s.WarehouseId, s.PartId));
-
-        // Only parts some hub plans for can be short; every hub with stock of such a part can give.
-        var planned = plans.Select(p => p.PartId).ToHashSet();
-        var positions = drivers.Keys.Concat(stocks.Keys).Distinct().Where(k => planned.Contains(k.PartId)).OrderBy(k => k.PartId).ThenBy(k => k.WarehouseId)
-            .Select(k =>
-            {
-                var s = stocks.GetValueOrDefault(k);
-                return new HubPosition(k.WarehouseId, k.PartId, Math.Max(0, s?.AvailableQty ?? 0), Math.Max(0, s?.InTransitQty ?? 0),
-                    drivers.GetValueOrDefault(k) ?? Drivers.None, s?.MaxStockQty);
-            })
-            .ToList();
+        var stocks = stock.ToDictionary(s => (s.WarehouseId, s.PartId), s => new HubStock(s.AvailableQty, s.InTransitQty, s.MaxStockQty));
+        var positions = RecommendationEngine.Positions(drivers, stocks);
         var routes = await RoutesAsync(cancellationToken).ConfigureAwait(false);
-        var suppliers = await SuppliersAsync([.. planned], cancellationToken).ConfigureAwait(false);
+        var suppliers = await SuppliersAsync([.. plans.Select(p => p.PartId).Distinct()], cancellationToken).ConfigureAwait(false);
         var proposals = RecommendationEngine.Propose(positions, routes, suppliers);
 
         var expired = await ScalarAsync<int>("SELECT forecast.expire_superseded_recommendations(@run) AS \"Value\"", cancellationToken,

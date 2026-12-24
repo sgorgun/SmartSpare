@@ -1,4 +1,6 @@
 using SmartSpare.Modules.Forecasting.Domain.Forecasting;
+using SmartSpare.Modules.Forecasting.Domain.LeadTimes;
+using SmartSpare.Modules.Forecasting.Domain.Recommendations;
 using SmartSpare.Modules.Forecasting.Infrastructure.Runs;
 
 namespace SmartSpare.Modules.Forecasting;
@@ -91,5 +93,35 @@ public sealed class RunPlannerTests
         naive.Sigma.ShouldAllBe(s => Math.Abs(s - 2) < 1e-12, "one-step errors of 2 on the three validation origins");
         mixed.Sigma[1].ShouldBe(1, "an exact series is floored at its class median (the median of 2 and 0)");
         naive.Quantiles.ShouldContainKey((DemandClass.Smooth, HorizonBand.Weeks1To4));
+    }
+
+    [Fact]
+    public void A_run_plans_every_part_of_every_series_and_then_the_parts_with_maintenance_and_no_series_at_their_hub()
+    {
+        RunSeries[] series =
+        [
+            new(1, 100, DemandClass.Smooth, ForecastMethodKind.Ses, [10, 10, 10, 10], 4, Quantiles, [(100, 0.75), (101, 0.25)]),
+            new(2, 100, DemandClass.Smooth, ForecastMethodKind.Ses, [2, 2, 2, 2], 1, Quantiles, [(100, 1)]),
+        ];
+        var inputs = new RunPlanningInputs(
+            new Dictionary<(short WarehouseId, long PartId), double[]> { [(1, 101)] = [3, 0, 0, 0], [(2, 101)] = [0, 5, 0, 0] },
+            new Dictionary<(short WarehouseId, long PartId), double> { [(2, 100)] = 25 },
+            new Dictionary<long, LeadTime> { [100] = new(14, LeadTimeSource.PrimarySupplier), [101] = new(21, LeadTimeSource.Default) },
+            4, 0.95, 1);
+
+        var planned = RunPlanner.PlanRun(series, inputs);
+
+        planned.Select(p => (p.WarehouseId, p.Part.Plan.PartId)).ShouldBe([((short)1, 100L), ((short)1, 101L), ((short)2, 100L), ((short)2, 101L)]);
+        planned.Select(p => p.Part.Plan.Pooled).ShouldBe([true, true, false, false], "two parts share the series of hub 1");
+        planned.Select(p => p.Part.Plan.LeadTimeWeeks).ShouldBe([2.0, 3.0, 2.0, 3.0]);
+        planned.Select(p => p.Part.Plan.LeadTimeSource).ShouldBe(["supplier", "default", "supplier", "default"]);
+        planned[1].Part.Weeks[0].Maintenance.ShouldBe(3, "maintenance of a part with a series is added to it, not planned twice");
+        planned[2].Part.Plan.Figures.SafetyStock.ShouldBe(25, "the planner's level of that hub only");
+        planned[0].Part.Plan.Figures.SafetyStockSource.ShouldBe(SafetyStockSource.Computed);
+        planned[3].Part.Plan.Method.ShouldBeNull("hub 2 has no series of part 101, only its maintenance");
+        planned[3].Part.Weeks.Sum(w => w.Total).ShouldBe(5);
+        inputs.For(1, 999, 1).LeadTimeSource.ShouldBe("none", "an unknown lead time is stated, not guessed");
+        var figures = planned[0].Part.Plan.Figures;
+        planned[0].Part.Plan.Drivers.ShouldBe(Drivers.Of(figures.BaseOverReview, figures.MaintenanceOverCover, figures.LeadTimeBuffer, figures.SafetyStock));
     }
 }
