@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The KPI dashboard says what its verdicts rest on** (#649): next to "Target met" or "Target not met", KPI-04 and KPI-05
+  say "Demo data" while the demo dataset is loaded, and KPI-03 says "Computing time only"; its basis text states that the
+  planner's own work is not included. The database recognises the demo dataset by the fixed file hashes of its import
+  batches (`mart.holds_demo_data`, `reporting/0014`), so an installation with real data shows no such label. The card of
+  `GET /api/v1/reporting/kpis` has a new optional field, `qualifier`. Figures, targets and verdict rules are unchanged.
 - **Three documents in line with the code** (646): DATABASE_DESIGN gives the figures, tables and relationships of the present
   schema (123 business tables, 102 foreign keys, 170 triggers, 209 routines, 414 assertions) instead of stage 2's, the
   traceability matrix is rechecked (35 BA requirements built, 14 partial with their open issues), and ADR 0015 records the

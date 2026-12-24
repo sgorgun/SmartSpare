@@ -22,11 +22,11 @@ internal static class KpiEndpoints
             new DateTimeOffset(2026, 12, 6, 3, 2, 0, TimeSpan.Zero), 7117,
             [new("INTERMITTENT", -0.4m, false, null), new("LUMPY", 1.5m, false, null)], ClassesPassing: 0, ClassesDecided: 2),
         new("KPI-03", "Planning lead time", "Met", 0.04m, "minutes", 15.0m, "AtMost",
-            "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
-            new DateTimeOffset(2026, 12, 7, 5, 0, 3, TimeSpan.Zero), 7219, [], SourceId: 318),
+            "Computing time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded). The planner's own work, such as reviewing and deciding the recommendations, is not included.",
+            new DateTimeOffset(2026, 12, 7, 5, 0, 3, TimeSpan.Zero), 7219, [], SourceId: 318, Qualifier: "ComputingTimeOnly"),
         new("KPI-04", "Recommendation acceptance", "Met", 83.3m, "%", 80.0m, "AtLeast",
             "Share of decided recommendations accepted without change, all time; the last six months below.",
-            new DateTimeOffset(2026, 12, 8, 9, 15, 0, TimeSpan.Zero), 24, [new("2026-12", 83.3m, null, 24)]),
+            new DateTimeOffset(2026, 12, 8, 9, 15, 0, TimeSpan.Zero), 24, [new("2026-12", 83.3m, null, 24)], Qualifier: "DemoData"),
     ], new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
 
     public static void Map(IEndpointRouteBuilder v1) =>
@@ -41,7 +41,9 @@ internal static class KpiEndpoints
                              + "class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 needs the inventory simulation, which was not built, "
                              + "so it is always NotMeasured. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided "
                              + "classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its "
-                             + "end). The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). "
+                             + "end). Qualifier says what a Met or NotMet must be read with: ComputingTimeOnly (KPI-03, the planner's own "
+                             + "work is not included) or DemoData (KPI-04 and KPI-05, only while the demo dataset is loaded); null "
+                             + "otherwise. The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). "
                              + "Permission Reporting.Kpi.View (every planning role).")
             .Produces<KpiDashboard>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

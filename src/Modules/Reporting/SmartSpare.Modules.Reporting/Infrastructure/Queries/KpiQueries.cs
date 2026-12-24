@@ -40,7 +40,7 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
         var rows = await cache.GetOrCreateAsync("reporting.kpis", "reporting:kpis:rows", ReadAsync, Expiration, [CacheTag], cancellationToken)
             .ConfigureAwait(false);
         var figures = rows.Select(r => new KpiFigure(r.KpiCode, r.Value, r.AsOf, r.SampleSize, Parts(r.Breakdown), r.SourceId)).ToList();
-        var cards = KpiAssessment.Assess(figures).Select(Card).ToList();
+        var cards = KpiAssessment.Assess(figures, rows.Exists(r => r.DemoData)).Select(Card).ToList();
         return new KpiDashboard(cards, time.GetUtcNow());
     }
 
@@ -51,7 +51,7 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
             var read = await db.Database.SqlQueryRaw<KpiRow>(
-                    "SELECT kpi_code, value, as_of, sample_size, breakdown::text AS breakdown, source_id FROM mart.kpi_dashboard()")
+                    "SELECT kpi_code, value, as_of, sample_size, breakdown::text AS breakdown, source_id, mart.holds_demo_data() AS demo_data FROM mart.kpi_dashboard()")
                 .ToListAsync(ct).ConfigureAwait(false);
             await transaction.RollbackAsync(ct).ConfigureAwait(false);   // a read: nothing to keep
             return read;
@@ -73,11 +73,12 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
         (result.Figure?.Breakdown ?? []).Select(p => new KpiBreakdown(p.Label, p.Value, p.Passed, p.Count)).ToList(),
         result.Classes?.Passing,
         result.Classes?.Decided,
-        result.Figure?.SourceId);
+        result.Figure?.SourceId,
+        result.Qualifier?.ToString());
 
     private static List<KpiPart> Parts(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<KpiPart>>(json, Json) ?? [];
 
-    /// <summary>A row of <c>mart.kpi_dashboard()</c>; columns map by snake_case.</summary>
-    internal sealed record KpiRow(string KpiCode, decimal? Value, DateTimeOffset? AsOf, long? SampleSize, string? Breakdown, long? SourceId);
+    /// <summary>A row of <c>mart.kpi_dashboard()</c> with <c>mart.holds_demo_data()</c>, the same on every row; columns map by snake_case.</summary>
+    internal sealed record KpiRow(string KpiCode, decimal? Value, DateTimeOffset? AsOf, long? SampleSize, string? Breakdown, long? SourceId, bool DemoData);
 }

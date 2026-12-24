@@ -14,7 +14,7 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 |---|---|---|
 | The requirements come from the business analysis document (use cases UC01–UC02, user stories, NFRs, transition, localisation, compliance, constraints) | [REQUIREMENTS.md](../requirements/REQUIREMENTS.md) ("Source" and sections 1–9) | evidence |
 | Every requirement is traced to where it is built, or to the stage and issue that plans it | [TRACEABILITY.md](../requirements/TRACEABILITY.md) (summary and sections 1–5); `TraceabilityTests` fails when a named class or test moves | evidence |
-| The KPIs of the BA are shown against their targets | The KPI dashboard `/reporting` ([STAGE_9_PLAN 6.1](../stage-9/STAGE_9_PLAN.md)); KPI-01 is **not measured** by design (the data cannot say it), KPI-02 per demand class | evidence, with KPI-01 stated as not measurable |
+| The KPIs of the BA are shown against their targets | The KPI dashboard `/reporting` ([STAGE_9_PLAN 6.1](../stage-9/STAGE_9_PLAN.md)); KPI-01 is **not measured** by design (the data cannot say it), KPI-02 per demand class; the verdicts of KPI-04 and KPI-05 are labelled "Demo data" and KPI-03's "Computing time only" (#649) | evidence of the calculation, with KPI-01 stated as not measurable; not evidence of an effect at a real dealer |
 | Scope was cut by timebox, not by moving stages | [ARCHITECTURE_DECISIONS 13](../architecture/ARCHITECTURE_DECISIONS.md#13-work-plan); each stage plan's cut list; issues in the `future` milestone (#16 Entra logins and per-module roles, #480 ERP pull) | evidence |
 
 ## 2. Architecture
@@ -40,7 +40,7 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | Claim | Evidence | Status |
 |---|---|---|
 | Relational design: layers, 3NF, integrity, transactions, concurrency, triggers, views, indexes, roles | [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md) (2–8), [DATA_DICTIONARY.md](../database/DATA_DICTIONARY.md), [MODULE_MAPPING.md](../database/MODULE_MAPPING.md); diagrams in [docs/database/diagrams](../database/diagrams) | evidence |
-| The database rules are tested: 414 SQL assertions and a concurrency test | `db/tests`, `tools/verify_database.sh` (the count is pinned there); the CI database step | evidence |
+| The database rules are tested: 415 SQL assertions and a concurrency test | `db/tests`, `tools/verify_database.sh` (the count is pinned there); the CI database step | evidence |
 | Measured at the BA's scale (20,000 SKUs, 7 hubs) | [DATABASE_DESIGN 7.3](../database/DATABASE_DESIGN.md#73-measurements-at-the-ba-scale-20000-skus-7-hubs); `db/tests/perf_benchmark.sql` | evidence |
 | A frozen evaluation dataset with a checksum; every figure reproduces in CI | [db/evaluation/E1](../../db/evaluation/E1/README.md) with `MANIFEST.sha256`; [ADR 0034](../adr/0034-forecasting-pipeline.md) amendment 5; the CI ML jobs fail when a recorded figure does not reproduce (`tools/check.sh quick` "ML figures match the recorded results") | evidence |
 | Why the data is synthetic, and what it can and cannot teach a model | [ML_REPORT 2 and 2.2](../ml/ML_REPORT.md#2-datasets) | evidence |

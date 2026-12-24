@@ -24,7 +24,8 @@ public sealed record KpiCard(
     [property: Description("The figure per demand class, month or hub.")] IReadOnlyList<KpiBreakdown> Breakdown,
     [property: Description("KPI-02 only: the demand classes that pass the 10 % gate; null otherwise.")] int? ClassesPassing = null,
     [property: Description("KPI-02 only: the demand classes the newest training decided; null otherwise.")] int? ClassesDecided = null,
-    [property: Description("KPI-03 only: the id of the forecast run the figure comes from; null otherwise.")] long? SourceId = null);
+    [property: Description("KPI-03 only: the id of the forecast run the figure comes from; null otherwise.")] long? SourceId = null,
+    [property: Description("What a Met or NotMet must be read with: DemoData (KPI-04, KPI-05: the figure rests on the generated demo dataset) or ComputingTimeOnly (KPI-03: the planner's own work is not included); null otherwise.")] string? Qualifier = null);
 
 /// <summary>One part of a KPI's figure: a demand class (KPI-02), a month (KPI-04) or a hub (KPI-05).</summary>
 [Description("The KPI's figure for one demand class, month or hub.")]
@@ -33,6 +34,13 @@ public sealed record KpiBreakdown(
     [property: Description("The figure for this part, in the card's unit.")] decimal? Value,
     [property: Description("KPI-02 only: whether this class passed the 10 % gate.")] bool? Passed,
     [property: Description("KPI-04 only: decisions in the month.")] long? Count);
+
+/// <summary>What the verdict of a KPI card must be read with (#649).</summary>
+public static class KpiQualifiers
+{
+    public const string DemoData = "DemoData";
+    public const string ComputingTimeOnly = "ComputingTimeOnly";
+}
 
 /// <summary>The statuses of a KPI card.</summary>
 public static class KpiStatuses

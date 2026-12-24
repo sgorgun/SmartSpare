@@ -12,7 +12,7 @@
           "Reporting"
         ],
         "summary": "Gets the five business KPIs with their targets and status.",
-        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, NotMeasured when the system cannot measure it, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 needs the inventory simulation, which was not built, so it is always NotMeasured. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
+        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, NotMeasured when the system cannot measure it, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 needs the inventory simulation, which was not built, so it is always NotMeasured. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). Qualifier says what a Met or NotMet must be read with: ComputingTimeOnly (KPI-03, the planner's own work is not included) or DemoData (KPI-04 and KPI-05, only while the demo dataset is loaded); null otherwise. The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
         "operationId": "GetKpiDashboard",
         "responses": {
           "200": {
@@ -41,7 +41,8 @@
                           "breakdown": [],
                           "classesPassing": null,
                           "classesDecided": null,
-                          "sourceId": null
+                          "sourceId": null,
+                          "qualifier": null
                         },
                         {
                           "code": "KPI-02",
@@ -70,7 +71,8 @@
                           ],
                           "classesPassing": 0,
                           "classesDecided": 2,
-                          "sourceId": null
+                          "sourceId": null,
+                          "qualifier": null
                         },
                         {
                           "code": "KPI-03",
@@ -80,13 +82,14 @@
                           "unit": "minutes",
                           "target": 15.0,
                           "comparison": "AtMost",
-                          "basis": "Total time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded).",
+                          "basis": "Computing time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded). The planner's own work, such as reviewing and deciding the recommendations, is not included.",
                           "asOf": "2026-12-07T05:00:03+00:00",
                           "sampleSize": 7219,
                           "breakdown": [],
                           "classesPassing": null,
                           "classesDecided": null,
-                          "sourceId": 318
+                          "sourceId": 318,
+                          "qualifier": "ComputingTimeOnly"
                         },
                         {
                           "code": "KPI-04",
@@ -109,7 +112,8 @@
                           ],
                           "classesPassing": null,
                           "classesDecided": null,
-                          "sourceId": null
+                          "sourceId": null,
+                          "qualifier": "DemoData"
                         }
                       ],
                       "generatedAt": "2026-12-08T10:00:00+00:00"
@@ -760,6 +764,13 @@
             ],
             "description": "KPI-03 only: the id of the forecast run the figure comes from; null otherwise.",
             "format": "int64"
+          },
+          "qualifier": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What a Met or NotMet must be read with: DemoData (KPI-04, KPI-05: the figure rests on the generated demo dataset) or ComputingTimeOnly (KPI-03: the planner's own work is not included); null otherwise."
           }
         },
         "description": "One KPI with its figure, target, status and basis."
