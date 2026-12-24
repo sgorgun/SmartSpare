@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **The results of the inventory simulation** (#645, [SIMULATION_RESULTS.md](docs/ml/SIMULATION_RESULTS.md)): 280 runs on ten generated
+  datasets, by the rules fixed before the first run.
+  - KPI-01 is **not met**: a fill rate of 82.38 % with EUR 5.41 M of stock against a target of 92.0 %; today's rules 74.99 % with EUR 5.70 M.
+  - KPI-05 is met at 7.44 % only when the parts still sell at another hub; when whole parts stop at every hub it is 26.43 %, **not met**.
+  - The second condition of KPI-02 is **not met**: the served forecast is 1.98 points below the benchmark forecast.
+  - The gate passed in 1 of 360 checks and the ML model made 0.002 % of the forecasts, so the result shows the planning rules,
+    transfers and statistical forecasts, not the ML model.
+  - The generated reports and the 280 results are committed in `docs/ml/simulation`; tests compare them with the document and the cards.
+- **"Simulated" results on the KPI dashboard** (#645): the cards of KPI-01, KPI-02 and KPI-05 show them in a block of their own, apart
+  from the live figures, with the 95 % interval, the stock value beside every fill rate and their own verdict. KPI-02 now says
+  "Demo data" by the rule of KPI-04 and KPI-05. The card of `GET /api/v1/reporting/kpis` has a new optional field, `simulation`,
+  and `qualifier` a new value, `Simulated`.
 - **The inventory simulation** (part of #645): `tools/SmartSpare.Simulation` runs the approved protocol
   ([SIMULATION_PROTOCOL.md](docs/ml/SIMULATION_PROTOCOL.md)): the AS-IS rules against SmartSpare's production planning code on
   the same daily demand, with and without transfers. The manual workflow "Inventory simulation" runs the pilot or the full run.
@@ -24,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The stub endpoints `GET /api/{module}/ping` are gone (see "Removed"); a client that called them gets 404. Use
   `/health/live` or `/health/ready` for liveness.
+- `GET /api/v1/reporting/kpis` no longer returns the status `NotMeasured` (#645). KPI-01 was the only card that had it; it now has the
+  simulated figure with the status `NotMet` and the qualifier `Simulated`.
 
 ### Removed
 

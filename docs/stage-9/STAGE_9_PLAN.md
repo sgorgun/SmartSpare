@@ -43,7 +43,7 @@ that reason, and the first half (the masked audit view in `mart`) is built.
   - A pure `KpiAssessment` in `Domain/` compares each figure with its target and direction, and gives `Met`, `NotMet`,
     `NoData` or `NotMeasured`; KPI-02 is assessed per class only (`PerClass`, "N of 4 classes pass"), never met overall. It is unit-tested, so it counts towards the coverage metric.
 - **API:** `GET /api/v1/reporting/kpis` (`Reporting.Kpi.View`). Each card carries the code, title, value, unit, target,
-  status, the basis in words and the as-of time. KPI-01's card states why it is not measured (P1); KPI-02's card lists the
+  status, the basis in words and the as-of time. KPI-01's card states why it is not measured (P1; since #645 it shows the simulated result); KPI-02's card lists the
   classes; KPI-03's names the run (date and id). It gets an API_DOCUMENTATION row, OpenAPI examples and a smoke sample.
 - **Permission:** `Reporting.Kpi.View` goes to the planning roles and the sponsor, through `iam.grant_default_permission`.
 - **Screen:** `/reporting`, one card per KPI with its status as an icon and a word (never colour alone). There is a layout
