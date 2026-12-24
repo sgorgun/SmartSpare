@@ -6,3 +6,5 @@
 *.sha256 text eol=lf
 *.gz binary
 docs/api/schemas/*.json text eol=lf
+docs/ml/simulation/* text eol=lf
+docs/ml/simulation/results.jsonl -diff linguist-generated
