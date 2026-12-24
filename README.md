@@ -175,6 +175,16 @@ Parts data the standalone model is the most accurate method on test in every cla
 ([ML_REPORT 1.1 and 7](docs/ml/ML_REPORT.md#7-results-and-comparison)). Every figure is reproduced exactly by CI. Unit
 coverage of business logic: 77.8 % against a gate of 77 %.
 
+**The simulated business effect** (ten generated datasets, 280 runs, the rules fixed before the first run;
+[SIMULATION_RESULTS](docs/ml/SIMULATION_RESULTS.md)):
+- **Fill rate in the peak season (KPI-01): not met.** 82.38 % with EUR 5.41 M of stock, against a target of 92.0 %. Today's rules
+  reach 74.99 % with EUR 5.70 M.
+- **Non-moving stock (KPI-05):** 7.44 % against at most 10.0 %, met only when the parts still sell at another hub. When whole parts
+  stop selling at every hub it is 26.43 %, not met.
+- **Second condition of KPI-02: not met.** The simple benchmark forecast gives a higher fill rate, 84.36 % with EUR 5.81 M.
+- The gate passed in 1 of 360 checks and the ML model made 0.002 % of the forecasts. The result shows the planning rules, transfers
+  and statistical forecasts, not the ML model.
+
 **Where the demand comes from.** Counter sales reach SmartSpare in two ways:
 - the dealer's ERP or POS history, through the `demandHistory` CSV import (TR-01, `HISTORICAL_DEMAND` movements);
 - **since v0.9.0, a counter sale recorded in the app** (#479): `POST /api/v1/inventory/sales` and the "Counter sale" form on a
@@ -198,6 +208,7 @@ All of these feed the weekly demand copy that the forecast reads; a recorded sal
 | Forecast runs, recommendations with their explanation, prediction for a new series, decisions as events | done, v0.8.0 |
 | The forecasting screens with the model comparison, the demo story from the real pipeline, monitoring and alerts | done, v0.8.0 |
 | The pre-registered final test on E1, the real-data check on Car Parts, the full report | done, v0.8.0 ([ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
+| The inventory simulation of KPI-01, KPI-05 and the second condition of KPI-02, shown as "Simulated" on the KPI dashboard | done, unreleased ([SIMULATION_RESULTS](docs/ml/SIMULATION_RESULTS.md), #645) |
 | NFR02 at 20,000 SKUs: one run 17.4 s against 60 s, peak 437 MB ([ML_REPORT 4](docs/ml/ML_REPORT.md#4-methods)) | done, v0.9.0 (#488) |
 
 ## Cloud (Azure)

@@ -125,3 +125,15 @@ Database rules are also covered by the whole SQL suite (`db/tests`, run by `tool
 | S7-Q3 | built | `tests/SmartSpare.E2E/LayoutCheckTest.cs#(390, 844), (820, 1180), (1280, 800)` | `RightsScenarioTest.A_position_and_a_brand_assignment_reach_the_users_session_and_leaving_signs_them_out`, `ProcurementScenarioTest.A_buyer_orders_above_the_threshold_a_brand_manager_approves_and_a_keeper_receives_on_a_phone`, `MasterDataScenarioTest.A_hub_imported_from_csv_reaches_every_copy_cannot_be_archived_while_used_and_is_restored`, `LayoutCheckTest.Every_scenario_screen_fits_390_820_and_1280_px_with_its_primary_action_and_no_console_error` | |
 | S7-Q4 | built | `tools/check.sh#COVERAGE_THRESHOLD` | `CoverageDefinitionTests.Domain_and_Features_are_part_of_the_business_logic_metric`, `CoverageDefinitionTests.Infrastructure_is_measured_only_by_the_all_code_figures` | 75.0 % at the release (7,950 of 10,597); the gate is 74 since 7w. |
 | S7-Q5 | built | `db/sql/inventory/0023_part_analogues.sql#catalog.v_part_demand_key`, `db/sql/forecasting/0005_lead_time_copies.sql#forecast.primary_supplier_copy`, `db/sql/forecasting/0005_lead_time_copies.sql#forecast.lead_time_default_copy` | `LeadTimeCopyTests.The_primary_supplier_and_its_lead_time_follow_every_change`, `LeadTimeCopyTests.The_default_lead_time_reaches_forecasting`, `db/tests/T03_security_privileges.sql#ADR 0030: an older PrimarySupplierChanged never overwrites a newer one in the copy` | Measuring the demand key on the demo catalogue is #218. |
+
+## 6. Business KPIs (context)
+
+The KPIs of BA section 2.1 are not requirements, so they are not counted in the summary. This table says what each figure rests on.
+
+| KPI | What the figure rests on | Code | Tests |
+|---|---|---|---|
+| KPI-01 | the inventory simulation only ([SIMULATION_RESULTS](../ml/SIMULATION_RESULTS.md), #645) | `tools/SmartSpare.Simulation`, `KpiSimulations` | `EvidenceTests`, `KpiSimulationTests` |
+| KPI-02 | first condition: the gate of the newest training, per demand class; second condition: the simulation | `PolicyGate`, `KpiAssessment`, `KpiSimulations` | `KpiAssessmentTests`, `KpiSimulationTests` |
+| KPI-03 | the newest forecast run, computing time only | `mart.kpi_dashboard`, `KpiAssessment` | `KpiDashboardApiTests` |
+| KPI-04 | the decisions in the database; the demo's are generated | `mart.kpi_dashboard`, `KpiAssessment` | `KpiAssessmentTests` |
+| KPI-05 | the stock in the database, and separately the simulation, always with "whole parts stop" beside it | `mart.kpi_dashboard`, `KpiSimulations` | `KpiDashboardApiTests`, `KpiSimulationTests`, `ReportingPageTests` |

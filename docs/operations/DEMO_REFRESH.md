@@ -19,7 +19,7 @@ come from the real pipeline, and the demo users then decide the proposals. After
    2,000 SKUs on a developer machine.
 7. **The demo decisions** (`db/testdata/T002__demo_decisions.sql`): the demo users decide the latest run's proposals as
    people would (KPI-04: about 80 % accepted or overridden with a reason, some rejected, some left open; the KPI dashboard
-   labels KPI-04 and KPI-05 "Demo data" while T001 is loaded, `mart.holds_demo_data`), each through
+   labels KPI-02, KPI-04 and KPI-05 "Demo data" while T001 is loaded, `mart.holds_demo_data`), each through
    `forecast.record_recommendation_decision` with their real brand scope, with the effect the consumers would apply (the
    transfer created and approved, the line added to the supplier's draft order). Tomas accepts the UC01 transfer of CP-4821
    from Klaipėda to Panevėžys; Eglė dispatches it and Lukas receives it.

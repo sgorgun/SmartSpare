@@ -14,6 +14,7 @@ records; section 11 says what each kind means and where to find it.
 | 5. Metrics | RMSSE, MASE and scaled bias; the 80 % interval |
 | 6. Preprocessing and its measured impact | the cleaning steps, the feature-group ablation, encoding and feature selection measured; the descriptive figures of validation origins 5–6 |
 | 7. Results and comparison | the pre-registered final test on E1 (7.1, CI run [47865185043](https://github.com/sgorgun/SmartSpare/actions/runs/47865185043), 7 December 2026); Car Parts, real data (7.2, CI run [47963025574](https://github.com/sgorgun/SmartSpare/actions/runs/47963025574), 8 December 2026) |
+| 7.3 The inventory simulation | what the served forecasts and the planning rules do to the fill rate and the stock, simulated (CI run [51590185436](https://github.com/sgorgun/SmartSpare/actions/runs/51590185436), 24 December 2026) |
 | 8. Explainability, data bias and ethical use | the explanation at three levels, the data bias and the ethical-use note (also on the model screen) |
 | 9. Usage guide | running it (9.0); operating on real data (9.1); invalid input and the model fallback (9.2); trying a series (9.3) |
 | 10. Future improvements | in order of expected value, each with its issue |
@@ -324,7 +325,8 @@ figures), not from the stored rows; they are opened only by a manual CI run from
 (`FULL_BACKTEST_FINAL_TEST=open`, E1 only), which writes `final-test.md` and `final-test.csv` to the job's artefact and
 summary. Every other run, pull requests included, reads validation only.
 
-**Optional, not run: the business effect of bias.** An inventory simulation on the 24 test weeks would replay each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety
+**Optional, not run: the business effect of bias.** (The inventory simulation of section 7.3 is a different one: it compares
+planning rules on new generated data, not the bias of each method on E1.) An inventory simulation on the 24 test weeks would replay each method's forecasts through the planning policy of section 5 (reorder point d̄ · L + SS, safety
 stock z · σ · √(L + R), the class's service level), starting from the stock at the first test origin, with real lead times and
 the actual demand. It would report stock-out weeks, fill rate and average stock per method and class, so the effect of a
 systematic bias shows in stock rather than in scaled error, descriptively, without a hypothesis. It was optional and did not
@@ -872,7 +874,7 @@ Every supported effect on the primary scoring is below 1 % of RMSSE:
   - Lumpy: it is 0.59 times TSB's (0.044 against 0.075) and 0.72 times SES's (0.061).
 
   In absolute terms each difference is 0.017–0.058 of a series' in-sample naive one-step error. What such a bias does to
-  stock is the subject of the optional inventory simulation of section 3.1, not of this test.
+  stock is the subject of the optional inventory simulation of section 3.1 (#631, not run), not of this test.
 
 ### 7.2 Car Parts (real data, external validity)
 
@@ -985,6 +987,29 @@ differences between the methods.
   that analysis script is not in the repository, so there is nothing to reproduce it with. The figures above stand on their
   own and are reproduced exactly by CI.
 
+
+### 7.3 The inventory simulation (simulated business effect)
+
+A forecast matters through the stock it leads to. The inventory simulation (#645) runs the production planning code on ten generated
+datasets, with a [protocol](SIMULATION_PROTOCOL.md) fixed before the first run. E1, the gate and the model were not touched. The full
+results: [SIMULATION_RESULTS.md](SIMULATION_RESULTS.md).
+
+**The result does not show the effect of the ML model.** The gate passed in 1 of 360 checks, and the model made 0.002 % of the
+forecasts. In practice the result shows the planning rules, the transfers and the statistical forecasts.
+
+| Simulated, pieces, peak months of year 1 | Fill rate (95 % interval) | Average stock value |
+|---|---:|---:|
+| Today's rules (AS-IS) | 74.99 % (74.48 to 75.50) | EUR 5.70 M |
+| SmartSpare with the served forecast | 82.38 % (82.02 to 82.74) | EUR 5.41 M |
+| SmartSpare with the best benchmark forecast of each class | 84.36 % (83.93 to 84.78) | EUR 5.81 M |
+| SmartSpare with the ungated ML choice, for information only | 83.85 % (83.47 to 84.24) | EUR 5.15 M |
+
+- **KPI-01 is not met:** 82.38 % against a target of 92.0 %.
+- **KPI-02 stays not met.** Its first condition is not met in any class (section 3.2). Its second one, no lower fill rate, is not met
+  either: the served forecast is 1.98 points below the benchmark forecast (1.78 to 2.18). The BA sets no margin; the 0.5 points allowed
+  are our choice. In practice this compares two choices of statistical methods. The cause of the difference was not tested.
+- **The ungated run changes neither the gate nor a verdict.** Against the served policy it is 1.48 points higher in the peak of year 1 and
+  0.62 points lower outside the peak.
 
 ## 8. Explainability, data bias and ethical use
 
