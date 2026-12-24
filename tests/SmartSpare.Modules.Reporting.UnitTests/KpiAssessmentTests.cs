@@ -10,7 +10,7 @@ public sealed class KpiAssessmentTests
     [Fact]
     public void The_dashboard_lists_the_five_kpis_in_the_bas_order_with_their_targets()
     {
-        var results = KpiAssessment.Assess([]);
+        var results = KpiAssessment.Assess([], demoData: false);
 
         results.Select(r => r.Definition.Code).ShouldBe(["KPI-01", "KPI-02", "KPI-03", "KPI-04", "KPI-05"]);
         results.Select(r => r.Definition.Target).ShouldBe([92.0m, 10.0m, 15.0m, 80.0m, 10.0m]);
@@ -22,7 +22,7 @@ public sealed class KpiAssessmentTests
     [Fact]
     public void Without_any_figure_every_kpi_has_no_data_except_the_fill_rate_which_is_not_measured()
     {
-        var verdicts = KpiAssessment.Assess([]).Select(r => r.Verdict);
+        var verdicts = KpiAssessment.Assess([], demoData: false).Select(r => r.Verdict);
 
         verdicts.ShouldBe([KpiVerdict.NotMeasured, KpiVerdict.NoData, KpiVerdict.NoData, KpiVerdict.NoData, KpiVerdict.NoData]);
     }
@@ -30,7 +30,7 @@ public sealed class KpiAssessmentTests
     [Fact]
     public void The_fill_rate_is_never_judged_even_when_a_figure_arrives()
     {
-        var result = KpiAssessment.Assess([Figure("KPI-01", 99m)])[0];
+        var result = KpiAssessment.Assess([Figure("KPI-01", 99m)], demoData: false)[0];
 
         result.Verdict.ShouldBe(KpiVerdict.NotMeasured);
         result.Definition.Basis.ShouldContain("simulation");
@@ -46,7 +46,7 @@ public sealed class KpiAssessmentTests
     [InlineData("KPI-05", 10.1, false)]
     public void A_figure_is_judged_against_its_target_in_its_direction(string code, double value, bool met)
     {
-        var result = KpiAssessment.Assess([Figure(code, (decimal)value)]).Single(r => r.Definition.Code == code);
+        var result = KpiAssessment.Assess([Figure(code, (decimal)value)], demoData: false).Single(r => r.Definition.Code == code);
 
         result.Verdict.ShouldBe(met ? KpiVerdict.Met : KpiVerdict.NotMet);
         result.Figure!.Value.ShouldBe((decimal)value);
@@ -61,8 +61,8 @@ public sealed class KpiAssessmentTests
         var onePassed = Figure("KPI-02", 12.1m, new KpiPart("ERRATIC", null, null, null), new KpiPart("LUMPY", 4.6m, false, null),
             new KpiPart("SMOOTH", 12.1m, true, null));
 
-        var none = KpiAssessment.Assess([nonePassed])[1];
-        var one = KpiAssessment.Assess([onePassed])[1];
+        var none = KpiAssessment.Assess([nonePassed], demoData: false)[1];
+        var one = KpiAssessment.Assess([onePassed], demoData: false)[1];
 
         none.Verdict.ShouldBe(KpiVerdict.PerClass);
         none.Classes.ShouldBe(new ClassTally(0, 2));
@@ -70,10 +70,41 @@ public sealed class KpiAssessmentTests
         one.Classes.ShouldBe(new ClassTally(1, 2), "a class the gate did not decide is not counted");
     }
 
+    [Theory]
+    [InlineData("KPI-03", true, 2.5, 20.0, "ComputingTimeOnly")]
+    [InlineData("KPI-03", false, 2.5, 20.0, "ComputingTimeOnly")]   // computing time wherever it runs
+    [InlineData("KPI-04", true, 85.0, 60.0, "DemoData")]
+    [InlineData("KPI-05", true, 9.0, 12.0, "DemoData")]
+    [InlineData("KPI-04", false, 85.0, 60.0, null)]                 // an installation with real data shows no such label
+    [InlineData("KPI-05", false, 9.0, 12.0, null)]
+    public void A_verdict_says_what_it_must_be_read_with_and_stays_the_same(
+        string code, bool demoData, double met, double missed, string? qualifier)
+    {
+        KpiResult Assess(double value) =>
+            KpiAssessment.Assess([Figure(code, (decimal)value)], demoData).Single(r => r.Definition.Code == code);
+
+        Assess(met).Verdict.ShouldBe(KpiVerdict.Met);
+        Assess(missed).Verdict.ShouldBe(KpiVerdict.NotMet);
+        (Assess(met).Qualifier?.ToString()).ShouldBe(qualifier);
+        (Assess(missed).Qualifier?.ToString()).ShouldBe(qualifier);
+    }
+
+    [Fact]
+    public void Without_a_met_or_missed_target_there_is_nothing_to_qualify()
+    {
+        KpiAssessment.Assess([], demoData: true).ShouldAllBe(r => r.Qualifier == null);
+        KpiAssessment.Assess([Figure("KPI-02", 1m, new KpiPart("LUMPY", 1m, false, null))], demoData: true)[1].Qualifier.ShouldBeNull();
+    }
+
+    [Fact]
+    public void The_planning_lead_time_says_that_the_planners_work_is_not_included() =>
+        KpiAssessment.Definitions.Single(d => d.Code == "KPI-03").Basis
+            .ShouldContain("The planner's own work, such as reviewing and deciding the recommendations, is not included.");
+
     [Fact]
     public void Only_forecast_accuracy_carries_a_class_tally()
     {
-        var results = KpiAssessment.Assess([Figure("KPI-03", 2.5m), Figure("KPI-02", 1m, new KpiPart("LUMPY", 1m, false, null))]);
+        var results = KpiAssessment.Assess([Figure("KPI-03", 2.5m), Figure("KPI-02", 1m, new KpiPart("LUMPY", 1m, false, null))], demoData: false);
 
         results.Where(r => r.Definition.Code != "KPI-02").ShouldAllBe(r => r.Classes == null);
         KpiAssessment.Tally([]).ShouldBe(new ClassTally(0, 0));
@@ -84,7 +115,7 @@ public sealed class KpiAssessmentTests
     {
         var run = new KpiFigure("KPI-03", 2.5m, AsOf, 140, [], SourceId: 42);
 
-        KpiAssessment.Assess([run])[2].Figure!.SourceId.ShouldBe(42);
+        KpiAssessment.Assess([run], demoData: false)[2].Figure!.SourceId.ShouldBe(42);
     }
 
     [Fact]
@@ -93,7 +124,7 @@ public sealed class KpiAssessmentTests
         // A class without a benchmark (passed is null) was not judged; neither was a training without classes.
         KpiAssessment.Gate([new KpiPart("ERRATIC", null, null, null)]).ShouldBe(KpiVerdict.NoData);
         KpiAssessment.Gate([]).ShouldBe(KpiVerdict.NoData);
-        KpiAssessment.Assess([Figure("KPI-02", null)])[1].Verdict.ShouldBe(KpiVerdict.NoData);
+        KpiAssessment.Assess([Figure("KPI-02", null)], demoData: false)[1].Verdict.ShouldBe(KpiVerdict.NoData);
     }
 
     [Fact]
@@ -101,7 +132,7 @@ public sealed class KpiAssessmentTests
     {
         var noDecisions = new KpiFigure("KPI-04", null, null, null, []);
 
-        var result = KpiAssessment.Assess([noDecisions])[3];
+        var result = KpiAssessment.Assess([noDecisions], demoData: false)[3];
 
         result.Verdict.ShouldBe(KpiVerdict.NoData);
         result.Figure.ShouldBe(noDecisions);

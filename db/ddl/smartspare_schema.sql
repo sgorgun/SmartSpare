@@ -6,7 +6,7 @@
 --   forecast: 20261207002744_RecommendationDecisions
 --   iam: 20261208224020_AppUserWriteRule
 --   inventory: 20261208202548_TransferInsertRule
---   mart: 20261208132023_AuditLedger
+--   mart: 20261224000000_KpiDemoMarker
 --   procurement: 20261208202617_PurchaseOrderInsertRule
 --   util: 20261201151704_AuditPurgeJob
 --
@@ -5539,6 +5539,29 @@ ALTER FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_ac
 --
 
 COMMENT ON FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) IS 'The audit ledger (UC08, US18; 9d): newest first, filtered, keyset-paged on (occurred_at, id), at most 200 rows; needs Audit.Log.View (SS301).';
+
+
+--
+-- Name: holds_demo_data(); Type: FUNCTION; Schema: mart; Owner: smartspare_owner
+--
+
+CREATE FUNCTION mart.holds_demo_data() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+    SELECT EXISTS (SELECT 1 FROM raw.import_batch b
+                   WHERE b.file_sha256 IN (encode(sha256('demo-catalogue-v1'::bytea), 'hex'),
+                                           encode(sha256('demo-history-v1'::bytea), 'hex')))
+$$;
+
+
+ALTER FUNCTION mart.holds_demo_data() OWNER TO smartspare_owner;
+
+--
+-- Name: FUNCTION holds_demo_data(); Type: COMMENT; Schema: mart; Owner: smartspare_owner
+--
+
+COMMENT ON FUNCTION mart.holds_demo_data() IS 'True when the demo dataset (T001) is loaded: its import batches carry fixed file hashes. The KPI dashboard labels KPI-04 and KPI-05 with it.';
 
 
 --
@@ -38330,6 +38353,14 @@ GRANT ALL ON FUNCTION inventory.warehouse_archive_reasons(p_warehouse_id smallin
 
 REVOKE ALL ON FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION mart.audit_ledger(p_table text, p_record text, p_actor text, p_action text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) TO app_read;
+
+
+--
+-- Name: FUNCTION holds_demo_data(); Type: ACL; Schema: mart; Owner: smartspare_owner
+--
+
+REVOKE ALL ON FUNCTION mart.holds_demo_data() FROM PUBLIC;
+GRANT ALL ON FUNCTION mart.holds_demo_data() TO app_read;
 
 
 --

@@ -88,11 +88,68 @@ public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAs
                                      || k.Status == KpiStatuses.PerClass);
     }
 
-    private async Task<HttpResponseMessage> GetAsync(TestUser user)
+    /// <summary>
+    /// #649: "DemoData" follows the demo dataset's own import batch, not a setting. Without it (a real installation) KPI-05
+    /// is judged with no label; with it the same figure and verdict carry the label. KPI-03 is always computing time only.
+    /// </summary>
+    [Fact]
+    public async Task Demo_data_is_said_only_while_the_demo_dataset_is_loaded_and_changes_no_figure()
     {
-        using var browser = _host.NewBrowser();
+        var part = await database.ScalarAsync<long>(
+            """
+            INSERT INTO catalog.part (brand_id, oem_part_number, description, category_id, uom_id, unit_cost)
+            SELECT (SELECT min(id) FROM catalog.brand), 'KPI-DEMO-649', 'Part of the KPI label test',
+                   (SELECT min(id) FROM ref.part_category), (SELECT min(id) FROM ref.unit_of_measure), 1000000
+            RETURNING id
+            """);
+        try
+        {
+            await database.ExecuteAsync(
+                $"""
+                INSERT INTO inventory.warehouse_part (warehouse_id, part_id, safety_stock_qty) SELECT min(id), {part}, 0 FROM inventory.warehouse;
+                INSERT INTO inventory.stock_balance (warehouse_id, part_id, on_hand_qty) SELECT min(id), {part}, 1000 FROM inventory.warehouse;
+                """);
+            var real = await KpisAsync();
+            real["KPI-05"].Status.ShouldBe(KpiStatuses.NotMet, "nearly all of the stock value had no demand in twelve months");
+            real["KPI-05"].Qualifier.ShouldBeNull("no demo dataset is loaded");
+            real["KPI-03"].Qualifier.ShouldBe(KpiQualifiers.ComputingTimeOnly);
+            real["KPI-03"].Basis.ShouldContain("The planner's own work");
+            real["KPI-01"].Qualifier.ShouldBeNull();
+
+            await database.ExecuteAsync(
+                "INSERT INTO raw.import_batch (source, file_name, file_sha256) "
+                + "VALUES ('demand_history', 'kpi-label-649.csv', encode(sha256('demo-history-v1'::bytea), 'hex'))");
+            var demo = await KpisAsync();
+            demo["KPI-05"].Qualifier.ShouldBe(KpiQualifiers.DemoData);
+            demo["KPI-05"].Status.ShouldBe(real["KPI-05"].Status);
+            demo["KPI-05"].Value.ShouldBe(real["KPI-05"].Value);
+            demo["KPI-05"].Target.ShouldBe(real["KPI-05"].Target);
+            demo["KPI-03"].Qualifier.ShouldBe(KpiQualifiers.ComputingTimeOnly);
+        }
+        finally
+        {
+            await database.ExecuteAsync("DELETE FROM raw.import_batch WHERE file_name = 'kpi-label-649.csv'");
+            await database.ExecuteAsync($"DELETE FROM inventory.stock_balance WHERE part_id = {part}");
+            await database.ExecuteAsync($"DELETE FROM inventory.warehouse_part WHERE part_id = {part}");
+            await database.ExecuteAsync($"DELETE FROM catalog.part WHERE id = {part}");
+        }
+
+        // A new host per read: the figures are cached for 30 seconds.
+        async Task<Dictionary<string, KpiCard>> KpisAsync()
+        {
+            await using var host = new HostFactory { ConnectionString = database.ApiConnectionString };
+            using var response = await GetAsync(Planner, host);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            return (await response.Content.ReadFromJsonAsync<KpiDashboard>(Ct))!.Kpis.ToDictionary(k => k.Code);
+        }
+    }
+
+    private async Task<HttpResponseMessage> GetAsync(TestUser user, HostFactory? factory = null)
+    {
+        var host = factory ?? _host;
+        using var browser = host.NewBrowser();
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Path, UriKind.Relative));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _host.Token(user.Principal()));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", host.Token(user.Principal()));
         var response = await browser.Client.SendAsync(request, Ct);
         await response.Content.LoadIntoBufferAsync(Ct);
         return response;

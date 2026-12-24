@@ -6,7 +6,8 @@
 @inject ReportingClient Reporting
 @inject ProblemMessages Messages
 
-@* STAGE_9_PLAN 1 (PR 9b): the BA's five KPIs, each with its target and status in words and an icon, never colour alone. *@
+@* STAGE_9_PLAN 1 (PR 9b): the BA's five KPIs, each with its target and status in words and an icon, never colour alone.
+   #649: what a verdict must be read with (demo data, computing time only) stands under it, as text. *@
 <PageTitle>@Text["Nav.Reporting"]</PageTitle>
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Reporting"]</MudText>
@@ -34,7 +35,13 @@
                         <MudText Typo="Typo.h6" HtmlTag="h2">@kpi.Title</MudText>
                     </CardHeaderContent>
                     <CardHeaderActions>
-                        <StatusChip Label="@Text["KpiStatus." + kpi.Status]" Icon="@StatusIcon(kpi.Status)" Color="@StatusColor(kpi.Status)" />
+                        <MudStack AlignItems="AlignItems.End" Spacing="0">
+                            <StatusChip Label="@Text["KpiStatus." + kpi.Status]" Icon="@StatusIcon(kpi.Status)" Color="@StatusColor(kpi.Status)" />
+                            @if (kpi.Qualifier is { } qualifier)
+                            {
+                                <MudText Typo="Typo.subtitle2" Class="mx-1" data-testid="kpi-qualifier">@Text["KpiQualifier." + qualifier]</MudText>
+                            }
+                        </MudStack>
                     </CardHeaderActions>
                 </MudCardHeader>
                 <MudCardContent>

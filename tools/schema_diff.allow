@@ -1266,3 +1266,6 @@
 +\btrg_app_user_write_rule\b
 +^IF\ NEW\.employee_id\ IS\ DISTINCT\ FROM\ OLD\.employee_id\ OR\ NEW\.user_name\ IS\ DISTINCT\ FROM\ OLD\.user_name\ THEN\ RAISE\ EXCEPTION\ 'An\ account''s\ employee\ and\ user\ name\ never\ change\ through\ the\ application'\ USING\ ERRCODE\ =\ 'SS301';$
 +^v_administer\ text\ :=\ TG_ARGV\[1\];$
+
+# #649: whether the demo dataset is loaded, mart.holds_demo_data (the KPI dashboard's "Demo data" label).
++\bmart\.holds_demo_data\b

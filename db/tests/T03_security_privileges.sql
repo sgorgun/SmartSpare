@@ -995,6 +995,8 @@ SELECT pg_temp.act_as('ignas.zukauskas');
 SELECT pg_temp.ok(pg_temp.holds('Reporting.Kpi.View')
                   AND (SELECT array_agg(kpi_code ORDER BY kpi_code) FROM mart.kpi_dashboard()) = ARRAY['KPI-02', 'KPI-03', 'KPI-04', 'KPI-05'],
                   'STAGE_9_PLAN 1: a planner reads the figures of KPI-02 to KPI-05 from mart.kpi_dashboard');
+-- #649: the suite runs on the demo dataset, so its marker must be found; this fails if T001's file hashes change.
+SELECT pg_temp.ok(mart.holds_demo_data(), '#649: the demo dataset (T001) is recognised by the hashes of its import batches');
 -- PR 9d (STAGE_9_PLAN 3, #307): the audit ledger comes only from mart.audit_ledger, which needs Audit.Log.View in the
 -- database too; the sponsor (the BA's auditor) reads the newest entries, at most the limit asked for.
 SELECT pg_temp.act_as('egle.stankeviciute');

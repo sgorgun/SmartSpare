@@ -90,7 +90,8 @@ SmartSpare.Web.Client/
                             SeriesPage.razor (history, forecast and band as a chart with the table beside it),
                             ForecastingTabs.razor; ForecastingClient.cs (stage 8, PR 8j)
     Reporting/              ReportingPage.razor (the KPI dashboard: KPI-01 to KPI-05 as cards with figure, target,
-                            status as icon and words, basis, as-of time and breakdown; menu only with Reporting.Kpi.View);
+                            status as icon and words, what the status must be read with as text ("Demo data",
+                            "Computing time only", #649), basis, as-of time and breakdown; menu only with Reporting.Kpi.View);
                             AuditLedgerScreen.razor (the audit ledger: filters by table, record, login, operation and
                             dates, newest first, initials for the actor, each changed column from old to new, "Older
                             entries" along the cursor; menu only with Audit.Log.View, PR 9d); ReportingClient.cs (stage 9)

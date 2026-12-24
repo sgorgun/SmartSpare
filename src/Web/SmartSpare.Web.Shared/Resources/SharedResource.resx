@@ -3528,6 +3528,12 @@
   <data name="KpiStatus.PerClass" xml:space="preserve">
     <value>Judged per class</value>
   </data>
+  <data name="KpiQualifier.DemoData" xml:space="preserve">
+    <value>Demo data</value>
+  </data>
+  <data name="KpiQualifier.ComputingTimeOnly" xml:space="preserve">
+    <value>Computing time only</value>
+  </data>
   <data name="Reporting.ClassesPassing" xml:space="preserve">
     <value>{0} of {1} classes pass the 10 % gate</value>
   </data>
