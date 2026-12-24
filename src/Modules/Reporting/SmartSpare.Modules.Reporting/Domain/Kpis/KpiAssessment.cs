@@ -16,9 +16,6 @@ internal enum KpiVerdict
     /// <summary>The system measures it, but there is nothing to measure yet (no training, run, decision or stock).</summary>
     NoData,
 
-    /// <summary>The system cannot measure it (KPI-01 needs the inventory simulation, which was not built).</summary>
-    NotMeasured,
-
     /// <summary>
     /// Judged per demand class only, with no overall verdict (KPI-02, the owner's decision P2): the card says how many classes
     /// pass the gate.
@@ -32,11 +29,14 @@ internal enum KpiVerdict
 /// </summary>
 internal enum KpiQualifier
 {
-    /// <summary>The figure rests on the generated demo dataset (KPI-04, KPI-05), not on a dealer's data.</summary>
+    /// <summary>The figure rests on the generated demo dataset (KPI-02, KPI-04, KPI-05), not on a dealer's data.</summary>
     DemoData,
 
     /// <summary>The figure is the system's computing time only, without the planner's own work (KPI-03).</summary>
     ComputingTimeOnly,
+
+    /// <summary>The figure comes from the inventory simulation, not from the data of this system (KPI-01, #645).</summary>
+    Simulated,
 }
 
 /// <summary>One of the BA's KPIs (section 2.1): code, name, unit, target and what its figure is.</summary>
@@ -52,9 +52,13 @@ internal sealed record KpiPart(string Label, decimal? Value, bool? Passed, long?
 internal sealed record KpiFigure(
     string Code, decimal? Value, DateTimeOffset? AsOf, long? SampleSize, IReadOnlyList<KpiPart> Breakdown, long? SourceId = null);
 
-/// <summary>A KPI with its figure, the verdict, for a per-class verdict how many classes pass, and what qualifies the verdict.</summary>
+/// <summary>
+/// A KPI with its figure, the verdict, for a per-class verdict how many classes pass, what qualifies the verdict, and what the
+/// inventory simulation says about it, apart from the figure of the live data.
+/// </summary>
 internal sealed record KpiResult(
-    KpiDefinition Definition, KpiVerdict Verdict, KpiFigure? Figure, ClassTally? Classes = null, KpiQualifier? Qualifier = null);
+    KpiDefinition Definition, KpiVerdict Verdict, KpiFigure? Figure, ClassTally? Classes = null, KpiQualifier? Qualifier = null,
+    SimulatedKpi? Simulation = null);
 
 /// <summary>KPI-02: how many of the decided demand classes pass the 10 % gate.</summary>
 internal sealed record ClassTally(int Passing, int Decided);
@@ -77,7 +81,7 @@ internal static class KpiAssessment
     public static IReadOnlyList<KpiDefinition> Definitions { get; } = new List<KpiDefinition>
     {
         new(FillRate, "Unit fill rate", "%", 92.0m, KpiComparison.AtLeast,
-            "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it."),
+            "Share of demanded units served from stock in the peak season. The BA defines it for a simulated season, so the figure comes from the inventory simulation, never from this system's data."),
         new(ForecastAccuracy, "Forecast accuracy", "% lower RMSSE", 10.0m, KpiComparison.AtLeast,
             "The served forecasting policy's RMSSE against the best of the BA's five statistical benchmarks, on the newest training's validation origins. Judged per demand class only: each class passes the 10 % gate or not, with no overall verdict."),
         new(PlanningLeadTime, "Planning lead time", "minutes", 15.0m, KpiComparison.AtMost,
@@ -89,7 +93,7 @@ internal static class KpiAssessment
     };
 
     /// <summary>
-    /// Every KPI in order, with its verdict; a KPI without a figure is NoData, KPI-01 is NotMeasured.
+    /// Every KPI in order, with its verdict; a KPI without a figure is NoData. KPI-01 is judged by the simulation alone.
     /// <paramref name="demoData"/> says whether the database holds the demo dataset (<c>mart.holds_demo_data()</c>).
     /// </summary>
     public static IReadOnlyList<KpiResult> Assess(IReadOnlyCollection<KpiFigure> figures, bool demoData)
@@ -98,24 +102,33 @@ internal static class KpiAssessment
         var results = new List<KpiResult>();
         foreach (var definition in Definitions)
         {
+            var simulation = KpiSimulations.Of(definition.Code);
+            if (definition.Code == FillRate)
+            {
+                var simulated = simulation!.Results[0];
+                results.Add(new KpiResult(definition, simulated.Verdict!.Value,
+                    new KpiFigure(FillRate, simulated.Value, null, null, new List<KpiPart>()), null, KpiQualifier.Simulated, simulation));
+                continue;
+            }
+
             var figure = figures.FirstOrDefault(f => f.Code == definition.Code);
             var verdict = Verdict(definition, figure);
             results.Add(new KpiResult(definition, verdict, figure, verdict == KpiVerdict.PerClass ? Tally(figure!.Breakdown) : null,
-                Qualifier(definition, verdict, demoData)));
+                Qualifier(definition, verdict, demoData), simulation));
         }
 
         return results;
     }
 
     /// <summary>
-    /// What a met or missed target must be read with: KPI-03 covers the computing time only, wherever it runs; KPI-04 and
-    /// KPI-05 rest on demo data while the demo dataset is loaded, also when people decide on top of it. Without a met or
-    /// missed target there is nothing to qualify.
+    /// What a verdict must be read with: KPI-03 covers the computing time only, wherever it runs; KPI-02 (its verdict per
+    /// class), KPI-04 and KPI-05 rest on demo data while the demo dataset is loaded, also when people decide on top of it.
+    /// Without a verdict there is nothing to qualify.
     /// </summary>
     public static KpiQualifier? Qualifier(KpiDefinition definition, KpiVerdict verdict, bool demoData)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (verdict is not (KpiVerdict.Met or KpiVerdict.NotMet))
+        if (verdict is not (KpiVerdict.Met or KpiVerdict.NotMet or KpiVerdict.PerClass))
         {
             return null;
         }
@@ -123,20 +136,15 @@ internal static class KpiAssessment
         return definition.Code switch
         {
             PlanningLeadTime => KpiQualifier.ComputingTimeOnly,
-            Acceptance or NonMovingStock when demoData => KpiQualifier.DemoData,
+            ForecastAccuracy or Acceptance or NonMovingStock when demoData => KpiQualifier.DemoData,
             _ => null,
         };
     }
 
-    /// <summary>The verdict on one KPI's figure.</summary>
+    /// <summary>The verdict on a KPI's figure from the database.</summary>
     public static KpiVerdict Verdict(KpiDefinition definition, KpiFigure? figure)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (definition.Code == FillRate)
-        {
-            return KpiVerdict.NotMeasured;
-        }
-
         if (figure?.Value is not { } value)
         {
             return KpiVerdict.NoData;

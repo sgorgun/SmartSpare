@@ -74,7 +74,15 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
         result.Classes?.Passing,
         result.Classes?.Decided,
         result.Figure?.SourceId,
-        result.Qualifier?.ToString());
+        result.Qualifier?.ToString(),
+        Simulation(result.Simulation));
+
+    /// <summary>The simulated results as the API shows them; the endpoint's example uses the same ones.</summary>
+    internal static KpiSimulation? Simulation(SimulatedKpi? simulation) => simulation is null
+        ? null
+        : new KpiSimulation(
+            simulation.Results.Select(r => new KpiSimulatedResult(r.Label, r.Value, r.Lower, r.Upper, r.Unit, r.StockValueMillionEur, r.Verdict?.ToString())).ToList(),
+            simulation.Note, simulation.Basis);
 
     private static List<KpiPart> Parts(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<KpiPart>>(json, Json) ?? [];

@@ -9,7 +9,7 @@ namespace SmartSpare.Host.IntegrationTests;
 
 /// <summary>
 /// The KPI dashboard (STAGE_9_PLAN 1, PR 9b): every planning role reads the five KPIs in the BA's order from
-/// <c>mart.kpi_dashboard()</c>, a warehouse keeper does not, KPI-01 is never measured, and a figure the database holds is
+/// <c>mart.kpi_dashboard()</c>, a warehouse keeper does not, KPI-01 is always the simulated figure, and a figure the database holds is
 /// judged against its target.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -61,13 +61,15 @@ public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAs
     }
 
     [Fact]
-    public async Task The_fill_rate_is_not_measured_and_the_newest_run_is_judged_against_fifteen_minutes()
+    public async Task The_fill_rate_is_simulated_and_the_newest_run_is_judged_against_fifteen_minutes()
     {
         using var response = await GetAsync(Planner);
         var kpis = (await response.Content.ReadFromJsonAsync<KpiDashboard>(Ct))!.Kpis.ToDictionary(k => k.Code);
 
-        kpis["KPI-01"].Status.ShouldBe(KpiStatuses.NotMeasured);
-        kpis["KPI-01"].Value.ShouldBeNull();
+        kpis["KPI-01"].Status.ShouldBe(KpiStatuses.NotMet);
+        kpis["KPI-01"].Qualifier.ShouldBe(KpiQualifiers.Simulated);
+        kpis["KPI-01"].Value.ShouldBe(82.38m);
+        kpis["KPI-01"].Simulation!.Results[0].StockValueMillionEur.ShouldBe(5.41m, "a fill rate never stands without its stock value");
         kpis["KPI-01"].Basis.ShouldContain("simulation");
 
         var leadTime = kpis["KPI-03"];
@@ -82,9 +84,16 @@ public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAs
         kpis["KPI-02"].Status.ShouldBeOneOf(KpiStatuses.PerClass, KpiStatuses.NoData);
         kpis["KPI-02"].Value.ShouldBeNull();
 
+        // #645: KPI-05 has no live figure here, and its simulated results stand apart from it, both with their own verdict.
+        kpis["KPI-05"].Value.ShouldBeNull();
+        kpis["KPI-05"].Simulation!.Results.Select(r => r.Status).ShouldBe([KpiStatuses.Met, KpiStatuses.NotMet]);
+        kpis["KPI-05"].Simulation!.Note!.ShouldContain("only when the parts still sell at another hub");
+        kpis["KPI-03"].Simulation.ShouldBeNull();
+        kpis["KPI-04"].Simulation.ShouldBeNull();
+
         // Every other status is one the API documents; on this database nothing else has data to judge.
         kpis.Values.ShouldAllBe(k => k.Status == KpiStatuses.Met || k.Status == KpiStatuses.NotMet
-                                     || k.Status == KpiStatuses.NoData || k.Status == KpiStatuses.NotMeasured
+                                     || k.Status == KpiStatuses.NoData
                                      || k.Status == KpiStatuses.PerClass);
     }
 
@@ -114,7 +123,7 @@ public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAs
             real["KPI-05"].Qualifier.ShouldBeNull("no demo dataset is loaded");
             real["KPI-03"].Qualifier.ShouldBe(KpiQualifiers.ComputingTimeOnly);
             real["KPI-03"].Basis.ShouldContain("The planner's own work");
-            real["KPI-01"].Qualifier.ShouldBeNull();
+            real["KPI-01"].Qualifier.ShouldBe(KpiQualifiers.Simulated, "not a figure of the installation's data");
 
             await database.ExecuteAsync(
                 "INSERT INTO raw.import_batch (source, file_name, file_sha256) "

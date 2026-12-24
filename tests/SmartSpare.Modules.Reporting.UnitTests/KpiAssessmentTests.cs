@@ -20,20 +20,38 @@ public sealed class KpiAssessmentTests
     }
 
     [Fact]
-    public void Without_any_figure_every_kpi_has_no_data_except_the_fill_rate_which_is_not_measured()
+    public void Without_any_figure_every_kpi_has_no_data_except_the_fill_rate_which_is_simulated()
     {
         var verdicts = KpiAssessment.Assess([], demoData: false).Select(r => r.Verdict);
 
-        verdicts.ShouldBe([KpiVerdict.NotMeasured, KpiVerdict.NoData, KpiVerdict.NoData, KpiVerdict.NoData, KpiVerdict.NoData]);
+        verdicts.ShouldBe([KpiVerdict.NotMet, KpiVerdict.NoData, KpiVerdict.NoData, KpiVerdict.NoData, KpiVerdict.NoData]);
     }
 
     [Fact]
-    public void The_fill_rate_is_never_judged_even_when_a_figure_arrives()
+    public void The_fill_rate_comes_from_the_simulation_alone_even_when_a_live_figure_arrives()
     {
-        var result = KpiAssessment.Assess([Figure("KPI-01", 99m)], demoData: false)[0];
+        foreach (var demoData in new[] { true, false })
+        {
+            var result = KpiAssessment.Assess([Figure("KPI-01", 99m)], demoData)[0];
 
-        result.Verdict.ShouldBe(KpiVerdict.NotMeasured);
-        result.Definition.Basis.ShouldContain("simulation");
+            result.Verdict.ShouldBe(KpiVerdict.NotMet);
+            result.Qualifier.ShouldBe(KpiQualifier.Simulated);
+            result.Figure!.Value.ShouldBe(82.38m);
+            result.Definition.Basis.ShouldContain("simulation");
+        }
+    }
+
+    [Fact]
+    public void The_simulated_results_stand_beside_the_live_figure_and_change_neither_it_nor_its_verdict()
+    {
+        var results = KpiAssessment.Assess([Figure("KPI-05", 12m)], demoData: true);
+        var stock = results[4];
+
+        stock.Verdict.ShouldBe(KpiVerdict.NotMet, "the live figure misses the target although the simulated one meets it");
+        stock.Figure!.Value.ShouldBe(12m);
+        stock.Qualifier.ShouldBe(KpiQualifier.DemoData);
+        stock.Simulation!.Results[0].Verdict.ShouldBe(KpiVerdict.Met);
+        results.Where(r => r.Simulation is not null).Select(r => r.Definition.Code).ShouldBe(["KPI-01", "KPI-02", "KPI-05"]);
     }
 
     [Theory]
@@ -90,10 +108,20 @@ public sealed class KpiAssessmentTests
     }
 
     [Fact]
-    public void Without_a_met_or_missed_target_there_is_nothing_to_qualify()
+    public void Without_a_verdict_there_is_nothing_to_qualify() =>
+        KpiAssessment.Assess([], demoData: true).Where(r => r.Verdict == KpiVerdict.NoData).ToList()
+            .ShouldSatisfyAllConditions(r => r.Count.ShouldBe(4), r => r.ShouldAllBe(k => k.Qualifier == null));
+
+    [Theory]
+    [InlineData(true, "DemoData")]
+    [InlineData(false, null)]
+    public void The_verdict_per_class_is_labelled_as_demo_data_by_the_same_rule(bool demoData, string? qualifier)
     {
-        KpiAssessment.Assess([], demoData: true).ShouldAllBe(r => r.Qualifier == null);
-        KpiAssessment.Assess([Figure("KPI-02", 1m, new KpiPart("LUMPY", 1m, false, null))], demoData: true)[1].Qualifier.ShouldBeNull();
+        var accuracy = KpiAssessment.Assess([Figure("KPI-02", 1m, new KpiPart("LUMPY", 1m, false, null))], demoData)[1];
+
+        accuracy.Verdict.ShouldBe(KpiVerdict.PerClass);
+        accuracy.Classes.ShouldBe(new ClassTally(0, 1));
+        (accuracy.Qualifier?.ToString()).ShouldBe(qualifier);
     }
 
     [Fact]

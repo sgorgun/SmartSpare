@@ -2361,8 +2361,8 @@
   "retaken": [
     {
       "screen": "kpi-dashboard",
-      "taken": "2026-12-24 00:59 UTC",
-      "source": "a local build of the change of issue 649 with the demo dataset (2,000 SKUs)"
+      "taken": "2026-12-24 23:32 UTC",
+      "source": "a local build of the change of issue 645 with the demo dataset (2,000 SKUs)"
     }
   ]
 }
