@@ -7,7 +7,8 @@
 @inject ProblemMessages Messages
 
 @* STAGE_9_PLAN 1 (PR 9b): the BA's five KPIs, each with its target and status in words and an icon, never colour alone.
-   #649: what a verdict must be read with (demo data, computing time only) stands under it, as text. *@
+   #649: what a verdict must be read with (demo data, computing time only) stands under it, as text.
+   #645: the simulation's results stand in a block of their own under the word "Simulated", all rows equally visible. *@
 <PageTitle>@Text["Nav.Reporting"]</PageTitle>
 
 <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Reporting"]</MudText>
@@ -67,6 +68,32 @@
                             </tbody>
                         </MudSimpleTable>
                     }
+                    @if (kpi.Simulation is { } simulation)
+                    {
+                        <div data-testid="@($"kpi-simulation-{kpi.Code}")">
+                            <MudDivider Class="my-3" />
+                            <MudText Typo="Typo.subtitle2" HtmlTag="h3">@Text["KpiQualifier.Simulated"]</MudText>
+                            @foreach (var (result, figure, interval) in view.Simulated)
+                            {
+                                <div class="mt-2" data-testid="kpi-simulated-result">
+                                    <MudText Typo="Typo.body2">@result.Label</MudText>
+                                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+                                        <MudText Typo="Typo.subtitle1"><strong>@figure</strong></MudText>
+                                        @if (result.Status is { } status)
+                                        {
+                                            <StatusChip Label="@Text["KpiStatus." + status]" Icon="@StatusIcon(status)" Color="@StatusColor(status)" />
+                                        }
+                                    </MudStack>
+                                    <MudText Typo="Typo.caption" Class="d-block">@interval</MudText>
+                                </div>
+                            }
+                            @if (simulation.Note is { } note)
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-2" data-testid="kpi-simulation-note">@note</MudText>
+                            }
+                            <MudText Typo="Typo.caption" Class="d-block mt-2">@simulation.Basis</MudText>
+                        </div>
+                    }
                 </MudCardContent>
             </MudCard>
         </MudItem>
@@ -77,7 +104,8 @@
     private IReadOnlyList<KpiView> _views = [];
 
     /// <summary>A card with its text computed once per load (#585).</summary>
-    private sealed record KpiView(KpiCard Card, string Figure, string Target, string? AsOf, IReadOnlyList<(KpiBreakdown Part, string Number, string Note)> Parts);
+    private sealed record KpiView(KpiCard Card, string Figure, string Target, string? AsOf, IReadOnlyList<(KpiBreakdown Part, string Number, string Note)> Parts,
+        IReadOnlyList<(KpiSimulatedResult Result, string Figure, string Interval)> Simulated);
     private bool _loading = true;
     private string? _error;
 
@@ -93,15 +121,16 @@
         _loading = false;
         _views = [.. (result.Value?.Kpis ?? []).Select(kpi => new KpiView(
             kpi, Figure(kpi), Target(kpi), kpi.AsOf is { } asOf ? AsOf(kpi, asOf) : null,
-            [.. kpi.Breakdown.Select(part => (part, Number(part.Value), PartNote(part)))]))];
+            [.. kpi.Breakdown.Select(part => (part, Number(part.Value), PartNote(part)))],
+            [.. (kpi.Simulation?.Results ?? []).Select(result => (result, SimulatedFigure(result), Interval(result)))]))];
         _error = result.Problem is { } problem ? Messages.Describe(problem) : null;
     }
 
     private string Figure(KpiCard kpi) => kpi.Status switch
     {
-        KpiStatuses.NotMeasured => Text["KpiStatus.NotMeasured"],
         KpiStatuses.PerClass => Text["Reporting.ClassesPassing", kpi.ClassesPassing ?? 0, kpi.ClassesDecided ?? 0],
         _ when kpi.Value is null => Text["KpiStatus.NoData"],
+        _ when kpi.Qualifier == KpiQualifiers.Simulated && kpi.Simulation is { } simulation => SimulatedFigure(simulation.Results[0]),
         _ => $"{Number(kpi.Value)} {kpi.Unit}",
     };
 
@@ -126,13 +155,27 @@
         _ => string.Empty,
     };
 
+    // Every simulated fill rate stands with its stock value (SIMULATION_PROTOCOL 8); a difference shows its sign.
+    private string SimulatedFigure(KpiSimulatedResult result)
+    {
+        var figure = $"{Signed(result, result.Value)} {result.Unit}";
+        return result.StockValueMillionEur is { } stock
+            ? Text["Reporting.WithStock", figure, stock.ToString("0.00", CultureInfo.CurrentCulture)].Value
+            : figure;
+    }
+
+    private string Interval(KpiSimulatedResult result) =>
+        Text["Reporting.Interval", Signed(result, result.Lower), Signed(result, result.Upper)];
+
+    private static string Signed(KpiSimulatedResult result, decimal value) =>
+        value.ToString(result.Unit == "points" ? "+0.00;-0.00;0.00" : "0.00", CultureInfo.CurrentCulture);
+
     private static string Number(decimal? value) => value?.ToString("0.##", CultureInfo.CurrentCulture) ?? "-";
 
     private static string StatusIcon(string status) => status switch
     {
         KpiStatuses.Met => Icons.Material.Filled.CheckCircle,
         KpiStatuses.NotMet => Icons.Material.Filled.Cancel,
-        KpiStatuses.NotMeasured => Icons.Material.Filled.Block,
         KpiStatuses.PerClass => Icons.Material.Filled.Rule,
         _ => Icons.Material.Filled.HourglassEmpty,
     };

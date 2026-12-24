@@ -12,7 +12,7 @@
           "Reporting"
         ],
         "summary": "Gets the five business KPIs with their targets and status.",
-        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, NotMeasured when the system cannot measure it, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 needs the inventory simulation, which was not built, so it is always NotMeasured. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). Qualifier says what a Met or NotMet must be read with: ComputingTimeOnly (KPI-03, the planner's own work is not included) or DemoData (KPI-04 and KPI-05, only while the demo dataset is loaded); null otherwise. The figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
+        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 is defined for a simulated season: its figure is Simulated and never follows the installation's data. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). Qualifier says what a verdict must be read with: ComputingTimeOnly (KPI-03, the planner's own work is not included), DemoData (KPI-02, KPI-04 and KPI-05, only while the demo dataset is loaded) or Simulated (KPI-01); null otherwise. Simulation holds the fixed results of the inventory simulation (KPI-01, KPI-02 and KPI-05) with their 95 % intervals, apart from the live figures. The live figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
         "operationId": "GetKpiDashboard",
         "responses": {
           "200": {
@@ -30,19 +30,52 @@
                         {
                           "code": "KPI-01",
                           "title": "Unit fill rate",
-                          "status": "NotMeasured",
-                          "value": null,
+                          "status": "NotMet",
+                          "value": 82.38,
                           "unit": "%",
                           "target": 92.0,
                           "comparison": "AtLeast",
-                          "basis": "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
+                          "basis": "Share of demanded units served from stock in the peak season. The BA defines it for a simulated season, so the figure comes from the inventory simulation, never from this system's data.",
                           "asOf": null,
                           "sampleSize": null,
                           "breakdown": [],
                           "classesPassing": null,
                           "classesDecided": null,
                           "sourceId": null,
-                          "qualifier": null
+                          "qualifier": "Simulated",
+                          "simulation": {
+                            "results": [
+                              {
+                                "label": "SmartSpare",
+                                "value": 82.38,
+                                "lower": 82.02,
+                                "upper": 82.74,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.41,
+                                "status": "NotMet"
+                              },
+                              {
+                                "label": "Today's rules (AS-IS)",
+                                "value": 74.99,
+                                "lower": 74.48,
+                                "upper": 75.50,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.70,
+                                "status": null
+                              },
+                              {
+                                "label": "SmartSpare minus today's rules",
+                                "value": 7.38,
+                                "lower": 7.10,
+                                "upper": 7.67,
+                                "unit": "points",
+                                "stockValueMillionEur": null,
+                                "status": null
+                              }
+                            ],
+                            "note": "The target is met only if the lower end of the interval reaches it.",
+                            "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1; every recommendation is accepted unchanged and on time."
+                          }
                         },
                         {
                           "code": "KPI-02",
@@ -72,7 +105,40 @@
                           "classesPassing": 0,
                           "classesDecided": 2,
                           "sourceId": null,
-                          "qualifier": null
+                          "qualifier": "DemoData",
+                          "simulation": {
+                            "results": [
+                              {
+                                "label": "Fill rate with the served forecast",
+                                "value": 82.38,
+                                "lower": 82.02,
+                                "upper": 82.74,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.41,
+                                "status": null
+                              },
+                              {
+                                "label": "Fill rate with the benchmark forecast",
+                                "value": 84.36,
+                                "lower": 83.93,
+                                "upper": 84.78,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.81,
+                                "status": null
+                              },
+                              {
+                                "label": "Served minus benchmark",
+                                "value": -1.98,
+                                "lower": -2.18,
+                                "upper": -1.78,
+                                "unit": "points",
+                                "stockValueMillionEur": null,
+                                "status": "NotMet"
+                              }
+                            ],
+                            "note": "The BA's second condition: better accuracy without a lower fill rate. The BA sets no margin; the 0.5 points allowed here are our choice.",
+                            "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1."
+                          }
                         },
                         {
                           "code": "KPI-03",
@@ -89,7 +155,8 @@
                           "classesPassing": null,
                           "classesDecided": null,
                           "sourceId": 318,
-                          "qualifier": "ComputingTimeOnly"
+                          "qualifier": "ComputingTimeOnly",
+                          "simulation": null
                         },
                         {
                           "code": "KPI-04",
@@ -113,7 +180,8 @@
                           "classesPassing": null,
                           "classesDecided": null,
                           "sourceId": null,
-                          "qualifier": "DemoData"
+                          "qualifier": "DemoData",
+                          "simulation": null
                         }
                       ],
                       "generatedAt": "2026-12-08T10:00:00+00:00"
@@ -126,19 +194,52 @@
                         {
                           "code": "KPI-01",
                           "title": "Unit fill rate",
-                          "status": "NotMeasured",
-                          "value": null,
+                          "status": "NotMet",
+                          "value": 82.38,
                           "unit": "%",
                           "target": 92.0,
                           "comparison": "AtLeast",
-                          "basis": "Share of demanded units served from stock in the peak season. It needs the inventory simulation, which was not built, so the system does not measure it.",
+                          "basis": "Share of demanded units served from stock in the peak season. The BA defines it for a simulated season, so the figure comes from the inventory simulation, never from this system's data.",
                           "asOf": null,
                           "sampleSize": null,
                           "breakdown": [],
                           "classesPassing": null,
                           "classesDecided": null,
                           "sourceId": null,
-                          "qualifier": null
+                          "qualifier": "Simulated",
+                          "simulation": {
+                            "results": [
+                              {
+                                "label": "SmartSpare",
+                                "value": 82.38,
+                                "lower": 82.02,
+                                "upper": 82.74,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.41,
+                                "status": "NotMet"
+                              },
+                              {
+                                "label": "Today's rules (AS-IS)",
+                                "value": 74.99,
+                                "lower": 74.48,
+                                "upper": 75.5,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.7,
+                                "status": null
+                              },
+                              {
+                                "label": "SmartSpare minus today's rules",
+                                "value": 7.38,
+                                "lower": 7.1,
+                                "upper": 7.67,
+                                "unit": "points",
+                                "stockValueMillionEur": null,
+                                "status": null
+                              }
+                            ],
+                            "note": "The target is met only if the lower end of the interval reaches it.",
+                            "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1; every recommendation is accepted unchanged and on time."
+                          }
                         },
                         {
                           "code": "KPI-02",
@@ -155,7 +256,40 @@
                           "classesPassing": null,
                           "classesDecided": null,
                           "sourceId": null,
-                          "qualifier": null
+                          "qualifier": null,
+                          "simulation": {
+                            "results": [
+                              {
+                                "label": "Fill rate with the served forecast",
+                                "value": 82.38,
+                                "lower": 82.02,
+                                "upper": 82.74,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.41,
+                                "status": null
+                              },
+                              {
+                                "label": "Fill rate with the benchmark forecast",
+                                "value": 84.36,
+                                "lower": 83.93,
+                                "upper": 84.78,
+                                "unit": "%",
+                                "stockValueMillionEur": 5.81,
+                                "status": null
+                              },
+                              {
+                                "label": "Served minus benchmark",
+                                "value": -1.98,
+                                "lower": -2.18,
+                                "upper": -1.78,
+                                "unit": "points",
+                                "stockValueMillionEur": null,
+                                "status": "NotMet"
+                              }
+                            ],
+                            "note": "The BA's second condition: better accuracy without a lower fill rate. The BA sets no margin; the 0.5 points allowed here are our choice.",
+                            "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1."
+                          }
                         },
                         {
                           "code": "KPI-03",
@@ -166,16 +300,17 @@
                           "target": 15.0,
                           "comparison": "AtMost",
                           "basis": "Computing time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded). The planner's own work, such as reviewing and deciding the recommendations, is not included.",
-                          "asOf": "2026-12-24T00:56:03.031453+00:00",
+                          "asOf": "2026-12-24T23:24:15.464313+00:00",
                           "sampleSize": 140,
                           "breakdown": [],
                           "classesPassing": null,
                           "classesDecided": null,
                           "sourceId": 2,
-                          "qualifier": "ComputingTimeOnly"
+                          "qualifier": "ComputingTimeOnly",
+                          "simulation": null
                         }
                       ],
-                      "generatedAt": "2026-12-24T00:56:04.0634904+00:00"
+                      "generatedAt": "2026-12-24T23:24:15.4606555+00:00"
                     }
                   }
                 }
@@ -694,14 +829,14 @@
           },
           "status": {
             "type": "string",
-            "description": "Met, NotMet, NoData (nothing to measure yet), NotMeasured (the system cannot measure it) or PerClass (KPI-02: judged per demand class, no overall verdict)."
+            "description": "Met, NotMet, NoData (nothing to measure yet) or PerClass (KPI-02: judged per demand class, no overall verdict)."
           },
           "value": {
             "type": [
               "null",
               "number"
             ],
-            "description": "The figure, in Unit; null for NoData, NotMeasured and PerClass.",
+            "description": "The figure, in Unit; null for NoData and PerClass.",
             "format": "double"
           },
           "unit": {
@@ -773,7 +908,19 @@
               "null",
               "string"
             ],
-            "description": "What a Met or NotMet must be read with: DemoData (KPI-04, KPI-05: the figure rests on the generated demo dataset) or ComputingTimeOnly (KPI-03: the planner's own work is not included); null otherwise."
+            "description": "What a verdict must be read with: DemoData (KPI-02, KPI-04, KPI-05: the figure rests on the generated demo dataset), ComputingTimeOnly (KPI-03: the planner's own work is not included) or Simulated (KPI-01: the figure comes from the inventory simulation); null otherwise."
+          },
+          "simulation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the inventory simulation says about the KPI (KPI-01, KPI-02, KPI-05), apart from the figure of the live data; null otherwise.",
+                "$ref": "#/components/schemas/KpiSimulation"
+              }
+            ],
+            "description": "Simulated results on a KPI, from the inventory simulation (docs/ml/SIMULATION_RESULTS.md). They do not come from the system's own data."
           }
         },
         "description": "One KPI with its figure, target, status and basis."
@@ -799,6 +946,88 @@
           }
         },
         "description": "The five business KPIs of the BA (section 2.1), each with its figure, target and status."
+      },
+      "KpiSimulatedResult": {
+        "required": [
+          "label",
+          "value",
+          "lower",
+          "upper",
+          "unit",
+          "stockValueMillionEur",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What was measured or compared."
+          },
+          "value": {
+            "type": "number",
+            "description": "The mean, in Unit.",
+            "format": "double"
+          },
+          "lower": {
+            "type": "number",
+            "description": "The lower end of the 95 % interval.",
+            "format": "double"
+          },
+          "upper": {
+            "type": "number",
+            "description": "The upper end of the 95 % interval.",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string",
+            "description": "%, % of stock value, or points (a difference of two percentages)."
+          },
+          "stockValueMillionEur": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The average stock value of year 1 in millions of euros, beside every fill rate; null for the other results.",
+            "format": "double"
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Met or NotMet by the rule fixed before the run; null for a result without a rule."
+          }
+        },
+        "description": "One simulated result: the mean of ten generated datasets with its 95 % interval."
+      },
+      "KpiSimulation": {
+        "required": [
+          "results",
+          "note",
+          "basis"
+        ],
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiSimulatedResult"
+            },
+            "description": "The results that are read together, in the order to show them."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the results must be read with; null when there is nothing to add."
+          },
+          "basis": {
+            "type": "string",
+            "description": "What was simulated and what the figures are."
+          }
+        },
+        "description": "Simulated results on a KPI, from the inventory simulation (docs/ml/SIMULATION_RESULTS.md). They do not come from the system's own data."
       },
       "ProblemDetails": {
         "type": "object",
