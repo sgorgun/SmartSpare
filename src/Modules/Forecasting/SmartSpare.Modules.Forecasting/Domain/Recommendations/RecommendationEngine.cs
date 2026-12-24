@@ -29,6 +29,9 @@ internal sealed record HubPosition(short WarehouseId, long PartId, decimal Avail
     public decimal Surplus => Available - Drivers.Requirement;
 }
 
+/// <summary>A hub's stock of a part as the recommendations read it: available, in transit and the planner's maximum.</summary>
+internal sealed record HubStock(decimal Available, decimal InTransit, decimal? MaxStock = null);
+
 /// <summary>A transport route from one hub to another (Forecasting's route copy).</summary>
 internal sealed record TransferRoute(short FromWarehouseId, short ToWarehouseId, decimal TransitHours, decimal CostEur);
 
@@ -72,6 +75,26 @@ internal sealed record Proposal(
 /// </summary>
 internal static class RecommendationEngine
 {
+    /// <summary>
+    /// The positions a run is judged on, in part and hub order. Only a part some hub plans for can be short; every hub with stock of
+    /// such a part can give, and a hub with stock and no plan has no requirement.
+    /// </summary>
+    public static List<HubPosition> Positions(
+        IReadOnlyDictionary<(short WarehouseId, long PartId), Drivers> drivers, IReadOnlyDictionary<(short WarehouseId, long PartId), HubStock> stock)
+    {
+        ArgumentNullException.ThrowIfNull(drivers);
+        ArgumentNullException.ThrowIfNull(stock);
+        var planned = drivers.Keys.Select(k => k.PartId).ToHashSet();
+        return drivers.Keys.Concat(stock.Keys).Distinct().Where(k => planned.Contains(k.PartId)).OrderBy(k => k.PartId).ThenBy(k => k.WarehouseId)
+            .Select(k =>
+            {
+                var s = stock.GetValueOrDefault(k);
+                return new HubPosition(k.WarehouseId, k.PartId, Math.Max(0, s?.Available ?? 0), Math.Max(0, s?.InTransit ?? 0),
+                    drivers.GetValueOrDefault(k) ?? Drivers.None, s?.MaxStock);
+            })
+            .ToList();
+    }
+
     /// <summary>Only routes this fast are considered for a transfer (US10).</summary>
     public const decimal MaxTransitHours = 24m;
 

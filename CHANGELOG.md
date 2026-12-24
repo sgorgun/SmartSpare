@@ -27,6 +27,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Training, serving and run planning are separated from the database access** (part of #645): the calculations of
+  `ModelTrainer`, `RunServing`, `ForecastComputation` and `RecommendationWriter` can be called on series in memory, so the
+  inventory simulation runs the production code instead of a copy. No change in behaviour: E1's recorded figures and the
+  model hash stay identical.
 - **The KPI dashboard says what its verdicts rest on** (#649): next to "Target met" or "Target not met", KPI-04 and KPI-05
   say "Demo data" while the demo dataset is loaded, and KPI-03 says "Computing time only"; its basis text states that the
   planner's own work is not included. The database recognises the demo dataset by the fixed file hashes of its import

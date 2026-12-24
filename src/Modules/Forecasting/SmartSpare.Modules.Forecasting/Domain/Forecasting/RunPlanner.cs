@@ -1,3 +1,6 @@
+using SmartSpare.Modules.Forecasting.Domain.LeadTimes;
+using SmartSpare.Modules.Forecasting.Domain.Recommendations;
+
 namespace SmartSpare.Modules.Forecasting.Domain.Forecasting;
 
 /// <summary>
@@ -30,10 +33,44 @@ internal sealed record PartWeek(long PartId, int Week, double Base, double Maint
 /// <summary>One part's plan of a run (forecast.series_plan): what served it and the NFR08 figures.</summary>
 internal sealed record PartPlan(
     long PartId, long? GroupId, bool Pooled, ForecastMethodKind? Method, DemandClass? Class, double Sigma, double LeadTimeWeeks,
-    string LeadTimeSource, PlanFigures Figures);
+    string LeadTimeSource, PlanFigures Figures)
+{
+    /// <summary>The NFR08 drivers of the plan in the stored precision, as the recommendations read them.</summary>
+    public Drivers Drivers => Drivers.Of(Figures.BaseOverReview, Figures.MaintenanceOverCover, Figures.LeadTimeBuffer, Figures.SafetyStock);
+}
 
 /// <summary>A part's forecast and plan.</summary>
 internal sealed record PlannedPart(IReadOnlyList<PartWeek> Weeks, PartPlan Plan);
+
+/// <summary>One series of a run with its forecast as served and its parts with their shares.</summary>
+internal sealed record RunSeries(
+    short WarehouseId, long GroupId, DemandClass Class, ForecastMethodKind Method, IReadOnlyList<double> BaseForecast, double Sigma,
+    IReadOnlyDictionary<(DemandClass Class, HorizonBand Band), ErrorQuantiles> Quantiles, IReadOnlyList<(long PartId, double Share)> Members);
+
+/// <summary>What a run plans with besides the forecasts: maintenance per run week, the planners' levels, lead times and the policy.</summary>
+internal sealed record RunPlanningInputs(
+    IReadOnlyDictionary<(short WarehouseId, long PartId), double[]> Maintenance,
+    IReadOnlyDictionary<(short WarehouseId, long PartId), double> PlannerLevels,
+    IReadOnlyDictionary<long, LeadTime> LeadTimes, int Horizon, double ServiceLevel, double ReviewWeeks)
+{
+    public PartInputs For(short warehouseId, long partId, double share)
+    {
+        var lead = LeadTimes.GetValueOrDefault(partId);
+        return new PartInputs(partId, share, Maintenance.GetValueOrDefault((warehouseId, partId)) ?? new double[Horizon],
+            lead is null ? 0 : lead.Days / 7.0, SourceOf(lead), PlannerLevels.TryGetValue((warehouseId, partId), out var level) ? level : null);
+    }
+
+    /// <summary>Where a lead time came from, as series_plan stores it.</summary>
+    private static string SourceOf(LeadTime? lead)
+    {
+        if (lead is null)
+        {
+            return "none";
+        }
+
+        return lead.Source == LeadTimeSource.PrimarySupplier ? "supplier" : "default";
+    }
+}
 
 /// <summary>
 /// The forecast run's arithmetic per hub (STAGE_8_PLAN 5.1-5.2), pure:
@@ -48,6 +85,36 @@ internal sealed record PlannedPart(IReadOnlyList<PartWeek> Weeks, PartPlan Plan)
 /// </summary>
 internal static class RunPlanner
 {
+    /// <summary>
+    /// Plans a whole run: every part of every series, in the order given, then the parts that have maintenance demand and no series
+    /// at their hub, on their maintenance alone.
+    /// </summary>
+    public static List<(short WarehouseId, PlannedPart Part)> PlanRun(IEnumerable<RunSeries> series, RunPlanningInputs inputs)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(inputs);
+        var planned = new List<(short WarehouseId, PlannedPart Part)>();
+        var covered = new HashSet<(short, long)>();
+        foreach (var s in series)
+        {
+            var pooled = s.Members.Count > 1 || s.Members.Any(m => m.PartId != s.GroupId);
+            var served = new ServedSeries(s.WarehouseId, s.GroupId, s.Class, s.Method, pooled, s.BaseForecast, s.Sigma, s.Quantiles);
+            var parts = s.Members.Select(m => inputs.For(s.WarehouseId, m.PartId, m.Share)).ToList();
+            foreach (var part in Plan(served, parts, inputs.ServiceLevel, inputs.ReviewWeeks))
+            {
+                planned.Add((s.WarehouseId, part));
+                covered.Add((s.WarehouseId, part.Plan.PartId));
+            }
+        }
+
+        foreach (var (warehouseId, partId) in inputs.Maintenance.Keys.Where(k => !covered.Contains((k.WarehouseId, k.PartId))))
+        {
+            planned.Add((warehouseId, MaintenanceOnly(inputs.For(warehouseId, partId, 1), inputs.Horizon, inputs.ServiceLevel, inputs.ReviewWeeks)));
+        }
+
+        return planned;
+    }
+
     public static IReadOnlyList<PlannedPart> Plan(ServedSeries series, IReadOnlyList<PartInputs> parts, double serviceLevel, double reviewWeeks)
     {
         ArgumentNullException.ThrowIfNull(series);

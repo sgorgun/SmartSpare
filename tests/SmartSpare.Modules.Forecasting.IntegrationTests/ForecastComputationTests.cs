@@ -148,6 +148,37 @@ public sealed class ForecastComputationTests(ForecastingDatabaseFixture database
     }
 
     [Fact]
+    public async Task A_serving_decision_built_from_a_training_equals_the_one_read_back_from_the_database()
+    {
+        await TrainAsync();
+        await using var context = database.CreateContext();
+        var window = TrainingWindow.EndingBefore(Now);
+        var data = await TrainingData.LoadAsync(context, window, Ct);
+        data.Count.ShouldBeGreaterThan(0);
+
+        var stored = (await RunServing.LoadAsync(context, Ct)).ShouldNotBeNull();
+        var direct = RunServing.FromTraining(TrainingComputation.Backtest(data, window, await TrainingData.LoadCalendarAsync(context, Ct), Small, BacktestDesign.Weekly));
+
+        // The simulation serves without a database (SIMULATION_PROTOCOL.md): the same gate, methods, σ and quantiles to the last digit.
+        foreach (var demandClass in Enum.GetValues<DemandClass>())
+        {
+            direct.Passed(demandClass).ShouldBe(stored.Passed(demandClass), $"the gate of {demandClass}");
+            ShouldBeSame(direct.Unseen(demandClass), stored.Unseen(demandClass));
+            foreach (var series in data)
+            {
+                ShouldBeSame(direct.For(series.WarehouseId, series.GroupId, demandClass), stored.For(series.WarehouseId, series.GroupId, demandClass));
+                ShouldBeSame(direct.Fallback(series.WarehouseId, series.GroupId, demandClass), stored.Fallback(series.WarehouseId, series.GroupId, demandClass));
+            }
+        }
+
+        static void ShouldBeSame(SeriesServing actual, SeriesServing expected)
+        {
+            (actual.Method, actual.Choice, actual.Sigma).ShouldBe((expected.Method, expected.Choice, expected.Sigma));
+            actual.Quantiles.OrderBy(q => q.Key.Class).ThenBy(q => q.Key.Band).ShouldBe(expected.Quantiles.OrderBy(q => q.Key.Class).ThenBy(q => q.Key.Band));
+        }
+    }
+
+    [Fact]
     public async Task Invalid_or_unknown_input_skips_its_series_with_a_code_and_a_corrupt_model_falls_back_to_the_baselines()
     {
         await TrainAsync();
