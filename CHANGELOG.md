@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **The inventory simulation** (part of #645): `tools/SmartSpare.Simulation` runs the approved protocol
+  ([SIMULATION_PROTOCOL.md](docs/ml/SIMULATION_PROTOCOL.md)): the AS-IS rules against SmartSpare's production planning code on
+  the same daily demand, with and without transfers. The manual workflow "Inventory simulation" runs the pilot or the full run.
+  The ten datasets are fixed with their hashes ([SIMULATION_DATASETS.md](docs/ml/SIMULATION_DATASETS.md)), and the decision
+  rules are coded and tested, before any result exists.
+
 ### Breaking changes
 
 - The stub endpoints `GET /api/{module}/ping` are gone (see "Removed"); a client that called them gets 404. Use

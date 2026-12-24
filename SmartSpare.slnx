@@ -78,10 +78,12 @@
     <Project Path="tests/SmartSpare.Modules.Reporting.UnitTests/SmartSpare.Modules.Reporting.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Persistence.IntegrationTests/SmartSpare.Persistence.IntegrationTests.csproj" />
     <Project Path="tests/SmartSpare.SharedKernel.UnitTests/SmartSpare.SharedKernel.UnitTests.csproj" />
+    <Project Path="tests/SmartSpare.Simulation.UnitTests/SmartSpare.Simulation.UnitTests.csproj" />
     <Project Path="tests/SmartSpare.Topology.Tests/SmartSpare.Topology.Tests.csproj" />
     <Project Path="tests/SmartSpare.Web.Tests/SmartSpare.Web.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/SmartSpare.BrokerCheck/SmartSpare.BrokerCheck.csproj" />
+    <Project Path="tools/SmartSpare.Simulation/SmartSpare.Simulation.csproj" />
   </Folder>
 </Solution>
