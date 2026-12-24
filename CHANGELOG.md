@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the same daily demand, with and without transfers. The manual workflow "Inventory simulation" runs the pilot or the full run.
   The ten datasets are fixed with their hashes ([SIMULATION_DATASETS.md](docs/ml/SIMULATION_DATASETS.md)), and the decision
   rules are coded and tested, before any result exists.
+- **The load test of NFR01 is ready to run** (part of #308, not run against production yet): k6 with 50 concurrent users and
+  the 95th percentile per request type (`tools/response-time.sh`, the manual workflow "Response time under load"), a
+  read-only export of the demo's decisions before the data is replaced (`tools/demo_export.py`), and 20,000 SKUs for a single
+  execution of the refresh job without changing the job ([LOAD_TEST.md](docs/operations/LOAD_TEST.md)).
 
 ### Breaking changes
 

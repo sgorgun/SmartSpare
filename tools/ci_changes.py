@@ -93,6 +93,8 @@ RULES: list[tuple[str, set[str]]] = [
     (r"^tools/ui_(screenshots|spec)\.py$", {"docs"}),   # ui-screenshots.yml against production; the spec PDF from docs/ui
     (r"^tools/wait-for-ci\.sh$|^tools/release-gate\.sh$", {"build"}),   # tools/check.sh deploy-paths; shellcheck
 
+    (r"^tools/k6/|^tools/demo_export\.py$", {"docs"}),   # the NFR01 load test: response-time.yml, manual; rehearsed locally (LOAD_TEST.md)
+
     # Checked by other workflows.
     (r"^infra/(main\.bicep|main\.prod\.bicepparam|modules/)", {"workflow:infra.yml"}),
     (r"^infra/grafana/|^infra/observability/(dashboards|grafana/provisioning/alerting)/", {"workflow:grafana.yml"}),

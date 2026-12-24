@@ -29,6 +29,11 @@ on:
         description: Refuse to start unless all seven apps are at zero replicas (a cold-start check, STAGE_8_PLAN 12.1 F29)
         type: boolean
         default: false
+      parts:
+        description: SKUs of a demo-refresh; 20000 only for the load test (docs/operations/LOAD_TEST.md), rebuild afterwards
+        type: choice
+        options: ['2000', '20000']
+        default: '2000'
   workflow_call:
     inputs:
       job:
@@ -84,9 +89,23 @@ jobs:
         env:
           GROUP: ${{ vars.RESOURCE_GROUP }}
           JOB: ${{ inputs.job }}
+          # Only a manual run has the input; the demo rebuild calls this workflow without it and gets the job's own 2,000.
+          PARTS: ${{ inputs.parts }}
         run: |
           set -euo pipefail
-          EXECUTION="$(az containerapp job start --name "$JOB" --resource-group "$GROUP" --query name --output tsv)"
+          # Another size is a template for this one execution: the job itself stays as deployed. The template replaces the
+          # job's whole template, so it is the current one with only the number changed
+          # (https://learn.microsoft.com/azure/container-apps/jobs#start-a-job-execution-on-demand).
+          OVERRIDE=()
+          if [ -n "$PARTS" ] && [ "$PARTS" != 2000 ]; then
+            [ "$JOB" = demo-refresh ] || { echo "== only demo-refresh takes a number of SKUs" >&2; exit 2; }
+            az containerapp job show --name "$JOB" --resource-group "$GROUP" --query properties.template --output json \
+              | jq --arg parts "$PARTS" '(.containers[0].args | index("--parts")) as $i
+                  | if $i == null then error("the job has no --parts") else .containers[0].args[$i + 1] = $parts end' > template.yaml
+            echo "== $JOB with: $(jq -c '.containers[0].args' template.yaml), for this execution only"
+            OVERRIDE=(--yaml template.yaml)
+          fi
+          EXECUTION="$(az containerapp job start --name "$JOB" --resource-group "$GROUP" "${OVERRIDE[@]}" --query name --output tsv)"
           echo "== started $JOB execution $EXECUTION"
           # A status read that fails (the management API answered 503 once, #619) is tried again; only five failed reads
           # in a row, a final status or the time limit end the wait. The start itself is never repeated.

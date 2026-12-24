@@ -1,0 +1,69 @@
+name: Response time under load
+
+# NFR01 (#308, docs/operations/LOAD_TEST.md): catalogue searches, stock look-ups and maintenance updates with 50 concurrent
+# users across 20,000 SKUs, by k6 (tools/response-time.sh). It WRITES readings and part changes, so it runs only between the
+# load of 20,000 SKUs and the demo rebuild, on the product owner's word; the confirmation input keeps it from starting by
+# accident, and the script refuses a catalogue below 20,000 parts. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "20000 SKUs are loaded" to start'
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: 50 users for 10 minutes
+    if: vars.GATEWAY_URL != '' && inputs.confirm == '20000 SKUs are loaded'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Network time is part of every measured response, so the result says where the load came from.
+      - name: Where the load comes from
+        env:
+          URL: ${{ vars.GATEWAY_URL }}
+        run: |
+          mkdir -p TestResults/response-time
+          region="$(curl --silent --max-time 5 --header 'Metadata: true' 'http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text' || true)"
+          connect="$(for _ in 1 2 3 4 5; do curl --silent --output /dev/null --max-time 60 --write-out '%{time_connect}\n' "$URL"; done | sort -g | sed -n 3p)"
+          echo "Load generator: a GitHub-hosted runner, Azure region ${region:-unknown}; median TCP connect to the gateway ${connect} s." \
+            | tee TestResults/response-time/generator.md
+
+      - name: Measure
+        env:
+          DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+          RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+          POSTGRES_SERVER: psql-smartspare-prod
+          CONFIRM_WRITES: 'yes'
+          URL: ${{ vars.GATEWAY_URL }}
+        run: bash tools/response-time.sh "$URL" 20000
+
+      - name: Summary
+        if: always()
+        run: cat TestResults/response-time/*.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      # Only the files written by the script's own summary: figures, no request, session or log.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: response-time
+          path: |
+            TestResults/response-time/*.md
+            TestResults/response-time/response-time.json

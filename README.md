@@ -730,6 +730,7 @@ docs/
   operations/TRACING.md                 from an error reference to its trace
   operations/BROKER.md                  what the CloudAMQP free plan offers, and how to check a broker
   operations/SCHEDULES.md               every schedule, the watchdog and the manual fallbacks
+  operations/LOAD_TEST.md               the load test of NFR01: steps, safeguards and the way back
   stage-3/STAGE_3_PLAN.md               plan and exit criteria of stage 3
 tools/                                  verify_database.sh, schema_diff.sh, DDL / doc / diagram generators
 ```
