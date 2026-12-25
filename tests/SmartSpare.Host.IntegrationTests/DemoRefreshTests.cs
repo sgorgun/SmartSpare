@@ -123,6 +123,40 @@ public sealed class DemoRefreshTests : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// The load of 20,000 SKUs of 25 December 2026 ended as failed because this query had the driver's default time limit. A
+    /// lock makes it slow here: longer than the connection's limit of one second, which an ordinary command does not survive.
+    /// </summary>
+    [Fact]
+    public async Task The_data_quality_check_has_its_own_time_limit()
+    {
+        var shortLimit = new NpgsqlConnectionStringBuilder(_migrator) { CommandTimeout = 1 }.ConnectionString;
+        await using var blocker = new NpgsqlConnection(_migrator);
+        await blocker.OpenAsync(Ct);
+        await using var transaction = await blocker.BeginTransactionAsync(Ct);
+        await using (var hold = new NpgsqlCommand("SET LOCAL ROLE smartspare_owner; LOCK TABLE inventory.stock_balance IN ACCESS EXCLUSIVE MODE", blocker, transaction))
+        {
+            await hold.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var ordinary = new NpgsqlConnection(shortLimit))
+        {
+            await ordinary.OpenAsync(Ct);
+            await using var read = new NpgsqlCommand("SELECT count(*) FROM inventory.stock_balance", ordinary);
+            var refused = await Should.ThrowAsync<NpgsqlException>(() => read.ExecuteScalarAsync(Ct));
+            refused.InnerException.ShouldBeOfType<TimeoutException>("the connection's own limit is one second");
+        }
+
+        await using var connection = new NpgsqlConnection(shortLimit);
+        await connection.OpenAsync(Ct);
+        var check = DemoRefresh.FailedQualityRowsAsync(connection, Ct);
+        await Task.Delay(TimeSpan.FromSeconds(4), Ct);
+        check.IsCompleted.ShouldBeFalse("the check waits for the locked table, longer than the connection's limit");
+        await transaction.RollbackAsync(Ct);
+
+        (await check).ShouldBe(0);
+    }
+
     [Fact]
     public async Task Only_the_owner_may_truncate_and_the_self_check_says_so()
     {
