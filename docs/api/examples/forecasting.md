@@ -319,36 +319,37 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/forecasting/recommendations?search=CP-4821&hub=PNV&take=5`
+Request: `GET /api/v1/forecasting/recommendations?status=open&supplierId=4&take=1`
 
 Response: `200`
 
 ```json
 [
   {
-    "id": 485,
-    "kind": "Transfer",
-    "status": "Accepted",
-    "createdAt": "2026-12-10T17:00:52.493996+00:00",
-    "warehouseId": 5,
-    "hub": "PNV",
-    "partId": 201,
-    "oemPartNumber": "CP-4821",
-    "description": "Heavy-duty straw chopper blade",
-    "brand": "CLAAS",
-    "baseDemand": 2.318,
+    "id": 652,
+    "kind": "Purchase",
+    "status": "Open",
+    "createdAt": "2026-12-25T16:22:42.458193+00:00",
+    "warehouseId": 1,
+    "hub": "VLN",
+    "partId": 1,
+    "oemPartNumber": "3370001",
+    "description": "Cab filters - heavy duty",
+    "brand": "LEMKEN",
+    "baseDemand": 1.0,
     "maintenance": 0.0,
-    "leadTimeBuffer": 11.258,
-    "safetyStock": 4.0,
-    "netPosition": -11.576,
-    "recommendedQuantity": 12.0,
-    "donorHub": "KLP",
-    "supplierId": null,
+    "leadTimeBuffer": 0.0,
+    "safetyStock": 0.0,
+    "netPosition": -1.0,
+    "recommendedQuantity": 1.0,
+    "donorHub": null,
+    "supplierId": 4,
     "noSupplier": false,
-    "estimatedCostEur": 45.0,
-    "savingEur": 417.0,
+    "estimatedCostEur": null,
+    "savingEur": null,
     "awaitingFulfilment": false,
-    "version": "2016"
+    "version": "3155",
+    "batchRefusal": "NoEurPrice"
   }
 ]
 ```
@@ -364,7 +365,95 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "aeb44236cdbbe8d9a960f5350e196196",
+  "traceId": "b652bca3c53dbfce68f5582a41a1517f",
+  "code": "SS-AUTH-003"
+}
+```
+
+## `GET /api/v1/forecasting/recommendations/accept-batch/preview`
+
+**Typical: 200**
+
+Request: `GET /api/v1/forecasting/recommendations/accept-batch/preview?search=3370001`
+
+Response: `200`
+
+```json
+{
+  "lines": 3,
+  "suppliers": 1,
+  "totalEur": 37.5,
+  "items": [
+    {
+      "id": 643,
+      "version": "3125",
+      "oemPartNumber": "3370001",
+      "hub": "VLN"
+    },
+    {
+      "id": 647,
+      "version": "3130",
+      "oemPartNumber": "3370001",
+      "hub": "VLN"
+    },
+    {
+      "id": 651,
+      "version": "3154",
+      "oemPartNumber": "3370001",
+      "hub": "VLN"
+    }
+  ],
+  "leftOut": [
+    {
+      "id": 648,
+      "oemPartNumber": "3370001",
+      "hub": "VLN",
+      "reason": "NoEurPrice"
+    },
+    {
+      "id": 649,
+      "oemPartNumber": "3370001",
+      "hub": "VLN",
+      "reason": "NoSupplier"
+    },
+    {
+      "id": 650,
+      "oemPartNumber": "3370001",
+      "hub": "VLN",
+      "reason": "Transfer"
+    }
+  ]
+}
+```
+
+**Error: 403**
+
+Request: `GET /api/v1/forecasting/recommendations/accept-batch/preview`
+
+Response: `403`
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Forbidden",
+  "status": 403,
+  "traceId": "f5936aea574617575e62719adf75f87c",
+  "code": "SS-AUTH-004"
+}
+```
+
+**Error: 401**
+
+Request: `GET /api/v1/forecasting/recommendations/accept-batch/preview`
+
+Response: `401`
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401,
+  "traceId": "66b75740ffa4841663849b9499ccd2e8",
   "code": "SS-AUTH-003"
 }
 ```
@@ -893,6 +982,95 @@ Response: `400`
   },
   "code": "Validation",
   "traceId": "f00ed4ed97a9106f51a6ce30557677c1"
+}
+```
+
+## `POST /api/v1/forecasting/recommendations/accept-batch`
+
+**Typical: 200**
+
+Request: `POST /api/v1/forecasting/recommendations/accept-batch`
+
+```json
+{
+  "items": [
+    {
+      "id": 642,
+      "version": "2506"
+    }
+  ]
+}
+```
+
+Response: `200`
+
+```json
+{
+  "accepted": 1,
+  "refused": 0,
+  "results": [
+    {
+      "id": 642,
+      "accepted": true,
+      "code": null,
+      "message": null
+    }
+  ]
+}
+```
+
+**Error: 400**
+
+Request: `POST /api/v1/forecasting/recommendations/accept-batch`
+
+```json
+{
+  "items": []
+}
+```
+
+Response: `400`
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Validation failed",
+  "status": 400,
+  "detail": "One or more validation errors occurred.",
+  "errors": {
+    "Items": [
+      "Choose at least one purchase."
+    ]
+  },
+  "code": "Validation",
+  "traceId": "514754cdce7e738fd4d46415cb95edcd"
+}
+```
+
+**Error: 403**
+
+Request: `POST /api/v1/forecasting/recommendations/accept-batch`
+
+```json
+{
+  "items": [
+    {
+      "id": 644,
+      "version": "3126"
+    }
+  ]
+}
+```
+
+Response: `403`
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "Forbidden",
+  "status": 403,
+  "traceId": "8bd84523967bb07e50da204cc76d801d",
+  "code": "SS-AUTH-004"
 }
 ```
 
