@@ -1,4 +1,7 @@
+using System.Net;
+using System.Net.Http.Json;
 using SmartSpare.ApiContracts.Authorization;
+using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Infrastructure.Messaging.Outbox;
 using SmartSpare.Modules.Forecasting.Contracts;
 
@@ -81,5 +84,63 @@ public sealed class RecommendationTopologyTests(TopologyFixture topology)
         (await topology.ScalarAsync<decimal>(
                 "SELECT reserved_qty FROM inventory.stock_balance WHERE warehouse_id = @klp AND part_id = @part", ("klp", klp), ("part", part)))
             .ShouldBe(3, "the donor holds the stock");
+    }
+
+    /// <summary>
+    /// #657: a batch accepted through the gateway. Each item commits its own <see cref="PurchaseRequested"/>, the Procurement
+    /// service puts both parts on the supplier's draft order, and its answers link the recommendations.
+    /// </summary>
+    [Fact]
+    public async Task A_batch_accepted_through_the_gateway_becomes_one_draft_order_of_the_supplier_in_procurement()
+    {
+        await topology.CreateUserAsync("topo.batch.planner", [AppRoles.InventoryPlanner]);
+        var hub = await topology.ScalarAsync<short>("SELECT id FROM inventory.warehouse WHERE code = 'PNV'");
+        var first = 930_000_000L + Random.Shared.Next(1, 9_000_000);
+        var supplier = await topology.ScalarAsync<int>(
+            """
+            INSERT INTO forecast.part_snapshot (part_id, brand_id, brand_code, oem_part_number, description, unit_of_measure, is_active, source_occurred_at)
+            SELECT @first + g, b.id, b.code, @tag || '-B' || g, 'Topology batch part', 'pcs', true, now() FROM catalog.brand b, generate_series(0, 1) g WHERE b.code = 'JD';
+            INSERT INTO procurement.part_snapshot (part_id, brand_code, oem_part_number, description, is_active, source_occurred_at)
+            SELECT @first + g, 'JD', @tag || '-B' || g, 'Topology batch part', true, now() FROM generate_series(0, 1) g;
+            INSERT INTO procurement.supplier (code, name, country_code, default_lead_time_days) VALUES (@tag, 'Topology supplier', 'DE', 14);
+            INSERT INTO procurement.supplier_part (supplier_id, part_id, supplier_part_number, moq, pack_size, lead_time_days, is_preferred)
+            SELECT s.id, @first + g, @tag || g, 1, 1, 14, true FROM procurement.supplier s, generate_series(0, 1) g WHERE s.code = @tag;
+            INSERT INTO procurement.supplier_price (supplier_part_id, valid_from, unit_price, currency_code)
+            SELECT sp.id, current_date - 1, 4.20, 'EUR' FROM procurement.supplier_part sp WHERE sp.part_id IN (@first, @first + 1);
+            WITH run AS (
+                INSERT INTO forecast.forecast_run (status, horizon_weeks, first_week, triggered_by, started_at, finished_at)
+                VALUES ('succeeded', 12, date_trunc('week', now())::date, 'scheduler', now(), now()) RETURNING id)
+            INSERT INTO forecast.recommendation (forecast_run_id, kind, warehouse_id, part_id, supplier_id, base_demand_qty, maintenance_demand_qty,
+                lead_time_buffer_qty, safety_stock_qty, available_qty, in_transit_qty, net_position_qty, recommended_qty, estimated_cost_eur)
+            SELECT run.id, 'purchase', @hub, @first + g, s.id, 3, 0, 0, 0, 0, 0, -3, 3, 12.60 FROM run, procurement.supplier s, generate_series(0, 1) g WHERE s.code = @tag;
+            SELECT id FROM procurement.supplier WHERE code = @tag;
+            """,
+            ("first", first), ("tag", _tag), ("hub", hub));
+        for (var attempt = 0; attempt < 60 && await topology.ScalarAsync<long>("SELECT count(*) FROM procurement.warehouse_snapshot WHERE warehouse_id = @hub", ("hub", hub)) == 0; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        }
+
+        using var planner = await topology.SignInAsync("topo.batch.planner");
+        var preview = (await planner.GetFromJsonAsync<AcceptBatchPreview>(new Uri($"/api/v1/forecasting/recommendations/accept-batch/preview?supplierId={supplier}", UriKind.Relative), Ct))!;
+        (preview.Lines, preview.Suppliers, preview.TotalEur).ShouldBe((2, 1, 25.20m));
+
+        using var response = await planner.PostAsJsonAsync(
+            new Uri("/api/v1/forecasting/recommendations/accept-batch", UriKind.Relative), new AcceptBatchRequest([.. preview.Items.Select(i => new AcceptBatchItem(i.Id, i.Version))]), Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        (await response.Content.ReadFromJsonAsync<AcceptBatchResult>(Ct))!.Accepted.ShouldBe(2);
+
+        const string Linked = "SELECT count(*) FROM forecast.recommendation r JOIN procurement.purchase_order o ON o.id = r.purchase_order_id WHERE o.supplier_id = @s AND o.status = 'draft'";
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (await topology.ScalarAsync<long>(Linked, ("s", supplier)) < 2 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), Ct);
+        }
+
+        (await topology.ScalarAsync<long>(Linked, ("s", supplier))).ShouldBe(2, "Procurement's answers came back over RabbitMQ within 30 s");
+        (await topology.ScalarAsync<string>(
+                "SELECT count(DISTINCT o.id) || ' order, ' || count(*) || ' lines, ' || sum(l.quantity)::int || ' pieces' FROM procurement.purchase_order o JOIN procurement.purchase_order_line l ON l.purchase_order_id = o.id WHERE o.supplier_id = @s",
+                ("s", supplier)))
+            .ShouldBe("1 order, 2 lines, 6 pieces");
     }
 }

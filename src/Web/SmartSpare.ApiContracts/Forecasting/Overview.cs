@@ -46,7 +46,8 @@ public sealed record RecommendationSummary(
     [property: Description("Cost in EUR, when known.")] decimal? EstimatedCostEur,
     [property: Description("Saving against the alternative in EUR (transfer).")] decimal? SavingEur,
     [property: Description("Accepted or overridden; Inventory or Procurement has not answered yet.")] bool AwaitingFulfilment,
-    [property: Description("Concurrency version for If-Match.")] string Version);
+    [property: Description("Concurrency version for If-Match.")] string Version,
+    [property: Description("Why the caller cannot accept it in a batch: NotOpen, Transfer, OutOfBrandScope, NoSupplier or NoEurPrice; null when they can.")] string? BatchRefusal = null);
 
 /// <summary>One week of a series' demand history.</summary>
 [Description("One week of demand at the hub: sales and repairs (the statistical series) and planned service kits.")]

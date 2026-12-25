@@ -18,6 +18,17 @@
                 <StatusChip Label="@Text["Recommendations.NoSupplier"]" Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" />
             }
         </div>
+        @if (Item is { Status: "Open", Kind: "Purchase" })
+        {
+            <AuthorizeView Policy="@Permissions.Forecasting.Recommendation.Decide">
+                <MudCheckBox T="bool" Value="Selected" ValueChanged="SelectedChanged" Disabled="@(Busy || Item.BatchRefusal is not null)" Dense="true"
+                             Label="@Text["Batch.Select", Item.OemPartNumber ?? string.Empty, Item.Hub ?? "?"]" data-testid="@($"select-{Item.Id}")" />
+                @if (Item.BatchRefusal is { } refusal)
+                {
+                    <MudText Typo="Typo.caption" HtmlTag="p" data-testid="@($"not-in-batch-{Item.Id}")">@Text["Batch.NotSelectable", Text["BatchRefusal." + refusal].Value]</MudText>
+                }
+            </AuthorizeView>
+        }
         <MudText Typo="Typo.subtitle1"><b>@Item.OemPartNumber</b> · @Item.Description (@Item.Brand)</MudText>
         <MudText Typo="Typo.body2" Class="mb-2">
             @if (Item.Kind == "Transfer")
@@ -92,6 +103,13 @@
     [Parameter]
     public bool Busy { get; set; }
 
+    /// <summary>Whether the purchase is chosen for a batch (#657).</summary>
+    [Parameter]
+    public bool Selected { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> SelectedChanged { get; set; }
+
     [Parameter]
     public decimal? Quantity { get; set; }
 
@@ -122,7 +140,7 @@
     private object? _rendered;
 
     /// <summary>What the card shows; the form's values count only while the form is open on this card.</summary>
-    private object Shown => (Item, Explanation, Deciding, Busy, Deciding ? Quantity : null, Deciding ? Reason : null);
+    private object Shown => (Item, Explanation, Deciding, Busy, Selected, Deciding ? Quantity : null, Deciding ? Reason : null);
 
     // ShouldRender is not asked before the first render, so the snapshot of that render is taken here.
     protected override void OnInitialized() => _rendered = Shown;

@@ -1,6 +1,6 @@
 # SmartSpare — Data Dictionary
 
-_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-09. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
+_Generated from the PostgreSQL catalogue by `tools/generate_db_docs.py` on 2026-12-25. Do not edit by hand — change the EF Core migrations (or their SQL parts in `db/sql/`) and regenerate._
 
 The database is built by the EF Core migrations of each module (ADR 0004, ADR 0011); references between modules are plain ids, not foreign keys. Row counts are those of the synthetic demo dataset (`db/testdata/T001`, 2,000 SKUs).
 
@@ -20,7 +20,7 @@ The database is built by the EF Core migrations of each module (ADR 0004, ADR 00
 | `audit` | Platform — audit | 2 | 1 | 0 |
 | `raw` | Inventory — import layer 1 (raw) | 3 | 0 | 0 |
 | `staging` | Inventory — import layer 2 (staging) | 3 | 0 | 0 |
-| `mart` | Reporting — data mart | 2 | 7 | 2 |
+| `mart` | Reporting — data mart | 2 | 8 | 2 |
 | `util` | Platform — technical utilities | 3 | 1 | 0 |
 
 ## 2. Schema `ref` — Platform — reference data
@@ -1378,7 +1378,7 @@ Rows (demo): **0**
 
 Part of a service order line that the maintenance plan's kit prescribes (ADR 0034 amendment), from ServiceOrderCompleted; that part of the line's ISSUE_SERVICE is a planned kit, the rest repair demand.
 
-Rows (demo): **1,535**
+Rows (demo): **1,528**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -1430,7 +1430,7 @@ Rows (demo): **7,054**
 
 Append-only stock ledger (single source of truth for stock and demand history). Partitioned by month; corrections only via compensating movements.
 
-Rows (demo): **216,817** · Partitioning: `RANGE (occurred_at)`, 61 partitions
+Rows (demo): **217,471** · Partitioning: `RANGE (occurred_at)`, 61 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -2238,7 +2238,7 @@ Rows (demo): **838**
 
 Parts required by a service order (copied from the kit, editable for repairs).
 
-Rows (demo): **1,774**
+Rows (demo): **1,767**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3064,7 +3064,7 @@ Rows (demo): **7**
 
 ### `forecast.__ef_migrations_history` (table)
 
-Rows (demo): **26**
+Rows (demo): **27**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -3864,12 +3864,14 @@ Rows (demo): **0**
 | `shortage_qty` | `numeric(12,3)` |  |  | The hub's shortage, ceil(-net), that the proposal covers in whole or part (8h, STAGE_8_PLAN 5.3); NULL for proposals before 8h. |
 | `transit_hours` | `numeric(6,2)` |  |  | A transfer's route transit time as of the run (at most 24 h, US10). |
 | `unit_price_eur` | `numeric(12,4)` |  |  | The primary supplier's unit price in EUR as of the run; NULL when unknown or in another currency. |
+| `decided_in_batch` | `boolean` | NN | `false` | Accepted together with others in a batch (#657); false for an individual decision. KPI-04 counts both and shows the individual ones apart. |
 
 **Data quality expectations / integrity rules**
 
 - Foreign key `fk_recommendation_run`: `FOREIGN KEY (forecast_run_id) REFERENCES forecast.forecast_run(id) ON DELETE CASCADE`
 - Primary key `pk_recommendation`: `PRIMARY KEY (id)`
 - Check `ck_recommendation_accepted`: `CHECK (((status <> 'accepted'::forecast.recommendation_status) OR (final_qty = recommended_qty)))`
+- Check `ck_recommendation_batch`: `CHECK (((NOT decided_in_batch) OR ((status = 'accepted'::forecast.recommendation_status) AND (kind = 'purchase'::forecast.recommendation_kind))))`
 - Check `ck_recommendation_cost`: `CHECK (((estimated_cost_eur >= (0)::numeric) AND ((alternative_cost_eur IS NULL) OR (alternative_cost_eur >= (0)::numeric))))`
 - Check `ck_recommendation_decided`: `CHECK (((status = ANY (ARRAY['open'::forecast.recommendation_status, 'expired'::forecast.recommendation_status])) = (decided_at IS NULL)))`
 - Check `ck_recommendation_drivers`: `CHECK (((base_demand_qty >= (0)::numeric) AND (maintenance_demand_qty >= (0)::numeric) AND (lead_time_buffer_qty >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (available_qty >= (0)::numeric) AND (in_transit_qty >= (0)::numeric)))`
@@ -4165,7 +4167,7 @@ Rows (demo): **7**
 
 Immutable audit trail of state-changing operations: timestamp, user, action, previous and new values, reason (US18).
 
-Rows (demo): **27,847** · Partitioning: `RANGE (occurred_at)`, 49 partitions
+Rows (demo): **27,852** · Partitioning: `RANGE (occurred_at)`, 49 partitions
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4243,7 +4245,7 @@ Deprecated alias of mart.v_audit_log_masked (9d, decision P5); kept until after 
 
 Raw layer: historical demand (ERP sales/service issues) CSV rows as text.
 
-Rows (demo): **203,302**
+Rows (demo): **203,306**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4339,7 +4341,7 @@ Rows (demo): **2,070**
 
 Staging layer: typed historical demand rows; duplicates (same row_hash as an earlier loaded row) are flagged, not loaded.
 
-Rows (demo): **203,302**
+Rows (demo): **203,306**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4426,7 +4428,7 @@ Rows (demo): **2,070**
 
 ### `mart.__ef_migrations_history` (table)
 
-Rows (demo): **12**
+Rows (demo): **14**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4445,7 +4447,7 @@ Rows (demo): **12**
 
 Data mart: ADI / CV² demand classification per series (intermittent, lumpy, smooth, erratic).
 
-Rows (demo): **7,226**
+Rows (demo): **7,227**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4471,7 +4473,7 @@ Rows (demo): **7,226**
 
 Data mart: weekly demand (only non-zero weeks) per warehouse and part; source for ML training and accuracy.
 
-Rows (demo): **207,795**
+Rows (demo): **208,323**
 
 | Column | Type | Keys / flags | Default | Description |
 |---|---|---|---|---|
@@ -4586,6 +4588,16 @@ KPI-05: value share of stock without any demand in 12 months, per hub and for th
 | `dead_stock_value_eur` | `numeric` |  |  |  |
 | `dead_stock_ratio_pct` | `numeric` |  |  |  |
 | `target_pct` | `numeric` |  |  |  |
+
+### `mart.v_kpi_decision_modes` (view)
+
+KPI-04 by mode (#657): the individual decisions with their acceptance rate, and the purchases accepted in batches. The KPI itself counts both.
+
+| Column | Type | Keys / flags | Default | Description |
+|---|---|---|---|---|
+| `individual_decided` | `bigint` |  |  |  |
+| `individual_acceptance_rate_pct` | `numeric` |  |  |  |
+| `batch_accepted` | `bigint` |  |  |  |
 
 ### `mart.v_kpi_recommendation_acceptance` (view)
 
@@ -4874,7 +4886,7 @@ Security self-check: must return zero rows. Executed by the test suite after eve
 | `forecast.purge_prediction_tries(integer)` | function (plpgsql) | DEFINER | `integer` | STAGE_8_PLAN 15.36: deletes the records of try-a-series calls older than p_days (never fewer than 90); called by every forecast run. |
 | `forecast.purge_processed_messages(timestamp with time zone,timestamp with time zone,integer)` | function (plpgsql) | DEFINER | `TABLE(outbox_deleted integer, inbox_deleted integer)` | Deletes delivered outbox and handled inbox rows older than the cut-offs, one batch of each; never undelivered rows (#30). |
 | `forecast.record_prediction_try(integer,text,forecast.forecast_method,boolean)` | function (plpgsql) | DEFINER | `bigint` | STAGE_8_PLAN 15.36: records one call of POST /predictions for the signed-in user; needs Forecasting.Prediction.Try (the DB twin of the endpoint). |
-| `forecast.record_recommendation_decision(bigint,text,numeric,text)` | function (plpgsql) | DEFINER | `void` | #14: accept, override (quantity and reason) or reject an open recommendation; needs Forecasting.Recommendation.Decide and the part's brand in the user's scope unless DecideAnyBrand (the DB twin of the decide endpoints). |
+| `forecast.record_recommendation_decision(bigint,text,numeric,text,boolean)` | function (plpgsql) | DEFINER | `void` | #14, #657: accept, override (quantity and reason) or reject an open recommendation; needs Forecasting.Recommendation.Decide and the part's brand in the user's scope unless DecideAnyBrand (the DB twin of the decide endpoints). p_in_batch marks a purchase accepted in a batch, which needs a known EUR price. |
 | `forecast.renew_forecast_lease(bigint,text,integer)` | function (sql) | DEFINER | `boolean` | ADR 0035: the heartbeat; renews the lease only for its owner while the run is running; FALSE when the lease was lost. |
 | `forecast.reopen_recommendation(bigint,text)` | function (plpgsql) | DEFINER | `boolean` | #14: TransferRejected, TransferCancelled or a refused PurchaseRequestAnswered returns an accepted or overridden recommendation to open; the reason is kept in the audit trail. |
 | `forecast.schedule_forecast_run(text)` | function (sql) | DEFINER | `bigint` | ADR 0035: the weekly job's request for a forecast run (no user); returns the scope's active run if there is one. |

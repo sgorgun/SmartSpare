@@ -96,6 +96,19 @@ echo "== 3. applying the migrations of the working tree"
 run_runner "$RUNNER" "${RUNNER_ARGS[@]}"
 fingerprint >"$OUT/after.txt"
 
+# #657: both migrations ran, Forecasting's before Reporting's view that reads its column, every decision of the old release
+# counts as individual, and exactly one record_recommendation_decision is left, callable with four or five arguments.
+upgraded="$(psql_q "SELECT (SELECT count(*) FROM forecast.__ef_migrations_history WHERE migration_id LIKE '%_BatchAcceptance') || ' '
+  || (SELECT count(*) FROM mart.__ef_migrations_history WHERE migration_id LIKE '%_KpiDecisionModes') || ' '
+  || (SELECT count(*) FROM forecast.recommendation WHERE decided_in_batch) || ' '
+  || (SELECT (batch_accepted = 0 AND individual_decided = (SELECT count(*) FROM forecast.recommendation WHERE decided_at IS NOT NULL))::text FROM mart.v_kpi_decision_modes) || ' '
+  || (SELECT string_agg(pronargs || '/' || pronargdefaults, ',') FROM pg_proc WHERE oid::regproc::text = 'forecast.record_recommendation_decision')")"
+if [ "$upgraded" != "1 1 0 true 5/1" ]; then
+  echo "== FAILED: the batch acceptance migrations (#657): expected '1 1 0 true 5/1', got '$upgraded'"
+  exit 1
+fi
+echo "   batch acceptance: both migrations applied, every earlier decision is individual"
+
 # Only the brand table's location may differ.
 if diff <(grep -v '^-- brands (' "$OUT/before.txt") <(grep -v '^-- brands (' "$OUT/after.txt") >"$OUT/diff.txt"; then
   echo "   brands: $(grep -c . <(sed -n '/^-- brands/,/^-- parts/p' "$OUT/after.txt" | grep -v '^--')) kept with their ids, in $(brand_table)"

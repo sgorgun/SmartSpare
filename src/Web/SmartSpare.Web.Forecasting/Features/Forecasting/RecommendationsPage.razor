@@ -2,6 +2,8 @@
 @attribute [Authorize(Policy = Permissions.Forecasting.Forecast.View)]
 @using System.Globalization
 @using SmartSpare.ApiContracts.Forecasting
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
 @inject IStringLocalizer<SharedResource> Text
 @inject ForecastingClient Forecasting
 @inject ProblemMessages Messages
@@ -40,6 +42,15 @@
     <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="@Text["Recommendations.Part"]" Variant="Variant.Outlined"
                   Margin="Margin.Dense" Style="min-width: 220px;" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                   data-testid="recommendation-search" />
+    @* #657: a planner works by supplier; both pickers search the catalogues, as every other form does. *@
+    <div style="min-width: 220px;">
+        <CatalogAutocomplete Route="api/v1/procurement/suppliers" Label="@Text["Recommendations.Supplier"]" Value="_supplier" ValueChanged="SupplierChangedAsync"
+                             TestId="recommendation-supplier" />
+    </div>
+    <div style="min-width: 180px;">
+        <CatalogAutocomplete Route="api/v1/inventory/brands" Label="@Text["Recommendations.Brand"]" Value="_brand" ValueChanged="BrandChangedAsync"
+                             TestId="recommendation-brand" />
+    </div>
 </div>
 
 @if (_error is not null)
@@ -59,6 +70,30 @@ else if (_items.Count == 0)
     <MudText data-testid="recommendations-none">@Text["Recommendations.None"]</MudText>
 }
 
+else
+{
+    <div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
+        <MudText role="status" data-testid="recommendations-total">@Text["Recommendations.Total", Math.Min(_shown, _items.Count), _total]</MudText>
+        @if (_status is "open" or "")
+        {
+            <AuthorizeView Policy="@Permissions.Forecasting.Recommendation.Decide">
+                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(_busy || !Shown.Any(Selectable))" OnClick="SelectShown"
+                           data-testid="batch-select-shown">@Text["Batch.SelectShown", Shown.Count(Selectable)]</MudButton>
+                @if (_selected.Count > 0)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_busy" OnClick="ClearSelection" data-testid="batch-clear">@Text["Batch.Clear"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="ConfirmSelected"
+                               data-testid="batch-accept-selected">@Text["Batch.AcceptSelected", _selected.Count]</MudButton>
+                }
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy" OnClick="ConfirmMatchingAsync"
+                           data-testid="batch-accept-matching">@Text["Batch.AcceptMatching"]</MudButton>
+            </AuthorizeView>
+        }
+    </div>
+}
+
+<BatchAcceptDialog Plan="_plan" OnClosed="BatchClosedAsync" />
+
 <MudGrid Spacing="2" data-testid="recommendations">
     @* #582: the cards render in steps of CardsPerStep. Rendering all of the up to 200 cards at once took 19.5 s of the
        largest paint on Lighthouse's emulated phone; the list itself is loaded whole, so the filters and the counts stay. *@
@@ -68,7 +103,7 @@ else if (_items.Count == 0)
            form) renders that card only, not all of the page's up to 100 cards. *@
         <MudItem xs="12" md="6" lg="4" @key="item.Id">
             <RecommendationCard Item="item" Explanation="@(_explained?.Id == item.Id ? _explained : null)" Deciding="_deciding == item.Id"
-                                Busy="_busy" Quantity="_quantity" QuantityChanged="q => _quantity = q" Reason="_reason" ReasonChanged="r => _reason = r"
+                                Busy="_busy" Selected="_selected.Contains(item.Id)" SelectedChanged="on => Select(item, on)" Quantity="_quantity" QuantityChanged="q => _quantity = q" Reason="_reason" ReasonChanged="r => _reason = r"
                                 OnExplain="() => ExplainAsync(item)" OnStartDeciding="() => StartDeciding(item)" OnAccept="() => AcceptAsync(item)"
                                 OnOverride="() => OverrideAsync(item)" OnReject="() => RejectAsync(item)" />
         </MudItem>
@@ -91,7 +126,7 @@ else if (_items.Count == 0)
     /// <summary>Cards rendered per step (#582): two full rows of three on a desktop, and fast on a phone.</summary>
     internal const int CardsPerStep = 24;
 
-    private List<RecommendationSummary> _items = [];
+    private IReadOnlyList<RecommendationSummary> _items = [];
     private int _shown = CardsPerStep;
     private RecommendationExplanation? _explained;
     private string _status = "open";
@@ -102,6 +137,12 @@ else if (_items.Count == 0)
     private bool _loading = true;
     private string? _hub;
     private string? _search;
+    private CatalogLookupItem? _supplier;
+    private CatalogLookupItem? _brand;
+    private int _total;
+    private readonly HashSet<long> _selected = [];
+    private bool _selectedShown;
+    private BatchPlan? _plan;
     private bool _busy;
     private string? _error;
     private string? _notice;
@@ -120,9 +161,11 @@ else if (_items.Count == 0)
     private async Task LoadAsync()
     {
         _loading = true;
-        var list = await Forecasting.ListRecommendationsAsync(Empty(_status), Empty(_kind), null, null, _hub, _search);
+        ClearSelection();
+        var list = await Forecasting.ListRecommendationsAsync(Query);
         _loading = false;
-        _items = list.Value ?? [];
+        _items = list.Value?.Items ?? [];
+        _total = list.Value?.Total ?? 0;
         _shown = CardsPerStep;
         _error = list.Problem is { } problem ? Messages.Describe(problem) : null;
     }
@@ -149,6 +192,70 @@ else if (_items.Count == 0)
     {
         _search = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         await LoadAsync();
+    }
+
+    private async Task SupplierChangedAsync(CatalogLookupItem? value)
+    {
+        _supplier = value;
+        await LoadAsync();
+    }
+
+    private async Task BrandChangedAsync(CatalogLookupItem? value)
+    {
+        _brand = value;
+        await LoadAsync();
+    }
+
+    private RecommendationQuery Query => new(Empty(_status), Empty(_kind), _brand?.Id, _supplier?.Id, _hub, _search);
+
+    private IEnumerable<RecommendationSummary> Shown => _items.Take(_shown);
+
+    private static bool Selectable(RecommendationSummary item) => item is { Status: "Open", Kind: "Purchase", BatchRefusal: null };
+
+    private void Select(RecommendationSummary item, bool on)
+    {
+        _ = on ? _selected.Add(item.Id) : _selected.Remove(item.Id);
+    }
+
+    private void SelectShown()
+    {
+        _selected.UnionWith(Shown.Where(Selectable).Select(i => i.Id));
+        _selectedShown = true;
+    }
+
+    private void ClearSelection()
+    {
+        _selected.Clear();
+        _selectedShown = false;
+    }
+
+    /// <summary>Confirms the chosen cards; after "select all shown" also what that passed over.</summary>
+    private void ConfirmSelected()
+    {
+        _notice = null;
+        _plan = BatchPlan.From(
+            _items.Where(i => _selected.Contains(i.Id)).ToList(),
+            _selectedShown ? Shown.Where(i => i is { Status: "Open", BatchRefusal: not null }) : []);
+    }
+
+    /// <summary>Reads what the filter matches now, also beyond the loaded cards, and confirms exactly that.</summary>
+    private async Task ConfirmMatchingAsync()
+    {
+        _busy = true;
+        _notice = null;
+        var preview = await Forecasting.PreviewBatchAsync(Query);
+        _busy = false;
+        _error = preview.Problem is { } problem ? Messages.Describe(problem) : null;
+        _plan = preview.Value is { } value ? BatchPlan.From(value) : null;
+    }
+
+    private async Task BatchClosedAsync(bool sent)
+    {
+        _plan = null;
+        if (sent)
+        {
+            await LoadAsync();
+        }
     }
 
     private async Task ExplainAsync(RecommendationSummary item)

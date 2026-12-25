@@ -40,7 +40,8 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
         var rows = await cache.GetOrCreateAsync("reporting.kpis", "reporting:kpis:rows", ReadAsync, Expiration, [CacheTag], cancellationToken)
             .ConfigureAwait(false);
         var figures = rows.Select(r => new KpiFigure(r.KpiCode, r.Value, r.AsOf, r.SampleSize, Parts(r.Breakdown), r.SourceId)).ToList();
-        var cards = KpiAssessment.Assess(figures, rows.Exists(r => r.DemoData)).Select(Card).ToList();
+        var cards = KpiAssessment.Assess(figures, rows.Exists(r => r.DemoData)).Select(Card)
+            .Select(c => c with { DecisionModes = Modes(rows.Find(r => r.KpiCode == c.Code)) }).ToList();
         return new KpiDashboard(cards, time.GetUtcNow());
     }
 
@@ -51,7 +52,12 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
             var read = await db.Database.SqlQueryRaw<KpiRow>(
-                    "SELECT kpi_code, value, as_of, sample_size, breakdown::text AS breakdown, source_id, mart.holds_demo_data() AS demo_data FROM mart.kpi_dashboard()")
+                    """
+                    SELECT k.kpi_code, k.value, k.as_of, k.sample_size, k.breakdown::text AS breakdown, k.source_id, mart.holds_demo_data() AS demo_data,
+                           m.individual_decided, m.individual_acceptance_rate_pct, m.batch_accepted
+                    FROM mart.kpi_dashboard() k
+                    LEFT JOIN mart.v_kpi_decision_modes m ON k.kpi_code = 'KPI-04'
+                    """)
                 .ToListAsync(ct).ConfigureAwait(false);
             await transaction.RollbackAsync(ct).ConfigureAwait(false);   // a read: nothing to keep
             return read;
@@ -84,9 +90,16 @@ internal sealed class KpiDashboardQueryHandler(ReportingDbContext db, TimeProvid
             simulation.Results.Select(r => new KpiSimulatedResult(r.Label, r.Value, r.Lower, r.Upper, r.Unit, r.StockValueMillionEur, r.Verdict?.ToString())).ToList(),
             simulation.Note, simulation.Basis);
 
+    /// <summary>KPI-04's decisions by mode; nothing to show without a decision, or for another KPI.</summary>
+    internal static KpiDecisionModes? Modes(KpiRow? row) =>
+        row is { IndividualDecided: { } individual, BatchAccepted: { } batch } && individual + batch > 0
+            ? new KpiDecisionModes(individual, row.IndividualAcceptanceRatePct, batch)
+            : null;
+
     private static List<KpiPart> Parts(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<KpiPart>>(json, Json) ?? [];
 
-    /// <summary>A row of <c>mart.kpi_dashboard()</c> with <c>mart.holds_demo_data()</c>, the same on every row; columns map by snake_case.</summary>
-    internal sealed record KpiRow(string KpiCode, decimal? Value, DateTimeOffset? AsOf, long? SampleSize, string? Breakdown, long? SourceId, bool DemoData);
+    /// <summary>A row of <c>mart.kpi_dashboard()</c> with <c>mart.holds_demo_data()</c>, the same on every row, and KPI-04's <c>mart.v_kpi_decision_modes</c>; columns map by snake_case.</summary>
+    internal sealed record KpiRow(string KpiCode, decimal? Value, DateTimeOffset? AsOf, long? SampleSize, string? Breakdown, long? SourceId, bool DemoData,
+        long? IndividualDecided = null, decimal? IndividualAcceptanceRatePct = null, long? BatchAccepted = null);
 }

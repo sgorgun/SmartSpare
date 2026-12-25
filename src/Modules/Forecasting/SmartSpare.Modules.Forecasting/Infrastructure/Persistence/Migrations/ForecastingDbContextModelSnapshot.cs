@@ -17,7 +17,7 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "forecast", "forecast_method", new[] { "zero", "ma3", "ses", "croston", "sba", "fasttree", "naive", "snaive", "tsb", "tsb_fasttree" });
@@ -1837,6 +1837,14 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                         .HasColumnOrder(19)
                         .HasComment("User who performed the step (iam.app_user).");
 
+                    b.Property<bool>("DecidedInBatch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("decided_in_batch")
+                        .HasColumnOrder(31)
+                        .HasComment("Accepted together with others in a batch (#657); false for an individual decision. KPI-04 counts both and shows the individual ones apart.");
+
                     b.Property<string>("DecisionReason")
                         .HasColumnType("character varying(300)")
                         .HasColumnName("decision_reason")
@@ -2017,6 +2025,8 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Persistence.Migrations
                             t.HasComment("Explainable transfer / purchase proposal. Stores every driver of the calculation (NFR08) and the human decision (KPI-04).");
 
                             t.HasCheckConstraint("ck_recommendation_accepted", "((status <> 'accepted'::forecast.recommendation_status) OR (final_qty = recommended_qty))");
+
+                            t.HasCheckConstraint("ck_recommendation_batch", "((NOT decided_in_batch) OR ((status = 'accepted'::forecast.recommendation_status) AND (kind = 'purchase'::forecast.recommendation_kind)))");
 
                             t.HasCheckConstraint("ck_recommendation_cost", "((estimated_cost_eur >= (0)::numeric) AND ((alternative_cost_eur IS NULL) OR (alternative_cost_eur >= (0)::numeric)))");
 

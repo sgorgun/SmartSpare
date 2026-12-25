@@ -57,6 +57,19 @@ public sealed class ReportingPageTests : ClientTestContext
     }
 
     [Fact]
+    public void The_acceptance_card_shows_the_individual_decisions_next_to_the_overall_figure()
+    {
+        var page = Render<ReportingPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+        page.WaitForAssertion(() => page.Find("[data-testid=kpi-KPI-04]"));
+
+        var card = page.Find("[data-testid=kpi-KPI-04]");
+        card.QuerySelector("[data-testid=kpi-value]")!.TextContent.ShouldContain("83.3");
+        card.QuerySelector("[data-testid=kpi-decision-modes]")!.TextContent.Trim()
+            .ShouldBe("Individual decisions: 77.8 % of 18 accepted. Accepted in batches: 6.");
+        page.FindAll("[data-testid=kpi-decision-modes]").Count.ShouldBe(1, "only KPI-04 has them");
+    }
+
+    [Fact]
     public void A_qualified_verdict_says_so_in_visible_text_next_to_the_verdict()
     {
         var page = Render<ReportingPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
@@ -144,7 +157,7 @@ public sealed class ReportingPageTests : ClientTestContext
                     [new("INTERMITTENT", -0.4m, false, null), new("LUMPY", 1.5m, false, null)], ClassesPassing: 0, ClassesDecided: 2),
                 new("KPI-03", "Planning lead time", KpiStatuses.Met, 2.95m, "minutes", 15.0m, "AtMost", "The newest run.", At, 7219, [], SourceId: 318, Qualifier: KpiQualifiers.ComputingTimeOnly),
                 new("KPI-04", "Recommendation acceptance", KpiStatuses.Met, 83.3m, "%", 80.0m, "AtLeast", "Decisions, all time.", At, 24,
-                    [new("2026-12", 83.3m, null, 24)], Qualifier: KpiQualifiers.DemoData),
+                    [new("2026-12", 83.3m, null, 24)], Qualifier: KpiQualifiers.DemoData, DecisionModes: new(18, 77.8m, 6)),
                 new("KPI-05", "Non-moving stock", KpiStatuses.NoData, null, "% of stock value", 10.0m, "AtMost", "Stock without demand.", null, null, [],
                     Simulation: new([
                         new("Parts still sell at another hub", 7.44m, 7.01m, 7.87m, "% of stock value", null, KpiStatuses.Met),

@@ -26,7 +26,15 @@ public sealed record KpiCard(
     [property: Description("KPI-02 only: the demand classes the newest training decided; null otherwise.")] int? ClassesDecided = null,
     [property: Description("KPI-03 only: the id of the forecast run the figure comes from; null otherwise.")] long? SourceId = null,
     [property: Description("What a verdict must be read with: DemoData (KPI-02, KPI-04, KPI-05: the figure rests on the generated demo dataset), ComputingTimeOnly (KPI-03: the planner's own work is not included) or Simulated (KPI-01: the figure comes from the inventory simulation); null otherwise.")] string? Qualifier = null,
-    [property: Description("What the inventory simulation says about the KPI (KPI-01, KPI-02, KPI-05), apart from the figure of the live data; null otherwise.")] KpiSimulation? Simulation = null);
+    [property: Description("What the inventory simulation says about the KPI (KPI-01, KPI-02, KPI-05), apart from the figure of the live data; null otherwise.")] KpiSimulation? Simulation = null,
+    [property: Description("KPI-04 only: the individual decisions and the purchases accepted in batches, which the figure counts together; null otherwise.")] KpiDecisionModes? DecisionModes = null);
+
+/// <summary>KPI-04's decisions by how they were made (#657). The KPI's figure counts both.</summary>
+[Description("KPI-04's decisions by how they were made: one by one, or accepted in batches. A batch can only accept, so the individual rate is shown apart.")]
+public sealed record KpiDecisionModes(
+    [property: Description("Recommendations decided one by one.")] long IndividualDecisions,
+    [property: Description("Share of them accepted without change, in percent; null without individual decisions.")] decimal? IndividualAcceptanceRate,
+    [property: Description("Purchases accepted in batches.")] long BatchAccepted);
 
 /// <summary>One part of a KPI's figure: a demand class (KPI-02), a month (KPI-04) or a hub (KPI-05).</summary>
 [Description("The KPI's figure for one demand class, month or hub.")]

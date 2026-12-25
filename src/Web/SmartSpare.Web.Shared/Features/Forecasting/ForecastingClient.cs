@@ -1,13 +1,24 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Web.Client.Http;
 
 namespace SmartSpare.Web.Client.Features.Forecasting;
 
+/// <summary>What the recommendations page filters by; an empty value matches everything.</summary>
+public sealed record RecommendationQuery(
+    string? Status = null, string? Kind = null, long? BrandId = null, long? SupplierId = null, string? Hub = null, string? Search = null);
+
+/// <summary>The loaded recommendations and the number of all that match.</summary>
+public sealed record RecommendationList(IReadOnlyList<RecommendationSummary> Items, int Total);
+
 /// <summary>The Forecasting API, <c>/api/v1/forecasting</c> (STAGE_8_PLAN 9: the overview, models, series and recommendations).</summary>
 public class ForecastingClient(HttpClient http) : ApiClientBase(http)
 {
+    /// <summary>The most recommendations the page loads.</summary>
+    public const int ListSize = 200;
+
     private const string Base = "api/v1/forecasting/";
 
     public virtual Task<ApiResult<List<ForecastRunSummary>>> ListRunsAsync(int take = 10, CancellationToken cancellationToken = default) =>
@@ -37,42 +48,46 @@ public class ForecastingClient(HttpClient http) : ApiClientBase(http)
     public virtual Task<ApiResult<PredictionResult>> TrySeriesAsync(PredictionRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<PredictionResult>(Write(HttpMethod.Post, "predictions", request, null), cancellationToken);
 
-    public virtual Task<ApiResult<List<RecommendationSummary>>> ListRecommendationsAsync(
-        string? status, string? kind, short? warehouseId, short? brandId, string? hub = null, string? search = null,
-        CancellationToken cancellationToken = default)
+    /// <summary>The newest recommendations a filter matches, at most <see cref="ListSize"/>, and the number of all matches.</summary>
+    public virtual async Task<ApiResult<RecommendationList>> ListRecommendationsAsync(RecommendationQuery query, CancellationToken cancellationToken = default)
     {
-        var query = new List<string> { "take=200" };
-        if (!string.IsNullOrEmpty(status))
-        {
-            query.Add("status=" + Uri.EscapeDataString(status));
-        }
+        ArgumentNullException.ThrowIfNull(query);
+        int? total = null;
+        var status = string.IsNullOrEmpty(query.Status) ? string.Empty : "&status=" + Uri.EscapeDataString(query.Status);
+        var result = await SendAsync<List<RecommendationSummary>>(
+            Get(string.Create(CultureInfo.InvariantCulture, $"recommendations?take={ListSize}{status}{Filter(query)}")),
+            response => total = response.Headers.TryGetValues(HttpHeaderNames.TotalCount, out var values)
+                && int.TryParse(values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : null,
+            cancellationToken).ConfigureAwait(false);
+        return result.Problem is { } problem
+            ? ApiResult.Failure<RecommendationList>(problem)
+            : ApiResult.Success(new RecommendationList(result.Value!, total ?? result.Value!.Count));
+    }
 
-        if (!string.IsNullOrEmpty(kind))
-        {
-            query.Add("kind=" + Uri.EscapeDataString(kind));
-        }
+    /// <summary>What accepting every open purchase the filter matches would do (#657); changes nothing.</summary>
+    public virtual Task<ApiResult<AcceptBatchPreview>> PreviewBatchAsync(RecommendationQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var filter = Filter(query);
+        return SendAsync<AcceptBatchPreview>(Get("recommendations/accept-batch/preview" + (filter.Length == 0 ? string.Empty : "?" + filter[1..])), cancellationToken);
+    }
 
-        if (warehouseId is { } hubId)
-        {
-            query.Add(string.Create(CultureInfo.InvariantCulture, $"warehouseId={hubId}"));
-        }
+    /// <summary>Accepts at most <see cref="BatchLimits.MaxItems"/> purchases, each on its own (#657).</summary>
+    public virtual Task<ApiResult<AcceptBatchResult>> AcceptBatchAsync(IReadOnlyList<AcceptBatchItem> items, CancellationToken cancellationToken = default) =>
+        SendAsync<AcceptBatchResult>(Write(HttpMethod.Post, "recommendations/accept-batch", new AcceptBatchRequest(items), null), cancellationToken);
 
-        if (brandId is { } brand)
+    /// <summary>The filter without the status, as "&amp;name=value" pairs.</summary>
+    private static string Filter(RecommendationQuery query)
+    {
+        var pairs = new (string Name, string? Value)[]
         {
-            query.Add(string.Create(CultureInfo.InvariantCulture, $"brandId={brand}"));
-        }
-
-        if (!string.IsNullOrWhiteSpace(hub))
-        {
-            query.Add("hub=" + Uri.EscapeDataString(hub.Trim()));
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query.Add("search=" + Uri.EscapeDataString(search.Trim()));
-        }
-
-        return SendAsync<List<RecommendationSummary>>(Get("recommendations?" + string.Join("&", query)), cancellationToken);
+            ("kind", query.Kind),
+            ("brandId", query.BrandId?.ToString(CultureInfo.InvariantCulture)),
+            ("supplierId", query.SupplierId?.ToString(CultureInfo.InvariantCulture)),
+            ("hub", query.Hub?.Trim()),
+            ("search", query.Search?.Trim()),
+        };
+        return string.Concat(pairs.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => $"&{p.Name}={Uri.EscapeDataString(p.Value!)}"));
     }
 
     public virtual Task<ApiResult<RecommendationExplanation>> ExplainAsync(long id, CancellationToken cancellationToken = default) =>

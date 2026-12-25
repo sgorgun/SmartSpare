@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Infrastructure.Messaging;
+using SmartSpare.Modules.Forecasting.Domain.Recommendations;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Runs;
 using SmartSpare.SharedKernel;
@@ -12,17 +13,19 @@ namespace SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 /// <summary>The latest forecast runs, newest first.</summary>
 internal sealed record ListForecastRunsQuery(int Take) : IQuery<IReadOnlyList<ForecastRunSummary>>;
 
-/// <summary>Recommendations, newest first, filtered by status, kind, hub (id or code), brand and a part fragment (#545).</summary>
-internal sealed record ListRecommendationsQuery(string? Status, string? Kind, short? WarehouseId, short? BrandId, int Take, string? Hub = null, string? Search = null)
-    : IQuery<IReadOnlyList<RecommendationSummary>>;
+/// <summary>Recommendations, newest first, with the number of all matches (#545, #657).</summary>
+internal sealed record ListRecommendationsQuery(RecommendationFilter Filter, int Take) : IQuery<RecommendationList>;
+
+/// <summary>The loaded recommendations and how many match the filter in all.</summary>
+internal sealed record RecommendationList(IReadOnlyList<RecommendationSummary> Items, long Total);
 
 /// <summary>One part at one hub: history and the latest run's forecast.</summary>
 internal sealed record GetSeriesQuery(short WarehouseId, long PartId) : IQuery<SeriesView>;
 
 /// <summary>Reads the forecasting overview's lists (STAGE_8_PLAN 9, PR 8j) from Forecasting's own tables.</summary>
-internal sealed class OverviewQueryHandler(ForecastingDbContext db)
+internal sealed class OverviewQueryHandler(ForecastingDbContext db, DecisionScope scope)
     : IQueryHandler<ListForecastRunsQuery, IReadOnlyList<ForecastRunSummary>>,
-      IQueryHandler<ListRecommendationsQuery, IReadOnlyList<RecommendationSummary>>,
+      IQueryHandler<ListRecommendationsQuery, RecommendationList>,
       IQueryHandler<GetSeriesQuery, SeriesView>
 {
     private const int HistoryWeeks = 52;
@@ -50,33 +53,30 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db)
         }).ToList();
     }
 
-    public async Task<Result<IReadOnlyList<RecommendationSummary>>> Handle(ListRecommendationsQuery query, CancellationToken cancellationToken)
+    public async Task<Result<RecommendationList>> Handle(ListRecommendationsQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         var rows = await db.Database.SqlQueryRaw<SummaryRow>(
-                """
+                $"""
                 SELECT r.id, r.kind, r.status, r.created_at, r.warehouse_id, r.warehouse_code, r.part_id, r.oem_part_number, r.description, r.brand_code,
                        r.a_base_demand, r.b_maintenance_demand, r.c_lead_time_buffer, r.d_safety_stock, r.net_position_qty, r.recommended_qty,
                        r.donor_warehouse_code, r.supplier_id, r.no_supplier, r.estimated_cost_eur, r.saving_vs_alternative_eur,
-                       r.transfer_order_id, r.purchase_order_id, r.version
-                FROM forecast.v_recommendation_explained r
-                LEFT JOIN forecast.part_snapshot p ON p.part_id = r.part_id
-                WHERE (@status IS NULL OR r.status = @status) AND (@kind IS NULL OR r.kind = @kind)
-                  AND (@warehouse IS NULL OR r.warehouse_id = @warehouse) AND (@brand IS NULL OR p.brand_id = @brand)
-                  AND (@hub IS NULL OR r.warehouse_code = upper(@hub))
-                  AND (@search IS NULL OR strpos(lower(r.oem_part_number), lower(@search)) > 0 OR strpos(lower(r.description), lower(@search)) > 0)
+                       r.transfer_order_id, r.purchase_order_id, r.version, p.brand_id, count(*) OVER () AS total
+                {RecommendationFilter.FromWhere}
                 ORDER BY r.id DESC
                 LIMIT @take
                 """,
-                new NpgsqlParameter("status", (object?)query.Status?.ToLowerInvariant() ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
-                new NpgsqlParameter("kind", (object?)query.Kind?.ToLowerInvariant() ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
-                new NpgsqlParameter("warehouse", (object?)query.WarehouseId ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Smallint },
-                new NpgsqlParameter("brand", (object?)query.BrandId ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Smallint },
-                new NpgsqlParameter("hub", (object?)Blank(query.Hub) ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
-                new NpgsqlParameter("search", (object?)Blank(query.Search) ?? DBNull.Value) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text },
-                new NpgsqlParameter<int>("take", Math.Clamp(query.Take, 1, 500)))
+                [.. query.Filter.Parameters(), new NpgsqlParameter<int>("take", Math.Clamp(query.Take, 1, 500))])
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return rows.Select(Summary).ToList();
+        var items = new List<RecommendationSummary>(rows.Count);
+        foreach (var row in rows)
+        {
+            var refusal = BatchAcceptance.Refusal(new BatchCandidate(
+                row.Id, row.Version, row.Status, row.Kind, await scope.AllowsAsync(row.BrandId).ConfigureAwait(false), row.NoSupplier, row.SupplierId, row.EstimatedCostEur));
+            items.Add(Summary(row, refusal));
+        }
+
+        return new RecommendationList(items, rows.Count == 0 ? 0 : rows[0].Total);
     }
 
     public async Task<Result<SeriesView>> Handle(GetSeriesQuery query, CancellationToken cancellationToken)
@@ -122,13 +122,11 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db)
             plan?.Pooled ?? false, plan?.GroupId, plan?.SafetyStockQty, plan?.ReorderPointQty, history, forecast);
     }
 
-    internal static RecommendationSummary Summary(SummaryRow r) => new(
+    internal static RecommendationSummary Summary(SummaryRow r, BatchRefusal? refusal) => new(
         r.Id, Capitalised(r.Kind), Capitalised(r.Status), r.CreatedAt, r.WarehouseId, r.WarehouseCode, r.PartId, r.OemPartNumber, r.Description, r.BrandCode,
         r.ABaseDemand, r.BMaintenanceDemand, r.CLeadTimeBuffer, r.DSafetyStock, r.NetPositionQty, r.RecommendedQty, r.DonorWarehouseCode, r.SupplierId,
         r.NoSupplier, r.EstimatedCostEur, r.SavingVsAlternativeEur,
-        r.Status is "accepted" or "overridden" && r.TransferOrderId is null && r.PurchaseOrderId is null, r.Version);
-
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        r.Status is "accepted" or "overridden" && r.TransferOrderId is null && r.PurchaseOrderId is null, r.Version, refusal?.ToString());
 
     private static string Capitalised(string value) => value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..];
 
@@ -137,5 +135,5 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db)
         long Id, string Kind, string Status, DateTimeOffset CreatedAt, short WarehouseId, string? WarehouseCode, long PartId, string? OemPartNumber,
         string? Description, string? BrandCode, decimal ABaseDemand, decimal BMaintenanceDemand, decimal CLeadTimeBuffer, decimal DSafetyStock,
         decimal NetPositionQty, decimal RecommendedQty, string? DonorWarehouseCode, int? SupplierId, bool NoSupplier, decimal? EstimatedCostEur,
-        decimal? SavingVsAlternativeEur, long? TransferOrderId, long? PurchaseOrderId, string Version);
+        decimal? SavingVsAlternativeEur, long? TransferOrderId, long? PurchaseOrderId, string Version, short? BrandId, long Total);
 }

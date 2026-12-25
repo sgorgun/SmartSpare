@@ -27,7 +27,7 @@ The BA measures five business goals with five KPIs (section 2.1). They are evalu
 | KPI-01 Unit fill rate | BG1 minimise avoidable stockouts | ≥ 92.0 % in the simulated peak season | **not met**, simulated: 82.38 % with EUR 5.41 M of stock; today's rules 74.99 % with EUR 5.70 M ([results](../ml/SIMULATION_RESULTS.md)) |
 | KPI-02 Forecast accuracy | BG3 forecast accuracy and transparency | ≥ 10 % lower RMSSE than the best of five statistical benchmarks, "without lower fill rate" | **not met**: no demand class passes the 10 % gate ([ML_REPORT 3.2](../ml/ML_REPORT.md#32-the-gate-on-the-served-policy-adr-0034-amendment-6)); the simulated fill rate is 1.98 points lower than with the benchmark forecast |
 | KPI-03 Planning lead time | BG4, BG5 couple maintenance and shorten planning | ≤ 15 minutes per seasonal planning run | live on the KPI dashboard, computing time only |
-| KPI-04 Recommendation acceptance | BG3 decision transparency | ≥ 80.0 % accepted without manual override | live on the KPI dashboard, on demo data |
+| KPI-04 Recommendation acceptance | BG3 decision transparency | ≥ 80.0 % accepted without manual override | live on the KPI dashboard, on demo data; decisions made one by one are also shown apart from purchases accepted in batches (#657) |
 | KPI-05 Non-moving stock | BG2 working capital | ≤ 10.0 % of inventory value | simulated: 7.44 %, met only when the parts still sell at another hub; 26.43 %, **not met**, when whole parts stop at every hub ([results](../ml/SIMULATION_RESULTS.md)). The live figure on the KPI dashboard is separate and rests on demo data |
 
 ## 2. Use cases

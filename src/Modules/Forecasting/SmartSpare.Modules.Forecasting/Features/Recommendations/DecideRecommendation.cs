@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using FluentValidation;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -9,13 +8,8 @@ using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Infrastructure.Http;
 using SmartSpare.Infrastructure.Messaging;
-using SmartSpare.Infrastructure.Persistence;
-using SmartSpare.Infrastructure.Security;
-using SmartSpare.Modules.Forecasting.Contracts;
-using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Queries;
 using SmartSpare.SharedKernel;
-using SmartSpare.SharedKernel.MasterData;
 
 namespace SmartSpare.Modules.Forecasting.Features.Recommendations;
 
@@ -38,85 +32,21 @@ internal sealed class DecideRecommendationCommandValidator : AbstractValidator<D
     }
 }
 
-/// <summary>The brands of a recommendation's part, for the brand scope of the decision (STAGE_3_PLAN 3.3).</summary>
-internal sealed record RecommendationBrands(IReadOnlySet<short> BrandIds) : IBrandScoped;
-
 /// <summary>
-/// Decides a recommendation (UC01 steps 10-11, US13, KPI-04, #14, STAGE_8_PLAN 6). The endpoint's policy checked
-/// <c>Forecasting.Recommendation.Decide</c>; here the version read (If-Match) and the brand scope of the part (unless
-/// <c>DecideAnyBrand</c>) are checked, then <c>forecast.record_recommendation_decision</c> records it, checking both again in the
-/// database. An accepted or overridden transfer writes <see cref="TransferRequested"/>, a purchase <see cref="PurchaseRequested"/>,
-/// to the outbox in the same transaction; Inventory or Procurement answers, and the recommendation then names its document or
-/// returns to open. Until then it is accepted and "awaiting fulfilment".
+/// Decides a recommendation (UC01 steps 10-11, US13, KPI-04, #14, STAGE_8_PLAN 6) and answers with its explanation. The rules
+/// are <see cref="RecommendationDecider"/>'s.
 /// </summary>
 internal sealed class DecideRecommendationHandler(
-    RecommendationDecisions decisions, IUnitOfWork<ForecastingDbContext> unitOfWork, IAuthorizationService authorization, IHttpContextAccessor http,
-    ICurrentUser user, TimeProvider time, IQueryHandler<GetRecommendationExplanationQuery, RecommendationExplanation> explain)
+    RecommendationDecider decider, IQueryHandler<GetRecommendationExplanationQuery, RecommendationExplanation> explain)
     : ICommandHandler<DecideRecommendationCommand, RecommendationExplanation>
 {
-    public static readonly Error OutOfBrandScope = Error.Forbidden(
-        "Forecasting.OutOfBrandScope", "Every part of the recommendation must belong to one of your brands.");
-
-    public static readonly Error SameQuantity = Error.Validation(
-        "Forecasting.OverrideSameQuantity", "Overriding needs another quantity than the proposed one; to keep the proposal, accept it.");
-
-    public static readonly Error NoSupplier = Error.Conflict(
-        "Forecasting.NoSupplier", "The part has no primary supplier, so the purchase cannot be ordered; give the part a primary supplier, or reject the recommendation.");
-
-    public static readonly Error Stale = Error.Conflict("Database.ConcurrencyConflict", "The record was changed by someone else. Reload it and try again.");
-
     public async Task<Result<RecommendationExplanation>> Handle(DecideRecommendationCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command.Version is not { } version)
-        {
-            return CatalogErrors.VersionRequired;
-        }
-
-        var target = await decisions.FindAsync(command.Id, cancellationToken).ConfigureAwait(false);
-        if (target is null)
-        {
-            return RecommendationExplanationQueryHandler.NotFound;
-        }
-
-        if (!string.Equals(target.Version, version.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
-        {
-            return Stale;
-        }
-
-        var principal = http.HttpContext?.User;
-        var brands = new RecommendationBrands(target.BrandId is { } brand ? new HashSet<short> { brand } : []);
-        if (principal is null || !(await authorization.AuthorizeAsync(principal, brands, BrandScopeRequirements.DecideRecommendationScope).ConfigureAwait(false)).Succeeded)
-        {
-            return OutOfBrandScope;
-        }
-
-        if (command.Decision == DecideRecommendationCommand.Override && command.Quantity == target.RecommendedQty)
-        {
-            return SameQuantity;
-        }
-
-        if (command.Decision != DecideRecommendationCommand.Reject && target.NoSupplier)
-        {
-            return NoSupplier;
-        }
-
-        var quantity = command.Decision == DecideRecommendationCommand.Override ? command.Quantity : null;
-        var reason = command.Decision == DecideRecommendationCommand.Accept ? null : command.Reason?.Trim();
-        await decisions.RecordAsync(target.Id, command.Decision, quantity, reason, cancellationToken).ConfigureAwait(false);
-        if (command.Decision != DecideRecommendationCommand.Reject)
-        {
-            var actor = user.UserId ?? throw new InvalidOperationException("A decision needs a signed-in user.");
-            var qty = quantity ?? target.RecommendedQty;
-            var overrideReason = command.Decision == DecideRecommendationCommand.Override ? reason : null;
-            var now = time.GetUtcNow();
-            unitOfWork.AddIntegrationEvent(target.Kind == "transfer"
-                ? new TransferRequested(target.Id, target.DonorWarehouseId!.Value, target.WarehouseId, target.PartId, qty, target.RecommendedQty, overrideReason, actor, now)
-                : new PurchaseRequested(target.Id, target.SupplierId!.Value, target.WarehouseId, target.PartId, qty, target.RecommendedQty, overrideReason, actor, now));
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return await explain.Handle(new GetRecommendationExplanationQuery(target.Id), cancellationToken).ConfigureAwait(false);
+        var decided = await decider.DecideAsync(command, inBatch: false, cancellationToken).ConfigureAwait(false);
+        return decided.IsFailure
+            ? decided.Error
+            : await explain.Handle(new GetRecommendationExplanationQuery(command.Id), cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -180,6 +110,6 @@ internal static class DecideRecommendationEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithResponseExample(StatusCodes.Status403Forbidden, OpenApiConventions.Problem(DecideRecommendationHandler.OutOfBrandScope))
-            .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(DecideRecommendationHandler.NoSupplier));
+            .WithResponseExample(StatusCodes.Status403Forbidden, OpenApiConventions.Problem(RecommendationDecider.OutOfBrandScope))
+            .WithResponseExample(StatusCodes.Status409Conflict, OpenApiConventions.Problem(RecommendationDecider.NoSupplier));
 }

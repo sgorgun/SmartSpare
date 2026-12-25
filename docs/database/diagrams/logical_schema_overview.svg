@@ -2877,7 +2877,7 @@
 <text text-anchor="start" x="1109" y="-1449" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#666666">bigint</text>
 <text text-anchor="start" x="1006" y="-1432" font-family="Helvetica,sans-Serif" font-size="10.00">FK forecast_run_id*</text>
 <text text-anchor="start" x="1109" y="-1432" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#666666">bigint</text>
-<text text-anchor="start" x="1006" y="-1416" font-family="Helvetica,sans-Serif" font-style="italic" font-size="10.00" fill="#888888">+ 29 attributes</text>
+<text text-anchor="start" x="1006" y="-1416" font-family="Helvetica,sans-Serif" font-style="italic" font-size="10.00" fill="#888888">+ 30 attributes</text>
 <polygon fill="none" stroke="#3949ab" points="1001.5,-1408 1001.5,-1478 1140.5,-1478 1140.5,-1408 1001.5,-1408"/>
 </g>
 <!-- forecast.recommendation&#45;&gt;forecast.forecast_run -->

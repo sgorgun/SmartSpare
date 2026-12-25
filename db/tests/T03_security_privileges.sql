@@ -670,6 +670,68 @@ SELECT pg_temp.ok(pg_temp.holds('Forecasting.Recommendation.DecideAnyBrand')
                   AND (SELECT status = 'rejected' FROM forecast.recommendation WHERE id = (SELECT max(id) FROM t03_claas_rec)),
                   '#14: Forecasting.Recommendation.DecideAnyBrand decides a recommendation of any brand');
 
+-- #657: purchases accepted in batches. The database refuses what a batch must not accept, whatever the API checked; a call
+-- with four arguments (the service version deployed before the migration) still works and is an individual decision.
+RESET ROLE;
+CREATE TEMP TABLE t03_batch_rec (id bigint, tag text);
+WITH part AS (SELECT min(part_id) AS part_id FROM forecast.part_snapshot WHERE brand_code = 'CLAAS' AND brand_id IS NOT NULL),
+     wanted (n, tag, kind, no_supplier, cost) AS (VALUES (1, 'single', 'purchase', false, 10), (2, 'batch', 'purchase', false, 10), (3, 'transfer', 'transfer', false, 10),
+                                                         (4, 'no price', 'purchase', false, NULL), (5, 'no supplier', 'purchase', true, NULL), (6, 'open', 'purchase', false, 10)),
+     ins AS (
+    INSERT INTO forecast.recommendation (forecast_run_id, kind, warehouse_id, part_id, donor_warehouse_id, supplier_id, no_supplier, base_demand_qty, maintenance_demand_qty,
+        lead_time_buffer_qty, safety_stock_qty, available_qty, in_transit_qty, net_position_qty, recommended_qty, estimated_cost_eur)
+    SELECT (SELECT max(id) FROM forecast.forecast_run), w.kind::forecast.recommendation_kind, t.id, part.part_id, CASE WHEN w.kind = 'transfer' THEN f.id END,
+           CASE WHEN w.kind = 'purchase' AND NOT w.no_supplier THEN (SELECT min(id) FROM procurement.supplier) END, w.no_supplier, 1, 0, 0, 0, 0, 0, -1, w.n, w.cost
+    FROM wanted w, part, inventory.warehouse f, inventory.warehouse t WHERE f.code = 'KLP' AND t.code = 'PNV'
+    ORDER BY w.n
+    RETURNING id, recommended_qty)
+INSERT INTO t03_batch_rec SELECT ins.id, w.tag FROM ins JOIN wanted w ON w.n = ins.recommended_qty ORDER BY ins.id;
+GRANT SELECT ON t03_batch_rec TO PUBLIC;
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('rasa.kazlauskiene');
+SELECT pg_temp.expect_error(
+    pg_temp.holds('Forecasting.Recommendation.Decide') AND NOT pg_temp.holds('Forecasting.Recommendation.DecideAnyBrand')
+        AND (SELECT r.status = 'open' FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'batch'),
+    $$SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'batch'), 'accept', NULL, NULL, true)$$,
+    'SS301', '#657: a batch is brand-scoped in the database too');
+SELECT pg_temp.act_as('ignas.zukauskas');
+SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'single'), 'accept', NULL, NULL);
+SELECT pg_temp.ok((SELECT r.status = 'accepted' AND NOT r.decided_in_batch FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'single'),
+                  '#657: a decision with four arguments still works and is an individual one');
+SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'batch'), 'accept', NULL, NULL, true);
+SELECT pg_temp.ok((SELECT r.status = 'accepted' AND r.decided_in_batch AND r.final_qty = r.recommended_qty FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'batch'),
+                  '#657: a purchase accepted in a batch is marked so');
+SELECT pg_temp.expect_error_containing(
+    (SELECT r.status = 'open' AND r.kind = 'transfer' FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'transfer'),
+    $$SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'transfer'), 'accept', NULL, NULL, true)$$,
+    'SS300', 'Only purchases can be accepted in a batch', '#657: a transfer is not accepted in a batch, in the database too');
+SELECT pg_temp.expect_error_containing(
+    (SELECT r.status = 'open' AND r.estimated_cost_eur IS NULL AND NOT r.no_supplier FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'no price'),
+    $$SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'no price'), 'accept', NULL, NULL, true)$$,
+    'SS300', 'no known price in EUR', '#657: a purchase without a EUR price is not accepted in a batch, in the database too');
+SELECT pg_temp.expect_error_containing(
+    (SELECT r.status = 'open' AND r.no_supplier FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'no supplier'),
+    $$SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'no supplier'), 'accept', NULL, NULL, true)$$,
+    'SS300', 'no primary supplier', '#657: a purchase without a supplier is not accepted in a batch, in the database too');
+SELECT pg_temp.expect_error(
+    (SELECT r.status = 'open' FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'open'),
+    $$SELECT forecast.record_recommendation_decision((SELECT id FROM t03_batch_rec WHERE tag = 'open'), 'reject', NULL, 'T03', true)$$,
+    '22023', '#657: a batch only accepts; it never rejects or overrides');
+RESET ROLE;
+SELECT pg_temp.ok((SELECT m.batch_accepted >= 1 AND m.individual_decided >= 1
+                          AND m.batch_accepted + m.individual_decided = (SELECT count(*) FROM forecast.recommendation WHERE decided_at IS NOT NULL)
+                   FROM mart.v_kpi_decision_modes m),
+                  '#657: KPI-04''s two modes add up to every decision');
+SELECT pg_temp.expect_error(
+    (SELECT r.status = 'open' FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'open'),
+    $$UPDATE forecast.recommendation SET decided_in_batch = true WHERE id = (SELECT id FROM t03_batch_rec WHERE tag = 'open')$$,
+    '23514', '#657: only an accepted purchase can carry the mark of a batch');
+SET LOCAL ROLE smartspare_api;
+SELECT pg_temp.act_as('ignas.zukauskas');
+SELECT forecast.reopen_recommendation((SELECT id FROM t03_batch_rec WHERE tag = 'batch'), 'T03: refused by Procurement');
+SELECT pg_temp.ok((SELECT r.status = 'open' AND NOT r.decided_in_batch FROM forecast.recommendation r JOIN t03_batch_rec b ON b.id = r.id WHERE b.tag = 'batch'),
+                  '#657: a reopened recommendation loses the mark together with the decision');
+
 -- PR 7n1a (plan 4.1, 14.9): transfers and stock adjustments refuse archived references in the database too, with the
 -- API's sentence (util.raise_archived_reference). Prepared as the owner: an archived hub, part and adjustment reason.
 RESET ROLE;

@@ -53,6 +53,14 @@
                     {
                         <MudText Typo="Typo.caption" Class="d-block" data-testid="kpi-as-of">@asOf</MudText>
                     }
+                    @if (kpi.DecisionModes is { } modes)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="kpi-decision-modes">
+                            @(modes.IndividualAcceptanceRate is { } rate
+                                ? Text["Reporting.DecisionModes", rate.ToString("0.0", CultureInfo.CurrentCulture), modes.IndividualDecisions, modes.BatchAccepted]
+                                : Text["Reporting.BatchOnly", modes.BatchAccepted])
+                        </MudText>
+                    }
                     @if (kpi.Breakdown.Count > 0)
                     {
                         <MudSimpleTable Dense="true" Elevation="0" Class="mt-2" data-testid="@($"kpi-breakdown-{kpi.Code}")">
