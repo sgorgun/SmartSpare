@@ -49,6 +49,7 @@ of a service order are whole-state replacements without it; the last write wins.
 | `POST /api/v1/forecasting/runs` | While a run is pending or running, a second POST returns **that** run (202, the same `Location`): no parallel run starts ([ADR 0035](../../adr/0035-forecast-runs-as-asynchronous-request-reply.md)). |
 | `POST /api/v1/fleet/customers/{id}/anonymise`, `POST /api/v1/procurement/suppliers/{id}/contacts/{contactId}/anonymise` | Repeating changes nothing. |
 | `POST /api/v1/inventory/stock/{warehouseId}/{partId}/levels/revert` | Reverting a position that is not marked changes nothing (it still needs `If-Match`). |
+| `POST /api/v1/forecasting/recommendations/accept-batch` | Answers **200** and refuses every item it accepted before with `Database.ConcurrencyConflict`, because the first decision changed its version; nothing is ordered twice. Procurement also keeps one request per recommendation (`procurement.purchase_request`). |
 | CSV imports `POST .../csv?dryRun=false` | An upsert by code: rows equal to the stored record count as `unchanged` and are not written. `dryRun=true` runs the whole import and rolls it back. |
 
 ## Between modules: at-least-once delivery, applied once

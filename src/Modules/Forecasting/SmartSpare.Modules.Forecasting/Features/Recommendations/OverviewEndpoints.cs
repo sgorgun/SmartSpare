@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using SmartSpare.ApiContracts;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Infrastructure.Http;
@@ -37,19 +39,30 @@ internal static class OverviewEndpoints
             .WithResponseExample(StatusCodes.Status200OK, new[] { RunExample });
 
         v1.MapGet("/recommendations", async (
-                IQueryHandler<ListRecommendationsQuery, IReadOnlyList<RecommendationSummary>> handler, CancellationToken cancellationToken,
+                IQueryHandler<ListRecommendationsQuery, RecommendationList> handler, HttpContext http, CancellationToken cancellationToken,
                 [Description("open, accepted, overridden, rejected or expired; all when empty.")] string? status = null,
                 [Description("transfer or purchase; both when empty.")] string? kind = null,
                 [Description("Only the hub that is short.")] short? warehouseId = null,
                 [Description("Only parts of this brand.")] short? brandId = null,
                 [Description("Only the hub that is short, by code (for example PNV).")] string? hub = null,
                 [Description("Part number or description fragment, case-insensitive.")] string? search = null,
-                [Description("At most this many, 1 to 500.")] int take = 100) =>
-                (await handler.Handle(new ListRecommendationsQuery(status, kind, warehouseId, brandId, take, hub, search), cancellationToken).ConfigureAwait(false)).ToHttpResult())
+                [Description("At most this many, 1 to 500.")] int take = 100,
+                [Description("Only purchases from this supplier.")] int? supplierId = null) =>
+            {
+                var list = await handler.Handle(
+                    new ListRecommendationsQuery(new RecommendationFilter(status, kind, warehouseId, brandId, supplierId, hub, search), take), cancellationToken).ConfigureAwait(false);
+                if (list.IsFailure)
+                {
+                    return list.Error.ToProblem();
+                }
+
+                http.Response.Headers[HttpHeaderNames.TotalCount] = list.Value.Total.ToString(CultureInfo.InvariantCulture);
+                return Results.Ok(list.Value.Items);
+            })
             .RequireAuthorization(Permissions.Forecasting.Forecast.View)
             .WithName("ListRecommendations")
             .WithSummary("Lists recommendations.")
-            .WithDescription("Newest first, by status, kind, hub (id or code), brand and a part number or description fragment: the position with its four drivers (a)-(d), the proposal, the donor or supplier, the cost and saving, whether it is awaiting fulfilment, and the version for deciding. Reads are not brand-scoped; deciding is. Needs Forecasting.Forecast.View.")
+            .WithDescription("Newest first, by status, kind, hub (id or code), brand, supplier and a part number or description fragment: the position with its four drivers (a)-(d), the proposal, the donor or supplier, the cost and saving, whether it is awaiting fulfilment, the version for deciding and why the caller cannot accept it in a batch (BatchRefusal). The header X-Total-Count has the number of all matches, also above take. Reads are not brand-scoped; deciding is. Needs Forecasting.Forecast.View.")
             .Produces<IReadOnlyList<RecommendationSummary>>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

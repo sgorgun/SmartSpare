@@ -2834,13 +2834,256 @@
         ]
       }
     },
+    "/api/v1/forecasting/recommendations/accept-batch/preview": {
+      "get": {
+        "tags": [
+          "Forecasting"
+        ],
+        "summary": "Shows what accepting every matching purchase would do.",
+        "description": "Reads the open recommendations that match the filter of the list at one moment and changes nothing: how many purchases can be accepted, from how many suppliers and at what total in EUR, each with its version, and the ones a batch leaves out with the reason: Transfer, OutOfBrandScope (not one of the caller's brands), NoSupplier or NoEurPrice (no known price in EUR). Send exactly these items to POST /recommendations/accept-batch, at most 100 per request. More than 2,000 matches are 400 Forecasting.BatchTooLarge: narrow the filter. Needs Forecasting.Recommendation.Decide.",
+        "operationId": "PreviewAcceptBatch",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "transfer or purchase; both when empty (transfers are then left out).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "warehouseId",
+            "in": "query",
+            "description": "Only the hub that is short.",
+            "schema": {
+              "type": "integer",
+              "format": "int16"
+            }
+          },
+          {
+            "name": "brandId",
+            "in": "query",
+            "description": "Only parts of this brand.",
+            "schema": {
+              "type": "integer",
+              "format": "int16"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "description": "Only purchases from this supplier.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "hub",
+            "in": "query",
+            "description": "Only the hub that is short, by code (for example PNV).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part number or description fragment, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptBatchPreview"
+                },
+                "example": {
+                  "lines": 2,
+                  "suppliers": 1,
+                  "totalEur": 1240.50,
+                  "items": [
+                    {
+                      "id": 513,
+                      "version": "9312",
+                      "oemPartNumber": "CP-4830",
+                      "hub": "KLP"
+                    },
+                    {
+                      "id": 514,
+                      "version": "9313",
+                      "oemPartNumber": "CP-4831",
+                      "hub": "PNV"
+                    }
+                  ],
+                  "leftOut": [
+                    {
+                      "id": 515,
+                      "oemPartNumber": "CP-4822",
+                      "hub": "KLP",
+                      "reason": "NoSupplier"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "More than 2000 open recommendations match; narrow the filter, for example to one supplier.",
+                  "code": "Forecasting.BatchTooLarge",
+                  "traceId": "0af7651916cd43dd8448eb211c80319c"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forecasting/recommendations/accept-batch": {
+      "post": {
+        "tags": [
+          "Forecasting"
+        ],
+        "summary": "Accepts up to 100 purchase recommendations as proposed.",
+        "description": "Decides every item on its own, in its own transaction with its PurchaseRequested message, by the rules of accepting one recommendation; a refused item does not stop the others. The answer is 200 with every item's result in the order of the request. Codes of a refusal: Database.ConcurrencyConflict (changed since it was read, also when the same request is sent again: nothing is ordered twice), SS300 (not open), Forecasting.OutOfBrandScope, Forecasting.NoSupplier, Forecasting.NoEurPrice (no known price in EUR), Forecasting.NotAPurchase (a transfer), Forecasting.RecommendationNotFound, Catalog.VersionRequired (the version is not a number). After an unexpected error the item has Forecasting.BatchInterrupted and the ones after it Forecasting.BatchNotAttempted. Accepted means recorded and awaiting fulfilment: Procurement adds the line to the supplier's draft order of the hub afterwards, and when it refuses, the recommendation is open again with the reason in its history. No item, more than 100, an item without a version or the same id twice is 400 and nothing is decided. KPI-04 counts these decisions and shows the individual ones apart. Needs Forecasting.Recommendation.Decide.",
+        "operationId": "AcceptRecommendationBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBatchRequest"
+              },
+              "example": {
+                "items": [
+                  {
+                    "id": 513,
+                    "version": "9312"
+                  },
+                  {
+                    "id": 515,
+                    "version": "9314"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptBatchResult"
+                },
+                "example": {
+                  "accepted": 1,
+                  "refused": 1,
+                  "results": [
+                    {
+                      "id": 513,
+                      "accepted": true,
+                      "code": null,
+                      "message": null
+                    },
+                    {
+                      "id": 515,
+                      "accepted": false,
+                      "code": "Forecasting.NoSupplier",
+                      "message": "The part has no primary supplier, so the purchase cannot be ordered; give the part a primary supplier, or reject the recommendation."
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "antiforgery": []
+          }
+        ]
+      }
+    },
     "/api/v1/forecasting/recommendations": {
       "get": {
         "tags": [
           "Forecasting"
         ],
         "summary": "Lists recommendations.",
-        "description": "Newest first, by status, kind, hub (id or code), brand and a part number or description fragment: the position with its four drivers (a)-(d), the proposal, the donor or supplier, the cost and saving, whether it is awaiting fulfilment, and the version for deciding. Reads are not brand-scoped; deciding is. Needs Forecasting.Forecast.View.",
+        "description": "Newest first, by status, kind, hub (id or code), brand, supplier and a part number or description fragment: the position with its four drivers (a)-(d), the proposal, the donor or supplier, the cost and saving, whether it is awaiting fulfilment, the version for deciding and why the caller cannot accept it in a batch (BatchRefusal). The header X-Total-Count has the number of all matches, also above take. Reads are not brand-scoped; deciding is. Needs Forecasting.Forecast.View.",
         "operationId": "ListRecommendations",
         "parameters": [
           {
@@ -2902,6 +3145,15 @@
               "format": "int32",
               "default": 100
             }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "description": "Only purchases from this supplier.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -2942,7 +3194,8 @@
                         "estimatedCostEur": 45,
                         "savingEur": 235,
                         "awaitingFulfilment": false,
-                        "version": "9311"
+                        "version": "9311",
+                        "batchRefusal": null
                       }
                     ]
                   },
@@ -3326,6 +3579,181 @@
   },
   "components": {
     "schemas": {
+      "AcceptBatchItem": {
+        "required": [
+          "id",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Recommendation id.",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string",
+            "description": "The version read from the list or the preview; a changed recommendation is refused."
+          }
+        },
+        "description": "A purchase recommendation to accept, with the version that was read."
+      },
+      "AcceptBatchItemResult": {
+        "required": [
+          "id",
+          "accepted",
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Recommendation id.",
+            "format": "int64"
+          },
+          "accepted": {
+            "type": "boolean",
+            "description": "True when the decision is recorded; Procurement has not answered yet."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The error code of a refusal; null when accepted."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the item was refused, in plain language; null when accepted."
+          }
+        },
+        "description": "The result of one item: accepted, or the error code and message of its refusal."
+      },
+      "AcceptBatchPreview": {
+        "required": [
+          "lines",
+          "suppliers",
+          "totalEur",
+          "items",
+          "leftOut"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "integer",
+            "description": "Purchases that can be accepted.",
+            "format": "int32"
+          },
+          "suppliers": {
+            "type": "integer",
+            "description": "Different suppliers among them.",
+            "format": "int32"
+          },
+          "totalEur": {
+            "type": "number",
+            "description": "Their total estimated cost in EUR, at the prices of the forecast run.",
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchPurchase"
+            },
+            "description": "The purchases with their versions, to send in requests of at most 100."
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOutRecommendation"
+            },
+            "description": "Matching open recommendations a batch does not accept."
+          }
+        },
+        "description": "What a batch over a filter would accept: lines, suppliers and cost, the exact items and versions, and what is left out and why."
+      },
+      "AcceptBatchRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptBatchItem"
+            },
+            "description": "1 to 100 purchases, each at most once."
+          }
+        },
+        "description": "The purchase recommendations to accept as proposed."
+      },
+      "AcceptBatchResult": {
+        "required": [
+          "accepted",
+          "refused",
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "description": "Items whose decision is recorded and awaits fulfilment.",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "integer",
+            "description": "Items that were refused; they are unchanged.",
+            "format": "int32"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptBatchItemResult"
+            },
+            "description": "Every item's result, in the order of the request."
+          }
+        },
+        "description": "How many items were accepted and refused, and the result of each."
+      },
+      "BatchPurchase": {
+        "required": [
+          "id",
+          "version",
+          "oemPartNumber",
+          "hub"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Recommendation id.",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string",
+            "description": "The version to send back."
+          },
+          "oemPartNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "OEM part number."
+          },
+          "hub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Code of the hub that is short."
+          }
+        },
+        "description": "A purchase that can be accepted in a batch."
+      },
       "ForecastRunDto": {
         "required": [
           "id",
@@ -3590,6 +4018,41 @@
             "description": "Only with SS501: why the record cannot be archived, one reason per use."
           }
         }
+      },
+      "LeftOutRecommendation": {
+        "required": [
+          "id",
+          "oemPartNumber",
+          "hub",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Recommendation id.",
+            "format": "int64"
+          },
+          "oemPartNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "OEM part number."
+          },
+          "hub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Code of the hub that is short."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Transfer, OutOfBrandScope, NoSupplier or NoEurPrice."
+          }
+        },
+        "description": "A recommendation that matches the filter but cannot be accepted in a batch."
       },
       "ModelBenchmark": {
         "required": [
@@ -5124,6 +5587,13 @@
           "version": {
             "type": "string",
             "description": "Concurrency version for If-Match."
+          },
+          "batchRefusal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the caller cannot accept it in a batch: NotOpen, Transfer, OutOfBrandScope, NoSupplier or NoEurPrice; null when they can."
           }
         },
         "description": "A recommendation with its position, drivers, source and decision state."

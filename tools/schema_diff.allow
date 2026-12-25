@@ -1218,8 +1218,6 @@
 +^RETURN QUERY SELECT o\.id, o\.number::text, NULL::text, NULL::text FROM procurement\.purchase_order o WHERE o\.id = v_po;$
 +^RETURN QUERY SELECT v_id, NULL::text, NULL::text;$
 +^RETURN;$
-+^UPDATE forecast\.recommendation SET status = 'open', final_qty = NULL, decided_by = NULL, decided_at = NULL, decision_reason = NULL, transfer_order_id = NULL, purchase_order_id = NULL WHERE id = p_recommendation_id AND status IN \('accepted', 'overridden'\);$
-+^UPDATE forecast\.recommendation SET status = CASE WHEN p_decision = 'accept' THEN 'accepted'::forecast\.recommendation_status ELSE 'overridden'::forecast\.recommendation_status END, final_qty = v_qty, decided_by = v_user, decided_at = now\(\), decision_reason = p_reason WHERE id = p_recommendation_id;$
 +^UPDATE inventory\.transfer_order SET status = 'approved', approved_by = p_user, approved_at = now\(\) WHERE id = p_transfer_id;$
 +^v_id   bigint;$
 +^v_po   bigint;$
@@ -1269,3 +1267,14 @@
 
 # #649: whether the demo dataset is loaded, mart.holds_demo_data (the KPI dashboard's "Demo data" label).
 +\bmart\.holds_demo_data\b
+
+# #657: purchases accepted in batches. recommendation.decided_in_batch with its CHECK, the fifth parameter of
+# record_recommendation_decision (its name is allowed above, PR 8i) and KPI-04's decisions by mode.
++\bck_recommendation_batch\b
++^COMMENT ON COLUMN forecast\.recommendation\.decided_in_batch IS 
++\bmart\.v_kpi_decision_modes\b
++^IF p_in_batch AND v_rec\.estimated_cost_eur IS NULL THEN RAISE EXCEPTION 'The purchase has no known price in EUR, so it cannot be accepted in a batch; decide it on its own\.' USING ERRCODE = 'SS300';$
++^IF p_in_batch AND v_rec\.kind <> 'purchase' THEN RAISE EXCEPTION 'Only purchases can be accepted in a batch; decide the transfer on its own\.' USING ERRCODE = 'SS300';$
++^IF p_in_batch IS NULL OR \(p_in_batch AND p_decision <> 'accept'\) THEN RAISE EXCEPTION 'A batch only accepts recommendations' USING ERRCODE = 'invalid_parameter_value';$
++^UPDATE forecast\.recommendation SET status = 'open', final_qty = NULL, decided_by = NULL, decided_at = NULL, decision_reason = NULL, transfer_order_id = NULL, purchase_order_id = NULL, decided_in_batch = false WHERE id = p_recommendation_id AND status IN \('accepted', 'overridden'\);$
++^UPDATE forecast\.recommendation SET status = CASE WHEN p_decision = 'accept' THEN 'accepted'::forecast\.recommendation_status ELSE 'overridden'::forecast\.recommendation_status END, final_qty = v_qty, decided_by = v_user, decided_at = now\(\), decision_reason = p_reason, decided_in_batch = p_in_batch WHERE id = p_recommendation_id;$

@@ -1,0 +1,145 @@
+@using System.Globalization
+@using SmartSpare.ApiContracts.Forecasting
+@inject IStringLocalizer<SharedResource> Text
+@inject ForecastingClient Forecasting
+@inject ProblemMessages Messages
+
+@* Accepting purchases in a batch (#657): what will be sent and what is left out, the progress, and the result. "Accepted"
+   means recorded and awaiting fulfilment; the texts never say that an order exists. It cannot be closed while it sends. *@
+<MudDialog Visible="Plan is not null" VisibleChanged="VisibleChangedAsync" Options="Options" aria-labelledby="batch-title">
+    <TitleContent>
+        <MudText Typo="Typo.h6" HtmlTag="h2" id="batch-title">@Text[_finished ? "Batch.ResultTitle" : "Batch.ConfirmTitle"]</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (Plan is { } plan)
+        {
+            <div data-testid="batch-dialog">
+                @if (_finished && _run is { } run)
+                {
+                    <div role="status" data-testid="batch-result">
+                        <MudAlert Severity="@(run.Accepted > 0 ? Severity.Success : Severity.Warning)" Class="mb-2">@Text["Batch.AcceptedCount", run.Accepted, run.Total]</MudAlert>
+                        @if (run.Accepted > 0)
+                        {
+                            <MudText Typo="Typo.body2" Class="mb-2">@Text["Batch.Awaiting"]</MudText>
+                        }
+                        @if (run.Unknown > 0)
+                        {
+                            <MudAlert Severity="Severity.Error" Class="mb-2" data-testid="batch-failed">
+                                @if (run.Problem is { } problem)
+                                {
+                                    <span>@Messages.Describe(problem) </span>
+                                }
+                                @Text["Batch.Unknown", run.Unknown, run.NotSent]
+                            </MudAlert>
+                        }
+                    </div>
+                    @if (run.Refused.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3">@Text["Batch.RefusedTitle", run.Refused.Count]</MudText>
+                        <ul class="ml-4" data-testid="batch-refused">
+                            @foreach (var line in run.Refused)
+                            {
+                                <li @key="line.Purchase.Id"><MudText Typo="Typo.body2"><b>@line.Purchase.OemPartNumber</b> · @line.Purchase.Hub: @line.Message</MudText></li>
+                            }
+                        </ul>
+                    }
+                }
+                else
+                {
+                    <MudText data-testid="batch-lines">@Text["Batch.Lines", plan.Purchases.Count]</MudText>
+                    <MudText data-testid="batch-suppliers">@Text["Batch.Suppliers", plan.Suppliers]</MudText>
+                    <MudText Class="mb-2" data-testid="batch-total"><b>@Text["Batch.Total", plan.TotalEur.ToString("N2", CultureInfo.CurrentCulture)]</b></MudText>
+                    @if (plan.LeftOut.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3">@Text["Batch.LeftOutTitle", plan.LeftOut.Count]</MudText>
+                        <ul class="ml-4 mb-2" data-testid="batch-left-out">
+                            @foreach (var group in plan.LeftOut.GroupBy(l => l.Reason))
+                            {
+                                <li @key="group.Key"><MudText Typo="Typo.body2">@Text["BatchRefusal." + group.Key]: @group.Count() (@Parts(group))</MudText></li>
+                            }
+                        </ul>
+                    }
+                    <MudText Typo="Typo.body2">@Text["Batch.Explains"]</MudText>
+                    <div role="status" aria-live="polite" class="mt-3" data-testid="batch-progress">
+                        @if (_run is { } sending)
+                        {
+                            <MudText Typo="Typo.body2">@Text["Batch.Progress", sending.Done, sending.Total]</MudText>
+                        }
+                    </div>
+                    @if (_run is { } running)
+                    {
+                        <MudProgressLinear Value="@(100.0 * running.Done / Math.Max(1, running.Total))" Color="Color.Primary" aria-label="@Text["Batch.ProgressLabel"]" />
+                    }
+                }
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_finished)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CloseAsync" data-testid="batch-close">@Text["Batch.Close"]</MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Text" Disabled="Sending" OnClick="CloseAsync" data-testid="batch-cancel">@Text["Batch.Cancel"]</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(Sending || Plan is not { Purchases.Count: > 0 })" OnClick="SendAsync"
+                       data-testid="batch-confirm">@Text["Batch.Confirm", Plan?.Purchases.Count ?? 0]</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>Part numbers named per reason; the count covers the rest.</summary>
+    private const int NamedParts = 5;
+
+    /// <summary>What to confirm; the dialog is open while it is set.</summary>
+    [Parameter]
+    public BatchPlan? Plan { get; set; }
+
+    /// <summary>The dialog closed; true when something was sent, so the list must be read again.</summary>
+    [Parameter]
+    public EventCallback<bool> OnClosed { get; set; }
+
+    private BatchRun? _run;
+    private bool _finished;
+
+    private bool Sending => _run is not null && !_finished;
+
+    private DialogOptions Options => new()
+    {
+        MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = !Sending, BackdropClick = false,
+    };
+
+    private async Task SendAsync()
+    {
+        if (Plan is not { } plan || Sending)
+        {
+            return;
+        }
+
+        _run = new BatchRun(Forecasting, plan);
+        await _run.RunAsync(StateHasChanged);
+        _finished = true;
+    }
+
+    private Task VisibleChangedAsync(bool visible) => visible ? Task.CompletedTask : CloseAsync();
+
+    private async Task CloseAsync()
+    {
+        if (Sending)
+        {
+            return;
+        }
+
+        var sent = _finished;
+        _run = null;
+        _finished = false;
+        await OnClosed.InvokeAsync(sent);
+    }
+
+    private static string Parts(IEnumerable<LeftOutRecommendation> items)
+    {
+        var numbers = items.Select(i => i.OemPartNumber).OfType<string>().Distinct().ToList();
+        return string.Join(", ", numbers.Take(NamedParts)) + (numbers.Count > NamedParts ? ", …" : string.Empty);
+    }
+}

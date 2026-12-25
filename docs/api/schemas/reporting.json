@@ -12,7 +12,7 @@
           "Reporting"
         ],
         "summary": "Gets the five business KPIs with their targets and status.",
-        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 is defined for a simulated season: its figure is Simulated and never follows the installation's data. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). Qualifier says what a verdict must be read with: ComputingTimeOnly (KPI-03, the planner's own work is not included), DemoData (KPI-02, KPI-04 and KPI-05, only while the demo dataset is loaded) or Simulated (KPI-01); null otherwise. Simulation holds the fixed results of the inventory simulation (KPI-01, KPI-02 and KPI-05) with their 95 % intervals, apart from the live figures. The live figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
+        "description": "KPI-01 to KPI-05 of the BA (section 2.1), in that order, each with its figure, target, status (Met, NotMet, NoData when there is nothing to measure yet, PerClass when it is judged per demand class), what the figure rests on, the moment it describes and a breakdown per demand class (KPI-02), month (KPI-04) or hub (KPI-05). KPI-01 is defined for a simulated season: its figure is Simulated and never follows the installation's data. KPI-02 has no overall verdict: PerClass, with ClassesPassing of ClassesDecided classes passing the 10 % gate on the served policy. KPI-03 names its forecast run (SourceId, and AsOf its end). Qualifier says what a verdict must be read with: ComputingTimeOnly (KPI-03, the planner's own work is not included), DemoData (KPI-02, KPI-04 and KPI-05, only while the demo dataset is loaded) or Simulated (KPI-01); null otherwise. Simulation holds the fixed results of the inventory simulation (KPI-01, KPI-02 and KPI-05) with their 95 % intervals, apart from the live figures. DecisionModes (KPI-04) shows the individual decisions with their rate and the purchases accepted in batches; the figure counts both. The live figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). Permission Reporting.Kpi.View (every planning role).",
         "operationId": "GetKpiDashboard",
         "responses": {
           "200": {
@@ -75,7 +75,8 @@
                             ],
                             "note": "The target is met only if the lower end of the interval reaches it.",
                             "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1; every recommendation is accepted unchanged and on time."
-                          }
+                          },
+                          "decisionModes": null
                         },
                         {
                           "code": "KPI-02",
@@ -138,7 +139,8 @@
                             ],
                             "note": "The BA's second condition: better accuracy without a lower fill rate. The BA sets no margin; the 0.5 points allowed here are our choice.",
                             "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1."
-                          }
+                          },
+                          "decisionModes": null
                         },
                         {
                           "code": "KPI-03",
@@ -156,7 +158,8 @@
                           "classesDecided": null,
                           "sourceId": 318,
                           "qualifier": "ComputingTimeOnly",
-                          "simulation": null
+                          "simulation": null,
+                          "decisionModes": null
                         },
                         {
                           "code": "KPI-04",
@@ -181,7 +184,12 @@
                           "classesDecided": null,
                           "sourceId": null,
                           "qualifier": "DemoData",
-                          "simulation": null
+                          "simulation": null,
+                          "decisionModes": {
+                            "individualDecisions": 18,
+                            "individualAcceptanceRate": 77.8,
+                            "batchAccepted": 6
+                          }
                         }
                       ],
                       "generatedAt": "2026-12-08T10:00:00+00:00"
@@ -921,6 +929,18 @@
               }
             ],
             "description": "Simulated results on a KPI, from the inventory simulation (docs/ml/SIMULATION_RESULTS.md). They do not come from the system's own data."
+          },
+          "decisionModes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "KPI-04 only: the individual decisions and the purchases accepted in batches, which the figure counts together; null otherwise.",
+                "$ref": "#/components/schemas/KpiDecisionModes"
+              }
+            ],
+            "description": "KPI-04's decisions by how they were made: one by one, or accepted in batches. A batch can only accept, so the individual rate is shown apart."
           }
         },
         "description": "One KPI with its figure, target, status and basis."
@@ -946,6 +966,35 @@
           }
         },
         "description": "The five business KPIs of the BA (section 2.1), each with its figure, target and status."
+      },
+      "KpiDecisionModes": {
+        "required": [
+          "individualDecisions",
+          "individualAcceptanceRate",
+          "batchAccepted"
+        ],
+        "type": "object",
+        "properties": {
+          "individualDecisions": {
+            "type": "integer",
+            "description": "Recommendations decided one by one.",
+            "format": "int64"
+          },
+          "individualAcceptanceRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Share of them accepted without change, in percent; null without individual decisions.",
+            "format": "double"
+          },
+          "batchAccepted": {
+            "type": "integer",
+            "description": "Purchases accepted in batches.",
+            "format": "int64"
+          }
+        },
+        "description": "KPI-04's decisions by how they were made: one by one, or accepted in batches. A batch can only accept, so the individual rate is shown apart."
       },
       "KpiSimulatedResult": {
         "required": [

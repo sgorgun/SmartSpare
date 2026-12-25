@@ -3567,4 +3567,100 @@
   <data name="Reporting.Decisions" xml:space="preserve">
     <value>{0} decisions</value>
   </data>
+  <data name="Batch.AcceptedCount" xml:space="preserve">
+    <value>{0} of {1} purchases accepted.</value>
+  </data>
+  <data name="Batch.AcceptMatching" xml:space="preserve">
+    <value>Accept all matching the filter…</value>
+  </data>
+  <data name="Batch.AcceptSelected" xml:space="preserve">
+    <value>Accept the selected ({0})…</value>
+  </data>
+  <data name="Batch.Awaiting" xml:space="preserve">
+    <value>The decisions are recorded and await fulfilment. Procurement checks each purchase next and can still refuse it; the recommendation is then open again, with the reason in its history.</value>
+  </data>
+  <data name="Batch.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Batch.Clear" xml:space="preserve">
+    <value>Clear the selection</value>
+  </data>
+  <data name="Batch.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Batch.Confirm" xml:space="preserve">
+    <value>Accept {0} purchases</value>
+  </data>
+  <data name="Batch.ConfirmTitle" xml:space="preserve">
+    <value>Accept these purchases?</value>
+  </data>
+  <data name="Batch.Explains" xml:space="preserve">
+    <value>Exactly these purchases are accepted as proposed. One that changed since it was read is refused and does not stop the others. Accepting records the decision; Procurement then checks each purchase and can still refuse it.</value>
+  </data>
+  <data name="Batch.LeftOutTitle" xml:space="preserve">
+    <value>Left out: {0}</value>
+  </data>
+  <data name="Batch.Lines" xml:space="preserve">
+    <value>Purchases: {0}</value>
+  </data>
+  <data name="Batch.NotSelectable" xml:space="preserve">
+    <value>Not in a batch: {0}</value>
+  </data>
+  <data name="Batch.Progress" xml:space="preserve">
+    <value>{0} of {1} purchases processed</value>
+  </data>
+  <data name="Batch.ProgressLabel" xml:space="preserve">
+    <value>Progress of accepting the purchases</value>
+  </data>
+  <data name="Batch.RefusedTitle" xml:space="preserve">
+    <value>Not accepted: {0}</value>
+  </data>
+  <data name="Batch.ResultTitle" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Batch.Select" xml:space="preserve">
+    <value>Select {0} for {1}</value>
+  </data>
+  <data name="Batch.SelectShown" xml:space="preserve">
+    <value>Select all shown ({0})</value>
+  </data>
+  <data name="Batch.Suppliers" xml:space="preserve">
+    <value>Suppliers: {0}</value>
+  </data>
+  <data name="Batch.Total" xml:space="preserve">
+    <value>Total cost: EUR {0}</value>
+  </data>
+  <data name="Batch.Unknown" xml:space="preserve">
+    <value>A request failed, so the result of {0} purchases is unknown; close this window to reload the list and see their state. Not sent: {1}.</value>
+  </data>
+  <data name="BatchRefusal.NoEurPrice" xml:space="preserve">
+    <value>no known price in EUR</value>
+  </data>
+  <data name="BatchRefusal.NoSupplier" xml:space="preserve">
+    <value>no primary supplier</value>
+  </data>
+  <data name="BatchRefusal.NotOpen" xml:space="preserve">
+    <value>no longer open</value>
+  </data>
+  <data name="BatchRefusal.OutOfBrandScope" xml:space="preserve">
+    <value>not one of your brands</value>
+  </data>
+  <data name="BatchRefusal.Transfer" xml:space="preserve">
+    <value>a transfer, decided on its own</value>
+  </data>
+  <data name="Recommendations.Brand" xml:space="preserve">
+    <value>Brand</value>
+  </data>
+  <data name="Recommendations.Supplier" xml:space="preserve">
+    <value>Supplier</value>
+  </data>
+  <data name="Recommendations.Total" xml:space="preserve">
+    <value>{0} shown of {1} that match</value>
+  </data>
+  <data name="Reporting.BatchOnly" xml:space="preserve">
+    <value>No individual decisions; accepted in batches: {0}</value>
+  </data>
+  <data name="Reporting.DecisionModes" xml:space="preserve">
+    <value>Individual decisions: {0} % of {1} accepted. Accepted in batches: {2}.</value>
+  </data>
 </root>

@@ -6,6 +6,7 @@ using MudBlazor;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Web.Client.Features.Forecasting;
+using SmartSpare.Web.Client.Features.MasterData;
 using SmartSpare.Web.Client.Http;
 
 namespace SmartSpare.Web.Tests;
@@ -25,6 +26,7 @@ public sealed class RenderingPerformanceTests : ClientTestContext
     public RenderingPerformanceTests()
     {
         Services.AddScoped<ForecastingClient>(_ => _forecasting);
+        Services.AddScoped<CatalogClient>(_ => new FakeCatalogClient());
         Services.AddLogging();
         Services.AddPermissionAuthorization();
         Services.AddTransient<IAuthorizationService, DefaultAuthorizationService>();
@@ -62,6 +64,20 @@ public sealed class RenderingPerformanceTests : ClientTestContext
 
         ShowAll(page);
         page.FindAll("[data-testid=recommendations-more]").ShouldBeEmpty("every card is shown");
+    }
+
+    [Fact]
+    public void Choosing_one_purchase_for_a_batch_renders_only_its_card()
+    {
+        var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+        ShowAll(page);
+        var before = Settled(page);
+
+        page.Find("input[data-testid=select-1042], [data-testid=select-1042] input").Change(true);
+        page.WaitForElement("[data-testid=batch-accept-selected]");
+        var after = Settled(page);
+
+        after.Where(card => card.Value != before[card.Key]).Select(card => card.Key).ShouldBe([1042L]);
     }
 
     private static void ShowAll(IRenderedComponent<RecommendationsPage> page)
@@ -116,12 +132,10 @@ public sealed class RenderingPerformanceTests : ClientTestContext
         public const int Count = 100;
         public const int SeriesCount = 200;
 
-        public override Task<ApiResult<List<RecommendationSummary>>> ListRecommendationsAsync(
-            string? status, string? kind, short? warehouseId, short? brandId, string? hub = null, string? search = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(ApiResult.Success(Enumerable.Range(1000, Count).Select(id => new RecommendationSummary(
+        public override Task<ApiResult<RecommendationList>> ListRecommendationsAsync(RecommendationQuery query, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ApiResult.Success(new RecommendationList(Enumerable.Range(1000, Count).Select(id => new RecommendationSummary(
                 id, "Purchase", "Open", At, 1, "KLP", id, $"CP-{id}", "Seal kit", "CLAAS", 1m, 0m, 2m, 1.5m, -2m, 4m, null, null, false, null, null, false,
-                id.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList()));
+                id.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList(), Count)));
 
         public override Task<ApiResult<RecommendationExplanation>> ExplainAsync(long id, CancellationToken cancellationToken = default) =>
             Task.FromResult(ApiResult.Success(new RecommendationExplanation(

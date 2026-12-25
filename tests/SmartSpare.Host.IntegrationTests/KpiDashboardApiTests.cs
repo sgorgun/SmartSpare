@@ -97,6 +97,37 @@ public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAs
                                      || k.Status == KpiStatuses.PerClass);
     }
 
+    /// <summary>#657: a purchase accepted in a batch counts in KPI-04 as before, and the individual decisions stand apart.</summary>
+    [Fact]
+    public async Task The_acceptance_kpi_counts_every_decision_and_shows_the_individual_ones_apart()
+    {
+        const string Decided =
+            """
+            INSERT INTO forecast.recommendation (forecast_run_id, kind, warehouse_id, part_id, supplier_id, base_demand_qty, maintenance_demand_qty, lead_time_buffer_qty,
+                safety_stock_qty, available_qty, in_transit_qty, net_position_qty, recommended_qty, final_qty, estimated_cost_eur, status, decided_by, decided_at,
+                decision_reason, decided_in_batch)
+            SELECT @run, 'purchase', (SELECT min(id) FROM inventory.warehouse), 1, 1, 1, 0, 0, 0, 0, 0, -1, 1, d.qty, 1, d.status::forecast.recommendation_status,
+                   gen_random_uuid(), now(), d.reason, d.batch
+            FROM (VALUES ('accepted', 1, NULL, false), ('rejected', NULL, 'Not needed', false), ('accepted', 1, NULL, true), ('accepted', 1, NULL, true)) d (status, qty, reason, batch)
+            """;
+        await database.ExecuteAsync(Decided.Replace("@run", _runId.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        try
+        {
+            await using var host = new HostFactory { ConnectionString = database.ApiConnectionString };
+            using var response = await GetAsync(Planner, host);
+            var kpis = (await response.Content.ReadFromJsonAsync<KpiDashboard>(Ct))!.Kpis.ToDictionary(k => k.Code);
+
+            var acceptance = kpis["KPI-04"];
+            (acceptance.Value, acceptance.SampleSize, acceptance.Target).ShouldBe((75.0m, 4, 80.0m), "the definition and the target are unchanged");
+            acceptance.DecisionModes.ShouldBe(new KpiDecisionModes(2, 50.0m, 2));
+            kpis["KPI-03"].DecisionModes.ShouldBeNull();
+        }
+        finally
+        {
+            await database.ExecuteAsync($"DELETE FROM forecast.recommendation WHERE forecast_run_id = {_runId}");
+        }
+    }
+
     /// <summary>
     /// #649: "DemoData" follows the demo dataset's own import batch, not a setting. Without it (a real installation) KPI-05
     /// is judged with no label; with it the same figure and verdict carry the label. KPI-03 is always computing time only.

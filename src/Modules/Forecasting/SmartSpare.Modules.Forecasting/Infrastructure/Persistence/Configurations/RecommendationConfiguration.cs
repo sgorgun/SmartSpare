@@ -12,6 +12,8 @@ internal sealed class RecommendationConfiguration : IEntityTypeConfiguration<Rec
         {
             t.HasComment("Explainable transfer / purchase proposal. Stores every driver of the calculation (NFR08) and the human decision (KPI-04).");
             t.HasCheckConstraint("ck_recommendation_accepted", "((status <> 'accepted'::forecast.recommendation_status) OR (final_qty = recommended_qty))");
+            // #657: a batch only accepts, and only purchases.
+            t.HasCheckConstraint("ck_recommendation_batch", "((NOT decided_in_batch) OR ((status = 'accepted'::forecast.recommendation_status) AND (kind = 'purchase'::forecast.recommendation_kind)))");
             t.HasCheckConstraint("ck_recommendation_cost", "((estimated_cost_eur >= (0)::numeric) AND ((alternative_cost_eur IS NULL) OR (alternative_cost_eur >= (0)::numeric)))");
             t.HasCheckConstraint("ck_recommendation_decided", "((status = ANY (ARRAY['open'::forecast.recommendation_status, 'expired'::forecast.recommendation_status])) = (decided_at IS NULL))");
             t.HasCheckConstraint("ck_recommendation_drivers", "((base_demand_qty >= (0)::numeric) AND (maintenance_demand_qty >= (0)::numeric) AND (lead_time_buffer_qty >= (0)::numeric) AND (safety_stock_qty >= (0)::numeric) AND (available_qty >= (0)::numeric) AND (in_transit_qty >= (0)::numeric))");
@@ -66,6 +68,8 @@ internal sealed class RecommendationConfiguration : IEntityTypeConfiguration<Rec
             .HasComment("The primary supplier's unit price in EUR as of the run; NULL when unknown or in another currency.");
         builder.Property(x => x.NoSupplier).HasColumnName("no_supplier").HasColumnOrder(30).HasDefaultValue(false)
             .HasComment("A purchase with no primary supplier for the part: flagged and kept (STAGE_8_PLAN 5.3).");
+        builder.Property(x => x.DecidedInBatch).HasColumnName("decided_in_batch").HasColumnOrder(31).HasDefaultValue(false)
+            .HasComment("Accepted together with others in a batch (#657); false for an individual decision. KPI-04 counts both and shows the individual ones apart.");
         // fk_recommendation_decided_by -> iam.app_user removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
         // fk_recommendation_donor -> inventory.warehouse removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).
         // fk_recommendation_po -> procurement.purchase_order removed: cross-module FK (ADR 0011, MODULE_MAPPING section 2).

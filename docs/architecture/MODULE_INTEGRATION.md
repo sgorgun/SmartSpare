@@ -74,6 +74,10 @@ sequenceDiagram
     Note over FC: until the answer arrives: accepted, awaiting fulfilment
 ```
 
+Purchases can also be accepted in batches of at most 100 (`POST /recommendations/accept-batch`, #657). The flow per item is the
+same: every item commits its own decision and its own `PurchaseRequested`, one after the other, so no new event, queue or
+subscription exists, and a refused item or a refusal by Procurement concerns that item only.
+
 A transfer of a recommendation that is cancelled later in Inventory sends `TransferCancelled`, and the recommendation is open
 again. Broker subscriptions after 8i: 43 of 45 (ADR 0017 §5).
 

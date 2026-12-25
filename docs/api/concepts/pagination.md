@@ -84,7 +84,7 @@ GET /api/v1/reporting/audit?table=purchase_order&limit=50&cursor=<nextCursor of 
 |---|---|---|---|
 | Catalogue lookups (`.../lookup`), a machine's service works for a repair | `limit` | 20 | 1 to 50, active records, by code |
 | `GET /api/v1/forecasting/runs` | `take` | 10 | 1 to 100, newest first |
-| `GET /api/v1/forecasting/recommendations` | `take` | 100 | 1 to 500, newest first |
+| `GET /api/v1/forecasting/recommendations` | `take` | 100 | 1 to 500, newest first; the header `X-Total-Count` has the number of all matches |
 | `GET /api/v1/forecasting/models/{id}/series` | `take` | 50 | 1 to 200 |
 | `GET /api/v1/inventory/exceptional-demand`, `.../candidates` | `limit` | 100 | 1 to 500 |
 

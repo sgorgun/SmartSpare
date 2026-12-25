@@ -398,7 +398,15 @@ sequenceDiagram
 ### 3.13 Deciding a recommendation (stage 8, PR 8j, #14)
 
 The page filters by status and kind, and by hub code and a part number or name fragment (#545), so one card can be found
-among the decided cards of earlier runs; the hub and part filters apply when the field is left or on Enter.
+among the decided cards of earlier runs; the hub and part filters apply when the field is left or on Enter. Supplier and brand
+are searched in their catalogues, and the page says how many recommendations match, not only how many it loaded (#657).
+
+**Accepting purchases in batches (#657).** Every open purchase has a checkbox; one that a batch cannot accept has it disabled
+with the reason beside it. "Select all shown" chooses the cards on the page, "Accept all matching the filter" asks the preview
+endpoint. The confirmation (`BatchAcceptDialog`) shows lines, suppliers, the total in EUR and what is left out and why, and
+sends exactly those ids and versions in requests of at most 100 with the progress. The result says how many were accepted and
+names each refused one with its reason; "accepted" is always "recorded, awaiting fulfilment". When a request fails, the page
+says how many results are unknown and how many were not sent. For planners: [the guide](../guides/PURCHASE_RECOMMENDATIONS.md).
 
 E2E scenario D runs this flow: the planner (tablet) runs the forecast, the brand manager of the part (desktop) explains and
 accepts, the hub's keeper (phone) dispatches the transfer.

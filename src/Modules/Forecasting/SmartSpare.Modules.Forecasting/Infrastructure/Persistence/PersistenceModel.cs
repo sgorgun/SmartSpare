@@ -261,6 +261,8 @@ internal sealed class Recommendation
     public decimal? UnitPriceEur { get; set; }
 
     public bool NoSupplier { get; set; }
+
+    public bool DecidedInBatch { get; set; }
 }
 
 /// <summary>Platform reference table <c>ref.demand_class</c>, mapped read-only as the principal of this module's FKs.</summary>

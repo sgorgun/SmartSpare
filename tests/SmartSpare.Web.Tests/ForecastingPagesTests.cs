@@ -6,6 +6,7 @@ using MudBlazor;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Web.Client.Features.Forecasting;
+using SmartSpare.Web.Client.Features.MasterData;
 using SmartSpare.Web.Client.Http;
 
 namespace SmartSpare.Web.Tests;
@@ -24,6 +25,7 @@ public sealed class ForecastingPagesTests : ClientTestContext
     public ForecastingPagesTests()
     {
         Services.AddScoped<ForecastingClient>(_ => _forecasting);
+        Services.AddScoped<CatalogClient>(_ => new FakeCatalogClient());
         Services.AddLogging();
         Services.AddPermissionAuthorization();
         Services.AddTransient<IAuthorizationService, DefaultAuthorizationService>();
@@ -213,16 +215,16 @@ public sealed class ForecastingPagesTests : ClientTestContext
 
         public List<(string? Hub, string? Search)> Listed { get; } = [];
 
-        public override Task<ApiResult<List<RecommendationSummary>>> ListRecommendationsAsync(
-            string? status, string? kind, short? warehouseId, short? brandId, string? hub = null, string? search = null,
-            CancellationToken cancellationToken = default)
+        public override Task<ApiResult<RecommendationList>> ListRecommendationsAsync(RecommendationQuery query, CancellationToken cancellationToken = default)
         {
+            var (hub, search) = (query.Hub, query.Search);
             Listed.Add((hub, search));
-            return Task.FromResult(ApiResult.Success(Items
+            var found = Items
                 .Where(i => hub is null || string.Equals(i.Hub, hub, StringComparison.OrdinalIgnoreCase))
                 .Where(i => search is null || i.OemPartNumber!.Contains(search, StringComparison.OrdinalIgnoreCase)
                             || i.Description!.Contains(search, StringComparison.OrdinalIgnoreCase))
-                .ToList()));
+                .ToList();
+            return Task.FromResult(ApiResult.Success(new RecommendationList(found, found.Count)));
         }
 
         public override Task<ApiResult<RecommendationExplanation>> ExplainAsync(long id, CancellationToken cancellationToken = default) =>

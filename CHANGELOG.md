@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Purchase recommendations accepted in batches** (#657, [guide](docs/guides/PURCHASE_RECOMMENDATIONS.md)):
+  - The recommendations page filters by supplier and brand, says how many recommendations match, and accepts the chosen
+    purchases or all that match after a confirmation with lines, suppliers, total cost in EUR and what is left out and why.
+  - `POST /api/v1/forecasting/recommendations/accept-batch` accepts 1 to 100 purchases by the rules of the single decision, each in
+    its own transaction; every item is answered, and the same request sent again orders nothing twice.
+    `GET .../accept-batch/preview` says beforehand what a filter would accept.
+  - A batch leaves out transfers and purchases without a supplier or without a known price in EUR.
+  - `GET /api/v1/forecasting/recommendations` has the filter `supplierId`, the header `X-Total-Count` and the field `batchRefusal`.
+  - KPI-04 is unchanged and counts every decision; its card also shows the individual decisions and the batches apart
+    (`decisionModes`). Decisions made before this version count as individual.
 - **The results of the inventory simulation** (#645, [SIMULATION_RESULTS.md](docs/ml/SIMULATION_RESULTS.md)): 280 runs on ten generated
   datasets, by the rules fixed before the first run.
   - KPI-01 is **not met**: a fill rate of 82.38 % with EUR 5.41 M of stock against a target of 92.0 %; today's rules 74.99 % with EUR 5.70 M.

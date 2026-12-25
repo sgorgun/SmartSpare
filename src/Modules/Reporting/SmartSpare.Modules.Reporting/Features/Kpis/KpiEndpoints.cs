@@ -28,7 +28,8 @@ internal static class KpiEndpoints
             new DateTimeOffset(2026, 12, 7, 5, 0, 3, TimeSpan.Zero), 7219, [], SourceId: 318, Qualifier: "ComputingTimeOnly"),
         new("KPI-04", "Recommendation acceptance", "Met", 83.3m, "%", 80.0m, "AtLeast",
             "Share of decided recommendations accepted without change, all time; the last six months below.",
-            new DateTimeOffset(2026, 12, 8, 9, 15, 0, TimeSpan.Zero), 24, [new("2026-12", 83.3m, null, 24)], Qualifier: "DemoData"),
+            new DateTimeOffset(2026, 12, 8, 9, 15, 0, TimeSpan.Zero), 24, [new("2026-12", 83.3m, null, 24)], Qualifier: "DemoData",
+            DecisionModes: new KpiDecisionModes(18, 77.8m, 6)),
     ], new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
 
     private static KpiSimulation? Simulated(string code) => KpiDashboardQueryHandler.Simulation(KpiSimulations.Of(code));
@@ -47,7 +48,8 @@ internal static class KpiEndpoints
                              + "end). Qualifier says what a verdict must be read with: ComputingTimeOnly (KPI-03, the planner's own "
                              + "work is not included), DemoData (KPI-02, KPI-04 and KPI-05, only while the demo dataset is loaded) or Simulated "
                              + "(KPI-01); null otherwise. Simulation holds the fixed results of the inventory simulation (KPI-01, KPI-02 "
-                             + "and KPI-05) with their 95 % intervals, apart from the live figures. The live figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). "
+                             + "and KPI-05) with their 95 % intervals, apart from the live figures. DecisionModes (KPI-04) shows the individual decisions with their rate and the "
+                             + "purchases accepted in batches; the figure counts both. The live figures come from mart.kpi_dashboard(), which checks the permission in the database too (SS301). "
                              + "Permission Reporting.Kpi.View (every planning role).")
             .Produces<KpiDashboard>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

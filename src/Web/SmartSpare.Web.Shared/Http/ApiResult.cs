@@ -80,7 +80,11 @@ public abstract class ApiClientBase(HttpClient http) : IDisposable
 {
     protected HttpClient Http { get; } = http;
 
-    protected async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        SendAsync<T>(request, null, cancellationToken);
+
+    /// <summary>As above; <paramref name="onSuccess"/> sees a successful response before its body is read, for its headers.</summary>
+    protected async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage request, Action<HttpResponseMessage>? onSuccess, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         using var message = request;
@@ -90,6 +94,7 @@ public abstract class ApiClientBase(HttpClient http) : IDisposable
             return ApiResult.Failure<T>(await ProblemInfo.ReadAsync(response, cancellationToken).ConfigureAwait(false));
         }
 
+        onSuccess?.Invoke(response);
         if (typeof(T) == typeof(NoContent) || response.StatusCode == HttpStatusCode.NoContent)
         {
             return ApiResult.Success<T>(default!);
