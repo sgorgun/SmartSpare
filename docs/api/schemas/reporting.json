@@ -247,7 +247,8 @@
                             ],
                             "note": "The target is met only if the lower end of the interval reaches it.",
                             "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1; every recommendation is accepted unchanged and on time."
-                          }
+                          },
+                          "decisionModes": null
                         },
                         {
                           "code": "KPI-02",
@@ -297,7 +298,8 @@
                             ],
                             "note": "The BA's second condition: better accuracy without a lower fill rate. The BA sets no margin; the 0.5 points allowed here are our choice.",
                             "basis": "Simulated on ten generated datasets, not measured on this system's data. Mean with its 95 % interval. Pieces, peak months of year 1."
-                          }
+                          },
+                          "decisionModes": null
                         },
                         {
                           "code": "KPI-03",
@@ -308,17 +310,18 @@
                           "target": 15.0,
                           "comparison": "AtMost",
                           "basis": "Computing time of the newest succeeded forecast run, named by its date and id: inputs, forecasts, stock levels and recommendations (training excluded). The planner's own work, such as reviewing and deciding the recommendations, is not included.",
-                          "asOf": "2026-12-24T23:24:15.464313+00:00",
+                          "asOf": "2026-12-25T16:20:15.969074+00:00",
                           "sampleSize": 140,
                           "breakdown": [],
                           "classesPassing": null,
                           "classesDecided": null,
-                          "sourceId": 2,
+                          "sourceId": 4,
                           "qualifier": "ComputingTimeOnly",
-                          "simulation": null
+                          "simulation": null,
+                          "decisionModes": null
                         }
                       ],
-                      "generatedAt": "2026-12-24T23:24:15.4606555+00:00"
+                      "generatedAt": "2026-12-25T16:20:15.9678879+00:00"
                     }
                   }
                 }
@@ -339,7 +342,7 @@
                       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
                       "title": "Unauthorized",
                       "status": 401,
-                      "traceId": "41f8e8fe4a982090474d5d7e8edf1fc0",
+                      "traceId": "6376119be3cc421eeb61bc09cd6e79c1",
                       "code": "SS-AUTH-003"
                     }
                   }
@@ -361,7 +364,7 @@
                       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
                       "title": "Forbidden",
                       "status": 403,
-                      "traceId": "7fc72e2e82398a289956e83b87ce1db1",
+                      "traceId": "10f890a645522e3c362fd50641bdd960",
                       "code": "SS-AUTH-004"
                     }
                   }
