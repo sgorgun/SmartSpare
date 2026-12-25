@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.request
 
 STATUSES = ("open", "accepted", "overridden", "rejected", "expired")
+DECIDED = ("accepted", "overridden", "rejected")   # what KPI-04 counts
 HUBS = range(1, 8)
 TAKE = 500
 
@@ -69,6 +70,32 @@ class Session:
         return items
 
 
+def recommendations(get, status, brands):
+    """The recommendations of one status, and why they are incomplete, if they are.
+
+    The list has no pages and answers at most TAKE records. It is read per hub and kind; a full answer is read again per
+    brand, and only a full answer of one brand counts as incomplete.
+    """
+    path, records, limits = "/api/v1/forecasting/recommendations", [], []
+    for hub in HUBS:
+        for kind in ("transfer", "purchase"):
+            where = f"recommendations {status}, hub {hub}, {kind}"
+            part = get(path, status=status, warehouseId=hub, kind=kind, take=TAKE)
+            if len(part) >= TAKE:
+                newest, part = {r["id"] for r in part}, []
+                for brand in brands:
+                    answer = get(path, status=status, warehouseId=hub, kind=kind, brandId=brand, take=TAKE)
+                    if len(answer) >= TAKE:
+                        limits.append(f"{where}, brand {brand}: {TAKE} or more")
+                    part += answer
+                if not newest <= {r["id"] for r in part}:
+                    limits.append(f"{where}: a brand is missing")
+            records += part
+    if len({r["id"] for r in records}) != len(records):
+        limits.append(f"recommendations {status}: a record was read twice")
+    return records, limits
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("url")
@@ -94,22 +121,25 @@ def main():
     print("| File | Records |\n|---|---:|")
     planner = Session(args.url.rstrip("/"), "ignas.zukauskas", password, context)
     save("forecast-runs", planner.get("/api/v1/forecasting/runs", take=50))
+    brands = [brand["id"] for brand in planner.pages("/api/v1/inventory/brands")]
+    decided = 0
     for status in STATUSES:
-        # This list has no pages. It is read per hub and kind, and a full answer counts as incomplete.
-        records = []
-        for hub in HUBS:
-            for kind in ("transfer", "purchase"):
-                part = planner.get("/api/v1/forecasting/recommendations", status=status, warehouseId=hub, kind=kind, take=TAKE)
-                if len(part) >= TAKE:
-                    limits.append(f"recommendations {status}, hub {hub}, {kind}: {TAKE} or more")
-                records += part
+        records, incomplete = recommendations(planner.get, status, brands)
+        limits += incomplete
+        decided += len(records) if status in DECIDED else 0
         save(f"recommendations-{status}", records)
     save("transfers", planner.pages("/api/v1/inventory/transfers"))
     save("purchase-orders", planner.pages("/api/v1/procurement/purchase-orders"))
     save("service-orders", planner.pages("/api/v1/fleet/service-orders"))
 
     manager = Session(args.url.rstrip("/"), "vida.mockute", password, context)
-    save("kpis", manager.get("/api/v1/reporting/kpis"), 1)
+    kpis = manager.get("/api/v1/reporting/kpis")
+    save("kpis", kpis, 1)
+    # The server counts the decided recommendations for KPI-04, so a gap in the lists above cannot stay unseen.
+    counted = next(card for card in kpis["kpis"] if card["code"] == "KPI-04")["sampleSize"] or 0
+    print(f"| decided recommendations, of {counted} counted by KPI-04 | {decided} |")
+    if decided < counted:
+        limits.append(f"decided recommendations: read {decided} of {counted}")
     entries, cursor = [], None
     while True:
         answer = manager.get("/api/v1/reporting/audit", **{"from": args.start.isoformat(), "limit": 100, **({"cursor": cursor} if cursor else {})})
