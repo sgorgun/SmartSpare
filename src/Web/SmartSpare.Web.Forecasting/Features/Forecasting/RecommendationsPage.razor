@@ -92,7 +92,9 @@ else
     </div>
 }
 
-<BatchAcceptDialog Plan="_plan" OnClosed="BatchClosedAsync" />
+@* Every opening is a new dialog: the end of the previous one's closing can arrive after the next one has opened. *@
+@{ var opening = _opening; }
+<BatchAcceptDialog @key="opening" Plan="_plan" OnClosed="sent => BatchClosedAsync(opening, sent)" />
 
 <MudGrid Spacing="2" data-testid="recommendations">
     @* #582: the cards render in steps of CardsPerStep. Rendering all of the up to 200 cards at once took 19.5 s of the
@@ -143,6 +145,7 @@ else
     private readonly HashSet<long> _selected = [];
     private bool _selectedShown;
     private BatchPlan? _plan;
+    private int _opening;
     private bool _busy;
     private string? _error;
     private string? _notice;
@@ -233,9 +236,15 @@ else
     private void ConfirmSelected()
     {
         _notice = null;
-        _plan = BatchPlan.From(
+        Confirm(BatchPlan.From(
             _items.Where(i => _selected.Contains(i.Id)).ToList(),
-            _selectedShown ? Shown.Where(i => i is { Status: "Open", BatchRefusal: not null }) : []);
+            _selectedShown ? Shown.Where(i => i is { Status: "Open", BatchRefusal: not null }) : []));
+    }
+
+    private void Confirm(BatchPlan plan)
+    {
+        _opening++;
+        _plan = plan;
     }
 
     /// <summary>Reads what the filter matches now, also beyond the loaded cards, and confirms exactly that.</summary>
@@ -246,11 +255,19 @@ else
         var preview = await Forecasting.PreviewBatchAsync(Query);
         _busy = false;
         _error = preview.Problem is { } problem ? Messages.Describe(problem) : null;
-        _plan = preview.Value is { } value ? BatchPlan.From(value) : null;
+        if (preview.Value is { } value)
+        {
+            Confirm(BatchPlan.From(value));
+        }
     }
 
-    private async Task BatchClosedAsync(bool sent)
+    private async Task BatchClosedAsync(int opening, bool sent)
     {
+        if (opening != _opening)
+        {
+            return;
+        }
+
         _plan = null;
         if (sent)
         {
