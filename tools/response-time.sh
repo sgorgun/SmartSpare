@@ -6,7 +6,7 @@
 #
 # Runs tools/k6/response-time.js in the k6 container and writes response-time.json and .md to $OUTPUT (default
 # TestResults/response-time). With RESOURCE_GROUP and POSTGRES_SERVER set (production) it first reads the database's CPU
-# credits and refuses to start below MIN_CREDITS (default 100 of at most 288), and afterwards records credits, CPU,
+# credits and refuses to start below MIN_CREDITS (default 100 of about 288), and afterwards records credits, CPU,
 # connections and storage of the test's time.
 #
 # It writes engine-hour readings and changes part weights, so it needs CONFIRM_WRITES=yes: in production only between the
