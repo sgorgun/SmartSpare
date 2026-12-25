@@ -108,6 +108,7 @@ Run links have the form `https://github.com/sgorgun/SmartSpare/actions/runs/<id>
 | The final test on E1, judged once | [ML_REPORT 7.1](../ml/ML_REPORT.md#71-the-final-test-on-e1-pre-registered-section-31); `db/evaluation/E1/results/FinalTest/final-test.md` | evidence |
 | External validity on real data | [ML_REPORT 7.2](../ml/ML_REPORT.md#72-car-parts-real-data-external-validity) | evidence |
 | NFR02: a forecast run at 20,000 SKUs within 60 s (17.4 s, peak 437 MB) | [ML_REPORT 4](../ml/ML_REPORT.md#4-methods); STAGE_9_PLAN 6.1 (#488) | evidence |
+| NFR01: p95 within 2.0 s with 50 users and 20,000 SKUs in Azure (slowest 562 ms) | [LOAD_TEST.md](../operations/LOAD_TEST.md); run [51777693129](https://github.com/sgorgun/SmartSpare/actions/runs/51777693129), 25 December | evidence; the time of a catalogue CSV upload (US03) is **not measured** (#308) |
 | Cold start and scaling figures | Chapter 5 rows above | evidence |
 | The application is reachable and healthy for the review | The live URL; `/warmup`; the watchdog and Grafana checks recorded in STAGE_10_PLAN | evidence |
 | A walkthrough of the business story on production | [DEMO_SCRIPT.md](../demo/DEMO_SCRIPT.md) and its read-only check `demo-walk.yml` | evidence once its first run is recorded there |

@@ -27,7 +27,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the same daily demand, with and without transfers. The manual workflow "Inventory simulation" runs the pilot or the full run.
   The ten datasets are fixed with their hashes ([SIMULATION_DATASETS.md](docs/ml/SIMULATION_DATASETS.md)), and the decision
   rules are coded and tested, before any result exists.
-- **The load test of NFR01 is ready to run** (part of #308, not run against production yet): k6 with 50 concurrent users and
+- **NFR01 is measured in Azure and met** (part of #308, [LOAD_TEST.md](docs/operations/LOAD_TEST.md)): 50 users for 10 minutes on
+  20,032 parts, 25 December 2026.
+  - 95th percentiles against 2,000 ms: catalogue search 302 ms, stock look-up 562 ms, engine-hours reading 250 ms, change of one part
+    341 ms; 9,505 requests, no error.
+  - Cold start at that size, separately: first page 30.7 s, sign-in 16.9 s.
+  - Not measured: the time of a catalogue CSV upload, the other half of US03's limit.
+  - The job that loaded the data ended as failed at its last step (see "Fixed"); the data was complete, but its data-quality check has
+    no result.
+- **The load test of NFR01** (part of #308): k6 with 50 concurrent users and
   the 95th percentile per request type (`tools/response-time.sh`, the manual workflow "Response time under load"), a
   read-only export of the demo's decisions before the data is replaced (`tools/demo_export.py`), and 20,000 SKUs for a single
   execution of the refresh job without changing the job ([LOAD_TEST.md](docs/operations/LOAD_TEST.md)).
@@ -107,6 +115,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **The demo refresh no longer fails on a large dataset** (part of #308): its data-quality check has its own time limit of 10 minutes
+  instead of the driver's 30 seconds, which ended the load of 20,000 SKUs as failed after the data was committed.
+- **`tools/demo_export.py` reads lists above 500 records in full** (part of #308): a full answer of the recommendations is read again
+  per brand, and the number of decided recommendations is compared with KPI-04's. Before, such an export was reported as incomplete.
 - **Spanned screenshots show the hinge layout** (#622, STAGE_10_PLAN R29): the production runs after #620's deploy took
   the Surface Duo spanned shots as one 1114 px screen, because `page.screenshot()` resets the device metrics and so
   drops the emulated hinge just before capturing. `tools/ui_screenshots.py` captures them through the DevTools session

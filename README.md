@@ -210,6 +210,7 @@ All of these feed the weekly demand copy that the forecast reads; a recorded sal
 | The pre-registered final test on E1, the real-data check on Car Parts, the full report | done, v0.8.0 ([ML_REPORT 7](docs/ml/ML_REPORT.md#7-results-and-comparison)) |
 | The inventory simulation of KPI-01, KPI-05 and the second condition of KPI-02, shown as "Simulated" on the KPI dashboard | done, unreleased ([SIMULATION_RESULTS](docs/ml/SIMULATION_RESULTS.md), #645) |
 | NFR02 at 20,000 SKUs: one run 17.4 s against 60 s, peak 437 MB ([ML_REPORT 4](docs/ml/ML_REPORT.md#4-methods)) | done, v0.9.0 (#488) |
+| NFR01 in Azure with 50 users and 20,000 SKUs: slowest 95th percentile 562 ms against 2,000 ms ([LOAD_TEST](docs/operations/LOAD_TEST.md)) | met, measured on 25 December 2026; the time of a catalogue CSV upload (US03) is open (#308) |
 
 ## Cloud (Azure)
 
@@ -366,6 +367,16 @@ amendment 6).
   all 200; average 0.55 s, slowest 6.8 s), using about 362 vCPU-seconds of the 180,000 free each month. It stayed at 3 for
   the 6 minutes observed after the load; the scale-in after the cool-down is shown by the next run ([47586687317](https://github.com/sgorgun/SmartSpare/actions/runs/47586687317)), which observes for 15
   minutes.
+- **Response time under load (NFR01), met:** 50 users for 10 minutes on 20,032 parts on 25 December 2026 (run
+  [51777693129](https://github.com/sgorgun/SmartSpare/actions/runs/51777693129); conditions and limits in [LOAD_TEST.md](docs/operations/LOAD_TEST.md)):
+
+  | Request | Requests | p95 (limit 2,000 ms) | Errors |
+  |---|---:|---:|---:|
+  | Catalogue search | 4,933 | 302 ms | 0 % |
+  | Stock look-up | 3,513 | 562 ms | 0 % |
+  | Engine-hours reading | 920 | 250 ms | 0 % |
+  | Change of one part (US03) | 139 | 341 ms | 0 % |
+
 - **Cold start**, measured on this deployment by workflow runs:
 
   | Step | Cold | Warm | Runs |
@@ -397,7 +408,8 @@ amendment 6).
 
   Since amendment 5 the services start when the sign-in page opens, so after a long pause the wait is at the start instead:
   with all seven apps at zero, the first page took 24.8 s (the gateway starting) and the sign-in 22.9 s (Identity starting),
-  and every module page then opened in 1.1–2.8 s (run [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974), 8 December). In the always-on windows the gateway and Identity are
+  and every module page then opened in 1.1–2.8 s (run [47948656974](https://github.com/sgorgun/SmartSpare/actions/runs/47948656974), 8 December). On 25 December, with 20,032 parts loaded,
+  the first page took 30.7 s, the sign-in 16.9 s and each first module page 1.2–3.2 s (run [51782745034](https://github.com/sgorgun/SmartSpare/actions/runs/51782745034)). In the always-on windows the gateway and Identity are
   already up. Keeping every service always on would cost about €27 a month more (ADR 0009 amendment 4, not built).
 - **Health:** every app has startup, liveness and readiness probes on `/health/live` and `/health/ready` (database, broker,
   outbox state); Container Apps restarts a replica whose liveness probe fails.
@@ -741,7 +753,7 @@ docs/
   operations/TRACING.md                 from an error reference to its trace
   operations/BROKER.md                  what the CloudAMQP free plan offers, and how to check a broker
   operations/SCHEDULES.md               every schedule, the watchdog and the manual fallbacks
-  operations/LOAD_TEST.md               the load test of NFR01: steps, safeguards and the way back
+  operations/LOAD_TEST.md               the load test of NFR01: results, steps, safeguards and the way back
   stage-3/STAGE_3_PLAN.md               plan and exit criteria of stage 3
 tools/                                  verify_database.sh, schema_diff.sh, DDL / doc / diagram generators
 ```
