@@ -50,6 +50,12 @@ public static partial class DemoRefresh
 
     public const string SeedSnapshotResource = "demo/migration_seed.sql";
 
+    /// <summary>
+    /// The time limit of the data-quality check, which reads the whole dataset. The driver's default of 30 seconds ended the
+    /// load of 20,000 SKUs of 25 December 2026 as failed although its data was committed (docs/operations/LOAD_TEST.md).
+    /// </summary>
+    private static readonly TimeSpan QualityCheckTimeout = TimeSpan.FromMinutes(10);
+
     /// <summary>The tables a refresh keeps: they belong to the deployment, not to the demo.</summary>
     public static readonly IReadOnlySet<string> KeptTables = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -105,8 +111,7 @@ public static partial class DemoRefresh
                 await log.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            await using var quality = new NpgsqlCommand("SELECT coalesce(sum(failed_rows), 0)::int FROM mart.v_data_quality", connection);
-            var failed = (int)(await quality.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            var failed = await FailedQualityRowsAsync(connection, cancellationToken).ConfigureAwait(false);
             if (failed > 0)
             {
                 throw new InvalidOperationException($"The refreshed demo data fails {failed} data-quality row(s); see mart.v_data_quality.");
@@ -116,7 +121,16 @@ public static partial class DemoRefresh
         return new DemoRefreshResult(queues, wiped, users);
     }
 
-    /// <summary>Truncates every application table but the kept ones and loads the seed snapshot, in one transaction.</summary>
+    /// <summary>The failed rows of <c>mart.v_data_quality</c>, read within its own time limit whatever the connection's is.</summary>
+    public static async Task<int> FailedQualityRowsAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    {
+        await using var quality = new NpgsqlCommand("SELECT coalesce(sum(failed_rows), 0)::int FROM mart.v_data_quality", connection)
+        {
+            CommandTimeout = (int)QualityCheckTimeout.TotalSeconds,
+        };
+        return (int)(await quality.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
     /// <summary>
     /// Runs the demo decisions (<c>T002__demo_decisions.sql</c>) through <see cref="PsqlScript"/>: the demo users decide the
     /// latest run's recommendations. Needs a succeeded forecast run, so it follows the pipeline of a refresh or a load.
@@ -131,6 +145,7 @@ public static partial class DemoRefresh
         }
     }
 
+    /// <summary>Truncates every application table but the kept ones and loads the seed snapshot, in one transaction.</summary>
     private static async Task<int> WipeAsync(string connectionString, CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(connectionString, cancellationToken).ConfigureAwait(false);

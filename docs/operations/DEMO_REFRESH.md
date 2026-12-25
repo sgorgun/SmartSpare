@@ -8,7 +8,7 @@ The demo dataset dates everything relative to the day it loads, so a database lo
 2. It purges every queue of the broker (services topology and Azure), so no message about the wiped data is delivered afterwards.
 3. In one transaction, as the database owner, it truncates every application table (outbox and inbox included) and restarts their ids, then loads the data the migrations seed (`db/demo/migration_seed.sql`).
 4. It loads the demo dataset (2,000 SKUs by default) and sets the demo users' passwords.
-5. It writes a row to `util.demo_refresh_log` (when, who, where, size, queues purged) and fails unless `mart.v_data_quality` reports no failed row.
+5. It writes a row to `util.demo_refresh_log` (when, who, where, size, queues purged) and fails unless `mart.v_data_quality` reports no failed row. That check has its own time limit of 10 minutes; if the log says "Loaded the demo dataset", the data is committed whatever happens to the check.
 
 The demo dataset holds no forecasting output (STAGE_8_PLAN section 8, 15.37): the models, forecasts and recommendations
 come from the real pipeline, and the demo users then decide the proposals. After a load or a refresh:
