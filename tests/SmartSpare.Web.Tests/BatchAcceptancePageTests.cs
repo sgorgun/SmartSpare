@@ -124,6 +124,25 @@ public sealed class BatchAcceptancePageTests : ClientTestContext
     }
 
     [Fact]
+    public async Task The_late_end_of_a_closed_dialog_does_not_close_the_next_one()
+    {
+        var page = Planner();
+        await page.Find("[data-testid=batch-select-shown]").ClickAsync(new());
+        page.WaitForElement("[data-testid=batch-accept-selected]").Click();
+        _dialogs.WaitForElement("[data-testid=batch-confirm]");
+        var closedLate = page.FindComponent<BatchAcceptDialog>().Instance.OnClosed;
+        _dialogs.Find("[data-testid=batch-cancel]").Click();
+        _dialogs.WaitForAssertion(() => _dialogs.FindAll("[data-testid=batch-dialog]").ShouldBeEmpty());
+
+        page.WaitForElement("[data-testid=batch-accept-selected]").Click();
+        _dialogs.WaitForElement("[data-testid=batch-confirm]");
+        await page.InvokeAsync(() => closedLate.InvokeAsync(false));
+
+        page.FindComponent<BatchAcceptDialog>().Instance.Plan.ShouldNotBeNull("the next dialog stays open");
+        _dialogs.FindAll("[data-testid=batch-confirm]").Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void Everything_matching_goes_out_in_requests_of_a_hundred_with_the_confirmed_versions()
     {
         _forecasting.Preview = Preview(250);
