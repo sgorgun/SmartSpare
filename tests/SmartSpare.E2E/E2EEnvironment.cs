@@ -63,7 +63,7 @@ public sealed class E2EEnvironment : IAsyncLifetime
         };
         await new DatabaseMigrator(options, ModuleCatalog.ModuleCatalog.Databases(), NullLogger<DatabaseMigrator>.Instance).RunAsync(ct);
         await LoadDemoDatasetAsync(options.Passwords.Migrator!, ct);
-        await DemoPasswords.SetAsync(options.BuildMigratorConnectionString(), DemoPassword, ct);
+        await DemoPasswords.SetAsync(options.BuildMigratorConnectionString(), DemoPassword, ct, superadministratorPassword: DemoPassword);
         DatabaseConnectionString = options.BuildMigratorConnectionString();
 
         var api = new NpgsqlConnectionStringBuilder(_database.GetConnectionString())

@@ -20,6 +20,11 @@ html, body {
     outline: none;
 }
 
+/* A panel's heading scrolls to just under the app bar when the panel opens (PanelHeading, #662). */
+.panel-heading {
+    scroll-margin-top: 88px;
+}
+
 /* Touch targets of at least 44 px on the engineer's tablet (STAGE_6_PLAN section 6, WCAG 2.5.5). */
 .touch-target {
     min-height: 44px;
@@ -61,6 +66,21 @@ h1, h2, h3, h4 {
 
 .mud-table-container {
     overflow-x: auto;
+}
+
+/* A table row shown as a card on a phone (#662): the label keeps whole words and its place, and a long value (an audited
+   change, a CSV column list) wraps beside it instead of squeezing it or widening the card. */
+@media (max-width: 599.98px) {
+    .mud-table-cell[data-label] {
+        gap: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .mud-table-cell[data-label]::before {
+        flex: 0 0 auto;
+        max-width: 50%;
+        overflow-wrap: normal;
+    }
 }
 
 /* The pager on a screen up to 360 px (a folded Galaxy Z Fold5, 344 px): MudBlazor pulls the page size 14 px towards the

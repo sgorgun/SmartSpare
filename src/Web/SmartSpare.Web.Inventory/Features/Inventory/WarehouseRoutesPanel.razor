@@ -49,7 +49,7 @@
                         @if (MayEdit)
                         {
                             <MudTooltip Text="@(inUse ? Text["Routes.InUse", route.OpenTransfers].Value : string.Empty)">
-                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="inUse || route.IsArchived" OnClick="() => StartEdit(route)"
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="inUse || route.IsArchived" OnClick="() => StartEdit(route)" id="@($"route-edit-{route.ToWarehouseId}")"
                                            aria-label="@Text["Routes.EditFor", route.FromCode, route.ToCode].Value" data-testid="route-edit">@Text["Routes.Edit"]</MudButton>
                                 <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="inUse && !route.IsArchived" OnClick="() => ToggleArchivedAsync(route)"
                                            data-testid="route-archive">@(route.IsArchived ? Text["Catalog.Restore"] : Text["Catalog.Archive"])</MudButton>
@@ -69,6 +69,7 @@
     @if (MayEdit && _form is not null)
     {
         <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="route-form">
+            <PanelHeading Title="@(_form.Editing ? Text["Routes.EditFor", WarehouseCode, _form.ToCode ?? string.Empty] : Text["Routes.New"])" Key="_form" Level="3" />
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="3">
                     @if (_form.Editing)
@@ -103,7 +104,7 @@
     }
     else if (MayEdit)
     {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartNew" Class="touch-target" data-testid="route-new">@Text["Routes.New"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="StartNew" id="route-new" Class="touch-target" data-testid="route-new">@Text["Routes.New"]</MudButton>
     }
 </section>
 

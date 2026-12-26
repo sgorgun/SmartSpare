@@ -1,0 +1,67 @@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The heading of a panel that a button in a list opens (#662): when the panel opens, or opens for another record, it takes
+   the focus and scrolls into view; when the panel closes, the focus returns to the button (panel-focus.js). Give the
+   button an id with the record's key, so it is found again after the list has loaded anew. *@
+@if (Level == 3)
+{
+    <h3 @ref="_heading" tabindex="-1" class="@Css">@Title</h3>
+}
+else
+{
+    <h2 @ref="_heading" tabindex="-1" class="@Css">@Title</h2>
+}
+
+@code {
+    /// <summary>The script, imported by the layout too: it must see the click that opens the first panel.</summary>
+    public const string Module = "./_content/SmartSpare.Web.Shared/js/panel-focus.js";
+
+    private readonly string _id = Guid.NewGuid().ToString("N");
+    private ElementReference _heading;
+    private IJSObjectReference? _module;
+    private (object Key, int Opening)? _opened;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>What the panel shows; a new value is a new opening. The title by default.</summary>
+    [Parameter]
+    public object? Key { get; set; }
+
+    /// <summary>The heading level, 2 or 3.</summary>
+    [Parameter]
+    public int Level { get; set; } = 2;
+
+    /// <summary>The number of openings a <c>CatalogPage</c> has counted, so Edit on the same row again counts too.</summary>
+    [CascadingParameter(Name = "PanelOpening")]
+    public int Opening { get; set; }
+
+    private const string Css = "panel-heading mud-typography mud-typography-h6 mb-2";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var now = (Key ?? Title, Opening);
+        if (_opened == now)
+        {
+            return;
+        }
+
+        _opened = now;
+        _module ??= await JS.InvokeAsync<IJSObjectReference?>("import", Module);
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("open", _id, _heading);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("close", _id);
+            await _module.DisposeAsync();
+        }
+    }
+}

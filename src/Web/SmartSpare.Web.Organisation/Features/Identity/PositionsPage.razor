@@ -11,7 +11,7 @@
 <OrganisationTabs />
 <div class="d-flex align-center flex-wrap mb-1">
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mr-auto">@Text["Positions.Title"]</MudText>
-    <MudButton OnClick="StartCreate" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+    <MudButton id="new-position" OnClick="StartCreate" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                Class="touch-target" data-testid="new-position">@Text["Positions.New"]</MudButton>
 </div>
 <MudText Typo="Typo.body2" Class="mb-3">@Text["Positions.Intro"]</MudText>
@@ -29,7 +29,7 @@
 @if (_editing is not null)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="position-form">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@(_editing.Id is null ? Text["Positions.New"] : Text["Positions.Edit", _editing.Code ?? string.Empty])</MudText>
+        <PanelHeading Title="@(_editing.Id is null ? Text["Positions.New"] : Text["Positions.Edit", _editing.Code ?? string.Empty])" Key="_editing" />
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="4">
                 <MudTextField T="string" @bind-Value="_editing.Code" Label="@Text["Positions.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -88,7 +88,7 @@
                 }
                 else
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(context.Item)" data-testid="edit-position">@Text["Catalog.Edit"]</MudButton>
+                    <MudButton id="@($"edit-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(context.Item)" data-testid="edit-position">@Text["Catalog.Edit"]</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => ActAsync(context.Item, ArchiveAction)" data-testid="archive-position">@Text["Catalog.Archive"]</MudButton>
                 }
             </CellTemplate>

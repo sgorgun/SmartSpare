@@ -13,7 +13,7 @@
 <OrganisationTabs />
 <div class="d-flex align-center flex-wrap mb-1">
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mr-auto">@Text["Employees.Title"]</MudText>
-    <MudButton OnClick="StartCreate" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd"
+    <MudButton id="new-employee" OnClick="StartCreate" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd"
                Class="touch-target" data-testid="new-employee">@Text["Employees.New"]</MudButton>
 </div>
 <MudText Typo="Typo.body2" Class="mb-3">@Text["Employees.Intro"]</MudText>
@@ -38,7 +38,7 @@
 @if (_editing is not null)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="employee-form">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@(_editing.Id is null ? Text["Employees.New"] : Text["Employees.Edit", _editing.Code ?? string.Empty])</MudText>
+        <PanelHeading Title="@(_editing.Id is null ? Text["Employees.New"] : Text["Employees.Edit", _editing.Code ?? string.Empty])" Key="_editing" />
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="3">
                 <MudTextField T="string" @bind-Value="_editing.Code" Label="@Text["Employees.Code"]" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -80,7 +80,7 @@
 @if (_account is { } account)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="account-form">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@Text["Employees.CreateAccountFor", account.Employee.FullName]</MudText>
+        <PanelHeading Title="@Text["Employees.CreateAccountFor", account.Employee.FullName]" Key="account" />
         <MudText Typo="Typo.body2" Class="mb-2">@Text["Employees.AccountRolesFrom", account.Employee.PositionName]</MudText>
         <MudGrid Spacing="2">
             <MudItem xs="12" sm="6"><MudTextField T="string" @bind-Value="account.UserName" Label="@Text["Users.UserName"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="account-user-name" /></MudItem>
@@ -100,6 +100,7 @@
 @if (_leaving is { } leaving)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="leave-form">
+        <PanelHeading Title="@Text["Employees.Leave"]" Key="leaving" />
         <MudText Class="mb-2">@Text["Employees.ConfirmLeave", leaving.Employee.FullName]</MudText>
         <MudTextField T="DateOnly?" @bind-Value="leaving.LeftOn" Label="@Text["Employees.LeftOn"]" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Date" Format="yyyy-MM-dd" data-testid="left-on" />
         <div class="mt-3">
@@ -112,6 +113,7 @@
 @if (_anonymising is { } anonymising)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="anonymise-confirm">
+        <PanelHeading Title="@Text["Users.Anonymise"]" Key="anonymising" />
         <MudText Class="mb-2">@Text["Employees.ConfirmAnonymise", anonymising.FullName]</MudText>
         <MudButton OnClick="AnonymiseAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Error" Class="touch-target" data-testid="confirm-anonymise">@Text["Transfer.Yes"]</MudButton>
         <MudButton OnClick="() => _anonymising = null" Variant="Variant.Text" Class="ml-2 touch-target">@Text["Transfer.No"]</MudButton>
@@ -146,16 +148,16 @@
                 {
                     <MudText Typo="Typo.body2" Class="mr-2" Style="display:inline">@Text["Employees.LeftOnDate", context.Item.LeftOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty]</MudText>
                     <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => RestoreAsync(context.Item)" data-testid="restore-employee">@Text["Catalog.Restore"]</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _anonymising = context.Item" data-testid="anonymise-employee">@Text["Users.Anonymise"]</MudButton>
+                    <MudButton id="@($"anonymise-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _anonymising = context.Item" data-testid="anonymise-employee">@Text["Users.Anonymise"]</MudButton>
                 }
                 else
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(context.Item)" data-testid="edit-employee">@Text["Catalog.Edit"]</MudButton>
+                    <MudButton id="@($"edit-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(context.Item)" data-testid="edit-employee">@Text["Catalog.Edit"]</MudButton>
                     @if (context.Item.AccountUserName is null)
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartAccount(context.Item)" data-testid="create-account">@Text["Employees.CreateAccount"]</MudButton>
+                        <MudButton id="@($"account-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" OnClick="() => StartAccount(context.Item)" data-testid="create-account">@Text["Employees.CreateAccount"]</MudButton>
                     }
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => StartLeave(context.Item)" data-testid="leave-employee">@Text["Employees.Leave"]</MudButton>
+                    <MudButton id="@($"leave-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => StartLeave(context.Item)" data-testid="leave-employee">@Text["Employees.Leave"]</MudButton>
                 }
             </CellTemplate>
         </TemplateColumn>

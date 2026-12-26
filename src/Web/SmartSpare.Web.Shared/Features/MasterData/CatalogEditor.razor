@@ -2,7 +2,7 @@
 
 @* The editing panel every catalogue shares (ADR 0025): the catalogue's fields as child content, the error as a plain sentence, Save and Cancel. *@
 <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="catalog-editor" role="region" aria-label="@Title">
-    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@Title</MudText>
+    <PanelHeading Title="@Title" />
     @ChildContent
     @if (Notice is not null)
     {

@@ -32,6 +32,7 @@
         @if (_confirm is { } pending)
         {
             <MudAlert Severity="Severity.Warning" Class="mb-3" role="alert" data-testid="customer-anonymise-confirm">
+                <PanelHeading Title="@Text["Customers.Anonymise"]" Key="pending" />
                 @Text["Customers.ConfirmAnonymise", pending.Code]
                 <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Class="ml-2 touch-target" Disabled="_busy"
                            OnClick="() => AnonymiseAsync(pending)" data-testid="customer-anonymise-yes">@Text["Customers.Anonymise"]</MudButton>
@@ -64,7 +65,7 @@
     <RowActions>
         @if (_mayAnonymise && context.Kind == CustomerKinds.Individual && context.AnonymisedAt is null)
         {
-            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _confirm = context" Class="touch-target"
+            <MudButton id="@($"anonymise-{context.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _confirm = context" Class="touch-target"
                        data-testid="customer-anonymise">@Text["Customers.Anonymise"]</MudButton>
         }
     </RowActions>

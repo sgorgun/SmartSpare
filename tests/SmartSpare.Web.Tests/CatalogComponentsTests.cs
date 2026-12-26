@@ -11,6 +11,7 @@ using SmartSpare.ApiContracts.MasterData;
 using SmartSpare.Web.Client.Features.Inventory;
 using SmartSpare.Web.Client.Features.MasterData;
 using SmartSpare.Web.Client.Http;
+using SmartSpare.Web.Client.Shared;
 
 namespace SmartSpare.Web.Tests;
 
@@ -93,6 +94,35 @@ public sealed class CatalogComponentsTests : ClientTestContext
         page.WaitForAssertion(() => page.Find("[data-testid=catalog-editor-notice]").TextContent.ShouldContain("Someone changed this record"));
         _catalog.Updates.ShouldHaveSingleItem().Version.ShouldBe("2", "the update sent the version the user read");
         page.Find("input[data-testid=reason-name], [data-testid=reason-name] input").GetAttribute("value").ShouldBe("Damaged in the yard");
+    }
+
+    /// <summary>#662: a panel opened from a lower row must not stay out of view; the browser part is in PanelFocusTest (E2E).</summary>
+    [Fact]
+    public void Edit_New_and_History_move_the_focus_to_the_panel_and_back()
+    {
+        var focus = JSInterop.SetupModule(PanelHeading.Module);
+        focus.Mode = JSRuntimeMode.Loose;
+        var page = Reasons(AppRoles.InventoryPlanner);
+        page.WaitForAssertion(() => page.FindAll("[data-testid=catalog-edit]").Count.ShouldBe(2));
+        int Opened() => focus.Invocations["open"].Count;
+
+        page.Find("#catalog-edit-2").Click();
+        page.WaitForAssertion(() => Opened().ShouldBe(1));
+        page.WaitForElement("[data-testid=catalog-editor] h2[tabindex='-1']");
+
+        page.Find("input[data-testid=reason-name], [data-testid=reason-name] input").Change("Broken");
+        Opened().ShouldBe(1, "typing in the form is not a new opening");
+        page.Find("#catalog-edit-1").Click();
+        page.WaitForAssertion(() => Opened().ShouldBe(2, "another record in the open form"));
+        page.Find("#catalog-edit-1").Click();
+        page.WaitForAssertion(() => Opened().ShouldBe(3, "the same row again"));
+
+        page.Find("[data-testid=catalog-cancel]").Click();
+        page.WaitForAssertion(() => focus.Invocations["close"].Count.ShouldBe(1));
+        page.Find("#catalog-history-2").Click();
+        page.WaitForAssertion(() => Opened().ShouldBe(4));
+        page.Find("#catalog-new").Click();
+        page.WaitForAssertion(() => Opened().ShouldBeGreaterThan(4));
     }
 
     [Fact]
