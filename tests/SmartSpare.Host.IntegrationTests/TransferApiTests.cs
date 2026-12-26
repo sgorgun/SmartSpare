@@ -220,6 +220,28 @@ public sealed class TransferApiTests(IdentityDatabaseFixture database) : IAsyncL
         invalid.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task The_list_is_searched_by_number_part_and_hub()
+    {
+        var part = await StockedPartAsync("009", "JD", onHand: 5, safety: 0);
+        var order = (await CreateAsync(Planner, part, 1)).Order;
+        var number = await database.ScalarAsync<string>("SELECT oem_part_number FROM catalog.part WHERE id = @id", ("id", part));
+
+        (await FoundAsync(order.Number)).ShouldBe([order.Id]);
+        (await FoundAsync(" " + number.ToLowerInvariant() + " ")).ShouldBe([order.Id], "a part number, in any case");
+        (await FoundAsync(order.ToWarehouseCode.ToLowerInvariant())).ShouldContain(order.Id);
+        (await FoundAsync("100%_no such transfer")).ShouldBeEmpty("the text is searched as typed, without wildcards");
+
+        async Task<IReadOnlyList<long>> FoundAsync(string search)
+        {
+            using var response = await GetRawAsync(Planner, "/api/v1/inventory/transfers?pageSize=100&search=" + Uri.EscapeDataString(search));
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var page = (await response.Content.ReadFromJsonAsync<PagedResponse<TransferSummary>>(Ct))!;
+            page.TotalCount.ShouldBe(page.Items.Count);
+            return [.. page.Items.Select(t => t.Id)];
+        }
+    }
+
     private Task<TransferDetails> CreateAsync(TestUser user, long part, decimal quantity, bool isUrgent = false) =>
         CreateAsync(user, [(part, quantity)], isUrgent);
 

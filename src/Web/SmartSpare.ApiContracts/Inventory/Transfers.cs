@@ -34,6 +34,8 @@ public static class TransferLimits
     public const int MaxLines = 50;
 
     public const int MaxReasonLength = 300;
+
+    public const int MaxSearchLength = 100;
 }
 
 /// <summary>A transfer order in a list.</summary>
@@ -100,16 +102,19 @@ public sealed class CreateTransferRequestValidator : AbstractValidator<CreateTra
 {
     public CreateTransferRequestValidator()
     {
-        RuleFor(r => r.FromWarehouseId).GreaterThan((short)0);
-        RuleFor(r => r.ToWarehouseId).GreaterThan((short)0).NotEqual(r => r.FromWarehouseId)
+        RuleFor(r => r.FromWarehouseId).GreaterThan((short)0).WithMessage("Choose the hub the transfer comes from.");
+        RuleFor(r => r.ToWarehouseId).Cascade(CascadeMode.Stop)
+            .GreaterThan((short)0).WithMessage("Choose the hub the transfer goes to.")
+            .NotEqual(r => r.FromWarehouseId)
             .WithMessage("The recipient hub must differ from the donor hub.");
-        RuleFor(r => r.Lines).NotEmpty().Must(l => l is null || l.Count <= TransferLimits.MaxLines)
+        RuleFor(r => r.Lines).NotEmpty().WithMessage("Add at least one part.")
+            .Must(l => l is null || l.Count <= TransferLimits.MaxLines)
             .WithMessage($"A transfer has at most {TransferLimits.MaxLines} lines.")
-            .Must(l => l is null || l.Select(x => x.PartId).Distinct().Count() == l.Count)
+            .Must(l => l is null || l.Where(x => x.PartId > 0).GroupBy(x => x.PartId).All(g => g.Count() == 1))
             .WithMessage("Each part appears only once in a transfer.");
         RuleForEach(r => r.Lines).ChildRules(line =>
         {
-            line.RuleFor(l => l.PartId).GreaterThan(0);
+            line.RuleFor(l => l.PartId).GreaterThan(0).WithMessage("Choose a part for every line.");
             line.RuleFor(l => l.Quantity).GreaterThan(0).LessThan(InventoryLimits.MaxQuantity).PrecisionScale(12, 3, true);
         });
     }

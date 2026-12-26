@@ -169,16 +169,17 @@ internal sealed class TransferDetailsReader(InventoryDbContext db, TransferAcces
     }
 }
 
-/// <summary>Transfer orders, newest first, filtered by status and hub.</summary>
-internal sealed record ListTransfersQuery(string? Status, short? WarehouseId, int Page, int PageSize) : IQuery<PagedResponse<TransferSummary>>;
+/// <summary>Transfer orders, newest first, filtered by status, hub and a search text.</summary>
+internal sealed record ListTransfersQuery(string? Status, short? WarehouseId, int Page, int PageSize, string? Search = null) : IQuery<PagedResponse<TransferSummary>>;
 
 internal sealed class ListTransfersQueryValidator : AbstractValidator<ListTransfersQuery>
 {
     public ListTransfersQueryValidator()
     {
         RuleFor(q => q.Status).Must(s => TransferStatuses.All.Contains(s!)).When(q => q.Status is not null)
-            .WithMessage($"'Status' must be one of: {string.Join(", ", TransferStatuses.All)}.");
+            .WithMessage($"The status must be one of: {string.Join(", ", TransferStatuses.All)}.");
         RuleFor(q => q.WarehouseId).GreaterThan((short)0).When(q => q.WarehouseId is not null);
+        RuleFor(q => q.Search).MaximumLength(TransferLimits.MaxSearchLength);
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, TransferLimits.MaxPageSize);
     }
@@ -197,15 +198,16 @@ internal static class TransferQueryEndpoints
                 [Description("Status: proposed, approved, dispatched, received or cancelled; empty lists every status.")] string? status = null,
                 [Description("Hub id, as donor or recipient; empty lists every hub.")] short? warehouseId = null,
                 [Description("Page number, from 1.")] int page = 1,
-                [Description("Orders per page, 1 to 100.")] int pageSize = TransferLimits.DefaultPageSize) =>
-                (await handler.Handle(new ListTransfersQuery(status, warehouseId, page, pageSize), cancellationToken).ConfigureAwait(false))
+                [Description("Orders per page, 1 to 100.")] int pageSize = TransferLimits.DefaultPageSize,
+                [Description("Fragment of the transfer number, of a part's number or description, or of a hub's code or name; case-insensitive.")] string? search = null) =>
+                (await handler.Handle(new ListTransfersQuery(status, warehouseId, page, pageSize, search), cancellationToken).ConfigureAwait(false))
                     .ToHttpResult())
             .RequireAuthorization(Permissions.Inventory.Transfer.View)
             .WithName("ListTransfers")
             .WithSummary("Lists transfer orders, newest first.")
             .WithDescription(
                 "Transfer orders between hubs with their route, status, urgency, number of lines and total quantity, "
-                + "filtered by status and by a hub that is donor or recipient. Permission Inventory.Transfer.View; reads are not brand-scoped.")
+                + "filtered by status, by a hub that is donor or recipient, and by a search text in the number, the parts and the hubs. Permission Inventory.Transfer.View; reads are not brand-scoped.")
             .Produces<PagedResponse<TransferSummary>>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -213,7 +215,7 @@ internal static class TransferQueryEndpoints
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<TransferSummary>(
                 [InventoryExamples.Transfer], Page: 1, PageSize: TransferLimits.DefaultPageSize, TotalCount: 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem(
-                "Status", "'Status' must be one of: proposed, approved, dispatched, received, cancelled."))
+                "Status", "The status must be one of: proposed, approved, dispatched, received, cancelled."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized);
 
         group.MapGet("/transfers/{id:long}", async (

@@ -46,6 +46,17 @@ public sealed class TransferPagesTests : ClientTestContext
     }
 
     [Fact]
+    public void The_list_is_searched_while_typing()
+    {
+        var page = Render<TransfersPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+        page.WaitForAssertion(() => page.FindAll("tbody tr.mud-table-row").Count.ShouldBe(1));
+
+        page.Find("input[data-testid=transfer-search], [data-testid=transfer-search] input").Input("CP-4821");
+
+        page.WaitForAssertion(() => _inventory.Searches[^1].ShouldBe("CP-4821"));
+    }
+
+    [Fact]
     public void Only_the_allowed_actions_are_offered()
     {
         _inventory.Details = FakeTransferClient.Transfer(TransferStatuses.Approved, [TransferActions.Dispatch]);
@@ -132,14 +143,17 @@ public sealed class TransferPagesTests : ClientTestContext
     }
 
     [Fact]
-    public void A_proposal_without_parts_is_refused_before_the_request()
+    public void An_empty_proposal_names_everything_missing_at_once_and_shows_no_zero()
     {
         var page = Render<NewTransferPage>();
         page.WaitForAssertion(() => page.Find("[data-testid=propose]"));
+        page.FindAll("[data-testid=from-hub] input, input[data-testid=from-hub], [data-testid=to-hub] input, input[data-testid=to-hub]")
+            .Select(i => i.GetAttribute("value") ?? string.Empty).ShouldAllBe(v => v.Length == 0, "#662: no hub is chosen, so no \"0\"");
 
         page.Find("[data-testid=propose]").Click();
 
-        page.WaitForAssertion(() => page.Find("[data-testid=new-transfer-error]").TextContent.ShouldBe("Choose a part for every line."));
+        page.WaitForAssertion(() => page.Find("[data-testid=new-transfer-error]").TextContent.ShouldBe(
+            "Choose the hub the transfer comes from. Choose the hub the transfer goes to. Choose a part for every line."));
         _inventory.Created.ShouldBeEmpty();
     }
 
@@ -148,9 +162,9 @@ public sealed class TransferPagesTests : ClientTestContext
     {
         // STAGE_7_PLAN 4.1 (PR 7n2a): only active routes between active hubs reach the form, so nothing it offers is refused.
         var page = Render<NewTransferPage>();
-        page.WaitForAssertion(() => page.FindComponents<MudSelect<short>>().Count.ShouldBe(2));
-        var from = page.FindComponents<MudSelect<short>>()[0];
-        var to = page.FindComponents<MudSelect<short>>()[1];
+        page.WaitForAssertion(() => page.FindComponents<MudSelect<short?>>().Count.ShouldBe(2));
+        var from = page.FindComponents<MudSelect<short?>>()[0];
+        var to = page.FindComponents<MudSelect<short?>>()[1];
         to.Instance.Disabled.ShouldBeTrue("no destination before a source");
 
         await page.InvokeAsync(() => from.Instance.ValueChanged.InvokeAsync(FakeTransferClient.Klp));
@@ -169,7 +183,7 @@ public sealed class TransferPagesTests : ClientTestContext
     {
         var page = Render<NewTransferPage>();
 
-        page.WaitForAssertion(() => page.FindComponents<MudSelect<short>>().Count.ShouldBe(2));
+        page.WaitForAssertion(() => page.FindComponents<MudSelect<short?>>().Count.ShouldBe(2));
         _inventory.RouteCalls.ShouldBe(1);
         page.FindAll("[data-testid=no-routes]").ShouldBeEmpty();
     }
@@ -254,8 +268,14 @@ public sealed class FakeTransferClient() : InventoryClient(new HttpClient())
     }
 
     public override Task<ApiResult<PagedResponse<TransferSummary>>> ListTransfersAsync(
-        string? status, short? warehouseId, int page, int pageSize, CancellationToken cancellationToken = default) =>
-        Task.FromResult(ApiResult.Success(new PagedResponse<TransferSummary>([Details.Order], page, pageSize, 1)));
+        string? status, short? warehouseId, string? search, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        Searches.Add(search);
+        return Task.FromResult(ApiResult.Success(new PagedResponse<TransferSummary>([Details.Order], page, pageSize, 1)));
+    }
+
+    /// <summary>The search text of each list request.</summary>
+    public List<string?> Searches { get; } = [];
 
     public override Task<ApiResult<TransferDetails>> GetTransferAsync(long id, CancellationToken cancellationToken = default) =>
         Task.FromResult(DetailsResult ?? ApiResult.Success(Details));
