@@ -553,7 +553,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "Status": [
-                          "'Status' must be one of: out, belowSafety, ok, aboveMax."
+                          "The status must be one of: out, belowSafety, ok, aboveMax."
                         ]
                       }
                     }
@@ -979,7 +979,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "MaxStock": [
-                          "'Max Stock' must not be below the safety stock."
+                          "Maximum stock must not be below the safety stock."
                         ]
                       }
                     }
@@ -1464,7 +1464,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "To": [
-                          "'To' must be after 'From'."
+                          "The end must be after the start."
                         ]
                       }
                     }
@@ -2052,7 +2052,7 @@
           "Inventory"
         ],
         "summary": "Lists transfer orders, newest first.",
-        "description": "Transfer orders between hubs with their route, status, urgency, number of lines and total quantity, filtered by status and by a hub that is donor or recipient. Permission Inventory.Transfer.View; reads are not brand-scoped.",
+        "description": "Transfer orders between hubs with their route, status, urgency, number of lines and total quantity, filtered by status, by a hub that is donor or recipient, and by a search text in the number, the parts and the hubs. Permission Inventory.Transfer.View; reads are not brand-scoped.",
         "operationId": "ListTransfers",
         "parameters": [
           {
@@ -2090,6 +2090,14 @@
               "type": "integer",
               "format": "int32",
               "default": 25
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Fragment of the transfer number, of a part's number or description, or of a hub's code or name; case-insensitive.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2173,7 +2181,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "Status": [
-                          "'Status' must be one of: proposed, approved, dispatched, received, cancelled."
+                          "The status must be one of: proposed, approved, dispatched, received, cancelled."
                         ]
                       }
                     }
@@ -3122,7 +3130,7 @@
                   "traceId": "0af7651916cd43dd8448eb211c80319c",
                   "errors": {
                     "Reason": [
-                      "'Reason' must not be empty."
+                      "Reason is required."
                     ]
                   }
                 }
@@ -4093,7 +4101,7 @@
                   "traceId": "0af7651916cd43dd8448eb211c80319c",
                   "errors": {
                     "PageSize": [
-                      "'Page Size' must be between 1 and 100. You entered 500."
+                      "Page size must be between 1 and 100. You entered 500."
                     ]
                   }
                 }

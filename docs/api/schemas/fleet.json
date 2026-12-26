@@ -181,7 +181,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "DueStatus": [
-                          "'Due Status' must be one of: overdue, dueSoon, planned, ok."
+                          "The due status must be one of: overdue, dueSoon, planned, ok."
                         ]
                       }
                     }
@@ -1068,7 +1068,7 @@
                   "traceId": "0af7651916cd43dd8448eb211c80319c",
                   "errors": {
                     "PageSize": [
-                      "'Page Size' must be between 1 and 100. You entered 500."
+                      "Page size must be between 1 and 100. You entered 500."
                     ]
                   }
                 }
@@ -1598,7 +1598,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "HorizonDays": [
-                          "'Horizon Days' must be between 0 and 365. You entered 400."
+                          "Horizon days must be between 0 and 365. You entered 400."
                         ]
                       }
                     }
@@ -1976,7 +1976,7 @@
                       "traceId": "0af7651916cd43dd8448eb211c80319c",
                       "errors": {
                         "Status": [
-                          "'Status' must be one of: draft, partsReserved, inProgress, completed, cancelled."
+                          "The status must be one of: draft, partsReserved, inProgress, completed, cancelled."
                         ]
                       }
                     }

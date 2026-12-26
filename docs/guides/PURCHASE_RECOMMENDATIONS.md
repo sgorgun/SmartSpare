@@ -6,7 +6,8 @@ or many at once.
 ## 1. Find them
 
 Open **Forecasting → Recommendations**. The page shows open recommendations, newest first. Narrow them by kind (choose
-*Purchase*), hub, part, **supplier** and **brand**. The line above the cards says how many match, for example "50 shown of
+*Purchase*), hub, part, **supplier** and **brand**. The hub and part filters apply while you type; the accept buttons wait until the
+new cards are shown. The line above the cards says how many match, for example "50 shown of
 730 that match".
 
 ## 2. Check one
