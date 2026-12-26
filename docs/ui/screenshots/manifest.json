@@ -2363,6 +2363,21 @@
       "screen": "kpi-dashboard",
       "taken": "2026-12-24 23:32 UTC",
       "source": "a local build of the change of issue 645 with the demo dataset (2,000 SKUs)"
+    },
+    {
+      "screen": "validation-errors",
+      "taken": "2026-12-26 20:58 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
+    },
+    {
+      "screen": "audit-ledger",
+      "taken": "2026-12-26 20:58 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
+    },
+    {
+      "screen": "recommendations",
+      "taken": "2026-12-26 21:05 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
     }
   ]
 }

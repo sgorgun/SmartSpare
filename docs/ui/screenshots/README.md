@@ -57,6 +57,8 @@ Signed in as: tomas.radzevicius. Path: `/`.
 
 Signed in as: tomas.radzevicius. Path: `/forecasting/recommendations`.
 
+Not production: taken 2026-12-26 21:05 UTC on a local build of the change of issue 662 with the demo dataset (200 SKUs).
+
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
 | phone | portrait | [light](phone/03-recommendations-portrait-light.png) | [dark](phone/03-recommendations-portrait-dark.png) | 1170x2532 |
@@ -127,6 +129,8 @@ Not production: taken 2026-12-24 23:32 UTC on a local build of the change of iss
 
 Signed in as: vida.mockute. Path: `/reporting/audit`.
 
+Not production: taken 2026-12-26 20:58 UTC on a local build of the change of issue 662 with the demo dataset (200 SKUs).
+
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
 | phone | portrait | [light](phone/07-audit-ledger-portrait-light.png) | [dark](phone/07-audit-ledger-portrait-dark.png) | 1170x2532 |
@@ -155,6 +159,8 @@ Signed in as: tomas.radzevicius. Path: `/`.
 ## 09 Sign-in form with validation errors
 
 Signed in as: signed out. Path: `/login`.
+
+Not production: taken 2026-12-26 20:58 UTC on a local build of the change of issue 662 with the demo dataset (200 SKUs).
 
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
