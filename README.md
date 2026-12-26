@@ -31,7 +31,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
 |---|---|---|
 | Build | `dotnet build -warnaserror` (analyzers, nullable, warnings as errors), `dotnet format --verify-no-changes` | [ci.yml](.github/workflows/ci.yml), job "Build and test"; main's latest green run [48666522891](https://github.com/sgorgun/SmartSpare/actions/runs/48666522891) |
 | Tests | unit, architecture, bUnit; integration on PostgreSQL 17 with Testcontainers (3 shards); the topology test (gateway + services + RabbitMQ); end-to-end Playwright scenarios at three widths; 425 SQL assertions; the schema diff and the v0.6.0 upgrade test; the demo data on eight dates; the forecast backtest | the jobs of [ci.yml](.github/workflows/ci.yml); `tools/check.sh` runs the same steps locally ([Contributing](.github/CONTRIBUTING.md)) |
-| Quality gates | unit coverage of business logic **≥ 77 %** (77.9 % on main), vulnerable packages as errors (NuGet audit, [vulnerabilities.yml](.github/workflows/vulnerabilities.yml)), a smoke test of two built images, generated-file and API-documentation drift checks, Redocly lint | job "Coverage report"; job "Docs and repository checks"; the repository ruleset requires every check |
+| Quality gates | unit coverage of business logic **≥ 77 %** (78.1 % on main), vulnerable packages as errors (NuGet audit, [vulnerabilities.yml](.github/workflows/vulnerabilities.yml)), a smoke test of two built images, generated-file and API-documentation drift checks, Redocly lint | job "Coverage report"; job "Docs and repository checks"; the repository ruleset requires every check |
 | Images | one chiseled, non-root image per service, built and pushed to Azure Container Registry | [images.yml](.github/workflows/images.yml) and the build step of each `deploy-<service>.yml` |
 | Deploy | per service: wait for main's green CI on the commit, image, the module's migrations (MigrationRunner job), new Container Apps revision, its cron jobs moved to the new image. Azure sign-in through OIDC (no client secret); runtime secrets are Key Vault references read by each app's managed identity; settings in the GitHub `production` environment | the generated [deploy-gateway.yml](.github/workflows/deploy-gateway.yml) (one per service), [daily-deploy.yml](.github/workflows/daily-deploy.yml), [release-deploy.yml](.github/workflows/release-deploy.yml); [Secrets](#secrets) |
 | Smoke tests | `tools/smoke-test.sh` through the public gateway after every deploy; [demo-walk.yml](.github/workflows/demo-walk.yml) reads every step of the demo script on production every morning | the deploy runs below |
@@ -74,7 +74,7 @@ Agricultural machinery maintenance planning and spare-parts demand forecasting (
       ([DEPLOYMENT.md](docs/operations/DEPLOYMENT.md)).
   - Released as [`v0.9.0`](https://github.com/sgorgun/SmartSpare/releases/tag/v0.9.0) (9 December 2026), deployed to every
     service by the release deploy; `GET /bff/version` shows the tag.
-  - Unit coverage of business logic 77.8 % (gate 77 %, raised from 74 before the freeze, #63); 425 SQL assertions + concurrency test.
+  - Unit coverage of business logic 78.1 % (gate 77 %, raised from 74 before the freeze, #63); 425 SQL assertions + concurrency test.
 - **Quality at the release:**
   - CI runs build, analyzers, format, tests, architecture tests, the topology test, end-to-end scenarios at three widths, the schema diff against the V016 baseline, the v0.6.0 upgrade test and the demo data on eight dates.
   - Unit coverage of business logic is 75.0 % (gate 74 %, rising to 77 % by the freeze; [plan](docs/stage-7/STAGE_7_PLAN.md#123-unit-test-coverage-plan-product-owner-29-november-2026)).
@@ -110,7 +110,7 @@ The database criteria are in [DATABASE_DESIGN.md §0](docs/database/DATABASE_DES
 | Security | Cookie BFF, ES256 internal tokens, policies, antiforgery, rate limit, CSP ([ADR 0014](docs/adr/0014-browser-sign-in-through-bff-endpoints.md), [ADR 0016](docs/adr/0016-authentication-behind-the-gateway.md)); `tests/SmartSpare.Host.IntegrationTests` | done |
 | Error handling, logging, tracing | ProblemDetails with a trace id; OpenTelemetry → Grafana stack ([TRACING.md](docs/operations/TRACING.md), [ADR 0018](docs/adr/0018-observability-with-the-grafana-stack.md)) | done |
 | Monitoring and alerting | Dashboards and 11 alert rules in [`infra/observability`](infra/observability) (local Grafana), provisioned to Grafana Cloud by Terraform in [`infra/grafana`](infra/grafana); test alert delivered by e-mail | done; production traffic from stage 10 (#85) |
-| Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 77 % of business logic (77.8 % on 22 December 2026). Database rules: 425 SQL assertions + concurrency test, not in the .NET figure | done |
+| Tests and coverage gate | Unit, integration (Testcontainers), architecture, topology, bUnit, Playwright; `tools/check.sh coverage` fails below 77 % of business logic (78.1 % on 26 December 2026). Database rules: 425 SQL assertions + concurrency test, not in the .NET figure | done |
 | Static analysis | SonarQube C# rules (`SonarAnalyzer.CSharp`) fail the build like the .NET analyzers; `tools/check.sh duplication` (jscpd) fails above 3 % duplicated lines. Results: the build log and the "Check duplication" step of the CI job "Build and test" (JSON report in `TestResults/duplication`) | done |
 | CI/CD | `.github/workflows/ci.yml` (gates, integration, E2E, topology, images), `deploy-<service>.yml`, Bicep in [`infra/`](infra) | done; first deployed in stage 10 (#85) |
 | No secrets in the repository | user-secrets, Key Vault references; gitleaks scan of the whole history ([`.gitleaksignore`](.gitleaksignore)) | done |
@@ -173,7 +173,7 @@ requires, so the statistical methods serve. The final test on the held-out origi
 per-series choice in the intermittent class and on the series the model serves, by less than 1 % of RMSSE; on the real Car
 Parts data the standalone model is the most accurate method on test in every class, and the gate still promotes none
 ([ML_REPORT 1.1 and 7](docs/ml/ML_REPORT.md#7-results-and-comparison)). Every figure is reproduced exactly by CI. Unit
-coverage of business logic: 77.8 % against a gate of 77 %.
+coverage of business logic: 78.1 % against a gate of 77 %.
 
 **The simulated business effect** (ten generated datasets, 280 runs, the rules fixed before the first run;
 [SIMULATION_RESULTS](docs/ml/SIMULATION_RESULTS.md)):
