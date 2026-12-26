@@ -148,6 +148,15 @@ internal static partial class HostDatabaseServer
             await ExecuteAsync(admin, $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{Template}' AND pid <> pg_backend_pid()", CancellationToken.None);
         }
 
+        // The bootstrap limits each login's connections for one database (000_bootstrap_cluster.sql: 60 for the API). Here every
+        // copy shares the logins, so on a machine that runs all collections at once the copies together reached the limit, and a
+        // new host was refused with 53300 and answered 500 (#661). The server's own max_connections still applies.
+        await using (var admin = new NpgsqlConnection(container.GetConnectionString()))
+        {
+            await admin.OpenAsync();
+            await ExecuteAsync(admin, "ALTER ROLE smartspare_api CONNECTION LIMIT -1; ALTER ROLE smartspare_jobs CONNECTION LIMIT -1", CancellationToken.None);
+        }
+
         return new Server(container, options);
     }
 
