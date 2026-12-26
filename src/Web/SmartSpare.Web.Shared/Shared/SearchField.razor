@@ -28,6 +28,10 @@
     [Parameter, EditorRequired]
     public EventCallback OnSearch { get; set; }
 
+    /// <summary>The text after every keystroke, before the search: for a page that must hold back actions on the old result.</summary>
+    [Parameter]
+    public EventCallback<string?> OnTyping { get; set; }
+
     /// <summary>The longest text the field takes (MudBlazor's default otherwise).</summary>
     [Parameter]
     public int MaxLength { get; set; } = 524288;
@@ -48,7 +52,11 @@
     }
 
     // The text as typed, before the debounce commits it to Value.
-    private void OnTextChanged(string? text) => _text = text;
+    private Task OnTextChanged(string? text)
+    {
+        _text = text;
+        return OnTyping.InvokeAsync(text);
+    }
 
     private async Task OnValueChangedAsync(string? value)
     {

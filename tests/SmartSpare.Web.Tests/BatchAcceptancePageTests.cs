@@ -218,6 +218,64 @@ public sealed class BatchAcceptancePageTests : ClientTestContext
             .ShouldBe("/api/v1/forecasting/recommendations?take=200&status=open&kind=purchase&brandId=3&supplierId=7&hub=PNV&search=seal%20%26%20o-ring");
     }
 
+    /// <summary>#662: the filter applies while typing, and until its cards are shown nothing on the old cards can be accepted.</summary>
+    [Fact]
+    public async Task While_a_new_filter_is_typed_and_loads_the_old_cards_stay_and_nothing_can_be_accepted()
+    {
+        var page = Planner();
+        Box(page, 601).Change(true);
+        Box(page, 602).Change(true);
+        page.WaitForAssertion(() => page.Find("[data-testid=batch-accept-selected]").TextContent.ShouldContain("(2)"));
+        AcceptButtons(page).ShouldAllBe(b => !b.HasAttribute("disabled"));
+
+        var answer = new TaskCompletionSource();
+        _forecasting.Answer = answer.Task;
+        Field(page, "recommendation-hub").Input("PNV");
+
+        page.WaitForAssertion(() => AcceptButtons(page).ShouldAllBe(b => b.HasAttribute("disabled"), "from the first keystroke on"));
+        page.WaitForAssertion(() => _forecasting.Queries[^1].Hub.ShouldBe("PNV", "the field was not left"));
+        page.FindAll("[data-testid^=recommendation-60]").Count.ShouldBe(5, "the old cards stay in place while the new ones load");
+        page.Find("[data-testid=recommendations-total]").TextContent.ShouldContain("5 shown of 730", customMessage: "the count belongs to the visible cards");
+        await page.Find("[data-testid=accept-601]").ClickAsync(new());
+        await page.Find("[data-testid=batch-accept-matching]").ClickAsync(new());
+        _forecasting.Accepted.ShouldBeEmpty();
+        _forecasting.Previewed.ShouldBeEmpty();
+
+        answer.SetResult();
+
+        page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-60]").Count.ShouldBe(2));
+        page.WaitForAssertion(() => AcceptButtons(page).ShouldAllBe(b => !b.HasAttribute("disabled")));
+        page.Find("[data-testid=batch-accept-selected]").TextContent.ShouldContain("(1)", customMessage: "601 is no longer shown, 602 is");
+        await page.Find("[data-testid=batch-accept-matching]").ClickAsync(new());
+        page.WaitForAssertion(() => _forecasting.Previewed.ShouldHaveSingleItem().Hub.ShouldBe("PNV", "the filter of the visible cards"));
+        await page.Find("[data-testid=accept-602]").ClickAsync(new());
+        page.WaitForAssertion(() => _forecasting.Accepted.ShouldBe([602L]));
+    }
+
+    [Fact]
+    public void An_answer_of_an_earlier_filter_that_comes_late_is_ignored()
+    {
+        var page = Planner();
+        var late = new TaskCompletionSource();
+        _forecasting.Answer = late.Task;
+        Field(page, "recommendation-hub").Input("KLP");
+        page.WaitForAssertion(() => _forecasting.Queries[^1].Hub.ShouldBe("KLP"));
+
+        _forecasting.Answer = Task.CompletedTask;
+        Field(page, "recommendation-hub").Input("PNV");
+        page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-60]").Count.ShouldBe(2));
+        late.SetResult();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=accept-602]").HasAttribute("disabled").ShouldBeFalse());
+        page.FindAll("[data-testid^=recommendation-60]").Count.ShouldBe(2, "the cards of PNV, not of KLP");
+    }
+
+    private static AngleSharp.Dom.IElement Field(IRenderedComponent<RecommendationsPage> page, string id) =>
+        page.Find($"input[data-testid={id}], [data-testid={id}] input");
+
+    private static IReadOnlyList<AngleSharp.Dom.IElement> AcceptButtons(IRenderedComponent<RecommendationsPage> page) =>
+        page.FindAll("[data-testid=accept-601], [data-testid=accept-602], [data-testid=batch-accept-selected], [data-testid=batch-accept-matching]");
+
     private IRenderedComponent<RecommendationsPage> Planner() => Open(AppRoles.InventoryPlanner);
 
     private IRenderedComponent<RecommendationsPage> Open(string role)
@@ -259,14 +317,33 @@ public sealed class BatchAcceptancePageTests : ClientTestContext
         /// <summary>The first request that fails, counted from 1.</summary>
         public int FailFrom { get; set; } = int.MaxValue;
 
-        public override Task<ApiResult<RecommendationList>> ListRecommendationsAsync(RecommendationQuery query, CancellationToken cancellationToken = default)
+        /// <summary>When the next lists are answered.</summary>
+        public Task Answer { get; set; } = Task.CompletedTask;
+
+        public List<RecommendationQuery> Previewed { get; } = [];
+
+        public List<long> Accepted { get; } = [];
+
+        public override async Task<ApiResult<RecommendationList>> ListRecommendationsAsync(RecommendationQuery query, CancellationToken cancellationToken = default)
         {
             Queries.Add(query);
-            return Task.FromResult(ApiResult.Success(new RecommendationList(Items, 730)));
+            await Answer;
+            var found = Items.Where(i => query.Hub is null || i.Hub == query.Hub).ToList();
+            return ApiResult.Success(new RecommendationList(found, query.Hub is null ? 730 : found.Count));
         }
 
-        public override Task<ApiResult<AcceptBatchPreview>> PreviewBatchAsync(RecommendationQuery query, CancellationToken cancellationToken = default) =>
-            Task.FromResult(PreviewProblem is { } problem ? ApiResult.Failure<AcceptBatchPreview>(problem) : ApiResult.Success(Preview!));
+        public override Task<ApiResult<AcceptBatchPreview>> PreviewBatchAsync(RecommendationQuery query, CancellationToken cancellationToken = default)
+        {
+            Previewed.Add(query);
+            return Task.FromResult(PreviewProblem is { } problem ? ApiResult.Failure<AcceptBatchPreview>(problem)
+                : ApiResult.Success(Preview ?? new AcceptBatchPreview(0, 0, 0, [], [])));
+        }
+
+        public override Task<ApiResult<RecommendationExplanation>> AcceptAsync(long id, string version, CancellationToken cancellationToken = default)
+        {
+            Accepted.Add(id);
+            return Task.FromResult(ApiResult.Failure<RecommendationExplanation>(new ProblemInfo(409, null, null, "Changed meanwhile.", null)));
+        }
 
         public override Task<ApiResult<AcceptBatchResult>> AcceptBatchAsync(IReadOnlyList<AcceptBatchItem> items, CancellationToken cancellationToken = default)
         {
