@@ -9,7 +9,7 @@
     <MudText Typo="Typo.h4" HtmlTag="h1" Class="mr-auto">@Title</MudText>
     @if (MayEdit)
     {
-        <MudButton OnClick="() => OnEdit.InvokeAsync(default)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+        <MudButton id="catalog-new" OnClick="() => EditAsync(default)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                    Class="touch-target" data-testid="catalog-new">@NewLabel</MudButton>
     }
 </div>
@@ -34,7 +34,9 @@
     <CsvPanel Route="@Route" MayImport="MayEdit" OnImported="ReloadAsync" />
 }
 
-@Editor
+<CascadingValue Name="PanelOpening" Value="_opening">
+    @Editor
+</CascadingValue>
 
 @if (_history is { } shown)
 {
@@ -50,7 +52,7 @@
                 <div class="d-flex flex-wrap justify-end align-center">
                     @if (MayEdit && !IsArchivedOf(context.Item) && (CanEditOf?.Invoke(context.Item) ?? true))
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => OnEdit.InvokeAsync(context.Item)" Class="touch-target" data-testid="catalog-edit">@Text["Catalog.Edit"]</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" id="@($"catalog-edit-{IdOf(context.Item)}")" OnClick="() => EditAsync(context.Item)" Class="touch-target" data-testid="catalog-edit">@Text["Catalog.Edit"]</MudButton>
                     }
                     @RowActions?.Invoke(context.Item)
                     @if (MayArchive ?? MayEdit)
@@ -58,7 +60,7 @@
                         <ArchiveAction Route="@Route" Id="IdOf(context.Item)" Name="@NameOf(context.Item)" Version="@VersionOf(context.Item)"
                                        IsArchived="IsArchivedOf(context.Item)" OnChanged="ReloadAsync" />
                     }
-                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => ToggleHistory(context.Item)" Class="touch-target"
+                    <MudButton Size="Size.Small" Variant="Variant.Text" id="@($"catalog-history-{IdOf(context.Item)}")" OnClick="() => ToggleHistory(context.Item)" Class="touch-target"
                                aria-expanded="@(_history is not null && IdOf(_history) == IdOf(context.Item) ? "true" : "false")" data-testid="catalog-history">@Text["Catalog.History"]</MudButton>
                 </div>
             </CellTemplate>
@@ -75,6 +77,7 @@
     private bool _archived;
     private string? _error;
     private TItem? _history;
+    private int _opening;
 
     /// <summary>The catalogue's API route, e.g. <c>api/v1/inventory/adjustment-reasons</c>.</summary>
     [Parameter, EditorRequired]
@@ -162,6 +165,12 @@
 
         _error = null;
         return new GridData<TItem> { Items = result.Value!.Items, TotalItems = result.Value.TotalCount };
+    }
+
+    private Task EditAsync(TItem? item)
+    {
+        _opening++;
+        return OnEdit.InvokeAsync(item);
     }
 
     private void ToggleHistory(TItem item) =>

@@ -6,7 +6,7 @@
 
 @* "Who, what, when" of one catalogue record (ADR 0025), newest first, in plain words. *@
 <MudPaper Outlined="true" Class="pa-3 mb-3" data-testid="history-panel" role="region" aria-label="@Text["History.Title", Name]">
-    <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1">@Text["History.Title", Name]</MudText>
+    <PanelHeading Title="@Text["History.Title", Name]" Key="Id" Level="3" />
     @if (_error is not null)
     {
         <MudText Color="Color.Error" Typo="Typo.body2" role="alert">@_error</MudText>

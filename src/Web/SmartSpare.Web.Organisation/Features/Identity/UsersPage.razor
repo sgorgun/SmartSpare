@@ -89,9 +89,9 @@
                     }
                     @if (context.Item.IsActive)
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => Confirm(context.Item, DeactivateAction)">@Text["Users.Deactivate"]</MudButton>
+                        <MudButton id="@($"deactivate-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" OnClick="() => Confirm(context.Item, DeactivateAction)">@Text["Users.Deactivate"]</MudButton>
                     }
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => Confirm(context.Item, AnonymiseAction)">@Text["Users.Anonymise"]</MudButton>
+                    <MudButton id="@($"anonymise-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => Confirm(context.Item, AnonymiseAction)">@Text["Users.Anonymise"]</MudButton>
                 }
             </CellTemplate>
         </TemplateColumn>
@@ -104,6 +104,7 @@
 @if (_confirm is { } pending)
 {
     <MudPaper Outlined="true" Class="pa-4 mt-3" data-testid="user-confirm">
+        <PanelHeading Title="@Text[pending.Action == DeactivateAction ? "Users.Deactivate" : "Users.Anonymise"]" Key="pending" />
         <MudText Class="mb-2">@Text["Users.Confirm." + pending.Action, pending.User.UserName]</MudText>
         <MudButton OnClick="() => ActAsync(pending.User, pending.Action)" Disabled="_busy" Variant="Variant.Filled" Color="Color.Error" data-testid="confirm-user-action">@Text["Transfer.Yes"]</MudButton>
         <MudButton OnClick="() => _confirm = null" Variant="Variant.Text" Class="ml-2">@Text["Transfer.No"]</MudButton>

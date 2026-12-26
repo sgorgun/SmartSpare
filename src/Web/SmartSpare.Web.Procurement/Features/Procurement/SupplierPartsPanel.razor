@@ -51,7 +51,7 @@
                                    aria-expanded="@(_prices == offer.Id ? "true" : "false")" data-testid="supplier-part-prices">@Text["SupplierParts.Prices"]</MudButton>
                         @if (MayEdit && !offer.IsArchived)
                         {
-                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(offer)" data-testid="supplier-part-edit">@Text["SupplierParts.Edit"]</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(offer)" id="@($"supplier-part-edit-{offer.Id}")" data-testid="supplier-part-edit">@Text["SupplierParts.Edit"]</MudButton>
                             @if (!offer.IsPrimary)
                             {
                                 <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => MakePrimaryAsync(offer)" data-testid="supplier-part-make-primary">@Text["SupplierParts.MakePrimary"]</MudButton>
@@ -84,6 +84,7 @@
     @if (MayEdit && _form is not null)
     {
         <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="supplier-part-form">
+            <PanelHeading Title="@(_form.Id is null ? Text["SupplierParts.New"] : Text["SupplierParts.EditFor", _form.PartLabel ?? string.Empty])" Key="_form" Level="3" />
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="4">
                     @if (_form.Id is null)
@@ -112,7 +113,7 @@
     }
     else if (MayEdit && !_archived)
     {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _form = new OfferForm()" Class="touch-target" data-testid="supplier-part-new">@Text["SupplierParts.New"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _form = new OfferForm()" id="supplier-part-new" Class="touch-target" data-testid="supplier-part-new">@Text["SupplierParts.New"]</MudButton>
     }
 </section>
 

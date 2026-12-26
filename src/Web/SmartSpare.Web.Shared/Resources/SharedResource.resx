@@ -2151,6 +2151,9 @@
   <data name="Contacts.Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
+  <data name="Contacts.EditTitle" xml:space="preserve">
+    <value>Edit contact</value>
+  </data>
   <data name="Contacts.New" xml:space="preserve">
     <value>Add contact</value>
   </data>
@@ -2219,6 +2222,9 @@
   </data>
   <data name="SupplierParts.Edit" xml:space="preserve">
     <value>Edit</value>
+  </data>
+  <data name="SupplierParts.EditFor" xml:space="preserve">
+    <value>Edit {0}</value>
   </data>
   <data name="SupplierParts.MakePrimary" xml:space="preserve">
     <value>Make primary</value>

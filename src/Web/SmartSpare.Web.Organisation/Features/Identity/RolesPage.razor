@@ -14,13 +14,13 @@
 
 @if (_mayEdit)
 {
-    <div class="d-flex flex-wrap align-end mb-3" data-testid="new-role-form">
+    <div class="d-flex flex-wrap align-start mb-3" data-testid="new-role-form">
         <MudTextField T="string" @bind-Value="_newCode" Label="@Text["Roles.Code"]" HelperText="@Text["Roles.CodeHelp"]" Variant="Variant.Outlined"
                       Margin="Margin.Dense" Class="mr-2" data-testid="new-role-code" />
         <MudTextField T="string" @bind-Value="_newName" Label="@Text["Roles.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mr-2"
                       data-testid="new-role-name" />
         <MudButton OnClick="CreateAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                   Class="touch-target" data-testid="new-role">@Text["Roles.New"]</MudButton>
+                   Class="touch-target mt-2" data-testid="new-role">@Text["Roles.New"]</MudButton>
     </div>
 }
 
@@ -35,7 +35,7 @@
 @if (_editing is not null)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-3" data-testid="role-editor">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@Text["Roles.EditTitle", _editing.Code]</MudText>
+        <PanelHeading Title="@Text["Roles.EditTitle", _editing.Code]" Key="_opening" />
         <MudTextField T="string" @bind-Value="_editName" Label="@Text["Roles.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2"
                       data-testid="role-editor-name" />
         <MudTextField T="string" @bind-Value="_editDescription" Label="@Text["Roles.Description"]" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -70,15 +70,15 @@
 @if (_copying is not null)
 {
     <MudPaper Outlined="true" Class="pa-4 mb-3" data-testid="role-copy">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@Text["Roles.CopyTitle", _copying.Name]</MudText>
-        <div class="d-flex flex-wrap align-end">
+        <PanelHeading Title="@Text["Roles.CopyTitle", _copying.Name]" Key="_opening" />
+        <div class="d-flex flex-wrap align-start">
             <MudTextField T="string" @bind-Value="_copyCode" Label="@Text["Roles.Code"]" HelperText="@Text["Roles.CodeHelp"]" Variant="Variant.Outlined"
                           Margin="Margin.Dense" Class="mr-2" data-testid="role-copy-code" />
             <MudTextField T="string" @bind-Value="_copyName" Label="@Text["Roles.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mr-2"
                           data-testid="role-copy-name" />
             <MudButton OnClick="CopyAsync" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy"
-                       Class="mr-2 touch-target" data-testid="role-copy-save">@Text["Roles.CopySave"]</MudButton>
-            <MudButton OnClick="() => _copying = null" Disabled="_busy" Variant="Variant.Text" Class="touch-target">@Text["Roles.Close"]</MudButton>
+                       Class="mr-2 mt-2 touch-target" data-testid="role-copy-save">@Text["Roles.CopySave"]</MudButton>
+            <MudButton OnClick="() => _copying = null" Disabled="_busy" Variant="Variant.Text" Class="mt-2 touch-target">@Text["Roles.Close"]</MudButton>
         </div>
     </MudPaper>
 }
@@ -121,12 +121,12 @@
                                     <div class="d-flex">
                                         @if (!role.IsLocked)
                                         {
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(role)" data-testid="edit-role"
+                                            <MudButton id="@($"edit-{role.Id}")" Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(role)" data-testid="edit-role"
                                                        aria-label="@Text["Roles.EditTitle", role.Code]">@Text["Roles.Edit"]</MudButton>
                                         }
                                         @if (role.Code != AppRoles.Superadministrator)
                                         {
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartCopy(role)" data-testid="copy-role"
+                                            <MudButton id="@($"copy-{role.Id}")" Size="Size.Small" Variant="Variant.Text" OnClick="() => StartCopy(role)" data-testid="copy-role"
                                                        aria-label="@Text["Roles.CopyTitle", role.Name]">@Text["Roles.Copy"]</MudButton>
                                         }
                                     </div>
@@ -173,6 +173,7 @@
     private string? _error;
     private string? _newCode;
     private string? _newName;
+    private int _opening;
     private RoleSummary? _editing;
     private string? _editName;
     private string? _editDescription;
@@ -274,6 +275,7 @@
 
     private void StartEdit(RoleSummary role)
     {
+        _opening++;
         _copying = null;
         _editing = role;
         _editName = role.Name;
@@ -282,6 +284,7 @@
 
     private void StartCopy(RoleSummary role)
     {
+        _opening++;
         _editing = null;
         _copying = role;
         _copyCode = null;

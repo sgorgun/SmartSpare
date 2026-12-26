@@ -1,9 +1,11 @@
+@using Microsoft.JSInterop
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject IStringLocalizer<SharedResource> Text
 @inject ThemePreference Preference
 @inject TextScalePreference TextScalePreference
 @inject DeviceService Device
+@inject IJSRuntime JS
 
 @* #587: light and dark, the system's preference until the user chooses; the choice is kept in the browser. *@
 <MudThemeProvider @ref="_theme" Theme="SmartSpareTheme.Theme" @bind-IsDarkMode="_dark" />
@@ -62,6 +64,7 @@
             _textScale = await TextScalePreference.LoadAsync();
             Device.Changed += OnDeviceChanged;
             await Device.StartAsync();
+            await JS.InvokeAsync<IJSObjectReference?>("import", PanelHeading.Module);
             _interactive = true;
             StateHasChanged();
         }

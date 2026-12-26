@@ -49,7 +49,7 @@
                         {
                             @if (MayWrite && !contact.Masked)
                             {
-                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(contact)" data-testid="contact-edit">@Text["Contacts.Edit"]</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => StartEdit(contact)" id="@($"contact-edit-{contact.Id}")" data-testid="contact-edit">@Text["Contacts.Edit"]</MudButton>
                             }
                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _confirm = contact" data-testid="contact-anonymise">@Text["Contacts.Anonymise"]</MudButton>
                         }
@@ -71,6 +71,7 @@
     @if (MayWrite && _form is not null)
     {
         <MudPaper Class="pa-3 mb-2" Outlined="true" data-testid="contact-form">
+            <PanelHeading Title="@(_form.Id is null ? Text["Contacts.New"] : Text["Contacts.EditTitle"])" Key="_form" Level="3" />
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="4"><MudTextField T="string" @bind-Value="_form.FullName" Label="@Text["Contacts.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="contact-name" /></MudItem>
                 <MudItem xs="12" sm="4"><MudTextField T="string" @bind-Value="_form.JobTitle" Label="@Text["Contacts.JobTitle"]" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
@@ -86,7 +87,7 @@
     }
     else if (MayWrite)
     {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="() => _form = new ContactForm()" Class="touch-target" data-testid="contact-new">@Text["Contacts.New"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="() => _form = new ContactForm()" id="contact-new" Class="touch-target" data-testid="contact-new">@Text["Contacts.New"]</MudButton>
     }
 </section>
 
