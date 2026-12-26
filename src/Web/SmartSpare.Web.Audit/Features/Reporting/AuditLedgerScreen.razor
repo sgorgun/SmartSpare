@@ -69,7 +69,7 @@ else if (_entries.Count > 0)
             <MudTd DataLabel="@Text["Audit.When"]">@context.OccurredAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
             <MudTd DataLabel="@Text["Audit.Who"]" data-testid="audit-who">@Who(context)</MudTd>
             <MudTd DataLabel="@Text["Audit.What"]">@context.Action @context.Table #@context.RecordId</MudTd>
-            <MudTd DataLabel="@Text["Audit.Change"]" Style="word-break: break-word;" data-testid="audit-change">@Change(context)</MudTd>
+            <MudTd DataLabel="@Text["Audit.Change"]" data-testid="audit-change">@Change(context)</MudTd>
             <MudTd DataLabel="@Text["Audit.Reason"]">@context.Reason</MudTd>
         </RowTemplate>
     </MudTable>
