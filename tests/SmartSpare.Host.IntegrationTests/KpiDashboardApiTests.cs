@@ -11,10 +11,14 @@ namespace SmartSpare.Host.IntegrationTests;
 /// The KPI dashboard (STAGE_9_PLAN 1, PR 9b): every planning role reads the five KPIs in the BA's order from
 /// <c>mart.kpi_dashboard()</c>, a warehouse keeper does not, KPI-01 is always the simulated figure, and a figure the database holds is
 /// judged against its target.
+/// <para>
+/// The figures cover the whole database, so the class has its own copy instead of sharing a collection's: in a shared one the
+/// stock that the stock and transfer tests leave behind (the ledger is immutable) is KPI-05's non-moving stock, and the
+/// result depended on the order of the classes.
+/// </para>
 /// </summary>
 [Trait("Category", "Integration")]
-[Collection(IdentityDatabaseGroup5.Name)]
-public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IAsyncLifetime
+public sealed class KpiDashboardApiTests(IdentityDatabaseFixture database) : IClassFixture<IdentityDatabaseFixture>, IAsyncLifetime
 {
     private const string Path = "/api/v1/reporting/kpis";
 
