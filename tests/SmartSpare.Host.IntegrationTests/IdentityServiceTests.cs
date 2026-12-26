@@ -72,10 +72,16 @@ public sealed class IdentityServiceTests(IdentityDatabaseFixture database) : IAs
         using var asOtherService = _identity.Client(IdentityServiceFactory.GatewayIssuer.CreateServiceToken("inventory"));
         using var asGateway = _identity.Client(IdentityServiceFactory.GatewayIssuer.CreateServiceToken("gateway"));
 
-        (await anonymous.PostAsJsonAsync(IdentityInternalApi.CredentialChecks, body, Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await asUser.PostAsJsonAsync(IdentityInternalApi.CredentialChecks, body, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await asOtherService.PostAsJsonAsync(IdentityInternalApi.CredentialChecks, body, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await asGateway.PostAsJsonAsync(IdentityInternalApi.CredentialChecks, body, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        await AnswersAsync(anonymous, HttpStatusCode.Unauthorized);
+        await AnswersAsync(asUser, HttpStatusCode.Forbidden);
+        await AnswersAsync(asOtherService, HttpStatusCode.Forbidden);
+        await AnswersAsync(asGateway, HttpStatusCode.BadRequest);
+
+        async Task AnswersAsync(HttpClient client, HttpStatusCode expected)
+        {
+            using var response = await client.PostAsJsonAsync(IdentityInternalApi.CredentialChecks, body, Ct);
+            await _identity.Failures.ShouldAnswerAsync(response, expected, Ct);
+        }
     }
 
     [Fact]
