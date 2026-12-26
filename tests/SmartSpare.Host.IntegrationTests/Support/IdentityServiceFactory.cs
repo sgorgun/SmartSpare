@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SmartSpare.Bff;
 using SmartSpare.Infrastructure.Security;
@@ -21,6 +22,9 @@ public sealed class IdentityServiceFactory(string? connectionString, TimeProvide
     internal static InternalTokenIssuer GatewayIssuer { get; } = new(
         new InternalTokenKeyRing(Options.Create(new InternalTokenOptions { SigningKey = TestKeys.SigningKeyPem })), TimeProvider.System);
 
+    /// <summary>What the service logged as warnings and errors, for the message of an unexpected status.</summary>
+    internal ServerFailureLog Failures { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -31,6 +35,7 @@ public sealed class IdentityServiceFactory(string? connectionString, TimeProvide
             builder.UseSetting("ConnectionStrings:smartspare", connectionString);
         }
 
+        builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(Failures));
         if (time is not null)
         {
             builder.ConfigureTestServices(services => services.AddSingleton(time));

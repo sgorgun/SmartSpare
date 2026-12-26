@@ -21,6 +21,9 @@ internal static partial class HostDatabaseServer
 {
     private const string Template = "smartspare";
 
+    /// <summary>How much of the server's log a failure message shows.</summary>
+    private const int LogLines = 60;
+
     private static readonly Lazy<Task<Server>> Shared = new(StartAsync, LazyThreadSafetyMode.ExecutionAndPublication);
 
     private static readonly SemaphoreSlim CopyLock = new(1, 1);
@@ -73,6 +76,34 @@ internal static partial class HostDatabaseServer
                 .Where(c => !c.GExec && DatabaseName().IsMatch(c.Sql))
                 .Select(c => c.Sql),
         ];
+    }
+
+    /// <summary>
+    /// The server's state for a failure message (#661): its connections by database and state against the limit, and the last
+    /// lines of its log. The superuser's reserved connections let it in even when the limit is reached.
+    /// </summary>
+    public static async Task<string> DescribeAsync(CancellationToken cancellationToken)
+    {
+        var server = await GetAsync();
+        string connections;
+        try
+        {
+            await using var admin = new NpgsqlConnection(server.Admin("postgres"));
+            await admin.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand(
+                """
+                SELECT format('%s of %s connections: %s', sum(n), current_setting('max_connections'), string_agg(format('%s %s %s', datname, state, n), ', ' ORDER BY n DESC))
+                FROM (SELECT datname, state, count(*) AS n FROM pg_stat_activity WHERE backend_type = 'client backend' GROUP BY datname, state) AS a
+                """, admin);
+            connections = (string)(await command.ExecuteScalarAsync(cancellationToken))!;
+        }
+        catch (NpgsqlException exception)
+        {
+            connections = $"connections unknown: {exception.Message}";
+        }
+
+        var (_, log) = await server.Container.GetLogsAsync(timestampsEnabled: false, ct: cancellationToken);
+        return $"PostgreSQL: {connections}{Environment.NewLine}{string.Join(Environment.NewLine, log.Split('\n').TakeLast(LogLines))}";
     }
 
     private static async Task<Server> StartAsync()
