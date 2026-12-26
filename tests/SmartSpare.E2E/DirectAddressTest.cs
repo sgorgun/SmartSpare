@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
@@ -38,13 +39,24 @@ public sealed class DirectAddressTest(E2EEnvironment app)
             .ToList();
         pages.Count.ShouldBeGreaterThan(35);
 
-        var page = await app.SignInAsync("superadmin.smartspare", 1280, 800);
-        var failures = new List<string>();
-        foreach (var template in pages)
+        // One session, four tabs: each page loads the whole client, and one after the other takes minutes.
+        var signedIn = await app.SignInAsync("superadmin.smartspare", 1280, 800);
+        var queue = new ConcurrentQueue<string>(pages);
+        var failures = new ConcurrentQueue<string>();
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => OpenAllAsync(signedIn.Context, queue, failures)));
+
+        await signedIn.Context.CloseAsync();
+        failures.ShouldBeEmpty();
+    }
+
+    private async Task OpenAllAsync(IBrowserContext context, ConcurrentQueue<string> pages, ConcurrentQueue<string> failures)
+    {
+        var page = await context.NewPageAsync();
+        while (pages.TryDequeue(out var template))
         {
             if (template.Contains('{', StringComparison.Ordinal) && !Records.ContainsKey(template))
             {
-                failures.Add($"{template}: name a demo record for this page in {nameof(Records)}");
+                failures.Enqueue($"{template}: name a demo record for this page in {nameof(Records)}");
                 continue;
             }
 
@@ -57,17 +69,14 @@ public sealed class DirectAddressTest(E2EEnvironment app)
                 var shown = new Uri(page.Url).AbsolutePath;
                 if (response.Status != 200 || shown != address)
                 {
-                    failures.Add(string.Create(CultureInfo.InvariantCulture, $"{address}: status {response.Status}, the browser is at {shown}"));
+                    failures.Enqueue(string.Create(CultureInfo.InvariantCulture, $"{address}: status {response.Status}, the browser is at {shown}"));
                 }
             }
             catch (PlaywrightException failure)
             {
-                failures.Add($"{address}: the browser is at {page.Url}: {failure.Message.Split('\n')[0]}");
+                failures.Enqueue($"{address}: the browser is at {page.Url}: {failure.Message.Split('\n')[0]}");
             }
         }
-
-        await page.Context.CloseAsync();
-        failures.ShouldBeEmpty();
     }
 
     [Theory]

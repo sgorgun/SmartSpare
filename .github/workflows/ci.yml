@@ -525,7 +525,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 20 to 30 minutes, by the runner: a slow one must not fail a green run.
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v7
