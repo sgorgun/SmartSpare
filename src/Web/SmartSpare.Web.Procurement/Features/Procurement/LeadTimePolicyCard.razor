@@ -42,6 +42,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // The prerender on the server has no session cookie: a call there answers 401 and sends the user to sign in (#662).
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
         var result = await Procurement.GetLeadTimePolicyAsync();
         if (result.IsSuccess)
         {
