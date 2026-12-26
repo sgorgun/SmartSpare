@@ -50,6 +50,6 @@ public sealed class RecordReadingRequestValidator : AbstractValidator<RecordRead
         RuleFor(r => r.Hours).InclusiveBetween(0, MaxHours)
             .Must(h => decimal.Round(h, 1) == h).WithMessage("Engine hours have at most one decimal.");
         RuleFor(r => r.Source).Must(s => AllowedSources.Contains(s!)).When(r => r.Source is not null)
-            .WithMessage($"'Source' must be one of: {string.Join(", ", AllowedSources)}.");
+            .WithMessage($"The source must be one of: {string.Join(", ", AllowedSources)}.");
     }
 }

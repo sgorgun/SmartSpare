@@ -46,7 +46,7 @@ public sealed class SupplierPartCreateValidator : AbstractValidator<SupplierPart
 {
     public SupplierPartCreateValidator()
     {
-        RuleFor(s => s.PartId).GreaterThan(0);
+        RuleFor(s => s.PartId).GreaterThan(0).WithMessage("Choose the part.");
         RuleFor(s => s.SupplierPartNumber).MaximumLength(40);
         RuleFor(s => s.PackSize).GreaterThan(0).PrecisionScale(12, 3, true);
         RuleFor(s => s.Moq).GreaterThan(0).PrecisionScale(12, 3, true)

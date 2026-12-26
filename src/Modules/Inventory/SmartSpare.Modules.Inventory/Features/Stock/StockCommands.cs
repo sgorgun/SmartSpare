@@ -111,7 +111,7 @@ internal static class ChangeStockLevelsEndpoint
             .WithRequestExample(new ChangeStockLevelsRequest(SafetyStock: 6, MaxStock: 30))
             .WithResponseExample(StatusCodes.Status200OK, InventoryExamples.StockRow)
             .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem(
-                "MaxStock", "'Max Stock' must not be below the safety stock."))
+                "MaxStock", "Maximum stock must not be below the safety stock."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized)
             .WithResponseExample(StatusCodes.Status404NotFound, InventoryExamples.Problem(InventoryErrors.StockPositionNotFound))
             .WithResponseExample(StatusCodes.Status409Conflict, InventoryExamples.Problem(Error.Conflict(

@@ -29,7 +29,7 @@ internal sealed class ListServiceOrdersQueryValidator : AbstractValidator<ListSe
     public ListServiceOrdersQueryValidator()
     {
         RuleFor(q => q.Status).Must(s => ServiceOrderStatuses.All.Contains(s!)).When(q => q.Status is not null)
-            .WithMessage($"'Status' must be one of: {string.Join(", ", ServiceOrderStatuses.All)}.");
+            .WithMessage($"The status must be one of: {string.Join(", ", ServiceOrderStatuses.All)}.");
         RuleFor(q => q.WarehouseId).GreaterThan((short)0).When(q => q.WarehouseId is not null);
         RuleFor(q => q.MachineId).GreaterThan(0).When(q => q.MachineId is not null);
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
@@ -359,7 +359,7 @@ internal static class ServiceOrderEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<ServiceOrderSummary>([FleetExamples.ServiceOrder], 1, FleetSearch.DefaultPageSize, 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem(
-                nameof(ListServiceOrdersQuery.Status), "'Status' must be one of: draft, partsReserved, inProgress, completed, cancelled."))
+                nameof(ListServiceOrdersQuery.Status), "The status must be one of: draft, partsReserved, inProgress, completed, cancelled."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, FleetExamples.Unauthorized);
 
         group.MapGet("/service-orders/{id:long}", async (

@@ -118,6 +118,12 @@ public sealed class TransferFeatureTests
     public void The_transfer_list_query_is_validated(string? status, short? warehouse, int page, int pageSize, bool valid) =>
         new ListTransfersQueryValidator().TestValidate(new ListTransfersQuery(status, warehouse, page, pageSize)).IsValid.ShouldBe(valid);
 
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(101, false)]
+    public void The_transfer_search_is_limited(int length, bool valid) =>
+        new ListTransfersQueryValidator().TestValidate(new ListTransfersQuery(null, null, 1, 25, new string('x', length))).IsValid.ShouldBe(valid);
+
     [Fact]
     public void The_create_command_applies_the_request_rules()
     {

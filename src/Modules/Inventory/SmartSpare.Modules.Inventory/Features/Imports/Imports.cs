@@ -42,7 +42,7 @@ internal sealed class ImportFileCommandValidator : AbstractValidator<ImportFileC
     public ImportFileCommandValidator()
     {
         RuleFor(c => c.Source).Must(s => ImportSources.All.Contains(s))
-            .WithMessage($"'Source' must be one of: {string.Join(", ", ImportSources.All)}.");
+            .WithMessage($"The source must be one of: {string.Join(", ", ImportSources.All)}.");
         RuleFor(c => c.FileName).NotEmpty().MaximumLength(255);
         RuleFor(c => c.Content).NotEmpty().WithMessage("The file is empty.")
             .Must(c => c.LongLength <= ImportLimits.MaxFileBytes).WithMessage("A file has at most 10 MB.");
@@ -274,7 +274,7 @@ internal static class ImportEndpoints
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<ImportBatchResponse>(
                 [InventoryExamples.ImportDetails.Batch], Page: 1, PageSize: ImportLimits.DefaultPageSize, TotalCount: 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem(
-                "PageSize", "'Page Size' must be between 1 and 100. You entered 500."))
+                "PageSize", "Page size must be between 1 and 100. You entered 500."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized);
 
         group.MapGet("/imports/{id:long}", async (

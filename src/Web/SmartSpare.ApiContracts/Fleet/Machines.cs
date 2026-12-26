@@ -181,7 +181,7 @@ public sealed class MachineWriteValidator : AbstractValidator<MachineWrite>
 {
     public MachineWriteValidator()
     {
-        RuleFor(m => m.Code).NotEmpty().Matches("^[A-Za-z0-9]{8,20}$").WithMessage("Use the 8 to 20 letters and digits of the VIN.");
+        RuleFor(m => m.Code).NotEmpty().WithName("VIN").Matches("^[A-Za-z0-9]{8,20}$").WithMessage("Use the 8 to 20 letters and digits of the VIN.");
         RuleFor(m => m.ModelId).GreaterThan(0).WithMessage("Choose the model.");
         RuleFor(m => m.CustomerId).GreaterThan(0).WithMessage("Choose the customer.");
         RuleFor(m => m.OperatingConditionId).GreaterThan((short)0).WithMessage("Choose the operating condition.");

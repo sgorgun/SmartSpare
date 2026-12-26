@@ -23,7 +23,7 @@ internal sealed class StockOverviewQueryValidator : AbstractValidator<StockOverv
     {
         RuleFor(q => q.WarehouseId).GreaterThan((short)0).When(q => q.WarehouseId is not null);
         RuleFor(q => q.Status).Must(s => StockStatuses.All.Contains(s!)).When(q => q.Status is not null)
-            .WithMessage($"'Status' must be one of: {string.Join(", ", StockStatuses.All)}.");
+            .WithMessage($"The status must be one of: {string.Join(", ", StockStatuses.All)}.");
         RuleFor(q => q.Search).MaximumLength(StockSearch.MaxSearchLength);
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, StockSearch.MaxPageSize);
@@ -66,6 +66,6 @@ internal static class StockOverviewEndpoint
                 PageSize: StockSearch.DefaultPageSize,
                 TotalCount: 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem(
-                nameof(StockOverviewQuery.Status), "'Status' must be one of: out, belowSafety, ok, aboveMax."))
+                nameof(StockOverviewQuery.Status), "The status must be one of: out, belowSafety, ok, aboveMax."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized);
 }

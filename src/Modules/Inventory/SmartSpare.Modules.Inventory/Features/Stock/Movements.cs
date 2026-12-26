@@ -27,7 +27,7 @@ internal sealed class ListMovementsQueryValidator : AbstractValidator<ListMoveme
     {
         RuleFor(q => q.MovementType).MaximumLength(20);
         RuleFor(q => q.To).GreaterThan(q => q.From).When(q => q.From is not null && q.To is not null)
-            .WithMessage("'To' must be after 'From'.");
+            .WithMessage("The end must be after the start.");
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, MovementSearch.MaxPageSize);
     }
@@ -66,6 +66,6 @@ internal static class ListMovementsEndpoint
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<MovementRow>(
                 [InventoryExamples.Movement], Page: 1, PageSize: MovementSearch.DefaultPageSize, TotalCount: 1))
-            .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem("To", "'To' must be after 'From'."))
+            .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem("To", "The end must be after the start."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized);
 }

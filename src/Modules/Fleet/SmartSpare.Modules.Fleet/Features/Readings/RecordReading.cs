@@ -28,7 +28,7 @@ internal sealed class RecordReadingCommandValidator : AbstractValidator<RecordRe
         RuleFor(c => c.Hours).InclusiveBetween(0, RecordReadingRequestValidator.MaxHours)
             .Must(h => decimal.Round(h, 1) == h).WithMessage("Engine hours have at most one decimal.");
         RuleFor(c => c.Source).Must(s => RecordReadingRequestValidator.AllowedSources.Contains(s!)).When(c => c.Source is not null)
-            .WithMessage($"'Source' must be one of: {string.Join(", ", RecordReadingRequestValidator.AllowedSources)}.");
+            .WithMessage($"The source must be one of: {string.Join(", ", RecordReadingRequestValidator.AllowedSources)}.");
     }
 }
 

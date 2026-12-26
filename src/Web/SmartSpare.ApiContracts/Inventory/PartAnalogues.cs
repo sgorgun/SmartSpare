@@ -120,8 +120,8 @@ public sealed class PartAnalogueCreateValidator : AbstractValidator<PartAnalogue
 {
     public PartAnalogueCreateValidator()
     {
-        RuleFor(l => l.PartId).GreaterThan(0);
-        RuleFor(l => l.AnaloguePartId).GreaterThan(0);
+        RuleFor(l => l.PartId).GreaterThan(0).WithMessage("Choose the part.");
+        RuleFor(l => l.AnaloguePartId).GreaterThan(0).WithMessage("Choose the other part.");
         RuleFor(l => l.LinkType).Must(t => AnalogueLinkTypes.All.Contains(t)).WithMessage("The link type is interchangeable or supersedes.");
         RuleFor(l => l.ScalingFactor).GreaterThan(0).LessThanOrEqualTo(10);
         RuleFor(l => l.Note).MaximumLength(300);
