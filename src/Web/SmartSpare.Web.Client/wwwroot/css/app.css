@@ -63,6 +63,15 @@ h1, h2, h3, h4 {
     overflow-x: auto;
 }
 
+/* The pager on a screen up to 360 px (a folded Galaxy Z Fold5, 344 px): MudBlazor pulls the page size 14 px towards the
+   "1-25 of 954" beside it but leaves only 10 px of margin there, so the two boxes overlapped by 4 px when they fit on one
+   line. The same range as MudBlazor's rule; wider screens keep its layout. */
+@media (max-width: 360px) {
+    .mud-table .mud-table-pagination .mud-select {
+        margin-inline-end: -10px;
+    }
+}
+
 /* Dual-screen devices with both screens spanned (a Surface Duo at 1114 x 720 CSS px, #604): the browser reports two
    viewport segments side by side with the hinge between them (CSS Viewport Segments). Nothing may sit on the seam, so
    the navigation fills the left screen and the page the right one, each exactly within its segment; the page's grid
