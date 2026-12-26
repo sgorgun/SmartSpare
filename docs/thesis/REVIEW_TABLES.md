@@ -20,7 +20,7 @@ night's work is STAGE_10_PLAN section 7, decisions 17–22, and the issues #55, 
 | Global error handling | ProblemDetails with a code and the trace id everywhere; `Result` instead of exceptions | `ResultHttpExtensions`, [errors](../api/concepts/errors.md) |
 | Logging | structured `[LoggerMessage]` logs, OpenTelemetry to Loki | [TRACING.md](../operations/TRACING.md), ADR 0018 |
 | Production deployment, shown to work for external users | Azure Container Apps; **README "Live system"** at the top: public URL, what opens without signing in, reviewer access, the deployed version (#579) | [README](../../README.md#live-system), `GET /bff/version` |
-| Unit-test coverage ≥ 70 % | 77.9 % of business logic, gated at 77 % in CI | CI job "Coverage report" |
+| Unit-test coverage ≥ 70 % | 78.1 % of business logic, gated at 77 % in CI | CI job "Coverage report" |
 | No paid libraries; vulnerable packages checked; Git; JSON; no secrets in the repository; automatic deployment | all free/OSS; NuGet audit as errors; GitHub Flow; System.Text.Json; Key Vault and user-secrets; per-service deploy workflows and the gated daily deploy (#576) | [BACKEND_REQUIREMENTS 1](../architecture/BACKEND_REQUIREMENTS.md#1-minimum-requirements), [DEPLOYMENT.md](../operations/DEPLOYMENT.md) |
 | No home-made crypto, no outdated libraries | ASP.NET Core Identity, ES256 with the framework's JWT handler; .NET 10 packages | ADR 0014, ADR 0016 |
 | **No stub APIs** | the `/api/{module}/ping` endpoints were **removed** (#55); no endpoint returns hard-coded data | CHANGELOG "Removed"; `SmokeTests` reaches a real endpoint of every module |
@@ -48,7 +48,7 @@ night's work is STAGE_10_PLAN section 7, decisions 17–22, and the issues #55, 
 | Missing error handling; wrong status codes; database/docs mismatch | ProblemDetails everywhere; status mapping in one place; DDL and docs generated from the EF-built database, schema diff in CI |
 | Missing API docs; poor code quality; inefficient queries; hardcoded configuration | `docs/api` + Scalar; analyzers as errors; every index justified (DATABASE_DESIGN 7); configuration and Key Vault |
 | No modularity; magic strings; code duplication | modules with tests; constants for roles, claims, codes; jscpd gate at 3 % |
-| No test coverage | 77.9 % of business logic, gated |
+| No test coverage | 78.1 % of business logic, gated |
 | Not following REST | `/api/v1`, plural resources, state transitions as POST sub-resources, 201 + Location ([versioning](../api/concepts/versioning.md)) |
 
 ## Frontend (rubric `Frontend_Requrements.pdf`)
