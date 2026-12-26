@@ -28,6 +28,8 @@
         <MudChip T="string" Value="status">@Text["TransferStatus." + status]</MudChip>
     }
 </MudChipSet>
+<SearchField @bind-Value="_search" Label="@Text["Transfers.Search"]" OnSearch="ReloadAsync" MaxLength="TransferLimits.MaxSearchLength"
+             Class="mb-3" data-testid="transfer-search" />
 
 @if (_error is not null)
 {
@@ -81,6 +83,7 @@
 
     private MudDataGrid<TransferSummary>? _grid;
     private string _status = All;
+    private string? _search;
     private string? _error;
 
     private async Task<GridData<TransferSummary>> LoadAsync(GridState<TransferSummary> state, CancellationToken cancellationToken)
@@ -91,7 +94,7 @@
             return new GridData<TransferSummary> { Items = [], TotalItems = 0 };
         }
 
-        var result = await Inventory.ListTransfersAsync(_status == All ? null : _status, null, state.Page + 1, state.PageSize, cancellationToken);
+        var result = await Inventory.ListTransfersAsync(_status == All ? null : _status, null, _search, state.Page + 1, state.PageSize, cancellationToken);
         var error = result.IsSuccess ? null : Messages.Describe(result.Problem!);
         if (error != _error)
         {
@@ -104,9 +107,14 @@
             : new GridData<TransferSummary> { Items = [], TotalItems = 0 };
     }
 
-    private async Task StatusChangedAsync(string? status)
+    private Task StatusChangedAsync(string? status)
     {
         _status = status ?? All;
+        return ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
         if (_grid is null)
         {
             return;

@@ -510,6 +510,9 @@
   <data name="Transfers.Number" xml:space="preserve">
     <value>Number</value>
   </data>
+  <data name="Transfers.Search" xml:space="preserve">
+    <value>Transfer number, part or hub</value>
+  </data>
   <data name="Transfers.Route" xml:space="preserve">
     <value>Route</value>
   </data>

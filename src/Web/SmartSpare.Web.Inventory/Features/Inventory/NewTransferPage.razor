@@ -25,19 +25,21 @@
     }
     <MudGrid Spacing="2">
         <MudItem xs="12" sm="6">
-            <MudSelect T="short" Value="_from" ValueChanged="FromChanged" Label="@Text["Transfer.From"]" Variant="Variant.Outlined" Dense="true" data-testid="from-hub">
+            <MudSelect T="short?" Value="_from" ValueChanged="FromChanged" Label="@Text["Transfer.From"]" Variant="Variant.Outlined" Dense="true"
+                       Error="_submitted && _from is null" data-testid="from-hub">
                 @foreach (var source in Sources)
                 {
-                    <MudSelectItem T="short" Value="source.FromWarehouseId">@source.FromCode · @source.FromName</MudSelectItem>
+                    <MudSelectItem T="short?" Value="source.FromWarehouseId">@source.FromCode · @source.FromName</MudSelectItem>
                 }
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6">
-            <MudSelect T="short" @bind-Value="_to" Label="@Text["Transfer.To"]" Variant="Variant.Outlined" Dense="true" Disabled="_from == 0"
+            <MudSelect T="short?" @bind-Value="_to" Label="@Text["Transfer.To"]" Variant="Variant.Outlined" Dense="true" Disabled="_from is null"
+                       Error="_submitted && _from is not null && _to is null"
                        HelperText="@Text["Transfer.ToHelp"]" data-testid="to-hub">
                 @foreach (var route in Destinations)
                 {
-                    <MudSelectItem T="short" Value="route.ToWarehouseId">@route.ToCode · @route.ToName</MudSelectItem>
+                    <MudSelectItem T="short?" Value="route.ToWarehouseId">@route.ToCode · @route.ToName</MudSelectItem>
                 }
             </MudSelect>
         </MudItem>
@@ -83,8 +85,9 @@
 @code {
     private IReadOnlyList<TransferRouteOption> _routes = [];
     private bool _loaded;
-    private short _from;
-    private short _to;
+    private short? _from;
+    private short? _to;
+    private bool _submitted;
     private bool _urgent;
     private readonly List<LineInput> _lines = [new()];
     private string? _error;
@@ -116,30 +119,25 @@
     /// <summary>The hubs the chosen source has a usable route to.</summary>
     private IEnumerable<TransferRouteOption> Destinations => _routes.Where(r => r.FromWarehouseId == _from).OrderBy(r => r.ToCode, StringComparer.Ordinal);
 
-    private void FromChanged(short from)
+    private void FromChanged(short? from)
     {
         _from = from;
         if (!_routes.Any(r => r.FromWarehouseId == from && r.ToWarehouseId == _to))
         {
-            _to = 0;
+            _to = null;
         }
     }
 
     private async Task SubmitAsync()
     {
-        if (_lines.Any(l => l.Part is null))
-        {
-            _error = Text["Transfer.PickParts"];
-            return;
-        }
+        _submitted = true;
+        var request = new CreateTransferRequest(_from ?? 0, _to ?? 0, _urgent, [.. _lines.Select(l => new CreateTransferLine(l.Part?.Id ?? 0, l.Quantity))]);
 
-        var request = new CreateTransferRequest(_from, _to, _urgent, [.. _lines.Select(l => new CreateTransferLine(l.Part!.Id, l.Quantity))]);
-
-        // The shared validator, so the form and the server agree (STAGE_3_PLAN 8.4).
+        // The shared validator, so the form and the server agree (STAGE_3_PLAN 8.4); it names everything missing at once.
         var validation = new CreateTransferRequestValidator().Validate(request);
         if (!validation.IsValid)
         {
-            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage));
+            _error = string.Join(" ", validation.Errors.Select(e => e.ErrorMessage).Distinct());
             return;
         }
 

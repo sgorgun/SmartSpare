@@ -38,6 +38,10 @@ internal static class TransferRows
         WHERE (@id IS NULL OR o.id = @id)
           AND (@status IS NULL OR o.status = @status::inventory.transfer_status)
           AND (@warehouse IS NULL OR o.from_warehouse_id = @warehouse OR o.to_warehouse_id = @warehouse)
+          AND (@search IS NULL
+               OR strpos(lower(concat_ws(E'\n', o.number, f.code, f.name, t.code, t.name)), lower(@search)) > 0
+               OR EXISTS (SELECT 1 FROM inventory.transfer_order_line sl JOIN catalog.part p ON p.id = sl.part_id
+                          WHERE sl.transfer_order_id = o.id AND strpos(lower(concat_ws(E'\n', p.oem_part_number, p.description)), lower(@search)) > 0))
         """;
 
     private const string PageSql =
@@ -49,7 +53,7 @@ internal static class TransferRows
 
     private const string CountSql = "SELECT count(*)::int AS \"Value\"\n" + From;
 
-    public sealed record Filter(long? Id = null, string? Status = null, short? WarehouseId = null);
+    public sealed record Filter(long? Id = null, string? Status = null, short? WarehouseId = null, string? Search = null);
 
     public static Task<int> CountAsync(InventoryDbContext db, Filter filter, CancellationToken cancellationToken) =>
         db.Database.SqlQueryRaw<int>(CountSql, Parameters(filter)).SingleAsync(cancellationToken);
@@ -85,6 +89,7 @@ internal static class TransferRows
         new("id", NpgsqlDbType.Bigint) { Value = (object?)filter.Id ?? DBNull.Value },
         new("status", NpgsqlDbType.Text) { Value = (object?)filter.Status ?? DBNull.Value },
         new("warehouse", NpgsqlDbType.Smallint) { Value = (object?)filter.WarehouseId ?? DBNull.Value },
+        new("search", NpgsqlDbType.Text) { Value = string.IsNullOrWhiteSpace(filter.Search) ? DBNull.Value : filter.Search.Trim() },
     ];
 }
 
@@ -93,7 +98,7 @@ internal sealed class ListTransfersQueryHandler(InventoryDbContext db) : IQueryH
     public async Task<Result<PagedResponse<TransferSummary>>> Handle(ListTransfersQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var filter = new TransferRows.Filter(Status: query.Status, WarehouseId: query.WarehouseId);
+        var filter = new TransferRows.Filter(Status: query.Status, WarehouseId: query.WarehouseId, Search: query.Search);
         var total = await TransferRows.CountAsync(db, filter, cancellationToken).ConfigureAwait(false);
         var items = await TransferRows.PageAsync(db, filter, query.Page, query.PageSize, cancellationToken).ConfigureAwait(false);
         return Result.Success(new PagedResponse<TransferSummary>(items, query.Page, query.PageSize, total));

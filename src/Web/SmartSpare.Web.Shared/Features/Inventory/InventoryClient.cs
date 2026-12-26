@@ -200,9 +200,14 @@ public class InventoryClient(HttpClient http) : ApiClientBase(http)
             new HttpRequestMessage(HttpMethod.Post, "api/v1/inventory/stock-adjustments") { Content = JsonContent.Create(request) }, cancellationToken);
 
     public virtual Task<ApiResult<PagedResponse<TransferSummary>>> ListTransfersAsync(
-        string? status, short? warehouseId, int page, int pageSize, CancellationToken cancellationToken = default)
+        string? status, short? warehouseId, string? search, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         var query = string.Create(CultureInfo.InvariantCulture, $"page={page}&pageSize={pageSize}");
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query += "&search=" + Uri.EscapeDataString(search.Trim());
+        }
+
         if (!string.IsNullOrEmpty(status))
         {
             query += "&status=" + Uri.EscapeDataString(status);
