@@ -64,9 +64,8 @@ public sealed class ChangeStockLevelsRequestValidator : AbstractValidator<Change
     public ChangeStockLevelsRequestValidator()
     {
         RuleFor(r => r.SafetyStock).GreaterThanOrEqualTo(0).LessThan(InventoryLimits.MaxQuantity).PrecisionScale(12, 3, true);
-        RuleFor(r => r.MaxStock).GreaterThanOrEqualTo(r => r.SafetyStock).LessThan(InventoryLimits.MaxQuantity)
-            .PrecisionScale(12, 3, true).When(r => r.MaxStock is not null)
-            .WithMessage("'Max Stock' must not be below the safety stock.");
+        RuleFor(r => r.MaxStock).GreaterThanOrEqualTo(r => r.SafetyStock).WithMessage("Maximum stock must not be below the safety stock.")
+            .LessThan(InventoryLimits.MaxQuantity).PrecisionScale(12, 3, true).When(r => r.MaxStock is not null);
     }
 }
 
@@ -83,10 +82,10 @@ public sealed class StockAdjustmentRequestValidator : AbstractValidator<StockAdj
 {
     public StockAdjustmentRequestValidator()
     {
-        RuleFor(r => r.WarehouseId).GreaterThan((short)0);
-        RuleFor(r => r.PartId).GreaterThan(0);
-        RuleFor(r => r.Quantity).NotEqual(0).ExclusiveBetween(-InventoryLimits.MaxQuantity, InventoryLimits.MaxQuantity)
-            .PrecisionScale(12, 3, true);
+        RuleFor(r => r.WarehouseId).GreaterThan((short)0).WithMessage("Choose a hub.");
+        RuleFor(r => r.PartId).GreaterThan(0).WithMessage("Choose a part.");
+        RuleFor(r => r.Quantity).NotEqual(0).WithMessage("Enter a correction above or below zero.").ExclusiveBetween(-InventoryLimits.MaxQuantity, InventoryLimits.MaxQuantity)
+            .PrecisionScale(12, 3, true).WithName("Correction");
         RuleFor(r => r.ReasonId).GreaterThan((short)0).WithMessage("Choose an adjustment reason.");
         RuleFor(r => r.Note).MaximumLength(InventoryLimits.MaxNoteLength);
     }
@@ -112,8 +111,7 @@ public sealed class CounterSaleRequestValidator : AbstractValidator<CounterSaleR
     {
         RuleFor(r => r.WarehouseId).GreaterThan((short)0).WithMessage("Choose a hub.");
         RuleFor(r => r.PartId).GreaterThan(0).WithMessage("Choose a part.");
-        RuleFor(r => r.Quantity).GreaterThan(0).LessThan(InventoryLimits.MaxQuantity).PrecisionScale(12, 3, true)
-            .WithMessage("The quantity sold is greater than zero, with at most three decimals.");
+        RuleFor(r => r.Quantity).GreaterThan(0).LessThan(InventoryLimits.MaxQuantity).PrecisionScale(12, 3, true).WithName("Units sold");
         RuleFor(r => r.DocumentRef).NotEmpty().WithMessage("Enter the POS receipt or invoice number.");
         RuleFor(r => r.DocumentRef).MaximumLength(InventoryLimits.MaxDocumentRefLength)
             .WithMessage($"The receipt or invoice number is at most {InventoryLimits.MaxDocumentRefLength} characters.");

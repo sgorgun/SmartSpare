@@ -41,7 +41,7 @@ public sealed class ResponsiblesRequestValidator : AbstractValidator<Responsible
         RuleFor(r => r.Responsibles).NotNull().Must(e => e is null || e.Count <= MaxEntries).WithMessage($"At most {MaxEntries} responsible employees.");
         RuleForEach(r => r.Responsibles).ChildRules(e =>
         {
-            e.RuleFor(x => x.EmployeeId).NotEmpty();
+            e.RuleFor(x => x.EmployeeId).NotEmpty().WithMessage("Choose the employee.");
             e.RuleFor(x => x.Role).NotEmpty().MaximumLength(30);
         });
     }

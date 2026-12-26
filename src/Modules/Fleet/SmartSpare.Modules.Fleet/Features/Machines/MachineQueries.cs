@@ -29,9 +29,9 @@ internal sealed class ListMachinesQueryValidator : AbstractValidator<ListMachine
         RuleFor(q => q.Search).MaximumLength(FleetSearch.MaxSearchLength);
         RuleFor(q => q.WarehouseId).GreaterThan((short)0).When(q => q.WarehouseId is not null);
         RuleFor(q => q.Status).Must(s => MachineStatusNames.All.Contains(s!)).When(q => q.Status is not null)
-            .WithMessage($"'Status' must be one of: {string.Join(", ", MachineStatusNames.All)}.");
+            .WithMessage($"The status must be one of: {string.Join(", ", MachineStatusNames.All)}.");
         RuleFor(q => q.DueStatus).Must(s => MaintenanceDueStatuses.All.Contains(s!)).When(q => q.DueStatus is not null)
-            .WithMessage($"'Due Status' must be one of: {string.Join(", ", MaintenanceDueStatuses.All)}.");
+            .WithMessage($"The due status must be one of: {string.Join(", ", MaintenanceDueStatuses.All)}.");
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, FleetSearch.MaxPageSize);
     }
@@ -82,7 +82,7 @@ internal static class MachineQueryEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<MachineSummary>([FleetExamples.Machine], 1, FleetSearch.DefaultPageSize, 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem(
-                nameof(ListMachinesQuery.DueStatus), "'Due Status' must be one of: overdue, dueSoon, planned, ok."))
+                nameof(ListMachinesQuery.DueStatus), "The due status must be one of: overdue, dueSoon, planned, ok."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, FleetExamples.Unauthorized);
 
         group.MapGet("/machines/{id:long}", async (
@@ -126,7 +126,7 @@ internal static class MachineQueryEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<ReadingRow>([FleetExamples.Reading], 1, FleetSearch.DefaultPageSize, 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem(
-                nameof(ListReadingsQuery.PageSize), "'Page Size' must be between 1 and 100. You entered 500."))
+                nameof(ListReadingsQuery.PageSize), "Page size must be between 1 and 100. You entered 500."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, FleetExamples.Unauthorized)
             .WithResponseExample(StatusCodes.Status404NotFound, OpenApiConventions.Problem(FleetErrors.MachineNotFound));
     }

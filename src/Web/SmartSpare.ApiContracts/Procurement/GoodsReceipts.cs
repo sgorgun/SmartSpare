@@ -67,7 +67,7 @@ public sealed class GoodsReceiptLineRequestValidator : AbstractValidator<GoodsRe
 {
     public GoodsReceiptLineRequestValidator()
     {
-        RuleFor(l => l.PurchaseOrderLineId).GreaterThan(0);
+        RuleFor(l => l.PurchaseOrderLineId).GreaterThan(0).WithMessage("Choose the order line.");
         RuleFor(l => l.Quantity).GreaterThan(0).Must(q => decimal.Round(q, 3) == q)
             .WithMessage("A received quantity is greater than zero and has at most three decimals.");
     }
@@ -77,11 +77,11 @@ public sealed class PostGoodsReceiptRequestValidator : AbstractValidator<PostGoo
 {
     public PostGoodsReceiptRequestValidator()
     {
-        RuleFor(r => r.SupplierId).GreaterThan(0);
-        RuleFor(r => r.WarehouseId).GreaterThan((short)0);
+        RuleFor(r => r.SupplierId).GreaterThan(0).WithMessage("Choose the supplier.");
+        RuleFor(r => r.WarehouseId).GreaterThan((short)0).WithMessage("Choose the receiving hub.");
         RuleFor(r => r.DeliveryNote).MaximumLength(GoodsReceiptLimits.MaxDeliveryNoteLength);
         RuleFor(r => r.Lines).NotEmpty().WithMessage("A goods receipt needs at least one line.");
-        RuleFor(r => r.Lines.Count).LessThanOrEqualTo(GoodsReceiptLimits.MaxLines).WithName("Lines").When(r => r.Lines is not null);
+        RuleFor(r => r.Lines.Count).LessThanOrEqualTo(GoodsReceiptLimits.MaxLines).WithName("Number of lines").When(r => r.Lines is not null);
         RuleFor(r => r.Lines).Must(l => l.Select(x => x.PurchaseOrderLineId).Distinct().Count() == l.Count)
             .WithMessage("Each purchase-order line appears only once on a goods receipt.").When(r => r.Lines is not null);
         RuleForEach(r => r.Lines).SetValidator(new GoodsReceiptLineRequestValidator());

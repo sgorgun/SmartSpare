@@ -150,7 +150,7 @@ public sealed class PurchaseOrderLineRequestValidator : AbstractValidator<Purcha
 {
     public PurchaseOrderLineRequestValidator()
     {
-        RuleFor(l => l.PartId).NotEqual(0);   // an unknown part is 422 Procurement.UnknownPart
+        RuleFor(l => l.PartId).NotEqual(0).WithMessage("Choose a part for every line.");   // an unknown part is 422 Procurement.UnknownPart
         RuleFor(l => l.Quantity).GreaterThan(0).Must(q => decimal.Round(q, 3) == q)
             .WithMessage("A quantity is greater than zero and has at most three decimals.");
     }
@@ -160,14 +160,14 @@ public sealed class CreatePurchaseOrderRequestValidator : AbstractValidator<Crea
 {
     public CreatePurchaseOrderRequestValidator()
     {
-        RuleFor(r => r.SupplierId).GreaterThan(0);
-        RuleFor(r => r.WarehouseId).GreaterThan((short)0);
+        RuleFor(r => r.SupplierId).GreaterThan(0).WithMessage("Choose the supplier.");
+        RuleFor(r => r.WarehouseId).GreaterThan((short)0).WithMessage("Choose the receiving hub.");
         RuleFor(r => r.UrgentReason).NotEmpty().When(r => r.IsUrgent).WithMessage("An urgent order needs a reason (US16).");
         RuleFor(r => r.UrgentReason).MaximumLength(PurchaseOrderLimits.MaxReasonLength);
         When(r => r.Lines is not null, () =>
         {
-            RuleFor(r => r.Lines!.Count).LessThanOrEqualTo(PurchaseOrderLimits.MaxLines).WithName("Lines");
-            RuleFor(r => r.Lines!).Must(l => l.Select(x => x.PartId).Distinct().Count() == l.Count).WithName("Lines")
+            RuleFor(r => r.Lines!.Count).LessThanOrEqualTo(PurchaseOrderLimits.MaxLines).WithName("Number of lines");
+            RuleFor(r => r.Lines!).Must(l => l.Select(x => x.PartId).Distinct().Count() == l.Count).WithName("Number of lines")
                 .WithMessage("Each part appears only once.");
             RuleForEach(r => r.Lines!).SetValidator(new PurchaseOrderLineRequestValidator()).OverridePropertyName("Lines");
         });
@@ -179,7 +179,7 @@ public sealed class ReplacePurchaseOrderLinesRequestValidator : AbstractValidato
     public ReplacePurchaseOrderLinesRequestValidator()
     {
         RuleFor(r => r.Lines).NotEmpty().WithMessage("A purchase order needs at least one line.");
-        RuleFor(r => r.Lines.Count).LessThanOrEqualTo(PurchaseOrderLimits.MaxLines).WithName("Lines");
+        RuleFor(r => r.Lines.Count).LessThanOrEqualTo(PurchaseOrderLimits.MaxLines).WithName("Number of lines");
         RuleFor(r => r.Lines).Must(l => l.Select(x => x.PartId).Distinct().Count() == l.Count).WithMessage("Each part appears only once.");
         RuleForEach(r => r.Lines).SetValidator(new PurchaseOrderLineRequestValidator());
     }

@@ -46,7 +46,7 @@ public sealed class ServiceWorkWriteValidator : AbstractValidator<ServiceWorkWri
 {
     public ServiceWorkWriteValidator()
     {
-        RuleFor(w => w.Code).NotEmpty().Matches("^[A-Za-z0-9-]{2,20}$").WithMessage("Use 2 to 20 letters, digits or hyphens, e.g. ENG-OIL.");
+        RuleFor(w => w.Code).NotEmpty().WithName("Operation code").Matches("^[A-Za-z0-9-]{2,20}$").WithMessage("Use 2 to 20 letters, digits or hyphens, e.g. ENG-OIL.");
         RuleFor(w => w.Name).NotEmpty().MaximumLength(120);
         RuleFor(w => w.NormHours).GreaterThan(0).LessThanOrEqualTo(999.99m).PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .WithMessage("Norm hours are above 0 and at most 999.99, with at most two decimals.");

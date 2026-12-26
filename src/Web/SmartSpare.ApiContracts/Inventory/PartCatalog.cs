@@ -46,9 +46,9 @@ public sealed class PartWriteValidator : AbstractValidator<PartWrite>
 {
     public PartWriteValidator()
     {
-        RuleFor(p => p.Code).NotEmpty().Matches(@"^\s*[A-Za-z0-9][A-Za-z0-9.\-/ ]{2,39}\s*$")
+        RuleFor(p => p.Code).NotEmpty().WithName("Part number").Matches(@"^\s*[A-Za-z0-9][A-Za-z0-9.\-/ ]{2,39}\s*$")
             .WithMessage("Use 3 to 40 letters, digits, '.', '-' or '/', e.g. RE504836.");
-        RuleFor(p => p.Name).NotEmpty().Must(n => n.Trim().Length is >= 3 and <= 300).WithMessage("The description has 3 to 300 characters.");
+        RuleFor(p => p.Name).NotEmpty().WithName("Description").Must(n => n.Trim().Length is >= 3 and <= 300).WithMessage("The description has 3 to 300 characters.");
         RuleFor(p => p.BrandId).GreaterThan((short)0).WithMessage("Choose a brand.");
         RuleFor(p => p.CategoryId).GreaterThan(0).WithMessage("Choose a category.");
         RuleFor(p => p.UomId).GreaterThan((short)0).WithMessage("Choose a unit of measure.");

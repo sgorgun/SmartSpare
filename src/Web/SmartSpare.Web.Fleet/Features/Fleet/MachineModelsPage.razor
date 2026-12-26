@@ -44,11 +44,11 @@
                                              HelperText="@Text["MachineModels.BrandHelp"]" Required="true" TestId="machine-model-brand" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudSelect T="short" @bind-Value="_form.MachineTypeId" Label="@Text["MachineModels.Type"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                        <MudSelect T="short?" @bind-Value="_form.MachineTypeId" Label="@Text["MachineModels.Type"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                                    Required="true" data-testid="machine-model-type">
                             @foreach (var type in _types)
                             {
-                                <MudSelectItem T="short" Value="type.Id">@type.Name</MudSelectItem>
+                                <MudSelectItem T="short?" Value="type.Id">@type.Name</MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>
@@ -111,7 +111,7 @@
             return;
         }
 
-        var body = new MachineModelWrite(form.Code ?? string.Empty, form.Name ?? string.Empty, (short)(form.Brand?.Id ?? 0), form.MachineTypeId);
+        var body = new MachineModelWrite(form.Code ?? string.Empty, form.Name ?? string.Empty, (short)(form.Brand?.Id ?? 0), form.MachineTypeId ?? 0);
         var validation = new MachineModelWriteValidator().Validate(body);
         if (!validation.IsValid)
         {
@@ -154,7 +154,7 @@
 
         public CatalogLookupItem? Brand { get; set; }
 
-        public short MachineTypeId { get; set; }
+        public short? MachineTypeId { get; set; }
 
         public string? Version { get; init; }
 

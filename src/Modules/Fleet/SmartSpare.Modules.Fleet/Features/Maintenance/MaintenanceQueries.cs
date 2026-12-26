@@ -22,7 +22,7 @@ internal sealed class DueMaintenanceQueryValidator : AbstractValidator<DueMainte
         RuleFor(q => q.WarehouseId).GreaterThan((short)0).When(q => q.WarehouseId is not null);
         RuleFor(q => q.HorizonDays).InclusiveBetween(0, FleetSearch.MaxHorizonDays);
         RuleFor(q => q.Status).Must(s => MaintenanceDueStatuses.All.Contains(s!)).When(q => q.Status is not null)
-            .WithMessage($"'Status' must be one of: {string.Join(", ", MaintenanceDueStatuses.All)}.");
+            .WithMessage($"The status must be one of: {string.Join(", ", MaintenanceDueStatuses.All)}.");
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, FleetSearch.MaxPageSize);
     }
@@ -61,7 +61,7 @@ internal static class MaintenanceQueryEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithResponseExample(StatusCodes.Status200OK, new PagedResponse<DueMaintenanceRow>([FleetExamples.DueRow], 1, FleetSearch.DefaultPageSize, 1))
             .WithResponseExample(StatusCodes.Status400BadRequest, OpenApiConventions.ValidationProblem(
-                nameof(DueMaintenanceQuery.HorizonDays), "'Horizon Days' must be between 0 and 365. You entered 400."))
+                nameof(DueMaintenanceQuery.HorizonDays), "Horizon days must be between 0 and 365. You entered 400."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, FleetExamples.Unauthorized);
 
         group.MapGet("/maintenance-plans", async (

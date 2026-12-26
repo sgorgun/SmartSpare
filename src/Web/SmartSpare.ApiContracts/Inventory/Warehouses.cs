@@ -108,7 +108,7 @@ public sealed class WarehouseRouteCreateValidator : AbstractValidator<WarehouseR
 {
     public WarehouseRouteCreateValidator()
     {
-        RuleFor(r => r.FromWarehouseId).GreaterThan((short)0);
+        RuleFor(r => r.FromWarehouseId).GreaterThan((short)0).WithMessage("Choose the hub the route starts at.");
         RuleFor(r => r.ToWarehouseId).GreaterThan((short)0).WithMessage("Choose the warehouse the route goes to.")
             .NotEqual(r => r.FromWarehouseId).WithMessage("A route connects two different warehouses.");
         RuleFor(r => new WarehouseRouteChange(r.DistanceKm, r.TransitHours, r.TransportCostEur)).SetValidator(new WarehouseRouteChangeValidator()).OverridePropertyName("Route");

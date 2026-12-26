@@ -27,7 +27,7 @@ public sealed class LoginTests : ClientTestContext
 
         await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Contains("Sign in", StringComparison.Ordinal)).Click());
 
-        page.WaitForAssertion(() => page.Markup.ShouldContain("must not be empty"));
+        page.WaitForAssertion(() => page.Markup.ShouldContain("User name is required."));
         _identity.Logins.ShouldBeEmpty();
     }
 

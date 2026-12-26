@@ -127,7 +127,7 @@ public sealed class CreateEmployeeRequestValidator : AbstractValidator<CreateEmp
 {
     public CreateEmployeeRequestValidator()
     {
-        RuleFor(r => r.Code).NotEmpty().Matches(OrganisationLimits.EmployeeCodePattern)
+        RuleFor(r => r.Code).NotEmpty().WithName("Number").Matches(OrganisationLimits.EmployeeCodePattern)
             .WithMessage("An employee number is 'E' followed by 4 to 6 digits, for example E0042.");
         RuleFor(r => r.FullName).NotEmpty().MaximumLength(OrganisationLimits.MaxEmployeeNameLength);
         RuleFor(r => r.Email).EmailAddress().MaximumLength(254).When(r => !string.IsNullOrWhiteSpace(r.Email));

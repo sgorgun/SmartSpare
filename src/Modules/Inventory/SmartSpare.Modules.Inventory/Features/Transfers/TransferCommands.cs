@@ -295,7 +295,7 @@ internal static class TransferCommandEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithRequestExample(new CancelTransferRequest("Customer cancelled the service order"))
             .WithResponseExample(StatusCodes.Status200OK, InventoryExamples.TransferDetails)
-            .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem("Reason", "'Reason' must not be empty."))
+            .WithResponseExample(StatusCodes.Status400BadRequest, InventoryExamples.ValidationProblem("Reason", "Reason is required."))
             .WithResponseExample(StatusCodes.Status401Unauthorized, InventoryExamples.Unauthorized)
             .WithResponseExample(StatusCodes.Status403Forbidden, InventoryExamples.Problem(TransferAccess.OutOfBrandScope))
             .WithResponseExample(StatusCodes.Status404NotFound, InventoryExamples.Problem(InventoryErrors.TransferNotFound))

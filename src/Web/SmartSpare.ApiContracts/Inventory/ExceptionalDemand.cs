@@ -53,7 +53,7 @@ public sealed class ExceptionalDemandChangeValidator : AbstractValidator<Excepti
 {
     public ExceptionalDemandChangeValidator()
     {
-        RuleFor(c => c.MovementId).GreaterThan(0);
+        RuleFor(c => c.MovementId).GreaterThan(0).WithMessage("Choose the movement.");
         RuleFor(c => c.Reason).NotEmpty()
             .Must(r => r is not null && r.Trim().Length is >= ExceptionalDemandLimits.MinReasonLength and <= ExceptionalDemandLimits.MaxReasonLength)
             .WithMessage($"The reason has {ExceptionalDemandLimits.MinReasonLength} to {ExceptionalDemandLimits.MaxReasonLength} characters.");

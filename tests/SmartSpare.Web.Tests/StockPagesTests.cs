@@ -184,12 +184,16 @@ public sealed class StockPagesTests : ClientTestContext
         var page = Position(AppRoles.WarehouseKeeper);
         page.WaitForAssertion(() => page.Find("[data-testid=adjust-form]"));
 
+        (page.Find("input[data-testid=adjust-reason], [data-testid=adjust-reason] input").GetAttribute("value") ?? string.Empty).ShouldBeEmpty("#662: no reason chosen, so no \"0\"");
+        page.Find("[data-testid=post-adjustment]").Click();
+        page.WaitForAssertion(() => page.Find("[data-testid=adjust-error]").TextContent.ShouldBe("Enter a correction above or below zero. Choose an adjustment reason."));
+
         page.Find("input[data-testid=adjust-quantity], [data-testid=adjust-quantity] input").Change("-2");
         page.Find("[data-testid=post-adjustment]").Click();
         page.WaitForAssertion(() => page.Find("[data-testid=adjust-error]").TextContent.ShouldContain("reason"));
         _inventory.Adjustments.ShouldBeEmpty("the shared validator stops the request");
 
-        var select = page.FindComponent<MudSelect<short>>();
+        var select = page.FindComponent<MudSelect<short?>>();
         await page.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(2));
         page.Find("input[data-testid=adjust-note], [data-testid=adjust-note] input").Change("Forklift damage");
         page.Find("[data-testid=post-adjustment]").Click();

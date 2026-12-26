@@ -119,17 +119,17 @@ public sealed class CreateServiceOrderRequestValidator : AbstractValidator<Creat
 
     public CreateServiceOrderRequestValidator()
     {
-        RuleFor(r => r.MachineId).GreaterThan(0);
+        RuleFor(r => r.MachineId).GreaterThan(0).WithMessage("Choose a machine.");
         RuleFor(r => r).Must(r => (r.MaintenancePlanId is not null) ^ (r.Lines is { Count: > 0 } || r.ServiceWorkIds is { Count: > 0 }))
             .WithName("Order").WithMessage("Give either a maintenance plan or the works or parts of a repair, not both.");
-        RuleFor(r => r.ServiceWorkIds!.Count).LessThanOrEqualTo(MaxWorks).When(r => r.ServiceWorkIds is not null).WithName("ServiceWorkIds");
+        RuleFor(r => r.ServiceWorkIds!.Count).LessThanOrEqualTo(MaxWorks).When(r => r.ServiceWorkIds is not null).WithName("Number of works");
         RuleForEach(r => r.ServiceWorkIds).GreaterThan(0).WithMessage("Choose existing service works.");
         RuleFor(r => r.ServiceWorkIds).Must(w => w!.Distinct().Count() == w!.Count).When(r => r.ServiceWorkIds is not null)
             .WithMessage("Each service work appears only once.");
-        RuleFor(r => r.Lines!.Count).LessThanOrEqualTo(MaxLines).When(r => r.Lines is not null).WithName("Lines");
+        RuleFor(r => r.Lines!.Count).LessThanOrEqualTo(MaxLines).When(r => r.Lines is not null).WithName("Number of lines");
         RuleForEach(r => r.Lines).ChildRules(line =>
         {
-            line.RuleFor(l => l.PartId).GreaterThan(0);
+            line.RuleFor(l => l.PartId).GreaterThan(0).WithMessage("Choose a part for every line.");
             line.RuleFor(l => l.Quantity).GreaterThan(0).LessThanOrEqualTo(999_999_999.999m)
                 .Must(q => decimal.Round(q, 3) == q).WithMessage("A quantity has at most three decimals.");
         });
@@ -177,10 +177,10 @@ public sealed class ChangeServiceOrderLinesRequestValidator : AbstractValidator<
     public ChangeServiceOrderLinesRequestValidator()
     {
         RuleFor(r => r.Lines).NotNull();
-        RuleFor(r => r.Lines.Count).LessThanOrEqualTo(CreateServiceOrderRequestValidator.MaxLines).When(r => r.Lines is not null).WithName("Lines");
+        RuleFor(r => r.Lines.Count).LessThanOrEqualTo(CreateServiceOrderRequestValidator.MaxLines).When(r => r.Lines is not null).WithName("Number of lines");
         RuleForEach(r => r.Lines).ChildRules(line =>
         {
-            line.RuleFor(l => l.PartId).GreaterThan(0);
+            line.RuleFor(l => l.PartId).GreaterThan(0).WithMessage("Choose a part for every line.");
             line.RuleFor(l => l.Quantity).GreaterThan(0).LessThanOrEqualTo(999_999_999.999m)
                 .Must(q => decimal.Round(q, 3) == q).WithMessage("A quantity has at most three decimals.");
         });
