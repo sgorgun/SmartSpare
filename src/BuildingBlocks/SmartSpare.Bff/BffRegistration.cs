@@ -107,6 +107,7 @@ public static class BffRegistration
             options.ExpireTimeSpan = BffDefaults.SessionLifetime;
             options.SlidingExpiration = true;
             options.LoginPath = "/login";
+            options.AccessDeniedPath = "/no-access";
             options.EventsType = typeof(BffCookieEvents);
         });
     }
@@ -134,8 +135,8 @@ public static class BffRegistration
     }
 
     /// <summary>
-    /// The security part of the pipeline in the order of STAGE_3_PLAN section 8.1: routing, the rate limiter (after
-    /// routing, for the endpoint policy of <c>/bff/login</c>), authentication, authorization.
+    /// The security part of the pipeline in the order of STAGE_3_PLAN section 8.1: routing, the not-found
+    /// page, authentication, authorization, the rate limiter.
     /// </summary>
     /// <summary>
     /// The gateway's authentication (ADR 0016 section 4): the cookie is the only scheme. It never accepts an internal
@@ -155,6 +156,7 @@ public static class BffRegistration
     {
         ArgumentNullException.ThrowIfNull(app);
         app.UseRouting();
+        app.UseNotFoundPage();
         app.UseAuthentication();
         app.UseAuthorization();
 

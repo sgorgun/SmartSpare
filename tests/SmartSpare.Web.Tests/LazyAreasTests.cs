@@ -27,7 +27,7 @@ public sealed class LazyAreasTests
     {
         var routes = Routes(typeof(Routes).Assembly).ToList();
 
-        routes.ShouldBe(["/", "/account/password", "/login", "/not-found"], ignoreOrder: true);
+        routes.ShouldBe(["/", "/account/password", "/login", "/no-access", "/not-found"], ignoreOrder: true);
         routes.ShouldAllBe(route => LazyAreas.For(route) == null);
     }
 

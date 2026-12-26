@@ -1,0 +1,10 @@
+@page "/no-access"
+@layout MainLayout
+@attribute [AllowAnonymous]
+@inject IStringLocalizer<SharedResource> Text
+
+@* Where the server sends a signed-in user who opens the address of a page without its permission. *@
+<PageTitle>@Text["Page.NoAccessTitle"]</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-4">@Text["Page.NotAuthorized"]</MudText>
+<MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary" Class="touch-target">@Text["Page.Home"]</MudButton>

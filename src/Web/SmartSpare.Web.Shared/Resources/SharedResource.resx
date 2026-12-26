@@ -153,6 +153,18 @@
   <data name="Page.NotFound" xml:space="preserve">
     <value>This page doesn't exist.</value>
   </data>
+  <data name="Page.NotFoundTitle" xml:space="preserve">
+    <value>Page not found</value>
+  </data>
+  <data name="Page.NotFoundHelp" xml:space="preserve">
+    <value>Check the address, or start again from the home page.</value>
+  </data>
+  <data name="Page.Home" xml:space="preserve">
+    <value>Go to the home page</value>
+  </data>
+  <data name="Page.NoAccessTitle" xml:space="preserve">
+    <value>No access</value>
+  </data>
   <data name="Error.Generic" xml:space="preserve">
     <value>Something went wrong. Please try again.</value>
   </data>

@@ -3,4 +3,11 @@
 @attribute [AllowAnonymous]
 @inject IStringLocalizer<SharedResource> Text
 
-<MudText Typo="Typo.h4" HtmlTag="h1">@Text["Page.NotFound"]</MudText>
+<PageTitle>@Text["Page.NotFoundTitle"]</PageTitle>
+
+@* For a visitor too (#662): it loads nothing, so it never leads to a sign-in redirect. *@
+<div data-testid="not-found">
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Page.NotFound"]</MudText>
+    <MudText Class="mb-4">@Text["Page.NotFoundHelp"]</MudText>
+    <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary" Class="touch-target" data-testid="not-found-home">@Text["Page.Home"]</MudButton>
+</div>

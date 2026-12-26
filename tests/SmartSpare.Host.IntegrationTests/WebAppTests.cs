@@ -1,10 +1,13 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Components;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.Host.IntegrationTests.Support;
 using SmartSpare.Modules.Identity.Contracts;
+using SmartSpare.Web.Client;
 
 namespace SmartSpare.Host.IntegrationTests;
 
@@ -49,12 +52,7 @@ public sealed partial class WebAppTests(FakeIdentityHostFactory factory) : IClas
         using var response = await browser.GetAsync("/login");
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-        var importMap = ImportMap().Match(html);
-        importMap.Success.ShouldBeTrue("the page renders an inline import map");
-        // Hash it as a browser does: HTML parsing turns CRLF into LF before the inline script is hashed.
-        var script = importMap.Groups["json"].Value.ReplaceLineEndings("\n");
-        var hash = "'sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script))) + "'";
-        Directives(Csp(response))["script-src"].ShouldContain(hash);
+        Directives(Csp(response))["script-src"].ShouldContain(ImportMapHash(html));
         InlineScripts().Count(html).ShouldBe(1, "the import map is the only inline script; everything else loads from 'self'");
     }
 
@@ -78,6 +76,82 @@ public sealed partial class WebAppTests(FakeIdentityHostFactory factory) : IClas
         response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         response.Headers.Location!.PathAndQuery.ShouldBe("/login?ReturnUrl=%2Finventory%3Ftab%3Dstock");
         Csp(response).ShouldNotBeNullOrEmpty();
+    }
+
+    /// <summary>#662: opened by address or F5, no page may load data while it is prerendered (the server has no session cookie).</summary>
+    [Fact]
+    public async Task Every_page_opens_by_its_address_for_a_signed_in_user()
+    {
+        var user = factory.Users.Add(TestUser.Create("vera.everything", [.. DefaultRoles.Bundles.Keys], []));
+        using var browser = factory.NewBrowser();
+        await browser.LoginOrFailAsync(user);
+
+        var failures = new List<string>();
+        var pages = Pages().ToList();
+        foreach (var page in pages)
+        {
+            var address = RouteParameter().Replace(page, "1");
+            using var response = await browser.GetAsync(address);
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                failures.Add($"{address}: {(int)response.StatusCode} {response.Headers.Location}");
+            }
+        }
+
+        pages.Count.ShouldBeGreaterThan(35, "the pages come from the route attributes of the client and its areas");
+        failures.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true, "/no/such/page")]
+    [InlineData(false, "/no/such/page")]
+    [InlineData(false, "/procurement/orders/not-a-number")]
+    public async Task An_unknown_page_address_answers_404_with_the_not_found_page(bool signedIn, string address)
+    {
+        using var browser = factory.NewBrowser();
+        if (signedIn)
+        {
+            await browser.LoginOrFailAsync(factory.Users.Add(TestUser.Create("nora.lost", [AppRoles.InventoryPlanner], [])));
+        }
+
+        using var response = await browser.GetAsync(address);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("text/html");
+        html.ShouldContain("<title>Page not found</title>");
+        html.ShouldContain("data-testid=\"not-found\"");
+        Directives(Csp(response))["script-src"].ShouldContain(ImportMapHash(html), "WebAssembly starts on this page too");
+    }
+
+    [Theory]
+    [InlineData("/api/v1/unknown/things")]
+    [InlineData("/bff/unknown")]
+    [InlineData("/images/missing.png")]
+    public async Task An_unknown_api_address_or_file_keeps_its_problem_details(string address)
+    {
+        using var browser = factory.NewBrowser();
+        await browser.LoginOrFailAsync(factory.Users.Add(TestUser.Create("nora.api", [AppRoles.InventoryPlanner], [])));
+
+        using var response = await browser.GetAsync(address);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Fact]
+    public async Task A_page_the_user_may_not_open_says_so_instead_of_not_found()
+    {
+        using var browser = factory.NewBrowser();
+        await browser.LoginOrFailAsync(factory.Users.Add(TestUser.Create("lukas.curious", [AppRoles.WarehouseKeeper], [2], warehouse: 4)));
+
+        using var response = await browser.GetAsync("/admin/roles");
+        response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        response.Headers.Location!.AbsolutePath.ShouldBe("/no-access");
+        using var page = await browser.GetAsync(response.Headers.Location.PathAndQuery);
+
+        page.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("<title>No access</title>");
     }
 
     [Fact]
@@ -141,6 +215,23 @@ public sealed partial class WebAppTests(FakeIdentityHostFactory factory) : IClas
         response.Headers.Contains("Strict-Transport-Security").ShouldBe(expected);
     }
 
+    /// <summary>The CSP source of the page's import map, hashed as a browser does: HTML parsing turns CRLF into LF first.</summary>
+    private static string ImportMapHash(string html)
+    {
+        var importMap = ImportMap().Match(html);
+        importMap.Success.ShouldBeTrue("the page renders an inline import map");
+        var script = importMap.Groups["json"].Value.ReplaceLineEndings("\n");
+        return "'sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script))) + "'";
+    }
+
+    /// <summary>Every page of the client and its areas, from the route attributes, so a new page is covered by itself.</summary>
+    private static IEnumerable<string> Pages() =>
+        LazyAreas.All.Select(a => Assembly.Load(a.AssemblyName)).Append(typeof(Routes).Assembly)
+            .SelectMany(a => a.GetTypes())
+            .SelectMany(t => t.GetCustomAttributes<RouteAttribute>())
+            .Select(r => r.Template)
+            .Distinct(StringComparer.Ordinal);
+
     private static string Csp(HttpResponseMessage response) => string.Join(", ", response.Headers.GetValues("Content-Security-Policy"));
 
     private static Dictionary<string, string[]> Directives(string csp) =>
@@ -159,6 +250,9 @@ public sealed partial class WebAppTests(FakeIdentityHostFactory factory) : IClas
             .Select(m => { try { return Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups["v"].Value)); } catch (FormatException) { return string.Empty; } });
         return outer + string.Join('\n', decoded);
     }
+
+    [GeneratedRegex("\\{[^}]+\\}")]
+    private static partial Regex RouteParameter();
 
     [GeneratedRegex("<script type=\"importmap\"[^>]*>(?<json>.*?)</script>", RegexOptions.Singleline)]
     private static partial Regex ImportMap();
