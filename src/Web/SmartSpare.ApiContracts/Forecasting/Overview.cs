@@ -57,7 +57,7 @@ public sealed record SeriesHistoryWeek(
     [property: Description("Planned service kits (forecast by the maintenance projection, not statistically).")] decimal PlannedKits);
 
 /// <summary>A hub and part: history, the latest run's forecast with its band and maintenance, and how it was forecast.</summary>
-[Description("One part at one hub: 52 weeks of history, the latest run's forecast with its 80 % band and maintenance, and the method.")]
+[Description("One part at one hub: up to 52 weeks of history, the latest run's forecast with its 80 % band and maintenance, and the method.")]
 public sealed record SeriesView(
     [property: Description("Hub id.")] short WarehouseId,
     [property: Description("Hub code.")] string? Hub,
@@ -72,5 +72,5 @@ public sealed record SeriesView(
     [property: Description("Demand key of the pooled series.")] long? GroupId,
     [property: Description("Safety stock of the run's plan.")] decimal? SafetyStock,
     [property: Description("Reorder point of the run's plan.")] decimal? ReorderPoint,
-    [property: Description("52 weeks of history before the run (or before today without a run).")] IReadOnlyList<SeriesHistoryWeek> History,
+    [property: Description("Every week of the last 52 before the run (without a run, before the current week, which is unfinished), from the first week with demand on; a week without demand is 0.")] IReadOnlyList<SeriesHistoryWeek> History,
     [property: Description("The run's weekly forecast.")] IReadOnlyList<RecommendationForecastWeek> Forecast);

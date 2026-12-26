@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SmartSpare.ApiContracts.Forecasting;
 using SmartSpare.Infrastructure.Messaging;
+using SmartSpare.Modules.Forecasting.Domain.Forecasting;
 using SmartSpare.Modules.Forecasting.Domain.Recommendations;
 using SmartSpare.Modules.Forecasting.Infrastructure.Persistence;
 using SmartSpare.Modules.Forecasting.Infrastructure.Runs;
@@ -23,7 +24,7 @@ internal sealed record RecommendationList(IReadOnlyList<RecommendationSummary> I
 internal sealed record GetSeriesQuery(short WarehouseId, long PartId) : IQuery<SeriesView>;
 
 /// <summary>Reads the forecasting overview's lists (STAGE_8_PLAN 9, PR 8j) from Forecasting's own tables.</summary>
-internal sealed class OverviewQueryHandler(ForecastingDbContext db, DecisionScope scope)
+internal sealed class OverviewQueryHandler(ForecastingDbContext db, DecisionScope scope, TimeProvider time)
     : IQueryHandler<ListForecastRunsQuery, IReadOnlyList<ForecastRunSummary>>,
       IQueryHandler<ListRecommendationsQuery, RecommendationList>,
       IQueryHandler<GetSeriesQuery, SeriesView>
@@ -102,16 +103,19 @@ internal sealed class OverviewQueryHandler(ForecastingDbContext db, DecisionScop
         }
         else
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            until = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            // The end of the input a run started now would read: the unfinished week is no history yet.
+            var window = TrainingWindow.EndingBefore(time.GetUtcNow());
+            until = window.WeekStart(window.Weeks);
         }
 
         var from = until.AddDays(-7 * HistoryWeeks);
-        var history = await db.Set<DemandWeekCopy>().AsNoTracking()
-            .Where(w => w.WarehouseId == query.WarehouseId && w.PartId == query.PartId && w.WeekStart >= from && w.WeekStart < until)
-            .OrderBy(w => w.WeekStart)
-            .Select(w => new SeriesHistoryWeek(w.WeekStart, w.SaleQty + w.RepairQty, w.PlannedKitQty))
+        var weeks = db.Set<DemandWeekCopy>().AsNoTracking().Where(w => w.WarehouseId == query.WarehouseId && w.PartId == query.PartId);
+        var first = await weeks.MinAsync(w => (DateOnly?)w.WeekStart, cancellationToken).ConfigureAwait(false);
+        var stored = await weeks.Where(w => w.WeekStart >= from && w.WeekStart < until)
+            .Select(w => new DemandWeek(w.WeekStart, w.SaleQty + w.RepairQty, w.PlannedKitQty))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var history = DemandHistory.EveryWeek(stored, first, from, until)
+            .Select(w => new SeriesHistoryWeek(w.WeekStart, w.Demand, w.PlannedKits)).ToList();
         if (plan is null && history.Count == 0)
         {
             return UnknownSeries;
