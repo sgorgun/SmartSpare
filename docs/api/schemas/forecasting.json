@@ -3574,7 +3574,7 @@
           "Forecasting"
         ],
         "summary": "Reads one part's series at one hub.",
-        "description": "52 weeks of demand (sales and repairs, and the planned service kits apart), the latest succeeded run's weekly forecast with its 80 % band and maintenance, the method, class, sigma, pooling group, safety stock and reorder point. A part the hub never had demand or a forecast for is 404 Forecasting.SeriesNotFound. Needs Forecasting.Forecast.View.",
+        "description": "Up to 52 finished weeks of demand (sales and repairs, and the planned service kits apart) from the first week with demand on, a week without demand as 0; the latest succeeded run's weekly forecast with its 80 % band and maintenance, the method, class, sigma, pooling group, safety stock and reorder point. A part the hub never had demand or a forecast for is 404 Forecasting.SeriesNotFound. Needs Forecasting.Forecast.View.",
         "operationId": "GetSeries",
         "parameters": [
           {
@@ -5882,7 +5882,7 @@
             "items": {
               "$ref": "#/components/schemas/SeriesHistoryWeek"
             },
-            "description": "52 weeks of history before the run (or before today without a run)."
+            "description": "Every week of the last 52 before the run (without a run, before the current week, which is unfinished), from the first week with demand on; a week without demand is 0."
           },
           "forecast": {
             "type": "array",
@@ -5892,7 +5892,7 @@
             "description": "The run's weekly forecast."
           }
         },
-        "description": "One part at one hub: 52 weeks of history, the latest run's forecast with its 80 % band and maintenance, and the method."
+        "description": "One part at one hub: up to 52 weeks of history, the latest run's forecast with its 80 % band and maintenance, and the method."
       }
     },
     "securitySchemes": {

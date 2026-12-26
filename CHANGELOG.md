@@ -125,6 +125,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Findings of a walk through the live application** (part of #662):
+  - Every page opens by its address and on F5. `/procurement` sent a signed-in user to the sign-in page, because a card called the API
+    while the page was prerendered. A browser test now opens every page by its address.
+  - An unknown address shows "This page doesn't exist." with status 404, and a page without permission says so; before, both showed a
+    raw error. `/api` and `/bff` keep their ProblemDetails.
+  - Edit, New, History and the confirmations of a list open in view with the focus on their heading, and lead back to the row.
+  - The forecasting overview tells "no model trained" from "trained, none passed the gate", with a link to the models.
+  - The series page and `GET /api/v1/forecasting/series` show a week without demand as 0, from the first week with demand to the last
+    finished week. The forecasting input and the stored data are unchanged. The hub and the part are chosen by name.
+  - Selects no longer show "0" before a choice, and the new-transfer form names everything missing at once.
+  - Validation messages are plain sentences with the form's labels, in the forms and in the API ("Reason is required."). The error keys
+    and codes are unchanged.
+  - The hub and part filters of the recommendations apply while typing. While a new filter loads, nothing can be accepted, so a click
+    never decides a card that was not on the screen.
+  - Transfers are searched by number, part and hub (`search` on `GET /api/v1/inventory/transfers`).
+  - Smaller fixes: labels of long values on phones (audit ledger), spaces on the import page, aligned fields on the roles page.
 - **The demo refresh no longer fails on a large dataset** (part of #308): its data-quality check has its own time limit of 10 minutes
   instead of the driver's 30 seconds, which ended the load of 20,000 SKUs as failed after the data was committed.
 - **`tools/demo_export.py` reads lists above 500 records in full** (part of #308): a full answer of the recommendations is read again

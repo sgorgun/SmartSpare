@@ -398,8 +398,14 @@ sequenceDiagram
 ### 3.13 Deciding a recommendation (stage 8, PR 8j, #14)
 
 The page filters by status and kind, and by hub code and a part number or name fragment (#545), so one card can be found
-among the decided cards of earlier runs; the hub and part filters apply when the field is left or on Enter. Supplier and brand
+among the decided cards of earlier runs; the hub and part filters apply while typing, as every list's search (#662). Supplier and brand
 are searched in their catalogues, and the page says how many recommendations match, not only how many it loaded (#657).
+
+**A click never decides a card the user did not see (#662).** From the first keystroke in a filter until its cards are shown,
+every accept button, single and batch, is disabled. The old cards stay in place meanwhile, an answer that arrives after a later
+filter's request is ignored, and after other cards have taken the old ones' places the buttons wait another 0.4 s for a click already
+on its way. The count and "Accept all matching the filter" use the filter of the visible cards, and a selection keeps only the cards
+still shown.
 
 **Accepting purchases in batches (#657).** Every open purchase has a checkbox; one that a batch cannot accept has it disabled
 with the reason beside it. "Select all shown" chooses the cards on the page, "Accept all matching the filter" asks the preview
@@ -458,8 +464,17 @@ ADR 0009 amendment 6).
 - `MudForm` validates per field as the user types (`Immediate`, `ValidationDelay = 0`). Submit validates the whole
   form and sends nothing when it is invalid (bUnit `Empty_fields_show_the_shared_validator_messages_and_send_nothing`).
 - Inputs carry `autocomplete` hints (`username`, `current-password`) so password managers work.
+- The validators' default messages are plain sentences with the form's own labels (`PlainLanguage` in `SmartSpare.ApiContracts`,
+  #662): "Reason is required.", not "'Reason' must not be empty." The API answers with the same text. A rule's own `WithMessage`
+  or `WithName` wins, for example "Choose a part for every line.".
+- A select of a record starts empty (`T="short?"`), never at "0" (bUnit `A_select_of_a_record_starts_empty_not_at_zero`), and a form
+  names everything missing at once.
+- A panel that a list's button opens (a catalogue's edit and new forms, the history, the confirmations) starts with `PanelHeading`
+  (#662): opening it moves the focus to the heading and scrolls to it, and Save, Cancel or closing leads back to the button of the
+  row, also after the list has loaded anew. It jumps without animation, so `prefers-reduced-motion` needs no other path
+  (`PanelFocusTest`, 390 and 1280 px).
 - The list pages' search box is one component, `SearchField` (`SmartSpare.Web.Shared`): stock, machines, employees,
-  positions, users and every catalogue. The search runs when typing pauses for 400 ms, when the field is left (Tab or a
+  positions, users, transfers, recommendations and every catalogue. The search runs when typing pauses for 400 ms, when the field is left (Tab or a
   tap elsewhere) and when it is cleared, and a text already searched is not searched again. Before #608, leaving the
   field within the debounce kept the text but dropped the search (bUnit
   `Leaving_the_search_field_before_the_debounce_runs_the_search_once`; `StockScreensTest` presses Tab right after
@@ -473,6 +488,8 @@ ADR 0009 amendment 6).
 | 400/404/409/422 business error | The server's `detail` with the reference | `ProblemMessages` |
 | 401 | Full reload to the sign-in page with the current page as return URL | `UnauthorizedHandler` |
 | 403 | Snackbar "not allowed" with the reference; the page stays | `UnauthorizedHandler` |
+| 404 on a page address | The page "This page doesn't exist." with status 404, signed in or not (`NotFoundPage` in `SmartSpare.Bff`); `/api` and `/bff` keep ProblemDetails | `NotFound.razor` |
+| 403 on a page address | The page `/no-access` | `NoAccess.razor` |
 | 429 | "Too many attempts. Wait a minute and try again." | `ProblemMessages` |
 | 500/503 | A generic message with the reference, never internal details | `ProblemMessages` |
 

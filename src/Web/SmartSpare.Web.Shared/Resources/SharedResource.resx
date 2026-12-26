@@ -672,9 +672,6 @@
   <data name="Transfer.ToHelp" xml:space="preserve">
     <value>Only hubs with an active route from the chosen hub.</value>
   </data>
-  <data name="Transfer.PickParts" xml:space="preserve">
-    <value>Choose a part for every line.</value>
-  </data>
   <data name="Inventory.Tab.Imports" xml:space="preserve">
     <value>Import</value>
   </data>
