@@ -36,12 +36,11 @@
         <MudSelectItem T="string" Value="@("transfer")">@Text["RecommendationKind.Transfer"]</MudSelectItem>
         <MudSelectItem T="string" Value="@("purchase")">@Text["RecommendationKind.Purchase"]</MudSelectItem>
     </MudSelect>
-    @* #545: find one card among the decided ones of earlier runs; both apply when the field is left (or on Enter). *@
-    <MudTextField T="string" Value="_hub" ValueChanged="HubChangedAsync" Label="@Text["Recommendations.Hub"]" Variant="Variant.Outlined"
-                  Margin="Margin.Dense" Style="max-width: 120px;" data-testid="recommendation-hub" />
-    <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="@Text["Recommendations.Part"]" Variant="Variant.Outlined"
-                  Margin="Margin.Dense" Style="min-width: 220px;" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                  data-testid="recommendation-search" />
+    @* #545: find one card among the decided ones of earlier runs; both apply while typing, as every list's search (#662). *@
+    <SearchField @bind-Value="_hub" OnTyping="t => _hubTyped = t" Label="@Text["Recommendations.Hub"]" OnSearch="LoadAsync"
+                 Style="max-width: 170px;" data-testid="recommendation-hub" />
+    <SearchField @bind-Value="_search" OnTyping="t => _searchTyped = t" Label="@Text["Recommendations.Part"]" OnSearch="LoadAsync"
+                 Style="min-width: 220px;" data-testid="recommendation-search" />
     @* #657: a planner works by supplier; both pickers search the catalogues, as every other form does. *@
     <div style="min-width: 220px;">
         <CatalogAutocomplete Route="api/v1/procurement/suppliers" Label="@Text["Recommendations.Supplier"]" Value="_supplier" ValueChanged="SupplierChangedAsync"
@@ -61,7 +60,14 @@
 {
     <MudAlert Severity="Severity.Success" Class="mb-3" data-testid="recommendations-notice">@_notice</MudAlert>
 }
-@if (_loading)
+@* The old cards stay in place while a new filter loads, so nothing moves under the pointer; the strip keeps its height. *@
+<div style="height: 4px;" class="mb-1">
+    @if (_loading && _items.Count > 0)
+    {
+        <MudProgressLinear Indeterminate="true" Size="Size.Small" aria-label="@Text["Recommendations.Loading"]" data-testid="recommendations-loading" />
+    }
+</div>
+@if (_loading && _items.Count == 0)
 {
     <MudText>@Text["Recommendations.Loading"]</MudText>
 }
@@ -74,18 +80,18 @@ else
 {
     <div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
         <MudText role="status" data-testid="recommendations-total">@Text["Recommendations.Total", Math.Min(_shown, _items.Count), _total]</MudText>
-        @if (_status is "open" or "")
+        @if (_applied.Status is "open" or null)
         {
             <AuthorizeView Policy="@Permissions.Forecasting.Recommendation.Decide">
-                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(_busy || !Shown.Any(Selectable))" OnClick="SelectShown"
+                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(Held || !Shown.Any(Selectable))" OnClick="SelectShown"
                            data-testid="batch-select-shown">@Text["Batch.SelectShown", Shown.Count(Selectable)]</MudButton>
                 @if (_selected.Count > 0)
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_busy" OnClick="ClearSelection" data-testid="batch-clear">@Text["Batch.Clear"]</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="ConfirmSelected"
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="Held" OnClick="ConfirmSelected"
                                data-testid="batch-accept-selected">@Text["Batch.AcceptSelected", _selected.Count]</MudButton>
                 }
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy" OnClick="ConfirmMatchingAsync"
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="Held" OnClick="ConfirmMatchingAsync"
                            data-testid="batch-accept-matching">@Text["Batch.AcceptMatching"]</MudButton>
             </AuthorizeView>
         }
@@ -105,7 +111,7 @@ else
            form) renders that card only, not all of the page's up to 100 cards. *@
         <MudItem xs="12" md="6" lg="4" @key="item.Id">
             <RecommendationCard Item="item" Explanation="@(_explained?.Id == item.Id ? _explained : null)" Deciding="_deciding == item.Id"
-                                Busy="_busy" Selected="_selected.Contains(item.Id)" SelectedChanged="on => Select(item, on)" Quantity="_quantity" QuantityChanged="q => _quantity = q" Reason="_reason" ReasonChanged="r => _reason = r"
+                                Busy="Held" Selected="_selected.Contains(item.Id)" SelectedChanged="on => Select(item, on)" Quantity="_quantity" QuantityChanged="q => _quantity = q" Reason="_reason" ReasonChanged="r => _reason = r"
                                 OnExplain="() => ExplainAsync(item)" OnStartDeciding="() => StartDeciding(item)" OnAccept="() => AcceptAsync(item)"
                                 OnOverride="() => OverrideAsync(item)" OnReject="() => RejectAsync(item)" />
         </MudItem>
@@ -128,6 +134,9 @@ else
     /// <summary>Cards rendered per step (#582): two full rows of three on a desktop, and fast on a phone.</summary>
     internal const int CardsPerStep = 24;
 
+    /// <summary>How long the buttons wait after other cards took the old ones' places: longer than a click takes, too short to notice.</summary>
+    internal const int SettleMilliseconds = 400;
+
     private IReadOnlyList<RecommendationSummary> _items = [];
     private int _shown = CardsPerStep;
     private RecommendationExplanation? _explained;
@@ -137,8 +146,13 @@ else
     private decimal? _quantity;
     private string? _reason;
     private bool _loading = true;
+    private bool _settling;
+    private int _load;
+    private RecommendationQuery _applied = new("open", null, null, null);
     private string? _hub;
+    private string? _hubTyped;
     private string? _search;
+    private string? _searchTyped;
     private CatalogLookupItem? _supplier;
     private CatalogLookupItem? _brand;
     private int _total;
@@ -163,14 +177,45 @@ else
 
     private async Task LoadAsync()
     {
+        var load = ++_load;
+        var query = Query;
         _loading = true;
-        ClearSelection();
-        var list = await Forecasting.ListRecommendationsAsync(Query);
+        var list = await Forecasting.ListRecommendationsAsync(query);
+        if (load != _load)
+        {
+            return;   // a later filter is on its way; its answer decides
+        }
+
+        var before = Shown.Select(i => i.Id).ToList();
         _loading = false;
+        _applied = query;
         _items = list.Value?.Items ?? [];
         _total = list.Value?.Total ?? 0;
         _shown = CardsPerStep;
         _error = list.Problem is { } problem ? Messages.Describe(problem) : null;
+        KeepWhatIsStillShown();
+        // Other cards are now where the old ones were: a click already on its way to an old card must not decide a new one.
+        _settling = before.Count > 0 && !before.SequenceEqual(Shown.Select(i => i.Id));
+        if (_settling)
+        {
+            StateHasChanged();
+            await Task.Delay(SettleMilliseconds);
+            if (load == _load)
+            {
+                _settling = false;
+            }
+        }
+    }
+
+    /// <summary>The selection and the open form of a card that is no longer shown go with it.</summary>
+    private void KeepWhatIsStillShown()
+    {
+        _selected.IntersectWith(Shown.Where(Selectable).Select(i => i.Id));
+        _selectedShown = false;
+        if (_deciding is { } deciding && !Shown.Any(i => i.Id == deciding))
+        {
+            _deciding = null;
+        }
     }
 
     private async Task StatusChangedAsync(string value)
@@ -182,18 +227,6 @@ else
     private async Task KindChangedAsync(string value)
     {
         _kind = value;
-        await LoadAsync();
-    }
-
-    private async Task HubChangedAsync(string? value)
-    {
-        _hub = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        await LoadAsync();
-    }
-
-    private async Task SearchChangedAsync(string? value)
-    {
-        _search = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         await LoadAsync();
     }
 
@@ -209,7 +242,11 @@ else
         await LoadAsync();
     }
 
-    private RecommendationQuery Query => new(Empty(_status), Empty(_kind), _brand?.Id, _supplier?.Id, _hub, _search);
+    /// <summary>What the filter fields say now, also a text whose search has not run yet; the visible cards show <see cref="_applied"/>.</summary>
+    private RecommendationQuery Query => new(Empty(_status), Empty(_kind), _brand?.Id, _supplier?.Id, Typed(_hubTyped), Typed(_searchTyped));
+
+    /// <summary>No card or batch is accepted while another decision runs, or while the cards are not (or only just) those of the filter.</summary>
+    private bool Held => _busy || _loading || _settling || _applied != Query;
 
     private IEnumerable<RecommendationSummary> Shown => _items.Take(_shown);
 
@@ -247,13 +284,19 @@ else
         _plan = plan;
     }
 
-    /// <summary>Reads what the filter matches now, also beyond the loaded cards, and confirms exactly that.</summary>
+    /// <summary>Reads what the filter of the visible cards matches now, also beyond the loaded cards, and confirms exactly that.</summary>
     private async Task ConfirmMatchingAsync()
     {
         _busy = true;
         _notice = null;
-        var preview = await Forecasting.PreviewBatchAsync(Query);
+        var filter = _applied;
+        var preview = await Forecasting.PreviewBatchAsync(filter);
         _busy = false;
+        if (filter != Query)
+        {
+            return;   // the filter changed meanwhile: these are not the purchases on the screen
+        }
+
         _error = preview.Problem is { } problem ? Messages.Describe(problem) : null;
         if (preview.Value is { } value)
         {
@@ -271,6 +314,7 @@ else
         _plan = null;
         if (sent)
         {
+            ClearSelection();
             await LoadAsync();
         }
     }
@@ -335,6 +379,8 @@ else
         _notice = Text[notice, item.OemPartNumber ?? string.Empty];
         await LoadAsync();
     }
+
+    private static string? Typed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string? Empty(string value) => string.IsNullOrEmpty(value) ? null : value;
 }

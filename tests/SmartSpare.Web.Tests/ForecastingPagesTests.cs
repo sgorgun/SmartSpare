@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using SmartSpare.ApiContracts.Authorization;
 using SmartSpare.ApiContracts.Forecasting;
+using SmartSpare.ApiContracts.Inventory;
 using SmartSpare.Web.Client.Features.Forecasting;
+using SmartSpare.Web.Client.Features.Inventory;
 using SmartSpare.Web.Client.Features.MasterData;
 using SmartSpare.Web.Client.Http;
 
@@ -26,6 +28,7 @@ public sealed class ForecastingPagesTests : ClientTestContext
     {
         Services.AddScoped<ForecastingClient>(_ => _forecasting);
         Services.AddScoped<CatalogClient>(_ => new FakeCatalogClient());
+        Services.AddScoped<InventoryClient>(_ => new FakeHubs());
         Services.AddLogging();
         Services.AddPermissionAuthorization();
         Services.AddTransient<IAuthorizationService, DefaultAuthorizationService>();
@@ -100,16 +103,16 @@ public sealed class ForecastingPagesTests : ClientTestContext
         var page = Render<RecommendationsPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
         page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(2));
 
-        page.Find("input[data-testid=recommendation-hub], [data-testid=recommendation-hub] input").Change("pnv");
+        page.Find("input[data-testid=recommendation-hub], [data-testid=recommendation-hub] input").Input("pnv");
         page.WaitForAssertion(() => page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(1));
         page.Find("[data-testid=recommendation-512]").TextContent.ShouldContain("Move 11 from KLP to PNV");
 
-        page.Find("input[data-testid=recommendation-search], [data-testid=recommendation-search] input").Change(" cp-4821 ");
+        page.Find("input[data-testid=recommendation-search], [data-testid=recommendation-search] input").Input(" cp-4821 ");
         page.WaitForAssertion(() => _forecasting.Listed[^1].ShouldBe(("pnv", "cp-4821")));
         page.FindAll("[data-testid^=recommendation-5]").Count.ShouldBe(1);
 
-        page.Find("input[data-testid=recommendation-hub], [data-testid=recommendation-hub] input").Change(string.Empty);
-        page.Find("input[data-testid=recommendation-search], [data-testid=recommendation-search] input").Change("seal");
+        page.Find("input[data-testid=recommendation-hub], [data-testid=recommendation-hub] input").Input(string.Empty);
+        page.Find("input[data-testid=recommendation-search], [data-testid=recommendation-search] input").Input("seal");
         page.WaitForAssertion(() => page.Find("[data-testid=recommendation-513]").TextContent.ShouldContain("No primary supplier"));
         _forecasting.Listed[^1].ShouldBe(((string?)null, "seal"));
     }
@@ -165,6 +168,45 @@ public sealed class ForecastingPagesTests : ClientTestContext
 
         page.WaitForAssertion(() => page.Find("[data-testid=series-method]").TextContent.ShouldContain("tsb"));
         page.Find("[data-testid=series-table]").TextContent.ShouldContain("3.4");
+        page.Find("[data-testid=series-chart]").TextContent.ShouldContain("Forecast");
+        page.Find("[data-testid=series-chart]").TextContent.ShouldNotContain("Total");
+
+        // The fields name the link's hub and part, so Show works again without choosing them (#662).
+        page.WaitForAssertion(() => page.FindAll("input").Select(i => i.GetAttribute("value")).ShouldContain("PNV"));
+        page.WaitForAssertion(() => page.FindAll("input").Select(i => i.GetAttribute("value")).ShouldContain("CP-4821 — Hydraulic filter"));
+        page.Find("[data-testid=series-show]").Click();
+        page.WaitForAssertion(() => _forecasting.SeriesRead.ShouldBe([((short)2, 4821L), ((short)2, 4821L)]));
+    }
+
+    [Fact]
+    public void The_series_page_asks_for_a_hub_and_a_part_by_name()
+    {
+        var page = Render<SeriesPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+
+        page.Find("[data-testid=series-show]").Click();
+
+        page.WaitForAssertion(() => page.Find("[data-testid=series-error]").TextContent.ShouldContain("Choose a hub and a part."));
+        _forecasting.SeriesRead.ShouldBeEmpty();
+    }
+
+    /// <summary>#662: "none trained" and "trained, but none passed the gate" are different states.</summary>
+    [Theory]
+    [InlineData(null, "No model has been trained yet.", false)]
+    [InlineData("training", "No model has been trained yet.", false)]
+    [InlineData("rejected", "The statistical methods serve the forecast.", true)]
+    public void The_overview_tells_untrained_from_not_passed(string? status, string message, bool link)
+    {
+        _forecasting.Models = status is null ? [] : [new(4, "v1.4", "fasttree", "LUMPY", status, 0.9m, 1m, At, null, false, null)];
+        var page = Render<ForecastingPage>(p => p.AddCascadingValue(State(User("planner", AppRoles.InventoryPlanner))));
+
+        page.WaitForAssertion(() => page.Find("[data-testid=no-active-models]").TextContent.ShouldContain(message));
+        page.FindAll("a[data-testid=to-models][href='/forecasting/models']").Count.ShouldBe(link ? 1 : 0);
+    }
+
+    private sealed class FakeHubs() : InventoryClient(new HttpClient())
+    {
+        public override Task<ApiResult<IReadOnlyList<WarehouseDto>>> ListWarehousesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(ApiResult.Success<IReadOnlyList<WarehouseDto>>([new(1, "KLP", "Klaipeda", "Klaipeda", null, true, null, null, false, "1")]));
     }
 
     private sealed class FakeForecastingClient() : ForecastingClient(new HttpClient())
@@ -193,8 +235,12 @@ public sealed class ForecastingPagesTests : ClientTestContext
         public override Task<ApiResult<PlanningPolicyDto>> GetPolicyAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ApiResult.Success(new PlanningPolicyDto(0.950m, 1.645m, 1, 12, At, "7")));
 
+        public List<ModelVersionSummary> Models { get; set; } = [new(7, "v7.2", "fasttree", "INTERMITTENT", "candidate", 0.74m, 0.9m, At, null, false, null, 2000, 0.16m)];
+
+        public List<(short Hub, long Part)> SeriesRead { get; } = [];
+
         public override Task<ApiResult<List<ModelVersionSummary>>> ListModelsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ApiResult.Success(new List<ModelVersionSummary> { new(7, "v7.2", "fasttree", "INTERMITTENT", "candidate", 0.74m, 0.9m, At, null, false, null, 2000, 0.16m) }));
+            Task.FromResult(ApiResult.Success(Models));
 
         public override Task<ApiResult<ModelVersionDetails>> GetModelAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult(ApiResult.Success(new ModelVersionDetails(
@@ -239,10 +285,13 @@ public sealed class ForecastingPagesTests : ClientTestContext
         public override Task<ApiResult<RecommendationExplanation>> RejectAsync(long id, RecommendationRejection request, string version, CancellationToken cancellationToken = default) =>
             Decide("reject", id, version);
 
-        public override Task<ApiResult<SeriesView>> GetSeriesAsync(short warehouseId, long partId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(ApiResult.Success(new SeriesView(
+        public override Task<ApiResult<SeriesView>> GetSeriesAsync(short warehouseId, long partId, CancellationToken cancellationToken = default)
+        {
+            SeriesRead.Add((warehouseId, partId));
+            return Task.FromResult(ApiResult.Success(new SeriesView(
                 warehouseId, "PNV", partId, "CP-4821", "Hydraulic filter", 41, "tsb", "INTERMITTENT", 1.3m, false, null, 3.8m, 9.1m,
                 [new(new DateOnly(2026, 11, 30), 2m, 0m)], [new(new DateOnly(2026, 12, 7), 3.4m, 4m, 7.4m, 4.1m, 11.2m)])));
+        }
 
         private Task<ApiResult<RecommendationExplanation>> Decide(string decision, long id, string version)
         {
