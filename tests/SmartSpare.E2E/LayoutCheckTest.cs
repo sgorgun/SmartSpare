@@ -63,6 +63,12 @@ public sealed class LayoutCheckTest(E2EEnvironment app)
 
         // Stage 9 (9d): the sponsor (the BA's auditor) browses the audit ledger; its primary action is the search.
         new("vida.mockute", "audit ledger", _ => Task.FromResult("/reporting/audit"), "[data-testid=audit-search]"),
+
+        // The other screens the walk through the live application changed (#662).
+        new("ignas.zukauskas", "transfers", _ => Task.FromResult("/inventory/transfers"), "[data-testid=new-transfer]"),
+        new("ignas.zukauskas", "new transfer", _ => Task.FromResult("/inventory/transfers/new"), "[data-testid=propose]"),
+        new("ignas.zukauskas", "imports", _ => Task.FromResult("/inventory/imports"), "[data-testid=import-rules]"),
+        new("admin.smartspare", "roles", _ => Task.FromResult("/admin/roles"), "[data-testid=new-role]"),
     ];
 
     [Fact]
