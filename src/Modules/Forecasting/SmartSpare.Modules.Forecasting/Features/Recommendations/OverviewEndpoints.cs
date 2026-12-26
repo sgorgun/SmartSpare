@@ -91,7 +91,7 @@ internal static class OverviewEndpoints
             .RequireAuthorization(Permissions.Forecasting.Forecast.View)
             .WithName("GetSeries")
             .WithSummary("Reads one part's series at one hub.")
-            .WithDescription("52 weeks of demand (sales and repairs, and the planned service kits apart), the latest succeeded run's weekly forecast with its 80 % band and maintenance, the method, class, sigma, pooling group, safety stock and reorder point. A part the hub never had demand or a forecast for is 404 Forecasting.SeriesNotFound. Needs Forecasting.Forecast.View.")
+            .WithDescription("Up to 52 finished weeks of demand (sales and repairs, and the planned service kits apart) from the first week with demand on, a week without demand as 0; the latest succeeded run's weekly forecast with its 80 % band and maintenance, the method, class, sigma, pooling group, safety stock and reorder point. A part the hub never had demand or a forecast for is 404 Forecasting.SeriesNotFound. Needs Forecasting.Forecast.View.")
             .Produces<SeriesView>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

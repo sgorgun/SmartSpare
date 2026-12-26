@@ -60,7 +60,7 @@
 <MudGrid>
     <MudItem xs="12" md="6">
         <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Forecasting.ActiveModels"]</MudText>
-        <MudTable T="ModelVersionSummary" Items="_active" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" data-testid="active-models">
+        <MudTable T="ModelVersionSummary" Items="_active" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm" Loading="_loading" data-testid="active-models">
             <HeaderContent>
                 <MudTh>@Text["Forecasting.Class"]</MudTh>
                 <MudTh>@Text["Forecasting.Version"]</MudTh>
@@ -73,7 +73,21 @@
                 <MudTd DataLabel="@Text["Forecasting.ValidationRmsse"]">@context.ValidationRmsse?.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
                 <MudTd DataLabel="@Text["Forecasting.MlShare"]">@context.MlShare?.ToString("P0", CultureInfo.CurrentCulture)</MudTd>
             </RowTemplate>
-            <NoRecordsContent><MudText>@Text["Forecasting.NoModels"]</MudText></NoRecordsContent>
+            <NoRecordsContent>
+                @if (_trained)
+                {
+                    <MudText data-testid="no-active-models">
+                        @Text["Forecasting.NonePassed"]
+                        <AuthorizeView Policy="@Permissions.Forecasting.Model.View">
+                            <MudLink Href="/forecasting/models" data-testid="to-models">@Text["Forecasting.ToModels"]</MudLink>
+                        </AuthorizeView>
+                    </MudText>
+                }
+                else
+                {
+                    <MudText data-testid="no-active-models">@Text["Forecasting.NoModels"]</MudText>
+                }
+            </NoRecordsContent>
         </MudTable>
     </MudItem>
     <MudItem xs="12" md="6">
@@ -110,6 +124,7 @@
 @code {
     private List<ForecastRunSummary> _runs = [];
     private List<ModelVersionSummary> _active = [];
+    private bool _trained;
     private PlanningPolicyDto? _policy;
     private decimal _serviceLevel;
     private int _reviewWeeks;
@@ -138,6 +153,7 @@
         var policy = await Forecasting.GetPolicyAsync();
         _loading = false;
         _runs = runs.Value ?? [];
+        _trained = models.Value?.Exists(m => m.Status != "training") == true;
         _active = (models.Value ?? []).Where(m => m.Status is "active" or "candidate").GroupBy(m => m.DemandClass).Select(g => g.OrderByDescending(m => m.Id).First())
             .OrderBy(m => m.DemandClass, StringComparer.Ordinal).ToList();
         if (policy.Value is { } p)
@@ -146,7 +162,7 @@
             (_serviceLevel, _reviewWeeks, _horizonWeeks) = (p.ServiceLevel, p.ReviewWeeks, p.HorizonWeeks);
         }
 
-        _error = runs.Problem is { } problem ? Messages.Describe(problem) : null;
+        _error = (runs.Problem ?? models.Problem) is { } problem ? Messages.Describe(problem) : null;
     }
 
     private async Task RunNowAsync()

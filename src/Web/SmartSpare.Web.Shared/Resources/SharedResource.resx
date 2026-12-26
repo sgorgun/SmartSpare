@@ -3135,6 +3135,12 @@
   <data name="Forecasting.NoModels" xml:space="preserve">
     <value>No model has been trained yet.</value>
   </data>
+  <data name="Forecasting.NonePassed" xml:space="preserve">
+    <value>Models have been trained, but none passed the gate. The statistical methods serve the forecast.</value>
+  </data>
+  <data name="Forecasting.ToModels" xml:space="preserve">
+    <value>See the models and their evaluation</value>
+  </data>
   <data name="Forecasting.NoRuns" xml:space="preserve">
     <value>No forecast run yet.</value>
   </data>
@@ -3339,8 +3345,8 @@
   <data name="Series.Demand" xml:space="preserve">
     <value>Demand</value>
   </data>
-  <data name="Series.HubId" xml:space="preserve">
-    <value>Hub id</value>
+  <data name="Series.Forecast" xml:space="preserve">
+    <value>Forecast</value>
   </data>
   <data name="Series.Levels" xml:space="preserve">
     <value>safety stock {0}, reorder point {1}</value>
@@ -3352,10 +3358,7 @@
     <value>Forecast by {0} (class {1}), sigma {2}</value>
   </data>
   <data name="Series.Needs" xml:space="preserve">
-    <value>Give a hub id and a part id.</value>
-  </data>
-  <data name="Series.PartId" xml:space="preserve">
-    <value>Part id</value>
+    <value>Choose a hub and a part.</value>
   </data>
   <data name="Series.PlannedKits" xml:space="preserve">
     <value>Planned kits</value>

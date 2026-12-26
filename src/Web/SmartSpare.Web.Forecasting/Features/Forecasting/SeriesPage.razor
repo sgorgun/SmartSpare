@@ -2,8 +2,12 @@
 @attribute [Authorize(Policy = Permissions.Forecasting.Forecast.View)]
 @using System.Globalization
 @using SmartSpare.ApiContracts.Forecasting
+@using SmartSpare.ApiContracts.Inventory
+@using SmartSpare.ApiContracts.MasterData
+@using SmartSpare.Web.Client.Features.MasterData
 @inject IStringLocalizer<SharedResource> Text
 @inject ForecastingClient Forecasting
+@inject InventoryClient Inventory
 @inject ProblemMessages Messages
 @inject NavigationManager Navigation
 
@@ -15,11 +19,22 @@
 <ForecastingTabs />
 
 <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">@Text["Series.Title"]</MudText>
-<div class="d-flex flex-wrap align-center mb-3" style="gap: 12px;">
-    <MudNumericField T="short?" @bind-Value="_warehouseId" Label="@Text["Series.HubId"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="series-hub" />
-    <MudNumericField T="long?" @bind-Value="_partId" Label="@Text["Series.PartId"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="series-part" />
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ShowAsync" data-testid="series-show">@Text["Series.Show"]</MudButton>
-</div>
+<MudGrid Class="mb-3 align-center">
+    <MudItem xs="12" sm="4" md="3">
+        <MudSelect T="short?" @bind-Value="_warehouseId" ToStringFunc="HubLabel" Label="@Text["Stock.Hub"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="series-hub">
+            @foreach (var hub in _hubs)
+            {
+                <MudSelectItem T="short?" Value="hub.Id">@hub.Label</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="6" md="5">
+        <CatalogAutocomplete Route="api/v1/inventory/parts" Label="@Text["Transfer.Part"]" @bind-Value="_part" TestId="series-part" />
+    </MudItem>
+    <MudItem xs="12" sm="2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ShowAsync" data-testid="series-show">@Text["Series.Show"]</MudButton>
+    </MudItem>
+</MudGrid>
 
 @if (_error is not null)
 {
@@ -61,7 +76,8 @@
 
 @code {
     private short? _warehouseId;
-    private long? _partId;
+    private CatalogLookupItem? _part;
+    private List<(short Id, string Label)> _hubs = [];
     private SeriesView? _series;
     private List<ChartSeries<double>> _chart = [];
     private string[] _labels = [];
@@ -75,28 +91,45 @@
             return;
         }
 
+        var hubs = await Inventory.ListWarehousesAsync();
+        _hubs = (hubs.Value ?? []).Select(h => (h.Id, $"{h.Code} · {h.Name}")).ToList();
+        _error = hubs.Problem is { } problem ? Messages.Describe(problem) : null;
+
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
         if (short.TryParse(query["warehouseId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hub)
             && long.TryParse(query["partId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var part))
         {
-            (_warehouseId, _partId) = (hub, part);
-            await ShowAsync();
+            await ShowAsync(hub, part);
+            _warehouseId = hub;
         }
     }
 
     private async Task ShowAsync()
     {
-        if (_warehouseId is not { } hub || _partId is not { } part)
+        if (_warehouseId is { } hub && _part is { } part)
+        {
+            await ShowAsync(hub, part.Id);
+        }
+        else
         {
             _error = Text["Series.Needs"];
-            return;
         }
+    }
 
+    private async Task ShowAsync(short hub, long part)
+    {
         var result = await Forecasting.GetSeriesAsync(hub, part);
         _series = result.Value;
         _error = result.Problem is { } problem ? Messages.Describe(problem) : null;
         if (_series is { } series)
         {
+            // A link names the hub and the part by id: the fields show them by name, also a hub archived since.
+            _part = new CatalogLookupItem(series.PartId, series.OemPartNumber ?? $"#{series.PartId}", series.Description ?? string.Empty, null);
+            if (!_hubs.Exists(h => h.Id == series.WarehouseId))
+            {
+                _hubs.Add((series.WarehouseId, series.Hub ?? $"#{series.WarehouseId}"));
+            }
+
             Chart(series);
         }
     }
@@ -111,11 +144,13 @@
         _chart =
         [
             new ChartSeries<double> { Name = Text["Series.Demand"], Data = new ChartData<double>(Pad(history.Select(h => h.Value), false)) },
-            new ChartSeries<double> { Name = Text["Explanation.Total"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)(double)f.Total), true)) },
+            new ChartSeries<double> { Name = Text["Series.Forecast"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)(double)f.Total), true)) },
             new ChartSeries<double> { Name = Text["Series.Lower"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)f.Lower), true)) },
             new ChartSeries<double> { Name = Text["Series.Upper"], Data = new ChartData<double>(Pad(series.Forecast.Select(f => (double?)f.Upper), true)) },
         ];
     }
+
+    private string? HubLabel(short? id) => _hubs.Find(h => h.Id == id).Label;
 
     private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
 }
