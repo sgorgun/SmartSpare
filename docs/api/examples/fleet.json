@@ -588,7 +588,7 @@
       {
         "case": "typical",
         "request": {
-          "path": "/api/v1/fleet/machines?search=Combine%20%23801"
+          "path": "/api/v1/fleet/machines?search=Combine%20%23995"
         },
         "response": {
           "status": 200,
@@ -597,7 +597,7 @@
             "items": [
               {
                 "id": 518,
-                "vin": "TMD48829E24E",
+                "vin": "TM03DD2726A8",
                 "modelName": "Axion 870",
                 "brandCode": "CLAAS",
                 "machineType": "TRACTOR",
@@ -622,8 +622,8 @@
                   "status": "ok",
                   "openOrderThreshold": null
                 },
-                "displayName": "Combine #801",
-                "fleetLabel": "Combine #801"
+                "displayName": "Combine #995",
+                "fleetLabel": "Combine #995"
               }
             ],
             "page": 1,
@@ -647,11 +647,11 @@
             "detail": "One or more validation errors occurred.",
             "errors": {
               "PageSize": [
-                "'Page Size' must be between 1 and 100. You entered 101."
+                "Page size must be between 1 and 100. You entered 101."
               ]
             },
             "code": "Validation",
-            "traceId": "a8946b5379df7b06fa29d0d23e19334c"
+            "traceId": "0b800287f1d95a24988d16bc7e7a45d4"
           }
         }
       },
@@ -667,7 +667,7 @@
             "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
             "title": "Forbidden",
             "status": 403,
-            "traceId": "49b248ca0a1fe3ad24e16efe95ac8235",
+            "traceId": "3aed0db85b17e9fde788684503919036",
             "code": "SS-AUTH-004"
           }
         }
@@ -1145,12 +1145,12 @@
             "items": [
               {
                 "machineId": 11,
-                "vin": "WHD5B28FA0000",
-                "modelName": "Kit model WHD5B28FA",
+                "vin": "WH48CDC3A0000",
+                "modelName": "Kit model WH48CDC3A",
                 "brandCode": "JD",
-                "customerCode": "CUST-577988",
+                "customerCode": "CUST-905060",
                 "warehouseId": 29,
-                "warehouseCode": "WSMZBCS",
+                "warehouseCode": "WBIJJBR",
                 "engineHours": 512.0,
                 "due": {
                   "maintenancePlanId": 17,
@@ -1160,16 +1160,16 @@
                   "effectiveInterval": 500.0,
                   "dueEngineHours": 500.0,
                   "remainingHours": -12.0,
-                  "projectedDueDate": "2026-12-10",
+                  "projectedDueDate": "2026-12-26",
                   "calendarDueDate": null,
-                  "dueDate": "2026-12-10",
+                  "dueDate": "2026-12-26",
                   "trigger": "engineHours",
                   "status": "overdue",
                   "openOrderThreshold": null
                 },
                 "hubArchived": true,
                 "machineInactive": false,
-                "displayName": "Kit model WHD5B28FA (2022)"
+                "displayName": "Kit model WH48CDC3A (2022)"
               }
             ],
             "page": 1,
@@ -1193,11 +1193,11 @@
             "detail": "One or more validation errors occurred.",
             "errors": {
               "HorizonDays": [
-                "'Horizon Days' must be between 0 and 365. You entered 400."
+                "Horizon days must be between 0 and 365. You entered 400."
               ]
             },
             "code": "Validation",
-            "traceId": "ac30800b1ea99df69a35c4a16e116f4b"
+            "traceId": "eb537a608ee60cafc6d64a822a44c3df"
           }
         }
       },
@@ -1213,7 +1213,7 @@
             "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
             "title": "Unauthorized",
             "status": 401,
-            "traceId": "76f66e4783375912d5e8cc57d7afcaf6",
+            "traceId": "3855f7be6e7effee335309e073daff73",
             "code": "SS-AUTH-003"
           }
         }
@@ -1300,17 +1300,17 @@
                 "id": 26,
                 "number": "SO-2026-000026",
                 "machineId": 28,
-                "vin": "SO9D9B04E0000",
-                "modelName": "Kit model SO9D9B04E",
+                "vin": "SOC1D6B5E0000",
+                "modelName": "Kit model SOC1D6B5E",
                 "planName": "Engine service",
                 "warehouseId": 3,
                 "warehouseCode": "KLP",
                 "status": "draft",
                 "kitStatus": "reserving",
                 "dueEngineHours": 500.0,
-                "createdAt": "2026-12-10T16:59:06.021274+00:00",
+                "createdAt": "2026-12-26T21:10:54.660963+00:00",
                 "completedAt": null,
-                "machineDisplayName": "Kit model SO9D9B04E (2022)",
+                "machineDisplayName": "Kit model SOC1D6B5E (2022)",
                 "totalNormHours": 2.5
               }
             ],
@@ -1335,11 +1335,11 @@
             "detail": "One or more validation errors occurred.",
             "errors": {
               "Status": [
-                "'Status' must be one of: draft, partsReserved, inProgress, completed, cancelled."
+                "The status must be one of: draft, partsReserved, inProgress, completed, cancelled."
               ]
             },
             "code": "Validation",
-            "traceId": "ff67b61287b5ac68f0374ced8d1abb5e"
+            "traceId": "940545d0ce823a21de89f9f209d8afe1"
           }
         }
       },
@@ -1355,7 +1355,7 @@
             "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
             "title": "Unauthorized",
             "status": 401,
-            "traceId": "6a0e97114952f27e0fc1d89fffa93bff",
+            "traceId": "70048dcb9cfddba500d03564f1a19820",
             "code": "SS-AUTH-003"
           }
         }

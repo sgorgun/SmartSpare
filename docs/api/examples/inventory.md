@@ -1151,7 +1151,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/movements?partId=18`
+Request: `GET /api/v1/inventory/movements?partId=21`
 
 Response: `200`
 
@@ -1159,24 +1159,24 @@ Response: `200`
 {
   "items": [
     {
-      "id": 20,
-      "occurredAt": "2026-12-10T16:57:28.068259+00:00",
+      "id": 23,
+      "occurredAt": "2026-12-26T21:10:11.813051+00:00",
       "warehouseId": 3,
       "warehouseCode": "KLP",
-      "partId": 18,
-      "oemPartNumber": "SQ81FDDF-050",
+      "partId": 21,
+      "oemPartNumber": "SQ9D64E3-050",
       "movementType": "OPENING_BALANCE",
       "quantity": 3.0,
       "document": null,
       "note": "Test stock"
     },
     {
-      "id": 21,
-      "occurredAt": "2026-12-10T16:57:28.061072+00:00",
+      "id": 24,
+      "occurredAt": "2026-12-26T21:10:11.804992+00:00",
       "warehouseId": 3,
       "warehouseCode": "KLP",
-      "partId": 18,
-      "oemPartNumber": "SQ81FDDF-050",
+      "partId": 21,
+      "oemPartNumber": "SQ9D64E3-050",
       "movementType": "ADJUSTMENT_IN",
       "quantity": 2.0,
       "document": null,
@@ -1203,11 +1203,11 @@ Response: `400`
   "detail": "One or more validation errors occurred.",
   "errors": {
     "To": [
-      "'To' must be after 'From'."
+      "The end must be after the start."
     ]
   },
   "code": "Validation",
-  "traceId": "2dd808b2ac0fc34d0d4108aeb5cdc5df"
+  "traceId": "a85905d72712da685dfe88c4aecbd357"
 }
 ```
 
@@ -1222,7 +1222,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "37b185b7e18c724aa4cdb4be1f9be962",
+  "traceId": "89617400cc2916238cbc0c260c8b2190",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1671,7 +1671,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/stock?search=SQE1CE18&status=belowSafety`
+Request: `GET /api/v1/inventory/stock?search=SQC5685F-050&pageSize=1&page=1`
 
 Response: `200`
 
@@ -1683,28 +1683,28 @@ Response: `200`
       "warehouseCode": "KLP",
       "partId": 13,
       "brandCode": "JD",
-      "oemPartNumber": "SQE1CE18-002",
+      "oemPartNumber": "SQC5685F-050",
       "description": "Stock test part",
       "unitOfMeasure": "PCS",
-      "onHand": 3.0,
+      "onHand": 5.0,
       "reserved": 0.0,
-      "available": 3.0,
-      "safetyStock": 5.0,
+      "available": 5.0,
+      "safetyStock": 1.0,
       "maxStock": null,
       "inTransit": 0,
-      "status": "belowSafety",
-      "lastMovementAt": "2026-12-10T16:57:20.178731+00:00"
+      "status": "ok",
+      "lastMovementAt": "2026-12-26T21:09:58.897132+00:00"
     }
   ],
   "page": 1,
-  "pageSize": 25,
-  "totalCount": 1
+  "pageSize": 1,
+  "totalCount": 2
 }
 ```
 
 **Error: 400**
 
-Request: `GET /api/v1/inventory/stock?status=low`
+Request: `GET /api/v1/inventory/stock?pageSize=101`
 
 Response: `400`
 
@@ -1715,12 +1715,12 @@ Response: `400`
   "status": 400,
   "detail": "One or more validation errors occurred.",
   "errors": {
-    "Status": [
-      "'Status' must be one of: out, belowSafety, ok, aboveMax."
+    "PageSize": [
+      "Page size must be between 1 and 100. You entered 101."
     ]
   },
   "code": "Validation",
-  "traceId": "21407d2188a8bba7301d0032c639adbe"
+  "traceId": "536080e3c0b4e706a3e657b8a2599684"
 }
 ```
 
@@ -1735,7 +1735,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "04f8747f13651ca339b035f9ef04fa93",
+  "traceId": "326903e2bfe3198089fece2786dce98c",
   "code": "SS-AUTH-003"
 }
 ```
@@ -1815,7 +1815,7 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/inventory/transfers?status=proposed&warehouseId=5&pageSize=100`
+Request: `GET /api/v1/inventory/transfers?pageSize=100&search=%20tqf862dc-009%20`
 
 Response: `200`
 
@@ -1823,8 +1823,8 @@ Response: `200`
 {
   "items": [
     {
-      "id": 2,
-      "number": "TR-2026-000002",
+      "id": 3,
+      "number": "TR-2026-000003",
       "fromWarehouseId": 3,
       "fromWarehouseCode": "KLP",
       "toWarehouseId": 5,
@@ -1833,8 +1833,8 @@ Response: `200`
       "isUrgent": false,
       "lineCount": 1,
       "totalQuantity": 1.0,
-      "createdAt": "2026-12-10T16:57:11.058962+00:00",
-      "updatedAt": "2026-12-10T16:57:11.058962+00:00"
+      "createdAt": "2026-12-26T21:09:45.329603+00:00",
+      "updatedAt": "2026-12-26T21:09:45.329603+00:00"
     }
   ],
   "page": 1,
@@ -1857,11 +1857,11 @@ Response: `400`
   "detail": "One or more validation errors occurred.",
   "errors": {
     "Status": [
-      "'Status' must be one of: proposed, approved, dispatched, received, cancelled."
+      "The status must be one of: proposed, approved, dispatched, received, cancelled."
     ]
   },
   "code": "Validation",
-  "traceId": "0c0765506ad9b2db1cc0b8f364fef1e4"
+  "traceId": "09e4b8944d5ba4f9b221ac0f42b42e12"
 }
 ```
 
@@ -1876,7 +1876,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "f79dff9bb4bd6ee60d456bea908db852",
+  "traceId": "eebedb298221d077cedbbd2bc588643e",
   "code": "SS-AUTH-003"
 }
 ```
@@ -2477,24 +2477,24 @@ Request: `POST /api/v1/inventory/adjustment-reasons`
 
 ```json
 {
-  "code": "CT8FE0CF_THEFT",
-  "name": "Theft",
+  "code": "RC74A477_RUST",
+  "name": "Rust",
   "direction": "OUT",
   "requiresNote": false
 }
 ```
 
-Response: `201` with `Location: /api/v1/inventory/adjustment-reasons/10`, `ETag: "1674"`
+Response: `201` with `Location: /api/v1/inventory/adjustment-reasons/24`, `ETag: "2362"`
 
 ```json
 {
-  "id": 10,
-  "code": "CT8FE0CF_THEFT",
-  "name": "Theft",
+  "id": 24,
+  "code": "RC74A477_RUST",
+  "name": "Rust",
   "direction": "OUT",
   "requiresNote": false,
   "isArchived": false,
-  "version": "1674"
+  "version": "2362"
 }
 ```
 
@@ -2504,7 +2504,7 @@ Request: `POST /api/v1/inventory/adjustment-reasons`
 
 ```json
 {
-  "code": "CTBF0C3A_SCRAP",
+  "code": "CTD9783A_SCRAP",
   "name": "Again",
   "direction": "OUT",
   "requiresNote": false
@@ -2520,7 +2520,7 @@ Response: `409`
   "status": 409,
   "detail": "Another record already has this code.",
   "code": "Catalog.CodeTaken",
-  "traceId": "dfdeee6bde411b6ec6b2a3895c7346a3"
+  "traceId": "2ce3dae9301d1a84eb0a5045553f2812"
 }
 ```
 
@@ -2530,7 +2530,7 @@ Request: `POST /api/v1/inventory/adjustment-reasons`
 
 ```json
 {
-  "code": "CTBF0C3A_X",
+  "code": "CTD9783A_X",
   "name": "",
   "direction": "SIDEWAYS",
   "requiresNote": false
@@ -2547,14 +2547,14 @@ Response: `400`
   "detail": "One or more validation errors occurred.",
   "errors": {
     "Name": [
-      "'Name' must not be empty."
+      "Name is required."
     ],
     "Direction": [
       "Choose IN, OUT or BOTH."
     ]
   },
   "code": "Validation",
-  "traceId": "3a2fbcd026a3f8b25cae2f8b763821c4"
+  "traceId": "aee259a23b2fcb5996812206ccb0d7ad"
 }
 ```
 

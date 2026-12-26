@@ -702,58 +702,60 @@ Response: `401`
 
 **Typical: 200**
 
-Request: `GET /api/v1/forecasting/series?warehouseId=1&partId=1`
+Request: `GET /api/v1/forecasting/series?warehouseId=77&partId=-7701`
 
 Response: `200`
 
 ```json
 {
-  "warehouseId": 1,
-  "hub": "VLN",
-  "partId": 1,
-  "oemPartNumber": "3370001",
-  "description": "Cab filters - heavy duty",
-  "runId": 1,
-  "method": "tsb",
-  "demandClass": "INTERMITTENT",
-  "sigma": 0.393,
+  "warehouseId": 77,
+  "hub": null,
+  "partId": -7701,
+  "oemPartNumber": null,
+  "description": null,
+  "runId": null,
+  "method": null,
+  "demandClass": null,
+  "sigma": null,
   "pooled": false,
-  "groupId": 1,
-  "safetyStock": 1.315,
-  "reorderPoint": 1.319,
+  "groupId": null,
+  "safetyStock": null,
+  "reorderPoint": null,
   "history": [
     {
-      "weekStart": "2026-06-29",
-      "demand": 1.0,
+      "weekStart": "2026-11-09",
+      "demand": 3.0,
       "plannedKits": 0.0
+    },
+    {
+      "weekStart": "2026-11-16",
+      "demand": 0,
+      "plannedKits": 0
+    },
+    {
+      "weekStart": "2026-11-23",
+      "demand": 0,
+      "plannedKits": 0
     }
   ],
-  "forecast": [
-    {
-      "weekStart": "2026-12-07",
-      "base": 0.001,
-      "maintenance": 0.0,
-      "total": 0.001,
-      "lower": 0.0,
-      "upper": 1.001
-    },
-    {
-      "weekStart": "2026-12-14",
-      "base": 0.001,
-      "maintenance": 0.0,
-      "total": 0.001,
-      "lower": 0.0,
-      "upper": 1.001
-    },
-    {
-      "weekStart": "2026-12-21",
-      "base": 0.001,
-      "maintenance": 0.0,
-      "total": 0.001,
-      "lower": 0.0,
-      "upper": 1.001
-    }
-  ]
+  "forecast": []
+}
+```
+
+**Error: 404**
+
+Request: `GET /api/v1/forecasting/series?warehouseId=77&partId=-7799`
+
+Response: `404`
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+  "title": "Resource not found",
+  "status": 404,
+  "detail": "Forecasting knows no demand and no forecast of this part at this hub.",
+  "code": "Forecasting.SeriesNotFound",
+  "traceId": "2caf28a1fbf211a4afe3edd19bd58a86"
 }
 ```
 
@@ -768,7 +770,7 @@ Response: `401`
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
   "title": "Unauthorized",
   "status": 401,
-  "traceId": "ec5736ac8e0954186b3cbcc8b621d12c",
+  "traceId": "f82398ea2ad1cc8511bd599f8d641890",
   "code": "SS-AUTH-003"
 }
 ```
