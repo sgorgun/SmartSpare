@@ -200,11 +200,11 @@ def prepare(page: Page, screen: Screen, device: Device) -> None:
         # As the reviewer finds it (DEMO_SCRIPT.md step 4): status Accepted, kind Transfer, hub PNV, part CP-4821.
         for testid, option in (("recommendation-status", "Accepted"), ("recommendation-kind", "Transfer")):
             page.locator(f"[data-testid={testid}]").click()
-            page.locator(".mud-popover-open .mud-list-item").filter(has_text=option).first.click()
+            page.locator(".mud-popover-open .mud-list-item").get_by_text(option, exact=True).click()
             settle(page)
         page.locator("[data-testid=recommendation-hub] input, input[data-testid=recommendation-hub]").first.fill("PNV")
         page.locator("[data-testid=recommendation-search] input, input[data-testid=recommendation-search]").first.fill("CP-4821")
-        page.keyboard.press("Tab")
+        # The filter applies while typing (#662); Tab would open the supplier picker over the card.
         settle(page)
         page.wait_for_selector("[data-testid^=recommendation-]:has-text('CP-4821')", timeout=60_000)
         at_rest(page)
