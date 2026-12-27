@@ -94,6 +94,9 @@ row 4 tomas.radzevicius "recommendations by status (500 = at least)" "${counts%,
 # reviewer finds it with the page's filters (status Accepted, kind Transfer, hub PNV).
 status="$(get "/api/v1/forecasting/recommendations?status=accepted&kind=transfer&warehouseId=${pnv:-0}&take=500")"
 cp="$(jq -c '[.[] | select(.oemPartNumber == "CP-4821" and .donorHub == "KLP")][0] // empty' "$work/body" 2>/dev/null || true)"
+# A later forecast run may propose CP-4821 again beside the accepted card: a fact to know before a demo, not a failure.
+open_status="$(get "/api/v1/forecasting/recommendations?status=open&search=CP-4821&take=500")"
+row 4 tomas.radzevicius "open CP-4821 cards" "answered $open_status: $(jq -r 'map("\(.kind) to \(.hub) from \(.donorHub // "supplier"): \(.recommendedQuantity)") | if length == 0 then "none" else join("; ") end' "$work/body" 2>/dev/null)"
 check 4 tomas.radzevicius "CP-4821 KLP→PNV card" "$(ok_if '[ "$status" = 200 ] && [ -n "$cp" ]')" \
   "$( [ -n "$cp" ] && jq -r '"recommendation \(.id), \(.status), \(.recommendedQuantity) units, saving \(.savingEur // "n/a") EUR"' <<< "$cp" || echo "none among PNV's accepted transfer proposals (answered $status)")"
 if [ -n "$cp" ]; then
@@ -160,6 +163,7 @@ as 7 vida.mockute
 status="$(get /api/v1/reporting/kpis)"
 check 7 vida.mockute "KPI dashboard" "$(ok_if '[ "$status" = 200 ]')" \
   "$(jq -r '[.. | objects | select(has("code") and has("status"))] | map("\(.code) \(.status)") | join(", ")' "$work/body" 2>/dev/null || echo "$status")"
+row 7 vida.mockute "KPI-03, computing time" "$(jq -r '[.. | objects | select(.code? == "KPI-03")][0] | "\(.value) \(.unit), as of \(.asOf)"' "$work/body" 2>/dev/null)"
 status="$(get '/api/v1/reporting/audit?limit=5')"
 check 8 vida.mockute "audit ledger" "$(ok_if '[ "$status" = 200 ]')" "answered $status"
 
