@@ -387,11 +387,11 @@ else
 
         if (order.ExpectedArrivalDate is { } arrival)
         {
-            yield return ("expected", arrival.ToString("d", CultureInfo.CurrentCulture));
+            yield return ("expected", arrival.ToDay());
         }
     }
 
-    private static string Moment(DateTimeOffset at) => at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    private static string Moment(DateTimeOffset at) => at.ToMoment();
 
     private static string Money(decimal amount, string currency) => PurchaseOrdersPage.Money(amount, currency);
 

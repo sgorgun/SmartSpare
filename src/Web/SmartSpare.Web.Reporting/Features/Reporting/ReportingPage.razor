@@ -148,7 +148,7 @@
     // KPI-03 names its run: the date and the id next to the figure (the owner's decision P3).
     private string AsOf(KpiCard kpi, DateTimeOffset asOf)
     {
-        var when = asOf.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        var when = asOf.ToMoment();
         var text = kpi.SourceId is { } run
             ? Text["Reporting.RunAsOf", run.ToString(CultureInfo.InvariantCulture), when].Value
             : Text["Reporting.AsOf", when].Value;

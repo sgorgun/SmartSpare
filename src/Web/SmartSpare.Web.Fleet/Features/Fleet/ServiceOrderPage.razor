@@ -380,7 +380,7 @@ else
 
     private static string Number(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
 
-    private static string At(DateTimeOffset at) => at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    private static string At(DateTimeOffset at) => at.ToMoment();
 
     public void Dispose()
     {

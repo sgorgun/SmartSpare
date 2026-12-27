@@ -36,7 +36,7 @@
         <MudTd DataLabel="@Text["Stock.Status"]">@context.Status</MudTd>
         <MudTd DataLabel="@Text["Forecasting.ValidationRmsse"]">@context.ValidationRmsse?.ToString("0.000", CultureInfo.CurrentCulture)</MudTd>
         <MudTd DataLabel="@Text["Forecasting.MlShare"]">@context.MlShare?.ToString("P0", CultureInfo.CurrentCulture)@(context.SmallSample ? " *" : string.Empty)</MudTd>
-        <MudTd DataLabel="@Text["Models.Trained"]">@context.TrainedAt?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Models.Trained"]">@context.TrainedAt?.ToMoment()</MudTd>
     </RowTemplate>
     <NoRecordsContent><MudText>@Text["Forecasting.NoModels"]</MudText></NoRecordsContent>
 </MudTable>
@@ -153,7 +153,7 @@
                     @foreach (var week in result.Weeks)
                     {
                         <tr>
-                            <td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td>@Number(week.Forecast)</td><td>@Number(week.Lower) - @Number(week.Upper)</td>
+                            <td>@week.WeekStart.ToDay()</td><td>@Number(week.Forecast)</td><td>@Number(week.Lower) - @Number(week.Upper)</td>
                             @if (result.Comparison is { } comparison)
                             {
                                 <td>@Number(comparison.Model[week.Week - 1])</td><td>@Number(comparison.TsbModelMean[week.Week - 1])</td>

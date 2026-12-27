@@ -1,6 +1,5 @@
 @page "/reporting/audit"
 @attribute [Authorize(Policy = Permissions.Audit.Log.View)]
-@using System.Globalization
 @using SmartSpare.ApiContracts.Reporting
 @inject IStringLocalizer<SharedResource> Text
 @inject ReportingClient Reporting
@@ -31,10 +30,10 @@
         </MudSelect>
     </MudItem>
     <MudItem xs="12" sm="6" md="3">
-        <MudDatePicker @bind-Date="_filter.From" Label="@Text["Audit.From"]" Clearable="true" data-testid="audit-from" />
+        <MudDatePicker DateFormat="@Dates.DayFormat" @bind-Date="_filter.From" Label="@Text["Audit.From"]" Clearable="true" data-testid="audit-from" />
     </MudItem>
     <MudItem xs="12" sm="6" md="3">
-        <MudDatePicker @bind-Date="_filter.To" Label="@Text["Audit.To"]" Clearable="true" data-testid="audit-to" />
+        <MudDatePicker DateFormat="@Dates.DayFormat" @bind-Date="_filter.To" Label="@Text["Audit.To"]" Clearable="true" data-testid="audit-to" />
     </MudItem>
     <MudItem xs="12" md="6" Class="d-flex align-end">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search" OnClick="SearchAsync"
@@ -66,7 +65,7 @@ else if (_entries.Count > 0)
             <MudTh>@Text["Audit.Reason"]</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="@Text["Audit.When"]">@context.OccurredAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
+            <MudTd DataLabel="@Text["Audit.When"]">@context.OccurredAt.ToMoment()</MudTd>
             <MudTd DataLabel="@Text["Audit.Who"]" data-testid="audit-who">@Who(context)</MudTd>
             <MudTd DataLabel="@Text["Audit.What"]">@context.Action @context.Table #@context.RecordId</MudTd>
             <MudTd DataLabel="@Text["Audit.Change"]" data-testid="audit-change">@Change(context)</MudTd>

@@ -134,7 +134,7 @@ public sealed class OrganisationPagesTests : ClientTestContext
 
         page.FindAll("[data-testid=leave-employee]")[0].Click();
         page.WaitForElement("[data-testid=leave-form]").TextContent.ShouldContain("within 30 seconds");
-        page.Find("input[data-testid=left-on], [data-testid=left-on] input").Change("2026-12-31");
+        page.Find("input[data-testid=left-on], [data-testid=left-on] input").Change("31 Dec 2026");
         page.Find("[data-testid=confirm-leave]").Click();
 
         page.WaitForAssertion(() => _identity.Leaves.ShouldHaveSingleItem());

@@ -105,7 +105,7 @@ else
                 {
                     <MudTimelineItem Size="Size.Small">
                         <MudText Typo="Typo.body2"><b>@Text["Transfer.Step." + step.Step]</b></MudText>
-                        <MudText Typo="Typo.caption">@step.At?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudText>
+                        <MudText Typo="Typo.caption">@step.At?.ToMoment()</MudText>
                     </MudTimelineItem>
                 }
             </MudTimeline>

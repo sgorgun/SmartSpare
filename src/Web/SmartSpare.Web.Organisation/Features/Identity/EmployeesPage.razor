@@ -1,6 +1,5 @@
 @page "/admin/employees"
 @attribute [Authorize(Policy = Permissions.Organisation.Employee.View)]
-@using System.Globalization
 @using SmartSpare.ApiContracts.Identity
 @inject IStringLocalizer<SharedResource> Text
 @inject IdentityClient Identity
@@ -63,7 +62,7 @@
                 </MudSelect>
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField T="DateOnly?" @bind-Value="_editing.HiredOn" Label="@Text["Employees.HiredOn"]" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Date" Format="yyyy-MM-dd" />
+                <MudDatePicker DateFormat="@Dates.DayFormat" Date="AsDateTime(_editing.HiredOn)" DateChanged="d => _editing.HiredOn = AsDay(d)" Editable="true" Label="@Text["Employees.HiredOn"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="hired-on" />
             </MudItem>
         </MudGrid>
         @if (_formError is not null)
@@ -102,7 +101,7 @@
     <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="leave-form">
         <PanelHeading Title="@Text["Employees.Leave"]" Key="leaving" />
         <MudText Class="mb-2">@Text["Employees.ConfirmLeave", leaving.Employee.FullName]</MudText>
-        <MudTextField T="DateOnly?" @bind-Value="leaving.LeftOn" Label="@Text["Employees.LeftOn"]" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Date" Format="yyyy-MM-dd" data-testid="left-on" />
+        <MudDatePicker DateFormat="@Dates.DayFormat" Date="AsDateTime(leaving.LeftOn)" DateChanged="d => leaving.LeftOn = AsDay(d)" Editable="true" Label="@Text["Employees.LeftOn"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="left-on" />
         <div class="mt-3">
             <MudButton OnClick="LeaveAsync" Disabled="_busy || leaving.LeftOn is null" Variant="Variant.Filled" Color="Color.Warning" Class="touch-target" data-testid="confirm-leave">@Text["Employees.Leave"]</MudButton>
             <MudButton OnClick="() => _leaving = null" Variant="Variant.Text" Class="ml-2 touch-target">@Text["Transfer.No"]</MudButton>
@@ -146,7 +145,7 @@
                 }
                 else if (context.Item.IsArchived)
                 {
-                    <MudText Typo="Typo.body2" Class="mr-2" Style="display:inline">@Text["Employees.LeftOnDate", context.Item.LeftOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty]</MudText>
+                    <MudText Typo="Typo.body2" Class="mr-2" Style="display:inline">@Text["Employees.LeftOnDate", context.Item.LeftOn?.ToDay() ?? string.Empty]</MudText>
                     <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => RestoreAsync(context.Item)" data-testid="restore-employee">@Text["Catalog.Restore"]</MudButton>
                     <MudButton id="@($"anonymise-{context.Item.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => _anonymising = context.Item" data-testid="anonymise-employee">@Text["Users.Anonymise"]</MudButton>
                 }
@@ -422,6 +421,10 @@
 
         public string? Version { get; init; }
     }
+
+    private static DateTime? AsDateTime(DateOnly? day) => day?.ToDateTime(TimeOnly.MinValue);
+
+    private static DateOnly? AsDay(DateTime? date) => date is { } value ? DateOnly.FromDateTime(value) : null;
 
     private sealed class AccountForm(EmployeeSummary employee)
     {

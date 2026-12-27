@@ -60,12 +60,12 @@
         <tbody>
             @foreach (var week in series.History.TakeLast(12))
             {
-                <tr><td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td>@Number(week.Demand)</td><td>@Number(week.PlannedKits)</td><td></td><td></td><td></td></tr>
+                <tr><td>@week.WeekStart.ToDay()</td><td>@Number(week.Demand)</td><td>@Number(week.PlannedKits)</td><td></td><td></td><td></td></tr>
             }
             @foreach (var week in series.Forecast)
             {
                 <tr>
-                    <td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td></td><td></td><td>@Number(week.Base)</td><td>@Number(week.Maintenance)</td>
+                    <td>@week.WeekStart.ToDay()</td><td></td><td></td><td>@Number(week.Base)</td><td>@Number(week.Maintenance)</td>
                     <td>@(week.Lower is { } lower && week.Upper is { } upper ? $"{Number(lower)} - {Number(upper)}" : "-")</td>
                 </tr>
             }
@@ -137,7 +137,7 @@
     {
         var history = series.History.Select(h => (h.WeekStart, Value: (double?)(double)h.Demand)).ToList();
         var weeks = history.Select(h => h.WeekStart).Concat(series.Forecast.Select(f => f.WeekStart)).ToList();
-        _labels = [.. weeks.Select((w, i) => i % 4 == 0 ? w.ToString("dd.MM", CultureInfo.CurrentCulture) : string.Empty)];
+        _labels = [.. weeks.Select((w, i) => i % 4 == 0 ? w.ToShortDay() : string.Empty)];
         double?[] Pad(IEnumerable<double?> values, bool forecast) =>
             forecast ? [.. Enumerable.Repeat<double?>(null, history.Count).Concat(values)] : [.. values.Concat(Enumerable.Repeat<double?>(null, series.Forecast.Count))];
         _chart =
