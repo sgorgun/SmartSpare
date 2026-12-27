@@ -10,7 +10,7 @@
 <PageTitle>@Text["Responsibilities.Title"]</PageTitle>
 
 <OrganisationTabs />
-<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">@Text["Responsibilities.Title"]</MudText>
+<MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1">@Text["Responsibilities.Title"]</MudText>
 <MudText Typo="Typo.body2" Class="mb-3">@Text["Responsibilities.Intro"]</MudText>
 
 @if (_error is not null)
@@ -20,14 +20,14 @@
 
 <MudGrid Spacing="3">
     <MudItem xs="12" md="4">
-        <MudText Typo="Typo.subtitle1" HtmlTag="h2">@Text["Responsibilities.Brands"]</MudText>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h3">@Text["Responsibilities.Brands"]</MudText>
         <MudList T="string" Dense="true" data-testid="brand-records">
             @foreach (var brand in _brands)
             {
                 <MudListItem T="string" OnClick="() => Select(Brand, brand.Id, brand.Name)" Class="@(IsSelected(Brand, brand.Id) ? "mud-selected-item" : null)">@brand.Code · @brand.Name</MudListItem>
             }
         </MudList>
-        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mt-3">@Text["Responsibilities.Hubs"]</MudText>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mt-3">@Text["Responsibilities.Hubs"]</MudText>
         <MudList T="string" Dense="true" data-testid="hub-records">
             @foreach (var hub in _hubs)
             {

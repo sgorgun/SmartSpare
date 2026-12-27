@@ -27,6 +27,21 @@ public sealed class DirectAddressTest(E2EEnvironment app)
         ["/procurement/receipts/{Id:long}"] = "SELECT '/procurement/receipts/' || min(id) FROM procurement.goods_receipt",
     };
 
+    /// <summary>One header everywhere (#662): the area's title, which is the page's only H1, then the area's tabs, then the page's title.</summary>
+    private const string HeaderProblem = """
+        () => {
+            const titles = [...document.querySelectorAll('h1')];
+            if (titles.length !== 1) { return `${titles.length} H1 headings: ${titles.map(t => t.textContent).join(', ')}`; }
+            const first = document.querySelector('main h1, main h2, main h3, .mud-main-content h1, .mud-main-content h2, .mud-main-content h3');
+            if (first !== titles[0]) { return `the first heading is "${first?.textContent}"`; }
+            const tabs = titles[0].parentElement.querySelector(':scope > nav[aria-label]');
+            const after = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+            if (tabs && !after(titles[0], tabs)) { return 'the tabs stand before the title'; }
+            const second = document.querySelector('.mud-main-content h2');
+            return tabs && second && !after(tabs, second) ? 'the page title stands before the tabs' : null;
+        }
+        """;
+
     [Fact]
     public async Task Every_page_opened_by_its_address_keeps_a_signed_in_user_on_it()
     {
@@ -66,6 +81,11 @@ public sealed class DirectAddressTest(E2EEnvironment app)
                 var response = await page.OpenAsync(address);
                 await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First).ToBeVisibleAsync();
                 await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+                if (await page.EvaluateAsync<string?>(HeaderProblem) is { } problem)
+                {
+                    failures.Enqueue($"{address}: {problem}");
+                }
+
                 var shown = new Uri(page.Url).AbsolutePath;
                 if (response.Status != 200 || shown != address)
                 {

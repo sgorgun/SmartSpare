@@ -108,7 +108,7 @@ public sealed class CatalogComponentsTests : ClientTestContext
 
         page.Find("#catalog-edit-2").Click();
         page.WaitForAssertion(() => Opened().ShouldBe(1));
-        page.WaitForElement("[data-testid=catalog-editor] h2[tabindex='-1']");
+        page.WaitForElement("[data-testid=catalog-editor] h3[tabindex='-1']");
 
         page.Find("input[data-testid=reason-name], [data-testid=reason-name] input").Change("Broken");
         Opened().ShouldBe(1, "typing in the form is not a new opening");

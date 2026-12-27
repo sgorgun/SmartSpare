@@ -10,7 +10,6 @@
    corrected instead. *@
 <PageTitle>@(_receipt?.Receipt.Number ?? Text["Receipts.Title"].Value)</PageTitle>
 
-<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
 <ProcurementTabs />
 
 @if (_error is not null)

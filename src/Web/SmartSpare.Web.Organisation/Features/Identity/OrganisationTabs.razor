@@ -2,6 +2,7 @@
 @inject NavigationManager Navigation
 
 @* The pages of the Organisation area (ADR 0026): who is who, the role templates, and the accounts with their derived rights. *@
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Organisation"]</MudText>
 <nav class="d-flex flex-wrap mb-3" aria-label="@Text["Organisation.Pages"]">
     @foreach (var (href, key, icon) in Pages)
     {

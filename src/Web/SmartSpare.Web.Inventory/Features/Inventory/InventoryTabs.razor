@@ -5,6 +5,7 @@
 @* The pages of the Inventory area. Only pages that exist are linked, so main stays demo-ready. *@
 @* A wrapping row instead of a fixed-height toolbar: on a phone the tabs take two lines without covering the heading
    (as FleetTabs; found by the 7s layout check). *@
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Inventory"]</MudText>
 <nav class="d-flex flex-wrap mb-3" aria-label="@Text["Inventory.Pages"]">
     @foreach (var (href, key, icon, _) in Pages.Where(p => p.Policy is null || _allowed.Contains(p.Policy)))
     {
