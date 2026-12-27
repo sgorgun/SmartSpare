@@ -84,6 +84,13 @@ silenced in Grafana Cloud until 24 December 00:00 UTC. Silence `7b9e3f92-746d-47
 once by hand (`run-job.yml`, `forecasting-forecast-run`), so the alert does not fire between the end of the silence and
 the next Monday.
 
+### The pause before the defence
+
+No forecast run on Monday 1 February 2027, the first possible day of the defence (owner, 27 December 2026; STAGE_10_PLAN
+decision 38). After the run of 25 January, `action=pause` sets the job to run once, on Monday 8 February 05:00 UTC; it no
+longer sets 28 December. After the run of 8 February, `action=resume` brings back every Monday. The pause names one date, so
+without the resume no later run starts.
+
 ## The watchdog
 
 `schedule-watchdog.yml` runs `tools/schedule-watchdog.sh`. For each workflow and job in the tables, it finds the newest

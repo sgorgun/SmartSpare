@@ -1,19 +1,21 @@
 name: Forecast run schedule
 
-# Pauses or resumes the weekly forecast run (the Container Apps job forecasting-forecast-run, Mondays 05:00 UTC) for the
-# review window (owner, 9 December 2026; STAGE_10_PLAN decision 10, SCHEDULES.md): every run supersedes the open
-# recommendations, so the demo the reviewers walk (docs/demo/DEMO_SCRIPT.md) would change under them on 14 and 21 December.
+# Pauses or resumes the weekly forecast run (the Container Apps job forecasting-forecast-run, Mondays 05:00 UTC). Every run
+# supersedes the open recommendations and sets KPI-03, so the demo (docs/demo/DEMO_SCRIPT.md) would change just before it is
+# shown. The pause skips Monday 1 February 2027, the first possible day of the defence (owner, 27 December 2026;
+# STAGE_10_PLAN decision 38, SCHEDULES.md). The pause of 14 and 21 December 2026 worked the same way (decision 11).
 #
-#   gh workflow run forecast-run-schedule.yml --ref main -f action=pause    the job runs once, Monday 28 December 05:00
+#   gh workflow run forecast-run-schedule.yml --ref main -f action=pause    the job runs once, Monday 8 February 05:00
 #   gh workflow run forecast-run-schedule.yml --ref main -f action=resume   back to every Monday 05:00 (infra/modules/apps.bicep)
 #
-# The paused schedule is the first Monday after the window, so a forgotten resume costs one missed week, not the rest of the
-# year. An infrastructure deploy (infra.yml, phase "apps") applies Bicep's weekly schedule again: pause again after one.
+# Pause only after the run of 25 January: earlier it would skip the January runs too. The paused schedule names one date, so
+# resume after the run of 8 February, or no later run starts. An infrastructure deploy (infra.yml, phase "apps") applies
+# Bicep's weekly schedule again: pause again after one.
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: pause (once, 28 December) or resume (every Monday)
+        description: pause (once, 8 February) or resume (every Monday)
         type: choice
         options: [pause, resume]
 
@@ -45,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$ACTION" in
-            pause) cron='0 5 28 12 *' ;;
+            pause) cron='0 5 8 2 *' ;;
             resume) cron='0 5 * * 1' ;;
           esac
           before="$(az containerapp job show --name forecasting-forecast-run --resource-group "$GROUP" \
