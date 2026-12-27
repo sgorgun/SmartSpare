@@ -2360,24 +2360,34 @@
   "failures": [],
   "retaken": [
     {
-      "screen": "kpi-dashboard",
-      "taken": "2026-12-24 23:32 UTC",
-      "source": "a local build of the change of issue 645 with the demo dataset (2,000 SKUs)"
-    },
-    {
       "screen": "validation-errors",
       "taken": "2026-12-26 20:58 UTC",
       "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
     },
     {
-      "screen": "audit-ledger",
-      "taken": "2026-12-26 20:58 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
+      "screen": "recommendations",
+      "taken": "2026-12-27 00:54 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
     },
     {
-      "screen": "recommendations",
-      "taken": "2026-12-26 21:05 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
+      "screen": "stock",
+      "taken": "2026-12-27 00:57 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
+    },
+    {
+      "screen": "purchase-order",
+      "taken": "2026-12-27 00:57 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
+    },
+    {
+      "screen": "kpi-dashboard",
+      "taken": "2026-12-27 00:58 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
+    },
+    {
+      "screen": "audit-ledger",
+      "taken": "2026-12-27 00:59 UTC",
+      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
     }
   ]
 }
