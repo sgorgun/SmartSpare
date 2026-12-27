@@ -7,13 +7,13 @@
 # T001 dates everything relative to the day it runs, and its guards (and mart.v_data_quality) check the result. On
 # 1 December 2026 a guard failed only because the calendar moved on, and "Load demo data" broke for everyone. This
 # script loads T001 "on" other days and requires every guard and every data-quality check to pass:
-#   today + 1, 7, 30, 60 and 90 days, and the key dates 2 January 2027 (reserve), 3 January 2027 (pre-defence) and
-#   16 February 2027 (defence).
+#   today + 1, 7, 30, 60 and 90 days, and the key dates 9 January 2027 (pre-defence) and 1 and 6 February 2027
+#   (the first and the last day the defence can be on; owner, 27 December 2026).
 # The server's clock is moved with libfaketime (tools/docker/postgres-faketime): the schema is built once at the real
 # time, then for each date the clock is set, a copy of the database is made and T001 runs in it.
 #
 # Needs Docker, python3 and the .NET SDK. Used locally (tools/check.sh demo-dates) and by the CI integration job.
-#   DATES="+1d +7d @2027-01-02"           other dates (libfaketime syntax: +Nd relative, @YYYY-MM-DD absolute)
+#   DATES="+1d +7d @2027-01-09"           other dates (libfaketime syntax: +Nd relative, @YYYY-MM-DD absolute)
 #   SOURCE=<checkout>                     another checkout's db/ and MigrationRunner (e.g. a worktree of a tag)
 #   RUNNER_ARGS="--no-build -c Release"   extra arguments for `dotnet run` (CI builds first)
 #   KEEP=1                                keep the container and each date's database (smartspare_d1, ...) to look at
@@ -34,12 +34,12 @@
 #   DIAGNOSE=1                            with DECISIONS, also print (read only) the gate per demand class, the methods
 #                                         served, those of the showcase series, and CP-4821's plan, proposals, stock and
 #                                         recent demand at every hub (#558)
-#   PIPELINE_DATES="+0d @2027-01-03"      dates of DATES that also run the pipeline (default +0d). Any other list builds the
+#   PIPELINE_DATES="+0d @2027-01-09"      dates of DATES that also run the pipeline (default +0d). Any other list builds the
 #                                         host and the runner once at the real time and starts their assemblies directly
 #                                         (dotnet run would start MSBuild, which hangs under a moved clock); on a date other
 #                                         than +0d they run under libfaketime (FAKETIME_LIB, Linux), so the pipeline's clock
 #                                         and the database's agree
-# Two dates in one ISO week (2 and 3 January 2027 are both in 2026-W53) must give identical complete weeks of the demand
+# Two dates in one ISO week (1 and 6 February 2027 are both in 2027-W05) must give identical complete weeks of the demand
 # the model trains on (sale + repair per hub, part and week, inventory.demand_week_lines): finding R10, #528, where the
 # weekday changed those weeks and the model with them.
 # Exit 0 = T001 and its checks pass on every date.
@@ -48,7 +48,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCE="${SOURCE:-$ROOT}"
 PARTS="${1:-300}"
-DATES="${DATES:-+1d +7d +30d +60d +90d @2027-01-02 @2027-01-03 @2027-02-16}"
+DATES="${DATES:-+1d +7d +30d +60d +90d @2027-01-09 @2027-02-01 @2027-02-06}"
 IMAGE="smartspare/postgres-faketime:17"
 NAME="ss-demo-dates-$$"
 PORT="${PORT:-55436}"

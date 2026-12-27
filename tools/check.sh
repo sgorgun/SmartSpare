@@ -287,7 +287,7 @@ step_schema_diff() { RUNNER_ARGS="--no-build --configuration $CONFIGURATION" too
 step_upgrade() { RUNNER_ARGS="--no-build --configuration $CONFIGURATION" tools/upgrade_test.sh; }
 
 # The demo dataset is date-proof (tools/demo_dates.sh, STAGE_7_PLAN 12.1): T001 and mart.v_data_quality pass with the
-# database clock moved to today + 1, 7, 30, 60 and 90 days and to 2 Jan, 3 Jan and 16 Feb 2027 (libfaketime).
+# database clock moved to today + 1, 7, 30, 60 and 90 days and to 9 Jan, 1 Feb and 6 Feb 2027 (libfaketime).
 step_demo_dates() { RUNNER_ARGS="--no-build --configuration $CONFIGURATION" tools/demo_dates.sh; }
 
 # Optional, not part of the default run: it needs a browser. Installs Chromium through the Playwright script the build

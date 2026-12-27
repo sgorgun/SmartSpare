@@ -308,7 +308,7 @@ jobs:
     timeout-minutes: 90
 
     # "Load demo data" loads T001 at 2,000 SKUs, the size that is demonstrated; on 1 December 2026 that size failed on
-    # 3 January 2027 (the pre-defence) while 300 SKUs passed, because the size changes the generated data. The integration
+    # 3 January 2027 (then the pre-defence) while 300 SKUs passed, because the size changes the generated data. The integration
     # job checks 300 SKUs on eight dates; this job checks the demonstrated size on the key dates. It runs in parallel with
     # the integration job, so it adds no wait to a PR (STAGE_7_PLAN 12.1 and 14.18).
     steps:
@@ -328,21 +328,21 @@ jobs:
       # the size production loads and at the size DemoStoryTests uses: the pipeline and the demo decisions (T002) as the
       # refresh runs them in Azure (STAGE_8_PLAN 12.1 F30), then DemoStoryTests' UC01 transfer, the gate's verdict as
       # reported, and "Try a series" showing the model rising into a showcase part's season, under the same clock.
-      - name: Demo dataset and story at 2,000 SKUs on today, 2 and 3 January and 16 February 2027
+      - name: Demo dataset and story at 2,000 SKUs on today, 9 January and 1 and 6 February 2027
         env:
-          DATES: "+0d @2027-01-02 @2027-01-03 @2027-02-16"
+          DATES: "+0d @2027-01-09 @2027-02-01 @2027-02-06"
           DECISIONS: "1"
-          PIPELINE_DATES: "+0d @2027-01-03 @2027-02-16"
+          PIPELINE_DATES: "+0d @2027-01-09 @2027-02-01"
           STORY: "1"
         run: tools/demo_dates.sh 2000
 
       # Runs after a failure of the step above too, so one run reports both sizes.
-      - name: Demo story at 200 SKUs on today, 3 January and 16 February 2027
+      - name: Demo story at 200 SKUs on today, 9 January and 1 February 2027
         if: success() || failure()
         env:
-          DATES: "+0d @2027-01-03 @2027-02-16"
+          DATES: "+0d @2027-01-09 @2027-02-01"
           DECISIONS: "1"
-          PIPELINE_DATES: "+0d @2027-01-03 @2027-02-16"
+          PIPELINE_DATES: "+0d @2027-01-09 @2027-02-01"
           STORY: "1"
         run: tools/demo_dates.sh 200
 
