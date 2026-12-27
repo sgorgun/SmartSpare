@@ -1,6 +1,6 @@
 # ADR 0009: Azure hosting and delivery
 
-- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0017](0017-rabbitmq-integration-event-transport.md) and [ADR 0018](0018-observability-with-the-grafana-stack.md) (2026-11-24), by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25), and by [ADR 0022](0022-azure-region-north-europe.md) (region North Europe, 2026-11-25); amendment 2 (2026-12-05): least privilege, the database's network, the first deployment; amendment 5 (2026-12-08): the wake-up starts on the sign-in page
+- Status: Accepted, amended by [ADR 0015](0015-deployment-topology-microservices-behind-yarp-gateway.md), [ADR 0017](0017-rabbitmq-integration-event-transport.md) and [ADR 0018](0018-observability-with-the-grafana-stack.md) (2026-11-24), by [ADR 0020](0020-database-migrations-through-the-migration-runner-job.md) (2026-11-25), and by [ADR 0022](0022-azure-region-north-europe.md) (region North Europe, 2026-11-25); amendment 2 (2026-12-05): least privilege, the database's network, the first deployment; amendment 5 (2026-12-08): the wake-up starts on the sign-in page; amendment 7 (2026-12-27): the new pre-defence and defence windows
 - Date: 2026-11-16
 
 ## Context
@@ -286,3 +286,17 @@ every day (off the hour) as well as by hand. Its first step is a gate: it deploy
 commit is green (waiting for a run in progress) and the schedule watchdog's latest run is green, or red with an explanation
 given on a manual dispatch; otherwise it skips, green, with the reasons in its summary. The watchdog checks that the daily
 deploy ran. A person no longer has to start it, and a red `main` can never reach production through it.
+
+## Amendment 7 (2026-12-27): the new pre-defence and defence windows
+
+**Decision (product owner, 27 December 2026).** The pre-defence is on 9 January 2027 and the defence on one day between 1 and
+6 February 2027, so the always-on windows of amendment 3 change:
+
+| Window | Before | Now |
+|---|---|---|
+| Pre-defence | 3 January 2027 | 8–9 January 2027 |
+| Defence | 16 February 2027 | 1–6 February 2027 |
+
+What the windows do is unchanged: the gateway and Identity keep one replica, and the other five services stay up 45 minutes
+after their last request. At the rate of amendment 3 (about EUR 0.36 a day) the two windows cost about EUR 3 instead of
+EUR 0.72, about EUR 2.20 of it in February, within the EUR 40 budget. That rate assumes both replicas count as idle.
