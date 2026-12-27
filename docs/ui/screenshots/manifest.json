@@ -1,9 +1,9 @@
 {
   "base": "https://gateway.agreeablesea-2fd351fe.northeurope.azurecontainerapps.io",
-  "taken": "2026-12-12 20:23 UTC",
+  "taken": "2026-12-27 12:12 UTC",
   "version": {
-    "version": "b859666a793961bf9ec9df07f62070c27fd34fd6",
-    "commit": "b859666a793961bf9ec9df07f62070c27fd34fd6"
+    "version": "445d81fc21936fd2c08bbb37ec8ce52d5b869363",
+    "commit": "445d81fc21936fd2c08bbb37ec8ce52d5b869363"
   },
   "devices": [
     {
@@ -117,7 +117,7 @@
       "theme": "light",
       "file": "phone/05-purchase-order-portrait-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "390x844",
       "scale": 3,
       "pixels": "1170x2532"
@@ -243,7 +243,7 @@
       "theme": "dark",
       "file": "phone/05-purchase-order-portrait-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "390x844",
       "scale": 3,
       "pixels": "1170x2532"
@@ -369,7 +369,7 @@
       "theme": "light",
       "file": "phone/05-purchase-order-landscape-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "844x390",
       "scale": 3,
       "pixels": "2532x1170"
@@ -495,7 +495,7 @@
       "theme": "dark",
       "file": "phone/05-purchase-order-landscape-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "844x390",
       "scale": 3,
       "pixels": "2532x1170"
@@ -621,7 +621,7 @@
       "theme": "light",
       "file": "tablet/05-purchase-order-portrait-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "820x1180",
       "scale": 2,
       "pixels": "1640x2360"
@@ -747,7 +747,7 @@
       "theme": "dark",
       "file": "tablet/05-purchase-order-portrait-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "820x1180",
       "scale": 2,
       "pixels": "1640x2360"
@@ -873,7 +873,7 @@
       "theme": "light",
       "file": "tablet/05-purchase-order-landscape-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "1180x820",
       "scale": 2,
       "pixels": "2360x1640"
@@ -999,7 +999,7 @@
       "theme": "dark",
       "file": "tablet/05-purchase-order-landscape-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "1180x820",
       "scale": 2,
       "pixels": "2360x1640"
@@ -1125,7 +1125,7 @@
       "theme": "light",
       "file": "desktop/05-purchase-order-landscape-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "1440x900",
       "scale": 2,
       "pixels": "2880x1800"
@@ -1237,7 +1237,7 @@
       "theme": "dark",
       "file": "desktop/05-purchase-order-landscape-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "1440x900",
       "scale": 2,
       "pixels": "2880x1800"
@@ -1349,7 +1349,7 @@
       "theme": "light",
       "file": "large-screen/05-purchase-order-landscape-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "2560x1440",
       "scale": 1,
       "pixels": "2560x1440"
@@ -1461,7 +1461,7 @@
       "theme": "dark",
       "file": "large-screen/05-purchase-order-landscape-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "2560x1440",
       "scale": 1,
       "pixels": "2560x1440"
@@ -1741,7 +1741,7 @@
       "theme": "light",
       "file": "desktop-zoom-200/05-purchase-order-landscape-light.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "720x450",
       "scale": 4,
       "pixels": "2880x1800"
@@ -1853,7 +1853,7 @@
       "theme": "dark",
       "file": "desktop-zoom-200/05-purchase-order-landscape-dark.png",
       "user": "tomas.radzevicius",
-      "path": "/procurement/orders/45",
+      "path": "/procurement/orders/46",
       "css": "720x450",
       "scale": 4,
       "pixels": "2880x1800"
@@ -2357,37 +2357,5 @@
       "hinge": "540-574"
     }
   ],
-  "failures": [],
-  "retaken": [
-    {
-      "screen": "validation-errors",
-      "taken": "2026-12-26 20:58 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (200 SKUs)"
-    },
-    {
-      "screen": "recommendations",
-      "taken": "2026-12-27 00:54 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
-    },
-    {
-      "screen": "stock",
-      "taken": "2026-12-27 00:57 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
-    },
-    {
-      "screen": "purchase-order",
-      "taken": "2026-12-27 00:57 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
-    },
-    {
-      "screen": "kpi-dashboard",
-      "taken": "2026-12-27 00:58 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
-    },
-    {
-      "screen": "audit-ledger",
-      "taken": "2026-12-27 00:59 UTC",
-      "source": "a local build of the change of issue 662 with the demo dataset (2,000 SKUs)"
-    }
-  ]
+  "failures": []
 }
