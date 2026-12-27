@@ -62,7 +62,7 @@
                 @foreach (var week in Explanation.Forecast)
                 {
                     <tr>
-                        <td>@week.WeekStart.ToString("d", CultureInfo.CurrentCulture)</td><td>@Number(week.Base)</td><td>@Number(week.Maintenance)</td><td>@Number(week.Total)</td>
+                        <td>@week.WeekStart.ToDay()</td><td>@Number(week.Base)</td><td>@Number(week.Maintenance)</td><td>@Number(week.Total)</td>
                         <td>@(week.Lower is { } lower && week.Upper is { } upper ? $"{Number(lower)} - {Number(upper)}" : "-")</td>
                     </tr>
                 }

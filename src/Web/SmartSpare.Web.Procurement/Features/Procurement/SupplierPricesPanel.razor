@@ -29,7 +29,7 @@
             @foreach (var price in _prices)
             {
                 <tr data-testid="price-row">
-                    <td>@price.ValidFrom.ToString("d", CultureInfo.CurrentCulture)</td>
+                    <td>@price.ValidFrom.ToDay()</td>
                     <td>@price.UnitPrice.ToString("N2", CultureInfo.CurrentCulture) @price.CurrencyCode</td>
                     <td><MudChip T="string" Size="Size.Small" Color="@StateColor(price.State)" data-testid="price-state">@Text["Prices.State." + price.State]</MudChip></td>
                     <td>
@@ -52,7 +52,7 @@
     {
         <MudGrid Spacing="2" Class="mb-1">
             <MudItem xs="12" sm="4">
-                <MudDatePicker Date="_from" DateChanged="d => _from = d" Label="@Text["Prices.From"]" MinDate="Today" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="price-from" />
+                <MudDatePicker DateFormat="@Dates.DayFormat" Date="_from" DateChanged="d => _from = d" Label="@Text["Prices.From"]" MinDate="Today" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="price-from" />
             </MudItem>
             <MudItem xs="6" sm="4"><MudNumericField T="decimal" @bind-Value="_unitPrice" Label="@Text["Prices.Price"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" data-testid="price-amount" /></MudItem>
             <MudItem xs="6" sm="4"><MudTextField T="string" @bind-Value="_currency" Label="@Text["Prices.Currency"]" Variant="Variant.Outlined" Margin="Margin.Dense" data-testid="price-currency" /></MudItem>

@@ -47,7 +47,7 @@
         <PropertyColumn Property="r => r.DeliveryNote" Title="@Text["Receipt.DeliveryNote"]" />
         <PropertyColumn Property="r => r.LineCount" Title="@Text["PurchaseOrder.Lines"]" />
         <TemplateColumn Title="@Text["Receipts.ReceivedAt"]">
-            <CellTemplate>@context.Item.ReceivedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</CellTemplate>
+            <CellTemplate>@context.Item.ReceivedAt.ToMoment()</CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="" CellClass="text-right">
             <CellTemplate>

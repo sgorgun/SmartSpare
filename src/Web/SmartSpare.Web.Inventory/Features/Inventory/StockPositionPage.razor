@@ -63,7 +63,7 @@ else
                     @if (_position.LevelsSetByPlanner)
                     {
                         <MudText Typo="Typo.body2" Class="mb-2" data-testid="levels-set-by">
-                            @string.Format(CultureInfo.CurrentCulture, Text["Position.SetByPlanner"], _position.LevelsSetBy, _position.LevelsSetAt?.LocalDateTime.ToString("d", CultureInfo.CurrentCulture))
+                            @string.Format(CultureInfo.CurrentCulture, Text["Position.SetByPlanner"], _position.LevelsSetBy, _position.LevelsSetAt?.ToDay())
                         </MudText>
                     }
                     else
@@ -170,7 +170,7 @@ else
                         @foreach (var movement in _position.RecentMovements)
                         {
                             <tr>
-                                <td>@movement.OccurredAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</td>
+                                <td>@movement.OccurredAt.ToMoment()</td>
                                 <td>@movement.MovementType</td>
                                 <td>@SignedNumber(movement.Quantity)</td>
                                 <td>@(movement.Document ?? movement.Note)</td>

@@ -1,6 +1,5 @@
 @page "/inventory/imports"
 @attribute [Authorize(Policy = Permissions.Inventory.Import.View)]
-@using System.Globalization
 @using SmartSpare.ApiContracts.Inventory
 @inject IStringLocalizer<SharedResource> Text
 @inject InventoryClient Inventory
@@ -89,7 +88,7 @@ else
             @foreach (var batch in _history)
             {
                 <tr>
-                    <td>@batch.UploadedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</td>
+                    <td>@batch.UploadedAt.ToMoment()</td>
                     <td>@batch.FileName</td>
                     <td>@Text["Imports.Source." + batch.Source]</td>
                     <td>@Text["Imports.Status." + batch.Status]</td>

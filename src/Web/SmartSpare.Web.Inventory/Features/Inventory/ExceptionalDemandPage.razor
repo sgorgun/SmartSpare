@@ -40,7 +40,7 @@
         <MudTh />
     </HeaderContent>
     <RowTemplate>
-        <MudTd DataLabel="@Text["Exceptional.Date"]">@context.OccurredAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Date"]">@context.OccurredAt.ToDay()</MudTd>
         <MudTd DataLabel="@Text["Exceptional.Hub"]">@context.WarehouseCode</MudTd>
         <MudTd DataLabel="@Text["Exceptional.Part"]">@context.OemPartNumber · @context.Description</MudTd>
         <MudTd DataLabel="@Text["Position.Quantity"]">@context.Quantity.ToString("0.###", CultureInfo.CurrentCulture)</MudTd>
@@ -66,7 +66,7 @@
         <MudTh />
     </HeaderContent>
     <RowTemplate>
-        <MudTd DataLabel="@Text["Exceptional.Date"]">@context.OccurredAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Exceptional.Date"]">@context.OccurredAt.ToDay()</MudTd>
         <MudTd DataLabel="@Text["Exceptional.Hub"]">@context.WarehouseCode</MudTd>
         <MudTd DataLabel="@Text["Exceptional.Part"]">@context.OemPartNumber · @context.Description</MudTd>
         <MudTd DataLabel="@Text["Position.Quantity"]">@context.Quantity.ToString("0.###", CultureInfo.CurrentCulture)</MudTd>

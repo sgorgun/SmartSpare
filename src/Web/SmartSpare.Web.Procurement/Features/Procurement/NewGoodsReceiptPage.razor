@@ -72,7 +72,7 @@ else
                     @Text["NewReceipt.LineFacts", line.OrderNumber, Number(line.Quantity), Number(line.ReceivedQty), Number(line.OpenQty)]
                     @if (line.ExpectedArrivalDate is { } expected)
                     {
-                        <span> · @Text["NewReceipt.Expected", expected.ToString("d", CultureInfo.CurrentCulture)]</span>
+                        <span> · @Text["NewReceipt.Expected", expected.ToDay()]</span>
                     }
                 </MudText>
                 <div class="d-flex flex-wrap align-center gap-2">

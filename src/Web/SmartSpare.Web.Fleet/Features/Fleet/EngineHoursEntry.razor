@@ -106,7 +106,7 @@ else
     private ReadingRow? LastReading => Machine.RecentReadings.Count > 0 ? Machine.RecentReadings[0] : null;
 
     private string LastReadingText => LastReading is { } last
-        ? Text["Reading.Last", Hours(last.Hours), last.ReadAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)].Value
+        ? Text["Reading.Last", Hours(last.Hours), last.ReadAt.ToMoment()].Value
         : Text["Reading.NoneYet"].Value;
 
     private string? ProblemText

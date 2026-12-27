@@ -69,7 +69,7 @@
                              Min="1950" Max="2100" HideSpinButtons="true" data-testid="machine-year" />
         </MudItem>
         <MudItem xs="6" sm="3">
-            <MudDatePicker @bind-Date="_form.CommissionedOn" Label="@Text["MachineEditor.Commissioned"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+            <MudDatePicker DateFormat="@Dates.DayFormat" @bind-Date="_form.CommissionedOn" Label="@Text["MachineEditor.Commissioned"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                            Clearable="true" data-testid="machine-commissioned" />
         </MudItem>
         <MudItem xs="12" sm="6">

@@ -47,9 +47,9 @@
                 <MudText Typo="Typo.caption" Color="Color.Error">@context.Error</MudText>
             }
         </MudTd>
-        <MudTd DataLabel="@Text["Forecasting.Requested"]">@context.RequestedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.Requested"]">@context.RequestedAt.ToMoment()</MudTd>
         <MudTd DataLabel="@Text["Forecasting.Series"]">@(context.SeriesCount?.ToString("N0", CultureInfo.CurrentCulture) ?? "-")</MudTd>
-        <MudTd DataLabel="@Text["Forecasting.InputsAsOf"]">@(context.InputsAsOf?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "-")</MudTd>
+        <MudTd DataLabel="@Text["Forecasting.InputsAsOf"]">@(context.InputsAsOf?.ToMoment() ?? "-")</MudTd>
         <MudTd DataLabel="@Text["Forecasting.Proposals"]">@context.Recommendations</MudTd>
         <MudTd DataLabel="@Text["Forecasting.Timings"]">@Timings(context)</MudTd>
     </RowTemplate>

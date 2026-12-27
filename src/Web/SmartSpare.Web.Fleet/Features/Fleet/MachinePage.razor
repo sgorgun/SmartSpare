@@ -279,7 +279,7 @@ else
 
     private static string Hours(decimal value) => value.ToString("#,0.#", CultureInfo.CurrentCulture);
 
-    private static string Time(DateTimeOffset at) => at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    private static string Time(DateTimeOffset at) => at.ToMoment();
 
-    private string Date(DateOnly? date) => date?.ToString("d", CultureInfo.CurrentCulture) ?? Text["Plan.Unknown"].Value;
+    private string Date(DateOnly? date) => date?.ToDay() ?? Text["Plan.Unknown"].Value;
 }

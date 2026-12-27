@@ -56,7 +56,7 @@
         <PropertyColumn Property="t => t.LineCount" Title="@Text["Transfers.Lines"]" />
         <PropertyColumn Property="t => t.TotalQuantity" Title="@Text["Position.Quantity"]" Format="0.###" />
         <TemplateColumn Title="@Text["Transfers.Created"]">
-            <CellTemplate>@context.Item.CreatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</CellTemplate>
+            <CellTemplate>@context.Item.CreatedAt.ToMoment()</CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="" CellClass="text-right">
             <CellTemplate>

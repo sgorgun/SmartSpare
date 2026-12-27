@@ -21,7 +21,7 @@
 {
     var receipt = details.Receipt;
     <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-1" data-testid="receipt-number">@receipt.Number</MudText>
-    <MudText Class="mb-1">@Text["Receipt.FromTo", receipt.SupplierCode, receipt.WarehouseCode, receipt.ReceivedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)]</MudText>
+    <MudText Class="mb-1">@Text["Receipt.FromTo", receipt.SupplierCode, receipt.WarehouseCode, receipt.ReceivedAt.ToMoment()]</MudText>
     @if (receipt.DeliveryNote is { } note)
     {
         <MudText Typo="Typo.body2" Class="mb-1">@Text["Receipt.DeliveryNoteIs", note]</MudText>
