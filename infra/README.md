@@ -131,7 +131,7 @@ Every app scales to zero. Measured on the first deployment, after about 40 minut
 | Sign-in (Identity from zero) | 29.2 s | 2.1 s |
 | `/warmup` (all seven apps from zero) | 47 s | 0.2 s |
 
-On the days in `always-on-windows.txt` (10–23 December 2026, 3 January and 16 February 2027) the gateway and Identity keep one
+On the days in `always-on-windows.txt` (10–23 December 2026, 8–9 January and 1–6 February 2027) the gateway and Identity keep one
 replica (`minReplicas: 1`, about €0.36 a day); on other days run `warm-up.yml` before a demo.
 
 - **Schedule:** `always-on.yml` applies the windows once a day, from the first of six scheduled runs (00:17 to 19:47 UTC)
@@ -166,7 +166,7 @@ gh workflow run run-job.yml --ref main -f job=forecasting-forecast-run
 A redeploy from zero needs neither: Bicep creates the job with its weekly schedule.
 
 **Scheduled workflows before the key dates.** GitHub disables a public repository's scheduled workflows after 60 days
-without activity in the repository. Before the pre-defence (3 January 2027) and the defence (16 February 2027), after a
+without activity in the repository. Before the pre-defence (9 January 2027) and the defence (1–6 February 2027), after a
 teardown or a redeploy too, check that `always-on.yml` (the always-on windows of those days), `registry-cleanup.yml`, `CI`
 (its weekly full run) and `db-schedule.yml` are enabled, and re-enable any that is not:
 
