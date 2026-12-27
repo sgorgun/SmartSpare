@@ -71,6 +71,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The pre-defence is on 9 January 2027 and the defence between 1 and 6 February 2027** (owner, 27 December 2026): the
+  always-on windows are 8–9 January and 1–6 February, and the demo date checks use 9 January and 1 and 6 February.
 - **Training, serving and run planning are separated from the database access** (part of #645): the calculations of
   `ModelTrainer`, `RunServing`, `ForecastComputation` and `RecommendationWriter` can be called on series in memory, so the
   inventory simulation runs the production code instead of a copy. No change in behaviour: E1's recorded figures and the

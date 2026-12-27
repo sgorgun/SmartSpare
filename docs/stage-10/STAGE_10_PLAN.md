@@ -356,6 +356,23 @@ The owner's answers to the night report and the handoff of section 0.
     accepts a transfer to Panevėžys from any hub with a surplus; at 2,000 SKUs, the size production loads, it requires
     Klaipėda on every date. No further stock change.
 
+**Decisions of 27 December 2026, the new dates of the pre-defence and the defence:**
+
+34. **Dates:** the pre-defence is on Saturday 9 January 2027, the defence on one day between 1 and 6 February 2027. They
+    replace 3 January and 16 February wherever a plan or a check still used them; earlier decisions keep the dates they
+    were made for. The always-on windows are 8–9 January and 1–6 February (ADR 0009 amendment 7), and the date checks use
+    9 January and 1 and 6 February.
+35. **Forecast run:** the run of 28 December goes ahead. If it succeeds, the weekly schedule is resumed, so that the next
+    run is on 4 January.
+36. **Demo rebuild:** none before the pre-defence. For the defence it is planned on Monday 25 January, after that morning's
+    forecast run, which leaves a week to check the figures, the script and the pictures. It needs the owner's separate
+    approval.
+37. **Proof for the new dates:** run 52108288250 of 27 December 2026 (one job per date and size, from a throwaway branch,
+    never merged) loaded the demo on 9 and 25 January and on each day from 1 to 6 February 2027, at 200 and 2,000 SKUs, and
+    ran the pipeline, the decisions and the demo story's tests: all 16 jobs passed. At 2,000 SKUs the CP-4821 card moves
+    10 units from Klaipėda to Panevėžys on 9 January and 9 units on the other seven dates. This proves a demo loaded on
+    those dates. The production demo of 25 December, which the pre-defence uses, is checked by the daily demo walk.
+
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
 | Rubric item | Where it is met |

@@ -442,7 +442,7 @@ Seed parts of the migrations (`db/sql/platform/seed_ref.sql`, `db/sql/identity/s
   (on 3 January 2027 a 3-week moving average over weeks without demand had forecast 0). The five hubs other than Klaipėda
   and Panevėžys have a safety stock of 3 "set by planner", equal to their stock and their maximum (2, replaced by the
   computed one, before 22 December 2026; finding R31 in STAGE_10_PLAN), so none of them ever has a surplus and only
-  Klaipėda can give. Stock and levels only: the demand history, the training and E1 are unchanged. `tools/demo_dates.sh` proves it on today, 3 January and 16 February 2027 at 200 and
+  Klaipėda can give. Stock and levels only: the demand history, the training and E1 are unchanged. `tools/demo_dates.sh` proves it on today, 9 January and 1 February 2027 at 200 and
   2,000 SKUs: from Klaipėda at 2,000, the size production loads; below it from whichever hub the engine finds with the
   surplus (on 3 January at 200 SKUs, one unit from Šiauliai; decision 33).
 

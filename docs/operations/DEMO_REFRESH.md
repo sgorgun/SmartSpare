@@ -120,6 +120,13 @@ SELECT status, count(*) FROM forecast.recommendation
 2. **Warm up every service.** In Azure the apps scale to zero; open the gateway and one page of each module (stock, fleet, purchase orders, forecasts, reports) so no first request waits for a cold start.
 3. **10 minutes before the talk, sign in once as each demo user** you will show, and open their start page.
 
+## The planned rebuild for the defence
+
+The pre-defence (9 January 2027) uses the demo as it was rebuilt on 25 December 2026. For the defence (1–6 February 2027)
+one rebuild is planned: **Monday 25 January 2027, after that morning's forecast run** (05:00 UTC), with `demo-rebuild.yml`, and
+only with the owner's approval on the day. It draws new data, so afterwards compare the CP-4821 card's quantity and saving,
+the KPI figures and the screenshots with the documents that quote them.
+
 ## If a refresh was forgotten
 
-A database loaded on 14 December 2026 and used on 3 January or 16 February 2027 still has to work, only with older dates. That check (data quality, due list, reservations and expected receipts on aged data, with the accepted bands) is part of stage 10, before the first Azure deployment (#85).
+A database loaded on 14 December 2026 and used weeks later still has to work, only with older dates. That check (data quality, due list, reservations and expected receipts on aged data, with the accepted bands) is part of stage 10, before the first Azure deployment (#85).

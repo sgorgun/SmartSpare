@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Version updates are paused until the defence on 16 February 2027 (owner, 9 December 2026, STAGE_10_PLAN section 7):
+  # Version updates are paused until the defence, 1-6 February 2027 (owner, 9 December 2026, STAGE_10_PLAN section 7):
   # no pull request is opened for them. Security updates are separate and keep coming. Remove both
   # open-pull-requests-limit lines after the defence (#532).
   - package-ecosystem: github-actions
@@ -31,11 +31,11 @@ updates:
       - dependency-name: "EFCore.NamingConventions"
         update-types: ["version-update:semver-major"]
       # Quartz 4 is a major migration of the job scheduler (owner, 8 December 2026, STAGE_8_PLAN 15.44): not before the
-      # defence. Remove this entry after 16 February 2027 and do the migration (#495).
+      # defence. Remove this entry after the defence (1-6 February 2027) and do the migration (#495).
       - dependency-name: "Quartz*"
         update-types: ["version-update:semver-major"]
       # SonarAnalyzer 10.38 adds S2365, which fails the build under warnings-as-errors (#497; owner, 8 December 2026,
-      # STAGE_9_PLAN 7.1): the analyzer stays at 10.37 until after the defence. Remove this entry after 16 February 2027 (#513).
+      # STAGE_9_PLAN 7.1): the analyzer stays at 10.37 until after the defence (1-6 February 2027). Remove this entry then (#513).
       - dependency-name: "SonarAnalyzer.CSharp"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
     # One grouped pull request per week for every NuGet update (owner, 7 December 2026, STAGE_8_PLAN 15.43): one CI round
