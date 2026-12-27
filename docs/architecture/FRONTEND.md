@@ -473,6 +473,7 @@ ADR 0009 amendment 6).
   (#662): opening it moves the focus to the heading and scrolls to it, and Save, Cancel or closing leads back to the button of the
   row, also after the list has loaded anew. It jumps without animation, so `prefers-reduced-motion` needs no other path
   (`PanelFocusTest`, 390 and 1280 px).
+  A history that is always on its page (`HistoryPanel` with `AlwaysShown`, the purchase order) never takes the focus.
 - The list pages' search box is one component, `SearchField` (`SmartSpare.Web.Shared`): stock, machines, employees,
   positions, users, transfers, recommendations and every catalogue. The search runs when typing pauses for 400 ms, when the field is left (Tab or a
   tap elsewhere) and when it is cleared, and a text already searched is not searched again. Before #608, leaving the
@@ -518,7 +519,7 @@ and the trace.
   cannot order them differently; the page's title is an H2 and its panels are H3. `PageHeaderAndDateTests` checks the source of every
   page, `DirectAddressTest` every page in the browser.
 - **One way to write a date** (#662): "4 Feb 2027" and "4 Feb 2027, 14:05", through `Dates` (`ToDay`, `ToMoment`, `ToShortDay` on a
-  chart's axis) and `Dates.DayFormat` in every date picker. No reader can mistake the month for the day. Times are the browser's local
+  chart's axis) and `Dates.DayFormat` in every date picker; `Dates.Readable` does it for the values in a record's history. No reader can mistake the month for the day. The audit ledger's "Change" column keeps the stored values as they are. Times are the browser's local
   time (#313). The API and the CSV files keep ISO 8601. One exception: the time of an engine-hours reading is entered in the
   browser's own date-and-time field, the quickest on a phone, which writes it in the browser's order.
 - MudBlazor's breakpoints: `MudContainer` widths, `MudGrid` items that stack on small screens. The drawer is

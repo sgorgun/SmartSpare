@@ -202,6 +202,8 @@ public sealed class PurchaseOrderPagesTests : ClientTestContext
         page.WaitForAssertion(() => page.FindAll("[data-testid=po-lines] td[data-label]").Count.ShouldBe(6));
         page.WaitForAssertion(() => page.Find("[data-testid=history-panel]").TextContent.ShouldContain("Supplier confirmed a lower price next week"));
         _catalog.HistoryRoutes.ShouldAllBe(r => r == "api/v1/procurement/purchase-orders/412");
+        page.FindAll("[data-testid=history-panel] .panel-heading").ShouldBeEmpty("nobody opened the history, so it takes no focus");
+        page.FindAll("[data-testid=history-change]")[1].TextContent.ShouldContain("Submitted: 1\u00A0Dec\u00A02026, ");
     }
 }
 
@@ -353,7 +355,7 @@ public sealed class FakeOrderCatalog() : CatalogClient(new HttpClient())
         HistoryRoutes.Add($"{route}/{id}");
         return Task.FromResult(ApiResult.Success(new PagedResponse<RecordHistoryEntry>(
             [new RecordHistoryEntry(new DateTimeOffset(2026, 12, 1, 10, 5, 0, TimeSpan.Zero), "changed", "Rasa K.",
-                [new RecordChange("Status", "pending_approval", "draft")], "Supplier confirmed a lower price next week")],
+                [new RecordChange("Status", "pending_approval", "draft"), new RecordChange("Submitted", null, "2026-12-01T10:05:00.123766+00:00")], "Supplier confirmed a lower price next week")],
             page, CatalogLimits.DefaultHistoryPageSize, 1)));
     }
 

@@ -66,6 +66,23 @@ public sealed class PanelFocusTest(E2EEnvironment app)
         await page.Context.CloseAsync();
     }
 
+    /// <summary>The history of an order is always on its page: opening the page must not jump to it.</summary>
+    [Theory]
+    [InlineData(390, 844)]
+    [InlineData(1280, 800)]
+    public async Task A_purchase_order_opens_at_its_top_although_its_history_is_always_shown(int width, int height)
+    {
+        var page = await app.SignInAsync("ignas.zukauskas", width, height);
+        await page.OpenAsync("/procurement/orders");
+        await page.Locator("a[href*='procurement/orders/'][aria-label]").First.ClickAsync();
+        await Assertions.Expect(page.Locator("[data-testid=history-entry]").First).ToBeAttachedAsync(new() { Timeout = 30_000 });
+        await page.WaitForTimeoutAsync(500);
+
+        (await page.EvaluateAsync<double>("() => window.scrollY")).ShouldBe(0);
+        (await page.EvaluateAsync<bool>("() => !!document.activeElement.closest('[data-testid=history-panel]')")).ShouldBeFalse();
+        await page.Context.CloseAsync();
+    }
+
     private static async Task<string> IdAsync(ILocator button)
     {
         await Assertions.Expect(button).ToBeVisibleAsync(new() { Timeout = 30_000 });

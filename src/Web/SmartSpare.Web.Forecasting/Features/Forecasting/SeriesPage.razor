@@ -137,7 +137,7 @@
     {
         var history = series.History.Select(h => (h.WeekStart, Value: (double?)(double)h.Demand)).ToList();
         var weeks = history.Select(h => h.WeekStart).Concat(series.Forecast.Select(f => f.WeekStart)).ToList();
-        _labels = [.. weeks.Select((w, i) => i % 4 == 0 ? w.ToShortDay() : string.Empty)];
+        _labels = [.. weeks.Select((w, i) => i % 8 == 0 ? w.ToShortDay() : string.Empty)];
         double?[] Pad(IEnumerable<double?> values, bool forecast) =>
             forecast ? [.. Enumerable.Repeat<double?>(null, history.Count).Concat(values)] : [.. values.Concat(Enumerable.Repeat<double?>(null, series.Forecast.Count))];
         _chart =
