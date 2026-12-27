@@ -195,7 +195,7 @@ else
             </MudTimeline>
         </MudItem>
         <MudItem xs="12">
-            <HistoryPanel @key="_historyKey" Route="api/v1/procurement/purchase-orders" Id="order.Id" Name="@order.Number" />
+            <HistoryPanel @key="_historyKey" AlwaysShown="true" Route="api/v1/procurement/purchase-orders" Id="order.Id" Name="@order.Number" />
         </MudItem>
     </MudGrid>
 }

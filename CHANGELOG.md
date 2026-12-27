@@ -142,8 +142,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Transfers are searched by number, part and hub (`search` on `GET /api/v1/inventory/transfers`).
   - Every page has the same header: the area's title, the tabs, the page's title, with one first-level heading. The catalogue,
     organisation and procurement pages had the tabs first.
-  - Dates read "4 Feb 2027" and times "4 Feb 2027, 14:05" on every screen; "2/4/2027" could be read as 2 April. The API and the CSV
-    files are unchanged.
+  - Dates read "4 Feb 2027" and times "4 Feb 2027, 14:05" on every screen; "2/4/2027" could be read as 2 April. The values in a
+    record's history follow it too. The API and the CSV files are unchanged.
   - Smaller fixes: labels of long values on phones (audit ledger), spaces on the import page, aligned fields on the roles page.
 - **The demo refresh no longer fails on a large dataset** (part of #308): its data-quality check has its own time limit of 10 minutes
   instead of the driver's 30 seconds, which ended the load of 20,000 SKUs as failed after the data was committed.

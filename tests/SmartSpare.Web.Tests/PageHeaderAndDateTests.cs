@@ -9,13 +9,25 @@ public sealed partial class PageHeaderAndDateTests
     [Fact]
     public void A_date_names_its_month_and_a_moment_has_24_hours()
     {
-        new DateOnly(2027, 2, 4).ToDay().ShouldBe("4 Feb 2027");
+        new DateOnly(2027, 2, 4).ToDay().ShouldBe("4\u00A0Feb\u00A02027", "a narrow column must not split it");
         new DateOnly(2026, 12, 28).ToShortDay().ShouldBe("28 Dec");
 
         var local = new DateTime(2027, 2, 4, 14, 5, 0, DateTimeKind.Local);
-        new DateTimeOffset(local).ToDay().ShouldBe("4 Feb 2027");
-        new DateTimeOffset(local).ToMoment().ShouldBe("4 Feb 2027, 14:05");
-        new DateTimeOffset(local).ToUniversalTime().ToMoment().ShouldBe("4 Feb 2027, 14:05", "shown in local time");
+        new DateTimeOffset(local).ToDay().ShouldBe("4\u00A0Feb\u00A02027");
+        new DateTimeOffset(local).ToMoment().ShouldBe("4\u00A0Feb\u00A02027, 14:05");
+        new DateTimeOffset(local).ToUniversalTime().ToMoment().ShouldBe("4\u00A0Feb\u00A02027, 14:05", "shown in local time");
+    }
+
+    [Fact]
+    public void The_dates_among_a_records_changed_values_are_readable_and_other_values_stay()
+    {
+        var local = new DateTimeOffset(new DateTime(2027, 2, 4, 14, 5, 0, DateTimeKind.Local));
+        Dates.Readable(local.ToUniversalTime().ToString("o")).ShouldBe("4\u00A0Feb\u00A02027, 14:05");
+        Dates.Readable("2027-02-04").ShouldBe("4\u00A0Feb\u00A02027");
+        foreach (var value in new[] { "2027-02-04 delivery", "2027-13-40", "2027-02-04T14:05:00", "400368", "12.5", "" })
+        {
+            Dates.Readable(value).ShouldBe(value);
+        }
     }
 
     [Fact]
