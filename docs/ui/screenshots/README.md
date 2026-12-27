@@ -57,7 +57,7 @@ Signed in as: tomas.radzevicius. Path: `/`.
 
 Signed in as: tomas.radzevicius. Path: `/forecasting/recommendations`.
 
-Not production: taken 2026-12-26 21:05 UTC on a local build of the change of issue 662 with the demo dataset (200 SKUs).
+Not production: taken 2026-12-27 00:54 UTC on a local build of the change of issue 662 with the demo dataset (2,000 SKUs).
 
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
@@ -79,6 +79,8 @@ Not production: taken 2026-12-26 21:05 UTC on a local build of the change of iss
 
 Signed in as: tomas.radzevicius. Path: `/inventory/stock`.
 
+Not production: taken 2026-12-27 00:57 UTC on a local build of the change of issue 662 with the demo dataset (2,000 SKUs).
+
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
 | phone | portrait | [light](phone/04-stock-portrait-light.png) | [dark](phone/04-stock-portrait-dark.png) | 1170x2532 |
@@ -99,6 +101,8 @@ Signed in as: tomas.radzevicius. Path: `/inventory/stock`.
 
 Signed in as: tomas.radzevicius. Path: `/procurement/orders/45`.
 
+Not production: taken 2026-12-27 00:57 UTC on a local build of the change of issue 662 with the demo dataset (2,000 SKUs).
+
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
 | phone | portrait | [light](phone/05-purchase-order-portrait-light.png) | [dark](phone/05-purchase-order-portrait-dark.png) | 1170x2532 |
@@ -113,7 +117,7 @@ Signed in as: tomas.radzevicius. Path: `/procurement/orders/45`.
 
 Signed in as: tomas.radzevicius. Path: `/reporting`.
 
-Not production: taken 2026-12-24 23:32 UTC on a local build of the change of issue 645 with the demo dataset (2,000 SKUs).
+Not production: taken 2026-12-27 00:58 UTC on a local build of the change of issue 662 with the demo dataset (2,000 SKUs).
 
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
@@ -129,7 +133,7 @@ Not production: taken 2026-12-24 23:32 UTC on a local build of the change of iss
 
 Signed in as: vida.mockute. Path: `/reporting/audit`.
 
-Not production: taken 2026-12-26 20:58 UTC on a local build of the change of issue 662 with the demo dataset (200 SKUs).
+Not production: taken 2026-12-27 00:59 UTC on a local build of the change of issue 662 with the demo dataset (2,000 SKUs).
 
 | Device | Orientation | Light | Dark | Pixels |
 |---|---|---|---|---|
