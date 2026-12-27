@@ -5,6 +5,7 @@
    purchase orders (Procurement.PurchaseOrder.View, PR 7r1) and suppliers (Procurement.Supplier.View). *@
 @* A wrapping row instead of a fixed-height toolbar: on a phone the tabs take two lines without covering the heading
    (as FleetTabs; found by the 7s layout check). *@
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
 <nav class="d-flex flex-wrap mb-3" aria-label="@Text["Procurement.Pages"]">
     @foreach (var (href, key, icon) in Pages)
     {

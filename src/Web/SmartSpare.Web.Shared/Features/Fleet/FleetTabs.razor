@@ -3,6 +3,7 @@
 
 @* The pages of the Fleet area. Only pages that exist are linked, so main stays demo-ready. *@
 @* A wrapping row instead of a fixed-height toolbar: on a phone the tabs take two lines without covering the heading. *@
+<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Fleet"]</MudText>
 <nav class="d-flex flex-wrap mb-3" aria-label="@Text["Fleet.Pages"]">
     @foreach (var (href, key, icon) in Pages)
     {

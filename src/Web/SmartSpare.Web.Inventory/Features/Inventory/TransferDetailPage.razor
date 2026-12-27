@@ -9,7 +9,6 @@
 
 <PageTitle>@(_transfer?.Order.Number ?? Text["Transfers.Title"].Value)</PageTitle>
 
-<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Inventory"]</MudText>
 <InventoryTabs />
 
 @if (_error is not null)

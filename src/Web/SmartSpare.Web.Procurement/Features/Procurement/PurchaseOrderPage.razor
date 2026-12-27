@@ -14,7 +14,6 @@
    from the API in its words, and each step sends the version read as If-Match. A stale version reloads the order. *@
 <PageTitle>@(_order?.Order.Number ?? Text["PurchaseOrders.Title"].Value)</PageTitle>
 
-<MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@Text["Nav.Procurement"]</MudText>
 <ProcurementTabs />
 
 @if (_error is not null)

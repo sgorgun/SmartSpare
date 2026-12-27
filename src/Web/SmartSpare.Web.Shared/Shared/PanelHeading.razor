@@ -30,9 +30,9 @@ else
     [Parameter]
     public object? Key { get; set; }
 
-    /// <summary>The heading level, 2 or 3.</summary>
+    /// <summary>The heading level, 2 or 3; 3 under the page's title.</summary>
     [Parameter]
-    public int Level { get; set; } = 2;
+    public int Level { get; set; } = 3;
 
     /// <summary>The number of openings a <c>CatalogPage</c> has counted, so Edit on the same row again counts too.</summary>
     [CascadingParameter(Name = "PanelOpening")]

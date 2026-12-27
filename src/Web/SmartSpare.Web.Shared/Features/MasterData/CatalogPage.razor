@@ -6,7 +6,7 @@
 @* The list every catalogue shares (ADR 0025): search as you type, the archived switch, paging, and per row Edit,
    Archive or Restore and History. The grid turns into stacked cards below the sm breakpoint (phones). *@
 <div class="d-flex align-center flex-wrap mb-1">
-    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mr-auto">@Title</MudText>
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mr-auto">@Title</MudText>
     @if (MayEdit)
     {
         <MudButton id="catalog-new" OnClick="() => EditAsync(default)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
