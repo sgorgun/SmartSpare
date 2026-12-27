@@ -513,6 +513,14 @@ and the trace.
 
 ## 7. Responsive layout
 
+- **One page header** (#662): the area's title, then the area's tabs, then the page's title. The area's title is the page's only H1
+  and stands in the tabs component (`FleetTabs`, `InventoryTabs`, `ProcurementTabs`, `ForecastingTabs`, `OrganisationTabs`), so a page
+  cannot order them differently; the page's title is an H2 and its panels are H3. `PageHeaderAndDateTests` checks the source of every
+  page, `DirectAddressTest` every page in the browser.
+- **One way to write a date** (#662): "4 Feb 2027" and "4 Feb 2027, 14:05", through `Dates` (`ToDay`, `ToMoment`, `ToShortDay` on a
+  chart's axis) and `Dates.DayFormat` in every date picker. No reader can mistake the month for the day. Times are the browser's local
+  time (#313). The API and the CSV files keep ISO 8601. One exception: the time of an engine-hours reading is entered in the
+  browser's own date-and-time field, the quickest on a phone, which writes it in the browser's order.
 - MudBlazor's breakpoints: `MudContainer` widths, `MudGrid` items that stack on small screens. The drawer is
   *responsive*: docked beside the content on wide screens, an overlay opened from the app bar's menu button on phones.
 - The sign-in page uses a narrow centred layout (`LoginLayout`) that fits a phone.
@@ -610,7 +618,7 @@ area's assembly was requested; opening Inventory from the menu requests Inventor
 | Compression actually served by the gateway | `MapStaticAssets` serves the app's and the framework's files as Brotli, but **MudBlazor's fingerprinted stylesheet and script went out uncompressed**: the static-assets manifest gives a package's fingerprinted routes no Brotli or gzip variant (its plain routes have them). Measured on production with `tools/static-assets-check.sh` | `App.razor` references MudBlazor by its plain path, which is served compressed and revalidated by its ETag; `tools/static-assets-check.sh` runs after every gateway deploy (`tools/smoke-test.sh`) and fails on any uncompressed stylesheet or script | stylesheet 638 → 43 KiB, script 75 → about 20 KiB on every first load; the stylesheet is render-blocking |
 | Cache-Control | fingerprinted files `max-age=31536000, immutable`; plain ones `no-cache` with an ETag (304 when unchanged) | none needed; the check above requires `immutable` on every fingerprinted file | — |
 | Trimming | the default for Blazor WebAssembly publish (`TrimMode=partial`: the framework is trimmed, packages that are not marked trimmable are kept whole). Full trimming of MudBlazor and FluentValidation was not tried: both use reflection, and a missing member would fail only in production | the lazy areas are trimmer roots (9.3) | — |
-| `InvariantGlobalization` | **not possible**: the client formats dates with `"d"` and `"g"` in en-US (`12/1/2026 3:05 PM`; invariant would give `12/01/2026 15:05`), and `CultureInfo.GetCultureInfo("en-US")` would throw | none | — |
+| `InvariantGlobalization` | **not possible**: the client sets the culture en-US for its texts and numbers, and `CultureInfo.GetCultureInfo("en-US")` would throw (the dates no longer need a culture since #662) | none | — |
 | ICU data | all cultures are loaded (`BlazorWebAssemblyLoadAllGlobalizationData`, STAGE_3_PLAN 8.6): 322 KiB. One shard would be 144–249 KiB, but the shard follows the browser's language unless the client starts with `applicationCulture`, which needs a start script under the CSP | #589 | (100–180 KiB, not taken) |
 | Unused packages | the client references MudBlazor, `Components.WebAssembly`, `.Authentication` (the authentication state from the server) and `Localization`, all used; the area libraries add none | none | — |
 | The sign-in page's HTML | 21 KiB uncompressed | kept: it carries the antiforgery token, and compressing secrets with attacker-influenced text in one response is the BREACH risk | — |
