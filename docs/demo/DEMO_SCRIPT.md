@@ -21,6 +21,10 @@ change, order and sale goes through the same ledger that the forecasts learn fro
   finds no CP-4821 KLP→PNV card, the production demo has drifted (a later forecast run, decisions taken since): rebuild it
   with `gh workflow run demo-rebuild.yml --ref main`, which runs every step in order and ends with the walk
   ([DEMO_REFRESH](../operations/DEMO_REFRESH.md), STAGE_10_PLAN R13, R16).
+- **About 15 minutes before the talk, open every section once,** signed in as the users of part 1 who show them, and wait
+  until each page has its data: Fleet (`/fleet/machines`), Inventory (`/inventory/stock`), Procurement
+  (`/procurement/orders`), Forecasting (`/forecasting/recommendations`) and Reporting (`/reporting`). Only the gateway and
+  Identity are always on; on these days the other five services stay up for 45 minutes after their last request.
 
 **The weekly forecast run is paused** from 14 to 27 December ([SCHEDULES.md](../operations/SCHEDULES.md#the-review-window-pause-of-the-forecast-run)),
 so the recommendations stay as the demo rebuild left them.

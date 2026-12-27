@@ -372,6 +372,14 @@ The owner's answers to the night report and the handoff of section 0.
     ran the pipeline, the decisions and the demo story's tests: all 16 jobs passed. At 2,000 SKUs the CP-4821 card moves
     10 units from Klaipėda to Panevėžys on 9 January and 9 units on the other seven dates. This proves a demo loaded on
     those dates. The production demo of 25 December, which the pre-defence uses, is checked by the daily demo walk.
+38. **No forecast run on 1 February 2027,** the first possible day of the defence; the next one is on 8 February.
+    `forecast-run-schedule.yml` (`action=pause`) is applied after the run of 25 January, `action=resume` after the run of
+    8 February.
+39. **No training on 31 January either;** the next one is on 7 February. The workflow sets only the forecast run's
+    schedule, so the change for the training job is proposed to the owner first.
+40. **The services stay as they are:** in the windows only the gateway and Identity are always on. The demo script has a
+    step to open every section about 15 minutes before the talk.
+41. **The defence window is narrowed** to the day of the defence and the day before it, once the owner confirms the day.
 
 **The API documentation against the rubric** (decision 14; `API_Requrements.pdf`), final state after #564, #565, #571, #572, #573 and the fixes of #567 and #569 (10 December 2026):
 
