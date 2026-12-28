@@ -37,7 +37,7 @@ folder with `--topology services`. The same dashboards and rules are provisioned
 | | Archived hub in use | `smartspare_inventory_archived_hubs_in_use` > 0 in the last 15 minutes: an archived warehouse still has open Fleet records (ADR 0029) |
 | | Expected receipt refused | `smartspare_inventory_refused_expected_receipts` > 0 in the last 15 minutes: a release parked because its hub is archived (ADR 0029 amendment 4) |
 | `smartspare-forecasting` | Forecast run failed | `smartspare_forecast_latest_run_failed` = 1 in the last hour: the newest finished run failed; the next succeeded run clears it |
-| | Weekly forecast run missing | `smartspare_forecast_last_success_age_seconds` > 8 days, or no report for 8 days (alerts on no data): the Forecasting service and its jobs report when they run |
+| | Weekly forecast run missing | The newest success any series of `smartspare_forecast_last_success_age_seconds` reported in the last 8 days is more than 8 days old, or no report for 8 days (alerts on no data): the Forecasting service and its jobs report when they run |
 | `smartspare-platform` | Active series | > 8,000 for 15 minutes |
 | | Warm-up failed | Any service not ready at the end of a `/warmup` call (`smartspare_gateway_warmup_failures_total`) |
 

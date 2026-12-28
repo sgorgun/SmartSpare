@@ -125,6 +125,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **The alert "Weekly forecast run missing" no longer fires after a succeeded run** (#668, STAGE_10_PLAN R33): it took the
+  largest age over every service version, so the last value of a replaced version kept it firing for up to 8 days. The rule and
+  the dashboard panels "Since the last succeeded run" and "Since the last training" now count from the newest success or training
+  that any version reported. The threshold (8 days) and the alert on missing data are unchanged. It takes effect with the
+  owner's next Terraform apply of `infra/grafana`.
 - **Findings of a walk through the live application** (part of #662):
   - Every page opens by its address and on F5. `/procurement` sent a signed-in user to the sign-in page, because a card called the API
     while the page was prerendered. A browser test now opens every page by its address.
