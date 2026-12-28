@@ -164,11 +164,22 @@ least once a week. Grafana shows them on the dashboard **SmartSpare forecasting*
 
 | Metric (Prometheus name) | Meaning | Alert |
 |---|---|---|
-| `smartspare_forecast_last_success_age_seconds` | seconds since the newest succeeded run finished | **Weekly forecast run missing** (`ss-forecast-run-missing`): over 8 days, or no report at all for 8 days |
+| `smartspare_forecast_last_success_age_seconds` | seconds since the newest succeeded run finished | **Weekly forecast run missing** (`ss-forecast-run-missing`): the newest success is over 8 days old, or no report at all for 8 days |
 | `smartspare_forecast_latest_run_failed` | 1 when the newest finished run failed, else 0 | **Forecast run failed** (`ss-forecast-run-failed`): 1 in the last hour; the next succeeded run clears it |
 | `smartspare_forecast_promoted_classes` | demand classes whose model is active (the gate promoted it) | — |
 | `smartspare_forecast_last_training_age_seconds` | seconds since the newest training | — |
 | `smartspare_forecast_run_duration_seconds` | a run's duration per `phase` (read, features, inference, plan, write, total) | — |
+
+**How the two ages are read.** Every service version and job reports its own series, and a version that was replaced keeps its
+last value in an 8-day window. The largest age is therefore not the age of the newest run. The rule and the dashboard panels
+"Since the last succeeded run" and "Since the last training" turn each sample into the time of the success (or training) it
+reports, sample time minus age, and count from the newest one:
+
+```promql
+time() - max(max_over_time((timestamp(smartspare_forecast_last_success_age_seconds) - smartspare_forecast_last_success_age_seconds)[8d:1m]))
+```
+
+The result can be up to 5 minutes too small, because the service refreshes the age every 5 minutes and exports it more often.
 
 When "Forecast run failed" fires, read the run's reason (`GET /api/v1/forecasting/runs/{id}`) and follow "When a job fails"
 above; when "Weekly forecast run missing" fires, check the `forecasting-forecast-run` job's executions in Azure (or the single

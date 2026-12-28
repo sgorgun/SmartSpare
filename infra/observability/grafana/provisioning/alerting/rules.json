@@ -545,7 +545,7 @@
               "datasourceUid": "prometheus",
               "model": {
                 "refId": "A",
-                "expr": "max(last_over_time(smartspare_forecast_last_success_age_seconds[8d]))",
+                "expr": "time() - max(max_over_time((timestamp(smartspare_forecast_last_success_age_seconds) - smartspare_forecast_last_success_age_seconds)[8d:1m]))",
                 "instant": true
               }
             },
