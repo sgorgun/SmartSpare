@@ -84,6 +84,13 @@ silenced in Grafana Cloud until 24 December 00:00 UTC. Silence `7b9e3f92-746d-47
 once by hand (`run-job.yml`, `forecasting-forecast-run`), so the alert does not fire between the end of the silence and
 the next Monday.
 
+### The run of 28 December 2026
+
+Run 2 started at 05:01 UTC and succeeded: 7,182 series, 1,217 transfers and 2,317 purchases proposed, and 696 open proposals
+of earlier runs expired. The accepted CP-4821 card did not change (9 units from Klaipėda to Panevėžys, saves EUR 340), and no
+CP-4821 card is open. KPI-03 went from 1.21 to 2.26 minutes, because it is the computing time of the newest run and so changes
+with every run; KPI-01, KPI-02, KPI-04 and KPI-05 stayed the same. The demo walk of 14:12 UTC passed (52312526470).
+
 ### The pause before the defence
 
 No forecast run on Monday 1 February 2027, the first possible day of the defence (owner, 27 December 2026; STAGE_10_PLAN
