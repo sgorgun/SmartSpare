@@ -65,24 +65,21 @@ The production cron jobs (`infra/modules/apps.bicep`, `scheduledJobs`; Azure's s
 | `procurement-lead-time-publish` | daily 02:45 | — |
 | `reporting-audit-purge` | daily 04:00 | — |
 | `forecasting-train` | Sundays 03:00 | the gauge "time since the last succeeded training" on the dashboard SmartSpare forecasting |
-| `forecasting-forecast-run` | Mondays 05:00; **paused for the review window** (owner, 9 December 2026): no run on 14 and 21 December, set to run once on Monday 28 December by `forecast-run-schedule.yml` (`action=pause`) | Grafana alerts "Forecast run failed" and "Weekly forecast run missing" (silenced until 24 December 00:00 UTC) |
+| `forecasting-forecast-run` | Mondays 05:00, resumed on 29 December 2026 after the review window; the next run is on 4 January 2027, and there is no run on 1 February (see below) | Grafana alerts "Forecast run failed" and "Weekly forecast run missing" |
 | `broker-metrics` | every 15 minutes (deployed 9 December, STAGE_10_PLAN R9) | 1 h; its gauges feed the "Dead letters" and "Queued messages" alerts |
 
 ### The review-window pause of the forecast run
 
-Every forecast run supersedes the open recommendations, so a run on 14 or 21 December would change the demo the reviewers
-walk ([DEMO_SCRIPT.md](../demo/DEMO_SCRIPT.md)) under them. `forecast-run-schedule.yml` (manual) sets the job's schedule:
+Every forecast run supersedes the open recommendations, so a run on 14 or 21 December 2026 would have changed the demo the
+reviewers walked ([DEMO_SCRIPT.md](../demo/DEMO_SCRIPT.md)) under them. `forecast-run-schedule.yml` (manual) sets the job's
+schedule. For the review window, `action=pause` set it to run once, on Monday 28 December 05:00 UTC, and "Weekly forecast run
+missing" was silenced in Grafana Cloud until 24 December 00:00 UTC.
 
-- `action=pause`: once, Monday 28 December 05:00 UTC, the first Monday after the window, so a forgotten resume costs one
-  week, not the rest of the year;
-- `action=resume`: every Monday 05:00 UTC again, the schedule of `infra/modules/apps.bicep`.
+**Resumed on 29 December 2026** (owner; run 52424023793, 01:19 UTC): `action=resume` set the job back to every Monday 05:00 UTC
+(`0 5 * * 1`), the schedule of `infra/modules/apps.bicep`, and read it back from Azure. The next run is on 4 January 2027.
 
-An infrastructure deploy applies Bicep's weekly schedule again: run the pause again after one. The weekly training
-(Sundays) keeps running; it changes the model versions, not the recommendations. "Weekly forecast run missing" is
-silenced in Grafana Cloud until 24 December 00:00 UTC. Silence `7b9e3f92-746d-4735-937e-ab8096bd7d6b`, matchers
-`alertname="Weekly forecast run missing"` and `__alert_rule_uid__="ss-forecast-run-missing"`, created 9 December, from 20:00 UTC. **After 23 December:** run `action=resume`, then the forecast run
-once by hand (`run-job.yml`, `forecasting-forecast-run`), so the alert does not fire between the end of the silence and
-the next Monday.
+An infrastructure deploy applies Bicep's weekly schedule again: during a pause, run the pause again after one. The weekly
+training (Sundays) keeps running during a pause; it changes the model versions, not the recommendations.
 
 ### The run of 28 December 2026
 
