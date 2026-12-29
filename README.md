@@ -846,3 +846,8 @@ There is no single data project on purpose: every module owns its schema, DbCont
 ## Contributing
 
 Development follows GitHub Flow with protected `main`, pull requests and Conventional Commits — see [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
+
+## Licence
+
+SmartSpare is proprietary software, all rights reserved. The repository is public so that the project can be reviewed; the
+[LICENSE.md](LICENSE.md) says what is allowed.
