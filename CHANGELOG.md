@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **A proprietary licence** ([LICENSE.md](LICENSE.md)): all rights reserved. The source may be viewed, and built and run unmodified, only to
+  evaluate the project for non-commercial purposes; any other use needs written permission.
 - **Purchase recommendations accepted in batches** (#657, [guide](docs/guides/PURCHASE_RECOMMENDATIONS.md)):
   - The recommendations page filters by supplier and brand, says how many recommendations match, and accepts the chosen
     purchases or all that match after a confirmation with lines, suppliers, total cost in EUR and what is left out and why.

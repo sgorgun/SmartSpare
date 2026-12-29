@@ -115,7 +115,7 @@ Changes to it, each with its reason:
 | Rule | Setting | Reason |
 |---|---|---|
 | `no-empty-servers` | off | ADR 0019 §3: no document names a server address. OpenAPI 3.1 reads an empty `servers` as the single server `/`, the origin the document is served from, which is the intended meaning. |
-| `info-license` | off | The repository has no licence file and grants no licence, so a document must not claim one. |
+| `info-license` | off | The project is proprietary, all rights reserved ([LICENSE.md](../../../LICENSE.md)). The OpenAPI documents have no `info.license` field, so the rule stays off. |
 | `operation-4xx-response` | error, three exceptions in [`.redocly.lint-ignore.yaml`](../.redocly.lint-ignore.yaml) | `GET /bff/version`, `GET /bff/me` and `GET /bff/antiforgery` are anonymous, take no parameters and have no rate limit, so they answer 200 to every caller; a declared 4xx would be false. |
 
 The first lint of the exported files (10 December 2026) found real gaps, fixed in the code that builds the documents

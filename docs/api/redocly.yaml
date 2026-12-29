@@ -11,7 +11,7 @@ rules:
   # with the URL "/", which is exactly that origin, so the empty list is valid and intended.
   no-empty-servers: off
 
-  # The repository has no licence file and grants no licence (a diploma project), so the documents must not claim one.
+  # The project is proprietary (LICENSE.md in the root); the documents have no info.license field, so the rule stays off.
   info-license: off
 
   # The rules below are errors outright; any other rule's warning fails tools/check.sh api-lint too, so the lint
