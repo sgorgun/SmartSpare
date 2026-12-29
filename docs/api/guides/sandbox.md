@@ -32,8 +32,10 @@ the same reads every morning as a check.
 
 The owner rebuilds the demo with `gh workflow run demo-rebuild.yml --ref main` ([DEMO_REFRESH.md](../../operations/DEMO_REFRESH.md),
 ADR 0032): it reloads the demo dataset with stable ids and codes, publishes the demand, trains, runs the forecast,
-takes the demo decisions and ends with the demo walk. Everything written since the last rebuild is gone after it. The
-weekly forecast run is paused during the review window, so recommendations stay as the rebuild left them.
+takes the demo decisions and ends with the demo walk. Everything written since the last rebuild is gone after it.
+
+The weekly forecast run is active (Mondays 05:00 UTC, [SCHEDULES.md](../../operations/SCHEDULES.md)): it replaces the open
+recommendations, so do not rely on their ids or figures from one week to the next. Accepted cards stay.
 
 ## Rules of the sandbox
 
